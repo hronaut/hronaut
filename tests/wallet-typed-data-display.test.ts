@@ -434,9 +434,9 @@ describe('typed data in the trusted approval', () => {
     expect(display?.domain.name).toBe(`${'x'.repeat(255)}…`)
     expect(display?.primaryType).toBe(`${'y'.repeat(255)}…`)
     expect(typedDataDisplay({ domain: { name: 'USD‮Coin' }, primaryType: 'Login', message: {} }, wallet)?.domain.name).toBe('USD[U+202E]Coin')
-    // A string field is signed as its own text, so a number there is not shown as if it were that text.
+    // A number in a string field is never signed as that text (viem refuses to sign it), so it is not shown as if it were.
     const numericName = { domain: { name: 123 }, primaryType: 'Login', types: { EIP712Domain: [{ name: 'name', type: 'string' }], Login: [] }, message: {} }
-    expect(signedHash(numericName)).not.toBe(signedHash({ ...numericName, domain: { name: '123' } }))
+    expect(() => signedHash(numericName)).toThrow(/Expected a string/u)
     expect(typedDataDisplay(numericName, wallet)?.domain).toEqual({})
     expect(typedDataDisplay('not typed data', wallet)).toBeUndefined()
     expect(typedDataDisplay(null, wallet)).toBeUndefined()
