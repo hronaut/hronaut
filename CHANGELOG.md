@@ -4,6 +4,8 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+## [3.14.44] - 2026-12-14
+
 ### Security
 
 - Updated Electron to 45.7.0 with Chromium 156.0.8078.129, which includes the fix for the critical CVE-2026-134401.
