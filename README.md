@@ -73,7 +73,7 @@ Transfers include cookies and local storage, not history, saved passwords, Index
 
 Connect through Hronaut's local Streamable HTTP MCP endpoint. Choose the focused guide for your client, or start with the [generic setup](https://hronaut.dev/setup):
 
-- **Terminal and desktop agents:** [Codex](https://hronaut.dev/codex-browser-mcp), [Claude Code](https://hronaut.dev/claude-code-browser-mcp), [Gemini CLI](https://hronaut.dev/gemini-cli-browser-mcp), [Goose](https://hronaut.dev/goose-browser-mcp), [OpenCode](https://hronaut.dev/opencode-browser-mcp), [Devin Local](https://hronaut.dev/devin-local-browser-mcp), [Mistral Vibe](https://hronaut.dev/mistral-vibe-browser-mcp), [Grok Build](https://hronaut.dev/grok-build-browser-mcp), [Qwen Code](https://hronaut.dev/qwen-code-browser-mcp), and [Warp](https://hronaut.dev/warp-browser-mcp).
+- **Terminal and desktop agents:** [Codex](https://hronaut.dev/codex-browser-mcp), [Claude Code](https://hronaut.dev/claude-code-browser-mcp), [Gemini CLI](https://hronaut.dev/gemini-cli-browser-mcp), [Antigravity](https://hronaut.dev/antigravity-browser-mcp), [Goose](https://hronaut.dev/goose-browser-mcp), [OpenCode](https://hronaut.dev/opencode-browser-mcp), [Devin Local](https://hronaut.dev/devin-local-browser-mcp), [Mistral Vibe](https://hronaut.dev/mistral-vibe-browser-mcp), [Grok Build](https://hronaut.dev/grok-build-browser-mcp), [Qwen Code](https://hronaut.dev/qwen-code-browser-mcp), and [Warp](https://hronaut.dev/warp-browser-mcp).
 - **Editor agents:** [Cursor](https://hronaut.dev/cursor-browser-mcp), [VS Code / GitHub Copilot](https://hronaut.dev/github-copilot-browser-mcp) (or the Hronaut extension from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=hronaut.hronaut) or [Open VSX](https://open-vsx.org/extension/hronaut/hronaut)), [Cline](https://hronaut.dev/cline-browser-mcp), [Zoo Code](https://hronaut.dev/zoo-code-browser-mcp), [Kiro](https://hronaut.dev/kiro-browser-mcp), [Kilo Code](https://hronaut.dev/kilo-code-browser-mcp), [JetBrains Junie](https://hronaut.dev/jetbrains-junie-browser-mcp), [Zed](https://hronaut.dev/zed-browser-mcp), and [Windsurf](https://hronaut.dev/setup#client-configurations).
 - **Other clients:** use the [generic Streamable HTTP setup](https://hronaut.dev/setup).
 
@@ -220,7 +220,7 @@ Start Hronaut, then copy your client's setup from Hronaut Home. A new profile re
 
 Hronaut Home shows the token file for your profile; keep the token out of chat, issues and source control. A profile whose **Require MCP authentication** is off connects with the `url` alone.
 
-The public [setup guide](https://hronaut.dev/setup) provides tested commands for Codex, Claude Code, Gemini CLI, Goose, Cursor, Cline, Zoo Code, Kilo Code, JetBrains Junie, Devin Local, Zed, Mistral Vibe, Grok Build, Qwen Code, Warp, Windsurf, VS Code/GitHub Copilot, OpenCode, and generic MCP clients. Hronaut Home contains the current profile-specific version for every built-in client, including the right endpoint and authentication settings.
+The public [setup guide](https://hronaut.dev/setup) provides tested commands for Codex, Claude Code, Gemini CLI, Antigravity, Goose, Cursor, Cline, Zoo Code, Kilo Code, JetBrains Junie, Devin Local, Zed, Mistral Vibe, Grok Build, Qwen Code, Warp, Windsurf, VS Code/GitHub Copilot, OpenCode, and generic MCP clients. Hronaut Home contains the current profile-specific version for every built-in client, including the right endpoint and authentication settings.
 
 Before configuring a client inside WSL, Docker or Podman, a Dev Container, a VM, Remote SSH, or a hosted environment, use the [client topology and loopback reachability guide](https://hronaut.dev/client-topology). `127.0.0.1` belongs to the client process's network namespace, which may not be the desktop host running Hronaut. The release-tested path is a native client on that same host; do not expose browser control through a LAN bind, proxy, or public tunnel to work around an unreachable loopback endpoint.
 
@@ -286,6 +286,10 @@ Start Hronaut, then verify the connection with `opencode mcp list`. Use `opencod
 ### Gemini CLI
 
 Hronaut Home generates the current user-level `~/.gemini/settings.json` entry with Gemini CLI's documented `httpUrl` field and authentication-aware headers. After saving it, run `gemini mcp list` to verify that Hronaut is connected. The public [Gemini CLI browser MCP guide](https://hronaut.dev/gemini-cli-browser-mcp) covers setup, observable verification, browser-lifecycle tradeoffs, and security boundaries. See Gemini CLI's [official v0.57.0 MCP server guide](https://github.com/google-gemini/gemini-cli/blob/v0.57.0/docs/tools/mcp-server.md#L152-L174) for the verified configuration schema.
+
+### Antigravity
+
+Hronaut Home generates the remote MCP entry for Google Antigravity's global `~/.gemini/config/mcp_config.json`, which the Antigravity editor and the `agy` CLI share. It uses Antigravity's documented `serverUrl` field; the `httpUrl` field that Gemini CLI uses is not supported there. When authentication is enabled, Hronaut uses a copy-safe token placeholder rather than displaying the owner token: paste the token locally and do not commit it in a workspace `.agents/mcp_config.json`. In the editor, open **… → MCP Servers → Manage MCP Servers** and refresh after saving; from a terminal, `agy mcp list` shows the server. Antigravity asks before it runs a tool you have not allowed yet. See the [focused Antigravity browser MCP guide](https://hronaut.dev/antigravity-browser-mcp) and Antigravity's [official MCP guide](https://antigravity.google/docs/mcp).
 
 ### Goose
 

@@ -5,6 +5,7 @@ const clientGuidePaths = [
   'codex-browser-mcp',
   'claude-code-browser-mcp',
   'gemini-cli-browser-mcp',
+  'antigravity-browser-mcp',
   'cursor-browser-mcp',
   'github-copilot-browser-mcp',
   'opencode-browser-mcp',

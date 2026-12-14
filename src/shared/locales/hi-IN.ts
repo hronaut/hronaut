@@ -3984,6 +3984,7 @@ export const hiIN: MessageSchema = {
         vscode: 'वर्कस्पेस में सेव करें या ग्लोबल ऐक्सेस के लिए MCP: Open User Configuration इस्तेमाल करें।',
         opencode: 'Hronaut को OpenCode में रिमोट Streamable HTTP सर्वर के रूप में जोड़ता है।',
         geminiCli: 'Hronaut को Gemini CLI में उपयोगकर्ता-स्तर के Streamable HTTP सर्वर के रूप में जोड़ता है।',
+        antigravity: 'Hronaut को Google Antigravity में वैश्विक Streamable HTTP सर्वर के रूप में जोड़ता है, जिसे एडिटर और agy CLI दोनों उपयोग करते हैं।',
         goose: 'Hronaut को Goose में स्थायी Streamable HTTP एक्सटेंशन के रूप में जोड़ता है।',
         cline: 'Hronaut को Cline में उसके सुझाए गए Streamable HTTP ट्रांसपोर्ट के साथ जोड़ता है।',
         zooCode: 'Hronaut को Zoo Code में जोड़ता है, जो कम्युनिटी का मेंटेन किया जा रहा उत्तराधिकारी है; टूल की ऑटो-मंज़ूरी बंद रहती है।',

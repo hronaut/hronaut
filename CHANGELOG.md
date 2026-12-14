@@ -4,6 +4,10 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Hronaut Home now has a setup guide for Google Antigravity: the remote MCP entry for `~/.gemini/config/mcp_config.json`, shared by the Antigravity editor and the `agy` CLI, with the documented `serverUrl` field and authentication-aware headers. Antigravity also shows up among the agents Hronaut Home finds on the computer.
+
 ## [3.14.45] - 2026-12-14
 
 ### Added

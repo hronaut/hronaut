@@ -48,6 +48,7 @@ export function clientConfigurations(options: ClientConfigurationOptions): Agent
     { id: 'opencode', name: 'OpenCode', note: notes.opencode, location: '~/.config/opencode/opencode.json',
       code: json({ $schema: 'https://opencode.ai/config.json', mcp: { hronaut: { type: 'remote', url: endpoint, enabled: true, oauth: false, headers: fileHeaders(`Bearer ${placeholder}`) } } }), verifyCommand: 'opencode mcp list' },
     { id: 'gemini-cli', name: 'Gemini CLI', note: notes.geminiCli, location: '~/.gemini/settings.json', code: server({ httpUrl: endpoint, headers }), verifyCommand: 'gemini mcp list' },
+    { id: 'antigravity', name: 'Antigravity', note: notes.antigravity, location: '~/.gemini/config/mcp_config.json', code: server({ serverUrl: endpoint, headers }), verifyCommand: 'agy mcp list' },
     { id: 'goose', name: 'Goose', note: notes.goose, location: windows ? '%APPDATA%\\Block\\goose\\config\\config.yaml' : '~/.config/goose/config.yaml',
       code: ['extensions:', '  hronaut:', '    type: streamable_http', '    name: hronaut', '    enabled: true', `    uri: ${json(endpoint)}`,
         ...(authenticationDisabled ? ['    headers: {}', '    env_keys: []'] : ['    headers:', '      Authorization: "Bearer ${HRONAUT_MCP_TOKEN}"', '    env_keys:', '      - HRONAUT_MCP_TOKEN']), '    envs: {}', '    timeout: 300'].join('\n'), ...environmentSetup, verifyCommand: 'goose info -v' },

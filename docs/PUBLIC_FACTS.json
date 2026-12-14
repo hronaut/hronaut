@@ -58,6 +58,7 @@
     { "id": "vscode", "name": "VS Code / GitHub Copilot", "setupUrl": "https://hronaut.dev/github-copilot-browser-mcp" },
     { "id": "opencode", "name": "OpenCode", "setupUrl": "https://hronaut.dev/opencode-browser-mcp" },
     { "id": "gemini-cli", "name": "Gemini CLI", "setupUrl": "https://hronaut.dev/gemini-cli-browser-mcp" },
+    { "id": "antigravity", "name": "Antigravity", "setupUrl": "https://hronaut.dev/antigravity-browser-mcp" },
     { "id": "goose", "name": "Goose", "setupUrl": "https://hronaut.dev/goose-browser-mcp" },
     { "id": "cline", "name": "Cline", "setupUrl": "https://hronaut.dev/cline-browser-mcp" },
     { "id": "zoo-code", "name": "Zoo Code", "setupUrl": "https://hronaut.dev/zoo-code-browser-mcp" },

@@ -3984,6 +3984,7 @@ export const trTR: MessageSchema = {
         vscode: 'Çalışma alanına kaydedin veya genel erişim için MCP: Open User Configuration komutunu kullanın.',
         opencode: 'Hronaut’u OpenCode’a uzak Streamable HTTP sunucusu olarak ekler.',
         geminiCli: 'Hronaut’u Gemini CLI’a kullanıcı kapsamlı Streamable HTTP sunucusu olarak ekler.',
+        antigravity: 'Hronaut’u Google Antigravity’ye düzenleyici ve agy CLI tarafından paylaşılan genel bir Streamable HTTP sunucusu olarak ekler.',
         goose: 'Hronaut’u Goose’a kalıcı bir Streamable HTTP uzantısı olarak ekler.',
         cline: 'Hronaut’u, önerilen Streamable HTTP aktarımıyla Cline’a ekler.',
         zooCode: 'Hronaut’u, araç otomatik onayı devre dışı olacak şekilde, bakımı süren topluluk devamı Zoo Code’a ekler.',

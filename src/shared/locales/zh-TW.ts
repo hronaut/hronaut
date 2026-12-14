@@ -3984,6 +3984,7 @@ export const zhTW: MessageSchema = {
         vscode: '儲存在工作區中，或使用「MCP: Open User Configuration」以進行全域存取。',
         opencode: '在 OpenCode 中將 Hronaut 新增為遠端 Streamable HTTP 伺服器。',
         geminiCli: '在 Gemini CLI 中將 Hronaut 新增為使用者範圍的 Streamable HTTP 伺服器。',
+        antigravity: '將 Hronaut 新增為 Google Antigravity 的全域 Streamable HTTP 伺服器，編輯器與 agy CLI 共用。',
         goose: '在 Goose 中將 Hronaut 新增為永久的 Streamable HTTP 擴充功能。',
         cline: '以建議的 Streamable HTTP 傳輸方式將 Hronaut 新增至 Cline。',
         zooCode: '將 Hronaut 新增至持續維護的社群後繼專案 Zoo Code，並停用工具自動核准。',

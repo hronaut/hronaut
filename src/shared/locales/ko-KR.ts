@@ -3984,6 +3984,7 @@ export const koKR: MessageSchema = {
         vscode: '작업 공간에 저장하거나, 전역으로 사용하려면 MCP: Open User Configuration을 사용하세요.',
         opencode: 'Hronaut을 OpenCode의 원격 Streamable HTTP 서버로 추가합니다.',
         geminiCli: 'Hronaut을 Gemini CLI의 사용자 범위 Streamable HTTP 서버로 추가합니다.',
+        antigravity: 'Hronaut을 Google Antigravity의 전역 Streamable HTTP 서버로 추가합니다. 편집기와 agy CLI가 함께 사용합니다.',
         goose: 'Hronaut을 Goose의 영구 Streamable HTTP 확장 프로그램으로 추가합니다.',
         cline: '권장되는 Streamable HTTP 전송으로 Hronaut을 Cline에 추가합니다.',
         zooCode: '도구 자동 승인을 사용 중지한 상태로 Hronaut을 유지 관리 중인 커뮤니티 후속 프로젝트 Zoo Code에 추가합니다.',
