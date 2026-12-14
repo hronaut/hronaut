@@ -22,7 +22,6 @@ export interface ActionPageError {
   message: string
   /** The script it came from, as origin and path, with its 1-based line and column when known. */
   source?: string
-  serviceWorker?: true
   occurrences?: number
 }
 
@@ -34,7 +33,7 @@ export function markPageErrors(browser: Browser, tabId: string): PageErrorMark |
 }
 
 /**
- * The uncaught exceptions and console errors the page, or its service worker, raised since the mark: new messages,
+ * The uncaught exceptions and console errors the page raised since the mark: new messages,
  * and earlier ones that occurred again. An exception the page handled later is left out.
  */
 export function pageErrorsSince(browser: Browser, mark: PageErrorMark): { errors: ActionPageError[]; total: number } {
@@ -53,7 +52,6 @@ export function pageErrorsSince(browser: Browser, mark: PageErrorMark): { errors
       kind: message.kind === 'exception' ? 'exception' : 'console-error',
       message: text,
       ...(safe.sourceId ? { source: `${withoutQuery(safe.sourceId)}${position}` } : {}),
-      ...(message.serviceWorker ? { serviceWorker: true as const } : {}),
       ...(occurrences > 1 ? { occurrences } : {})
     }
   })
@@ -71,7 +69,7 @@ export function withActionPageErrors(browser: Browser, result: CallToolResult, m
   if (!total) return result
   const lines = errors.map((error) => {
     const label = error.kind === 'console-error' ? 'console.error: ' : /^uncaught/iu.test(error.message) ? '' : 'Uncaught '
-    return `- ${error.serviceWorker ? '(service worker) ' : ''}${label}${error.message}${error.source ? ` at ${error.source}` : ''}`
+    return `- ${label}${error.message}${error.source ? ` at ${error.source}` : ''}`
       + `${error.occurrences ? ` (${error.occurrences} times)` : ''}`
   })
   const more = total > errors.reduce((sum, error) => sum + (error.occurrences ?? 1), 0) ? ' Older ones are in browser_console.' : ''

@@ -38,7 +38,6 @@ export function networkRequestSummary(request: BrowserNetworkRequestRecord): Bro
       ? { serviceWorkerResponseSource: request.serviceWorkerResponseSource }
       : {}),
     ...(request.cacheStorageCacheName ? { cacheStorageCacheName: request.cacheStorageCacheName } : {}),
-    ...(request.serviceWorkerInitiated ? { serviceWorkerInitiated: true } : {}),
     ...(request.error ? { error: request.error } : {}),
     ...(request.responseSizeBytes !== undefined ? { responseSizeBytes: request.responseSizeBytes } : {}),
     ...(durationMs !== undefined ? { durationMs } : {}),
