@@ -7,6 +7,7 @@ All notable changes to Hronaut are documented in this file.
 ### Security
 
 - Updated Electron to 45.7.0 with Chromium 156.0.8078.129, which includes the fix for the critical CVE-2026-134401.
+- The wallet's TRON support now uses ws 8.23.2, fixing a high-severity memory exhaustion advisory (GHSA-37g9-w4hg-h9qr) in the older copy it brought in.
 
 ### Changed
 

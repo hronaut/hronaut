@@ -161,6 +161,9 @@
   "overrides": {
     "tronweb": {
       "axios": "1.20.0"
+    },
+    "ethers": {
+      "ws": "8.23.2"
     }
   }
 }
