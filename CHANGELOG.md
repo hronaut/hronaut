@@ -4,6 +4,8 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+## [3.14.45] - 2026-12-14
+
 ### Added
 
 - An agent's action now tells it when the page broke: the result of a click, key press, navigation, evaluation or any other action names the uncaught exceptions and `console.error` messages the page raised while it ran (up to five, with their script position; the rest are counted), so a broken click shows up without reading the console. Observations add nothing.
