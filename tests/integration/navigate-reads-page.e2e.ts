@@ -21,7 +21,9 @@ test('returns the loaded page and its snapshot, also from a new tab still loadin
   expect(page(navigated)).toContain('Intentionally missing a doctype.')
 
   const bare = await call('browser_navigate', { tabId, url: `${target}?again`, read: 'none' })
-  expect(bare.content).toHaveLength(1)
+  // No page text: at most the note naming errors the fixture page logs while it loads.
+  expect(page(bare)).not.toContain('Intentionally missing a doctype.')
+  expect(bare.content.slice(1).every(item => item.type === 'text' && item.text.startsWith('The page raised '))).toBe(true)
   expect(loaded(bare)).not.toHaveProperty('snapshot')
 
   for (let attempt = 0; attempt < 3; attempt++) {
