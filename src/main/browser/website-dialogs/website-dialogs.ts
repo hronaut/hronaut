@@ -9,6 +9,7 @@ import type { BrowserTab } from '../browser-tab.js'
 import { recordNativeInputBarrier } from '../interaction-lock/input-lock-state.js'
 import { publishChange } from '../browser-state/browser-state.js'
 import { withDebugger } from '../debugger-lease/debugger-lease.js'
+import { startServiceWorkerCapture } from '../service-worker-capture/service-worker-capture.js'
 
 /** The buffer limits dialog monitoring gives the page's network domain, so retained request data stays bounded. */
 const MAX_NETWORK_TOTAL_BUFFER_BYTES = 8 * 1024 * 1024
@@ -278,6 +279,7 @@ export function ensureDialogMonitoring(browser: Browser, tab: BrowserTab): Promi
       // Reattachment never restores request conditions. A detached epoch
       // requires explicit recovery; dialog monitoring is independent.
       tab.networkDebuggerEnabled = true
+      await startServiceWorkerCapture(webContents)
       // Emulation uncertainty also requires explicit recovery; never reapply it here.
     } catch (error) {
       tab.networkDebuggerEnabled = false

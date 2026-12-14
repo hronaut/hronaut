@@ -11,6 +11,7 @@ import { findTab, getTab } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
 import { snapshotDetails } from '../page-snapshots/page-snapshots.js'
 import { webMcpCallFromPage, webMcpListingFromPage, webMcpStatusFromPage } from './webmcp-page-answers.js'
+import { listWebMcpCdpTools, observeWebMcpCalls, type WebMcpCallObserver, type WebMcpCdpTool } from './webmcp-cdp.js'
 
 /** Whether the tab's top-level document exposes WebMCP, with the origin and navigation generation it was read from. */
 export type WebMcpStatus = {
@@ -95,13 +96,33 @@ export async function listWebMcpTools(browser: Browser, tabId?: string): Promise
     if (!oldest) break
     browser.webMcpDescriptorCache.delete(oldest)
   }
+  // Which tools are forms and where scripts registered the others, from Chromium's WebMCP domain when it answers.
+  const cdpTools = await listWebMcpCdpTools(browser, tab)
+  requireUnchangedWebMcpTarget(browser, tab.id, tab, origin, generation)
   return {
     supported: true,
     tabId: tab.id,
     origin,
     navigationGeneration: generation,
     descriptorDigest,
-    tools: result.tools
+    tools: cdpTools ? result.tools.map(tool => withCdpDetails(tool, cdpTools, tab.mainFrameId)) : result.tools
+  }
+}
+
+/**
+ * A listed tool with what the WebMCP domain adds about it, when exactly one of the domain's tools matches it: one of
+ * the same name in the top-level document for a top-level tool, or in another frame for a frame's tool.
+ */
+function withCdpDetails(tool: WebMcpToolDescriptor, cdpTools: WebMcpCdpTool[], mainFrameId: string | undefined): WebMcpToolDescriptor {
+  const matches = cdpTools.filter(candidate => candidate.name === tool.name
+    && (!mainFrameId || (tool.frame ? candidate.frameId !== mainFrameId : candidate.frameId === mainFrameId)))
+  if (matches.length !== 1) return tool
+  const { declarative, autosubmit, registeredAt } = matches[0]!
+  return {
+    ...tool,
+    ...(declarative ? { declarative: true as const } : {}),
+    ...(autosubmit ? { autosubmit: true as const } : {}),
+    ...(registeredAt ? { registeredAt } : {})
   }
 }
 
@@ -128,6 +149,7 @@ export async function callWebMcpTool(browser: Browser, input: WebMcpToolCall): P
     }
   }
   let result: Record<string, unknown>
+  const observer = await observeWebMcpCalls(browser, tab)
   try {
     result = webMcpCallFromPage(await tab.webContents.executeJavaScript(webMcpCallScript({
       descriptorJson,
@@ -135,6 +157,7 @@ export async function callWebMcpTool(browser: Browser, input: WebMcpToolCall): P
       ...(input.frame ? { frame: input.frame } : {}),
       arguments: input.arguments
     }), false))
+    if (observer) result = await withObservedOutcome(result, observer, input.toolName, input.frame ? undefined : tab.mainFrameId)
   } catch (error) {
     const current = findTab(browser, tab.id)
     const navigationChanged = !current || current !== tab || current.navigationGeneration !== input.navigationGeneration
@@ -146,6 +169,8 @@ export async function callWebMcpTool(browser: Browser, input: WebMcpToolCall): P
       retrySafe: false,
       reason: navigationChanged ? 'NAVIGATION_DURING_EXECUTION' : String(error).slice(0, 500)
     }
+  } finally {
+    observer?.stop()
   }
   const current = findTab(browser, tab.id)
   const currentOrigin = current ? webMcpHttpOrigin(current.url) : undefined
@@ -174,6 +199,29 @@ export async function callWebMcpTool(browser: Browser, input: WebMcpToolCall): P
       ? { status: 'OUTCOME_UNKNOWN', retrySafe: false } : {}),
     observation
   }
+}
+
+/**
+ * The page's answer to a call with what Chromium saw of it: the error the tool threw, in place of the UnknownError
+ * the page's executeTool() gives for every failure, and for a call past its deadline, whether its cancellation was
+ * asked for.
+ */
+async function withObservedOutcome(
+  result: Record<string, unknown>,
+  observer: WebMcpCallObserver,
+  toolName: string,
+  frameId: string | undefined
+): Promise<Record<string, unknown>> {
+  if (result.status === 'OUTCOME_UNKNOWN' && result.reason === 'timeout') {
+    return (await observer.cancelPending(toolName)) ? { ...result, cancellationRequested: true } : result
+  }
+  if (result.status !== 'TOOL_ERROR') return result
+  const outcome = await observer.outcome(toolName, frameId)
+  if (outcome?.status === 'Error') {
+    return { ...result, ...(outcome.error ? { error: outcome.error } : {}), ...(outcome.errorStack ? { errorStack: outcome.errorStack } : {}) }
+  }
+  if (outcome?.status === 'Canceled') return { ...result, error: 'The call was cancelled' }
+  return result
 }
 
 function webMcpHttpOrigin(url: string): string | undefined {

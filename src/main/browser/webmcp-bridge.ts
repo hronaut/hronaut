@@ -29,6 +29,12 @@ export interface WebMcpToolDescriptor {
     consequentialHint?: boolean
     debugging?: boolean
   }
+  /** The tool is an HTML form (declarative WebMCP), from Chromium's WebMCP domain; not part of the descriptor digest. */
+  declarative?: true
+  /** A form tool submits itself once filled, which may navigate the page; from the WebMCP domain. */
+  autosubmit?: true
+  /** Where a script registered the tool, as the script's origin and path with line and column; from the WebMCP domain. */
+  registeredAt?: string
 }
 
 export interface WebMcpPageListing {

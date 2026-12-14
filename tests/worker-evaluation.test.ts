@@ -32,7 +32,8 @@ function page(workers: FakeWorker[]) {
     if (silent.has(method)) return new Promise(() => undefined)
     if (method === 'Page.getFrameTree') return Promise.resolve({ frameTree: { frame: { ...frame } } })
     if (method === 'Target.setAutoAttach') {
-      if (params?.autoAttach) {
+      const filter = params?.filter as { type: string }[] | undefined
+      if (params?.autoAttach && filter?.some(entry => entry.type === 'worker')) {
         for (const worker of workers) {
           const id = `session-${++nextSession}`
           sessions.set(id, worker)
@@ -40,7 +41,7 @@ function page(workers: FakeWorker[]) {
         }
         onAttached?.()
         onAttached = undefined
-      } else {
+      } else if (!params?.autoAttach) {
         for (const id of [...sessions.keys()]) { sessions.delete(id); root('Target.detachedFromTarget', { sessionId: id }) }
       }
       return Promise.resolve({})
@@ -123,8 +124,10 @@ describe('worker evaluation', () => {
     expect(new Set(report.workers.map(worker => worker.handle)).size).toBe(report.workers.length)
     const autoAttach = f.sent.filter(command => command.method === 'Target.setAutoAttach').map(command => command.params)
     expect(autoAttach).toEqual([
-      { autoAttach: true, waitForDebuggerOnStart: false, flatten: true, filter: [{ type: 'worker' }] },
-      { autoAttach: false, waitForDebuggerOnStart: false, flatten: true }
+      { autoAttach: true, waitForDebuggerOnStart: false, flatten: true, filter: [{ type: 'worker' }, { type: 'service_worker' }] },
+      { autoAttach: false, waitForDebuggerOnStart: false, flatten: true },
+      // The page's service workers attach again for its network and console capture.
+      { autoAttach: true, waitForDebuggerOnStart: false, flatten: true, filter: [{ type: 'service_worker' }] }
     ])
     expect(f.authority.assertCurrent).toHaveBeenCalledTimes(2)
     // Only the detach watch that retires handles stays.
@@ -143,7 +146,7 @@ describe('worker evaluation', () => {
     expect(evaluations[0]!.sessionId).toBe('session-4')
     expect(evaluations[0]!.params).toMatchObject({ awaitPromise: true, returnByValue: true, allowUnsafeEvalBlockedByCSP: true })
     expect(evaluations[0]!.params!.expression).toContain('\\u003c/script\\u003e')
-    expect(f.sent.at(-1)).toMatchObject({ method: 'Target.setAutoAttach', params: { autoAttach: false } })
+    expect(f.sent.at(-2)).toMatchObject({ method: 'Target.setAutoAttach', params: { autoAttach: false } })
   })
 
   it('retires handles on a new listing, navigation, reload, workspace control change and debugger detach', async () => {
@@ -243,7 +246,7 @@ describe('worker evaluation', () => {
     expect(error.message.length).toBeLessThanOrEqual(WORKER_EVALUATION_LIMITS.maxExceptionChars + 40)
     // Its handle goes with the worker's session, which is detached before the call returns.
     expect(f.sent.some(command => command.method === 'Runtime.releaseObject')).toBe(false)
-    expect(f.sent.at(-1)).toMatchObject({ method: 'Target.setAutoAttach', params: { autoAttach: false } })
+    expect(f.sent.at(-2)).toMatchObject({ method: 'Target.setAutoAttach', params: { autoAttach: false } })
   })
 
   it('stops a script at its deadline, terminates what still runs in that worker and detaches', async () => {
@@ -254,7 +257,7 @@ describe('worker evaluation', () => {
     expect(error).toBeInstanceOf(WorkerEvaluationStoppedError)
     expect(error).toMatchObject({ reason: 'SCRIPT_TIMEOUT', sent: true })
     const session = f.evaluations()[0]!.sessionId
-    await vi.waitFor(() => expect(f.sent.at(-1)).toMatchObject({ method: 'Target.setAutoAttach', params: { autoAttach: false } }))
+    await vi.waitFor(() => expect(f.sent.at(-2)).toMatchObject({ method: 'Target.setAutoAttach', params: { autoAttach: false } }))
     expect(f.sent.find(command => command.method === 'Runtime.terminateExecution')).toEqual({ method: 'Runtime.terminateExecution', params: {}, sessionId: session })
   })
 
@@ -266,7 +269,7 @@ describe('worker evaluation', () => {
     const error = await f.evaluate(workers[0]!.handle, 'new Promise(() => {})', 20).catch((reason: unknown) => reason)
     expect(error).toMatchObject({ reason: 'SCRIPT_TIMEOUT', sent: true })
     // The operation the tab's debugger queue waits for still ends: auto-attach goes off after a second at most.
-    await vi.waitFor(() => expect(f.sent.at(-1)).toMatchObject({ method: 'Target.setAutoAttach', params: { autoAttach: false } }), { timeout: 3_000 })
+    await vi.waitFor(() => expect(f.sent.at(-2)).toMatchObject({ method: 'Target.setAutoAttach', params: { autoAttach: false } }), { timeout: 3_000 })
   })
 
   it('reports a script failed by a debugger detach as unknown, and one the exit guard refused as not sent', async () => {
@@ -311,7 +314,7 @@ describe('worker evaluation', () => {
       if (exit === 'event') f.exitRenderer()
       else f.rejectHeld(new RendererExitedError(true))
       expect(await pending).toMatchObject({ reason: 'WORKER_ENDED', sent: true })
-      expect(f.sent.at(-1)).toMatchObject({ method: 'Target.setAutoAttach', params: { autoAttach: false } })
+      expect(f.sent.at(-2)).toMatchObject({ method: 'Target.setAutoAttach', params: { autoAttach: false } })
     }
   })
 

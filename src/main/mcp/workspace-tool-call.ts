@@ -31,6 +31,7 @@ import { pageDialogInterrupted, pageDialogInterruptedResult, withWebsiteDialogNo
 import type { McpToolContext, ToolActivityClassification, ToolCallSettlement, ToolOptions, WorkspaceToolCall, WorkspaceToolHandler, WorkspaceToolOptions } from './tools/tool-context.js'
 import type { RegisteredTool } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { auditEvidenceAvailability } from '../browser/debug-report/debug-report.js'
+import { markPageErrors, withActionPageErrors } from '../browser/console-messages/action-page-errors.js'
 import { beginWorkspaceContinuityAction, postWriteContextFingerprint, readBrowserReconciliation, readPostWritePostcondition, requireWorkspaceContinuityDispatch } from '../browser/workspace-continuity/workspace-continuity.js'
 import { requireTabInMcpGroup, getMcpGroupState, tabBelongsToMcpGroup } from '../browser/workspace-scope/workspace-scope.js'
 
@@ -433,6 +434,8 @@ export function createWorkspaceToolRegistrar(scope: WorkspaceToolScope): McpTool
               workspaceId, () => { requireAgentWorkspace(workspaceId) }, undefined, humanReviewSessionBinding, reviewAttempt?.id
             ) : undefined)
             settlement?.beforeDispatch?.()
+            // An action's result names the errors its page raised meanwhile; an observation's does not.
+            const pageErrorMark = !readOnly && resolvedTabId ? markPageErrors(manager, resolvedTabId) : undefined
             activityDispatched = true
             const result = options.tabTarget === 'none'
               ? await handler(actionInput as unknown as T, call)
@@ -456,7 +459,7 @@ export function createWorkspaceToolRegistrar(scope: WorkspaceToolScope): McpTool
               return { ...textResult(outcome), structuredContent: outcome, isError: true }
             }
             const workspaceState = getMcpGroupState(manager, workspaceId)
-            const scoped = scopeBrowserStateResult(result, workspaceState, urlDetailOmitted(manager))
+            const scoped = withActionPageErrors(manager, scopeBrowserStateResult(result, workspaceState, urlDetailOmitted(manager)), pageErrorMark)
             if (scoped.isError) await finishReviewedAttempt('unknown')
             return withWorkspaceNotices(withWebsiteDialogNote(
               preWriteReconciliation ? withPreWriteReconciliation(scoped, preWriteReconciliation) : scoped,
