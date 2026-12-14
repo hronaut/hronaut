@@ -10,6 +10,8 @@ All notable changes to Hronaut are documented in this file.
 - The requests a page's service worker makes itself, such as a fetch in its fetch handler, and the worker's console messages are now captured with the page's: `browser_network` marks such a request `serviceWorkerInitiated`, `browser_network_request` reads its body, and `browser_console` marks the worker's messages `serviceWorker`.
 - `browser_webmcp` now uses Chromium's WebMCP protocol domain beside the page's own API: a failed call gives the error the tool threw and its stack (script origin, path, line and column) instead of a bare `UnknownError`, a call past its deadline asks Chromium to cancel it (`cancellationRequested`), and a listing marks the tools that are HTML forms (`declarative`, with `autosubmit` when the form submits itself) and where a script registered each other tool (`registeredAt`). With Developer Tools open, the page's own answers stand alone, as before.
 
+## [3.14.44] - 2026-12-14
+
 ### Security
 
 - Updated Electron to 45.7.0 with Chromium 156.0.8078.129, which includes the fix for the critical CVE-2026-134401.
