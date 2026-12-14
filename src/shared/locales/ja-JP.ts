@@ -3984,6 +3984,7 @@ export const jaJP: MessageSchema = {
         vscode: 'ワークスペースに保存するか、グローバルに使用する場合は MCP: Open User Configuration を使用します。',
         opencode: 'OpenCode に Hronaut をリモートの Streamable HTTP サーバーとして追加します。',
         geminiCli: 'Gemini CLI に Hronaut をユーザー スコープの Streamable HTTP サーバーとして追加します。',
+        antigravity: 'Google Antigravity に Hronaut をグローバルな Streamable HTTP サーバーとして追加します。エディターと agy CLI で共有されます。',
         goose: 'Goose に Hronaut を永続的な Streamable HTTP 拡張機能として追加します。',
         cline: '推奨される Streamable HTTP トランスポートで Cline に Hronaut を追加します。',
         zooCode: 'メンテナンスされているコミュニティ後継版の Zoo Code に、ツールの自動承認を無効にした状態で Hronaut を追加します。',

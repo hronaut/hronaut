@@ -3984,6 +3984,7 @@ export const zhCN: MessageSchema = {
         vscode: '保存在工作区中，或使用 MCP: Open User Configuration 进行全局访问。',
         opencode: '在 OpenCode 中将 Hronaut 添加为远程 Streamable HTTP 服务器。',
         geminiCli: '在 Gemini CLI 中将 Hronaut 添加为用户范围的 Streamable HTTP 服务器。',
+        antigravity: '将 Hronaut 添加为 Google Antigravity 的全局 Streamable HTTP 服务器，编辑器和 agy CLI 共用。',
         goose: '在 Goose 中将 Hronaut 添加为持久的 Streamable HTTP 扩展程序。',
         cline: '使用推荐的 Streamable HTTP 传输方式将 Hronaut 添加到 Cline。',
         zooCode: '将 Hronaut 添加到仍在维护的社区后继项目 Zoo Code 中，并停用工具自动批准。',

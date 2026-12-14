@@ -3984,6 +3984,7 @@ export const frFR: MessageSchema = {
         vscode: 'Enregistrez dans l’espace de travail ou utilisez MCP: Open User Configuration pour un accès global.',
         opencode: 'Ajoute Hronaut à OpenCode comme serveur HTTP diffusé distant.',
         geminiCli: 'Ajoute Hronaut à Gemini CLI en tant que serveur HTTP Streamable de portée utilisateur.',
+        antigravity: 'Ajoute Hronaut à Google Antigravity en tant que serveur HTTP Streamable global, partagé par l’éditeur et la CLI agy.',
         goose: 'Ajoute Hronaut comme extension HTTP Streamable persistante dans Goose.',
         cline: 'Ajoute Hronaut à Cline avec le transport HTTP Streamable recommandé.',
         zooCode: 'Ajoute Hronaut au successeur communautaire maintenu Zoo Code sans approbation automatique des outils.',

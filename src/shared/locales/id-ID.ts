@@ -3984,6 +3984,7 @@ export const idID: MessageSchema = {
         vscode: 'Simpan di ruang kerja, atau gunakan MCP: Open User Configuration untuk akses global.',
         opencode: 'Menambahkan Hronaut sebagai server Streamable HTTP jarak jauh di OpenCode.',
         geminiCli: 'Menambahkan Hronaut sebagai server Streamable HTTP cakupan pengguna di Gemini CLI.',
+        antigravity: 'Menambahkan Hronaut ke Google Antigravity sebagai server Streamable HTTP global yang dipakai bersama oleh editor dan CLI agy.',
         goose: 'Menambahkan Hronaut sebagai ekstensi Streamable HTTP persisten di Goose.',
         cline: 'Menambahkan Hronaut ke Cline dengan transport Streamable HTTP yang direkomendasikan.',
         zooCode: 'Menambahkan Hronaut ke Zoo Code, penerus komunitas yang terawat, dengan persetujuan otomatis alat dinonaktifkan.',

@@ -3984,6 +3984,7 @@ export const ukUA: MessageSchema = {
         vscode: 'Збережіть у робочому просторі або скористайтеся MCP: Open User Configuration для глобального доступу.',
         opencode: 'Додає Hronaut до OpenCode як віддалений сервер потокового HTTP.',
         geminiCli: 'Додає Hronaut як користувацький сервер потокового HTTP у Gemini CLI.',
+        antigravity: 'Додає Hronaut у Google Antigravity як глобальний сервер потокового HTTP, спільний для редактора й CLI agy.',
         goose: 'Додає Hronaut як постійне розширення Streamable HTTP у Goose.',
         cline: 'Додає Hronaut до Cline через рекомендований транспорт Streamable HTTP.',
         zooCode: 'Додає Hronaut до підтримуваного спільнотою наступника Zoo Code без автоматичного схвалення інструментів.',

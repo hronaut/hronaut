@@ -3982,6 +3982,7 @@ export const enUS = {
         vscode: 'Save in the workspace, or use MCP: Open User Configuration for global access.',
         opencode: 'Adds Hronaut as a remote Streamable HTTP server in OpenCode.',
         geminiCli: 'Adds Hronaut as a user-scoped Streamable HTTP server in Gemini CLI.',
+        antigravity: 'Adds Hronaut to Google Antigravity as a global Streamable HTTP server, shared by the editor and the agy CLI.',
         goose: 'Adds Hronaut as a persistent Streamable HTTP extension in Goose.',
         cline: 'Adds Hronaut to Cline with its recommended Streamable HTTP transport.',
         zooCode: 'Adds Hronaut to the maintained Zoo Code community successor with tool auto-approval disabled.',

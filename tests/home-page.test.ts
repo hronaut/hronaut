@@ -74,7 +74,7 @@ describe('Hronaut Home localization', () => {
     expect(html).toContain('<html lang="en-US">')
     expect(html).toContain('<title>Hronaut Home</title>')
     expect(html).toContain('Connect your coding agent')
-    expect(html).toContain('<span class="count">20 clients</span>')
+    expect(html).toContain('<span class="count">21 clients</span>')
     // The Home tab's title carries the Hronaut mark, so the page does not repeat it.
     expect(html).not.toContain('class="brand"')
     expect(html).toContain('Try Hronaut with one safe task')
@@ -350,6 +350,17 @@ api_key_format = "Bearer {token}"`)
         }
       }
     })
+    const antigravity = renderedGuides(html).find((guide) => guide.id === 'antigravity')
+    expect(antigravity?.location).toBe('~/.gemini/config/mcp_config.json')
+    expect(antigravity?.verifyCommand).toBe('agy mcp list')
+    expect(JSON.parse(antigravity?.code ?? '{}')).toEqual({
+      mcpServers: {
+        hronaut: {
+          serverUrl: dashboard.endpoint,
+          headers: { Authorization: `Bearer <paste token from ${tokenPath}>` }
+        }
+      }
+    })
     const cline = renderedGuides(html).find((guide) => guide.id === 'cline')
     expect(JSON.parse(cline?.code ?? '{}')).toEqual({
       mcpServers: {
@@ -460,6 +471,10 @@ api_key_format = "Bearer {token}"`)
 
     expect(JSON.parse(gemini?.code ?? '{}')).toEqual({
       mcpServers: { hronaut: { httpUrl: dashboard.endpoint } }
+    })
+    const antigravity = renderedGuides(html).find((guide) => guide.id === 'antigravity')
+    expect(JSON.parse(antigravity?.code ?? '{}')).toEqual({
+      mcpServers: { hronaut: { serverUrl: dashboard.endpoint } }
     })
   })
 

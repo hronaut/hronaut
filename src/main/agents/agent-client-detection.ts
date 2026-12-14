@@ -9,6 +9,7 @@ const AGENT_CLIENT_PATHS: Partial<Record<AgentGuideId, string[]>> = {
   'claude-code': ['.claude.json', '.claude'],
   cursor: ['.cursor'],
   'gemini-cli': ['.gemini'],
+  antigravity: [join('.gemini', 'antigravity'), join('.gemini', 'config', 'mcp_config.json')],
   kiro: ['.kiro'],
   'jetbrains-junie': ['.junie'],
   'mistral-vibe': ['.vibe'],

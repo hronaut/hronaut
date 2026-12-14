@@ -3984,6 +3984,7 @@ export const viVN: MessageSchema = {
         vscode: 'Lưu trong workspace của VS Code, hoặc dùng MCP: Open User Configuration để truy cập toàn cục.',
         opencode: 'Thêm Hronaut làm máy chủ Streamable HTTP từ xa trong OpenCode.',
         geminiCli: 'Thêm Hronaut làm máy chủ Streamable HTTP ở phạm vi người dùng trong Gemini CLI.',
+        antigravity: 'Thêm Hronaut làm máy chủ Streamable HTTP toàn cục trong Google Antigravity, dùng chung cho trình soạn thảo và agy CLI.',
         goose: 'Thêm Hronaut làm tiện ích mở rộng Streamable HTTP lâu dài trong Goose.',
         cline: 'Thêm Hronaut vào Cline với giao thức truyền tải Streamable HTTP được đề xuất.',
         zooCode: 'Thêm Hronaut vào Zoo Code, bản kế nhiệm do cộng đồng duy trì, với tính năng tự động phê duyệt công cụ bị tắt.',
