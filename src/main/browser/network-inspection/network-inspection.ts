@@ -41,7 +41,6 @@ import { findTab, getTab } from '../browser-core.js'
 import { isUnavailableCdpMethod } from '../unavailable-cdp-method.js'
 import type { BrowserTab } from '../browser-tab.js'
 import { withDebugger } from '../debugger-lease/debugger-lease.js'
-import { cdpRequestTarget } from '../service-worker-capture/service-worker-capture.js'
 import { WebsiteDialogOpenError } from '../website-dialog-guard.js'
 
 /** A header's value by case-insensitive name, with repeated values joined. */
@@ -210,9 +209,8 @@ export async function networkRequestDetails(
     responseBody = { available: false, reason: NETWORK_BODY_UNAVAILABLE_REASONS.omittedFromExport }
   } else if (request.cdpRequestId && request.bodyAvailable && !request.eventSourceMessages) {
     try {
-      const target = cdpRequestTarget(request.cdpRequestId)
       const captured = await withDebugger(browser, tab.webContents, () =>
-        tab.webContents.debugger.sendCommand('Network.getResponseBody', { requestId: target.requestId }, target.sessionId)
+        tab.webContents.debugger.sendCommand('Network.getResponseBody', { requestId: request.cdpRequestId })
       ) as { body?: string; base64Encoded?: boolean }
       responseBody = {
         available: true,
