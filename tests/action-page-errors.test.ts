@@ -22,14 +22,14 @@ describe('page errors in an action result', () => {
     f.tab.consoleMessages.push(
       message({ kind: 'exception', message: 'Uncaught TypeError: x is undefined', sourceId: 'https://app.test/app.js?v=1', lineNumber: 12, columnNumber: 4 }),
       message({ level: 'info', message: 'clicked' }),
-      message({ message: 'save failed', serviceWorker: true, sourceId: 'https://app.test/sw.js', lineNumber: 3 })
+      message({ message: 'save failed', sourceId: 'https://app.test/sw.js', lineNumber: 3 })
     )
     const result = withActionPageErrors(f.browser, { content: [{ type: 'text', text: '{}' }], structuredContent: { clicked: true } }, mark)
     expect(result.content).toHaveLength(2)
     const note = (result.content[1] as { text: string }).text
     expect(note).toContain('The page raised 2 errors while this action ran.')
     expect(note).toContain('- Uncaught TypeError: x is undefined at https://app.test/app.js:12:4')
-    expect(note).toContain('- (service worker) console.error: save failed at https://app.test/sw.js:3')
+    expect(note).toContain('- console.error: save failed at https://app.test/sw.js:3')
     expect(note).not.toContain('old failure')
     expect(note).not.toContain('?v=1')
     expect(result.structuredContent).toMatchObject({ clicked: true, pageErrors: { total: 2 } })

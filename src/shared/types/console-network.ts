@@ -21,8 +21,6 @@ export interface BrowserConsoleMessage {
   stackTruncated?: boolean
   exceptionId?: number
   handled?: boolean
-  /** The page's service worker logged or threw it, not the page itself. */
-  serviceWorker?: boolean
 }
 
 export type BrowserNetworkResponseSource =
@@ -51,8 +49,6 @@ export interface BrowserNetworkRequest {
   responseSource?: BrowserNetworkResponseSource
   serviceWorkerResponseSource?: BrowserServiceWorkerResponseSource
   cacheStorageCacheName?: string
-  /** The page's service worker made the request itself, as for a fetch in its fetch handler. */
-  serviceWorkerInitiated?: boolean
   error?: string
   detailsAvailable: boolean
   responseSizeBytes?: number
