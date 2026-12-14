@@ -29,6 +29,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
   foley.play.mockReset()
   foley.set.mockReset()
   if (localStorageDescriptor) Object.defineProperty(window, 'localStorage', localStorageDescriptor)
@@ -103,6 +104,8 @@ describe('useAppearancePresentationController', () => {
 
   it('persists an unpinned vertical rail and temporarily expands it for interaction', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    // Reduced motion folds the rail at once, so its width can be read right after each change.
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
     window.localStorage.setItem('hronaut:vertical-tab-rail-pinned', 'false')
     const settings = ref({ ...DEFAULT_RENDERER_SETTINGS, tabPosition: 'left' as const })
     const systemTheme = ref<'light' | 'dark'>('light')

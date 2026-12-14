@@ -6,10 +6,12 @@ import { useAppearancePresentationController } from '../../src/renderer/src/comp
 
 vi.mock('@foleyjs/core', () => ({ play: vi.fn(), set: vi.fn() }))
 
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); window.localStorage.clear(); document.body.replaceChildren() })
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); window.localStorage.clear(); document.body.replaceChildren() })
 
 function harness() {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  // These tests are about when the rail opens and closes, not its slide: with reduced motion it folds at once.
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   window.localStorage.setItem('hronaut:vertical-tab-rail-pinned', 'false')
   const scope = effectScope()
   const settings = ref<AppSettings>({ ...DEFAULT_RENDERER_SETTINGS, tabPosition: 'left' })

@@ -1,11 +1,11 @@
-FROM mcr.microsoft.com/playwright:v1.65.1-noble AS install-inputs
+FROM mcr.microsoft.com/playwright:v1.66.0-noble AS install-inputs
 
 WORKDIR /inputs
 COPY package.json package-lock.json ./
 COPY scripts/docker-install-inputs.ts ./scripts/
 RUN node scripts/docker-install-inputs.ts package-lock.json /install package.json
 
-FROM mcr.microsoft.com/playwright:v1.65.1-noble AS dependencies
+FROM mcr.microsoft.com/playwright:v1.66.0-noble AS dependencies
 
 ENV CI=true
 WORKDIR /workspace
@@ -20,8 +20,9 @@ RUN npm ci \
     && ./node_modules/.bin/electron-builder install-app-deps \
     && node scripts/docker-dependency-cache-key.ts package-lock.json > node_modules/.hronaut-package-lock.sha256
 
+# Playwright 1.66's image no longer ships python3, which the X11 pointer helper (tests/integration/x11-input.py) runs on.
 RUN apt-get update \
-    && apt-get install --yes --no-install-recommends unzip curl ca-certificates \
+    && apt-get install --yes --no-install-recommends unzip curl ca-certificates python3 \
     && rm -rf /var/lib/apt/lists/*
 
 # Foundry's Anvil, the local EVM node the wallet payment tests run against, checked against its release checksum.
