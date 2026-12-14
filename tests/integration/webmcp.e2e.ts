@@ -31,7 +31,8 @@ test('binds native WebMCP tools of the page and its same-origin frames to the li
     const port = (fixture.address() as { port: number }).port
     response.end(`<!doctype html><html><body>
       <iframe allow="tools" src="http://localhost:${port}/foreign?top=${encodeURIComponent(`http://127.0.0.1:${port}`)}"></iframe>
-      <main><h1>WebMCP fixture</h1><output id="count">0</output></main><div contenteditable="true" aria-label="Private editor">private-rich-webmcp-canary</div>
+      <main><h1>WebMCP fixture</h1><output id="count">0</output></main>
+      <form toolname="search-form" tooldescription="Searches the fixture."><input name="q" toolparamdescription="Query"></form><div contenteditable="true" aria-label="Private editor">private-rich-webmcp-canary</div>
       <iframe srcdoc="<script>document.modelContext.registerTool({name:'shadow-tool',description:'iframe only',execute(){return 'shadow'}})<\/script>"></iframe>
       <script>
         window.toolController = new AbortController();
@@ -118,7 +119,13 @@ test('binds native WebMCP tools of the page and its same-origin frames to the li
         name: 'increment-count',
         inputSchema: expect.objectContaining({ type: 'object' })
       }),
-      expect.objectContaining({ name: 'read-count', annotations: expect.objectContaining({ readOnlyHint: true }) }),
+      // Chromium's WebMCP domain adds where a script registered a tool, as origin and path, line and column.
+      expect.objectContaining({
+        name: 'read-count', annotations: expect.objectContaining({ readOnlyHint: true }),
+        registeredAt: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+\/:\d+:\d+$/u)
+      }),
+      // ...and which tools are HTML forms.
+      expect.objectContaining({ name: 'search-form', declarative: true }),
       expect.objectContaining({ name: 'shadow-tool', frame: '1' }),
       expect.objectContaining({ name: 'throw-error' })
     ])
@@ -202,7 +209,9 @@ test('binds native WebMCP tools of the page and its same-origin frames to the li
     expect(thrown.isError).toBe(true)
     expect(JSON.parse(text(thrown))).toMatchObject({
       status: 'TOOL_ERROR', dispatch: 'dispatched', effects: 'possible',
-      error: expect.stringMatching(/executed|failed|error/iu)
+      // The error the tool threw, from Chromium's WebMCP domain, not the page's bare UnknownError.
+      error: 'Error: synthetic WebMCP failure',
+      errorStack: [expect.stringMatching(/^execute http:\/\/127\.0\.0\.1:\d+\/:\d+:\d+$/u)]
     })
 
     await client.callTool({ name: 'browser_navigate', arguments: { tabId, url: `${url}?next=1` } })

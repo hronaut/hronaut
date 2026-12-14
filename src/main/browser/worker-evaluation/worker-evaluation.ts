@@ -3,6 +3,7 @@ import type { WebContents } from 'electron'
 import { pageScript } from '../../../shared/page-script.js'
 import type { DebuggerOperationOptions } from '../debugger-queue.js'
 import { RendererExitedError } from '../renderer-exit-guard.js'
+import { SERVICE_WORKER_AUTO_ATTACH } from '../service-worker-capture/service-worker-capture.js'
 import {
   WORKER_EVALUATION_CAVEATS,
   WORKER_EVALUATION_LIMITS,
@@ -195,7 +196,10 @@ async function withAttachedWorkers<R>(
   contents.debugger.on('detach', leave)
   contents.on('render-process-gone', leave)
   try {
-    await contents.debugger.sendCommand('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true, filter: [{ type: 'worker' }] })
+    // The page's service workers stay attached for its network and console capture.
+    await contents.debugger.sendCommand('Target.setAutoAttach', {
+      autoAttach: true, waitForDebuggerOnStart: false, flatten: true, filter: [{ type: 'worker' }, { type: 'service_worker' }]
+    })
     return await use(attached, ended)
   } finally {
     leave()
@@ -203,13 +207,17 @@ async function withAttachedWorkers<R>(
       contents.debugger.removeListener('message', message)
       contents.debugger.removeListener('detach', leave)
       contents.removeListener('render-process-gone', leave)
-      // Chromium detaches every worker session before it answers, in the
-      // browser process, so also while the renderer is gone; auto-attach would
-      // otherwise outlive it and attach the next renderer's workers. A failure
-      // leaves it to the next listing or evaluation, which ends it too.
+      // Chromium detaches every dedicated worker session before it answers, in
+      // the browser process, so also while the renderer is gone; auto-attach
+      // would otherwise outlive it and attach the next renderer's workers. The
+      // service workers' capture then attaches them again. A failure leaves it
+      // to the next listing or evaluation, which ends it too.
       await new Promise(resolve => setImmediate(resolve))
       if (!contents.isDestroyed() && contents.debugger.isAttached()) {
         await contents.debugger.sendCommand('Target.setAutoAttach', { autoAttach: false, waitForDebuggerOnStart: false, flatten: true }).catch(() => undefined)
+        if (!contents.isDestroyed() && contents.debugger.isAttached()) {
+          await contents.debugger.sendCommand('Target.setAutoAttach', SERVICE_WORKER_AUTO_ATTACH).catch(() => undefined)
+        }
       }
     }
   }

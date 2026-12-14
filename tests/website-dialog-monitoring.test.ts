@@ -9,7 +9,9 @@ import { PAGE_IPC } from '../src/shared/ipc/page.js'
 // does not answer, as one stuck in a script after Hronaut reset its debugger connection.
 const MONITORING_COMMANDS = [
   'Input.setIgnoreInputEvents', 'Page.enable', 'Page.getFrameTree', 'Runtime.enable', 'Runtime.setAsyncCallStackDepth', 'Log.enable',
-  'Audits.enable', 'Network.enable'
+  'Audits.enable', 'Network.enable',
+  // The page's service workers attach for its network and console capture.
+  'Target.setAutoAttach'
 ]
 
 function fixture() {

@@ -20,6 +20,7 @@ import { recordNativeInputBarrier } from '../interaction-lock/input-lock-state.j
 import { queueNetworkRouteRequest } from '../network-conditions/network-conditions.js'
 import { closeWebsiteDialogBox, dismissWebsiteDialogForTrustedChrome, ensureDialogMonitoring } from '../website-dialogs/website-dialogs.js'
 import { publishChange } from '../browser-state/browser-state.js'
+import { handleServiceWorkerDebuggerMessage } from '../service-worker-capture/service-worker-capture.js'
 
 /**
  * Follows the page's debugger. Its messages feed paused requests to the
@@ -33,7 +34,9 @@ import { publishChange } from '../browser-state/browser-state.js'
  * the tab closed or Developer Tools took the debugger.
  */
 export function attachDebuggerEvents(browser: Browser, tab: BrowserTab, webContents: WebContents): void {
-  webContents.debugger.on('message', (_event, method, params) => {
+  webContents.debugger.on('message', (_event, method, params, sessionId) => {
+    // A service worker's session, or one attaching: its requests and console go with the page's, nothing else does.
+    if (handleServiceWorkerDebuggerMessage(browser, tab, webContents, method, params, sessionId || undefined)) return
     if (method === 'Fetch.requestPaused') {
       queueNetworkRouteRequest(browser, tab, params)
     } else if (method.startsWith('Network.')) {
