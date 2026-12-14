@@ -369,6 +369,9 @@ start the Hronaut desktop application, and it cannot make Hronaut's loopback
 endpoint reachable from hosted agents. Start the matching desktop release
 locally and copy its endpoint from Hronaut Home.
 
+Hronaut is also listed on
+[Serverdex](https://serverdex.io/server/io-github-hronaut-hronaut).
+
 ## License
 
 Hronaut is source-available under the [Subscription and Trial License](LICENSE). The 10-day trial starts with the first agent tool call, with no credit card required. All ongoing use requires a subscription afterward: **$4/month or $24/year per named user (50% off $48)**, with up to three active devices per seat. Agent automation is blocked after expiry; existing local data remains accessible for recovery, export, and deletion. Earlier releases retain their original terms.
