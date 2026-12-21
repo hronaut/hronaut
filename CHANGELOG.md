@@ -4,6 +4,16 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+## [3.14.47] - 2026-12-21
+
+### Security
+
+- Updated Electron to 45.8.2 with Chromium 156.0.8078.159, which includes the fixes for five critical vulnerabilities: CVE-2026-155242, CVE-2026-121035, CVE-2026-141683, CVE-2026-141692 and CVE-2026-147989.
+
+### Changed
+
+- Updated the libraries Hronaut ships to their latest versions: Vue 3.5.48, vue-i18n 11.5.3, Pinia 4.1.1, viem 2.58.14, Solana Kit 8.7, Mediabunny 1.66.8 and micro-key-producer 0.11.
+
 ## [3.14.46] - 2026-12-14
 
 ### Added
