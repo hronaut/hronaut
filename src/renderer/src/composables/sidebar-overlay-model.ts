@@ -60,6 +60,7 @@ export interface SidebarOverlayModelInputs {
     showUpdateStatus: boolean
     updateState: AppUpdateState
     licenseReminderShown: boolean
+    trialLeft: { days: number; endsAt: string } | null
     mcpEndpoint: string
     mcpState: McpControlState
     mcpPauseBusy: boolean
@@ -193,6 +194,7 @@ export function sidebarOverlayModel(inputs: SidebarOverlayModelInputs): SidebarO
           }
         : {}),
       licenseReminderShown: footer.licenseReminderShown,
+      ...(footer.trialLeft ? { trialLeft: { days: footer.trialLeft.days, endsAt: footer.trialLeft.endsAt } } : {}),
       mcp: {
         endpoint: clip(footer.mcpEndpoint, 8_192),
         state: {

@@ -344,6 +344,15 @@ function answerInAgentCard(): void {
   agentPresenceAvatars.value?.openCard({ reopen: true })
 }
 
+const liveStripShown = computed(() => !activeIsHome.value && !settingsOpen.value && Boolean(activeTab.value?.mcpGroupId)
+  && (settings.value.pinAgentLiveStatus || props.userAttention?.workspaceId === activeTab.value?.mcpGroupId))
+// Answering removes a strip that is not pinned, with the Hand back you pressed; the agent's avatar takes the focus.
+watch(liveStripShown, async (shown) => {
+  if (shown || !document.activeElement?.closest('.agent-live-strip')) return
+  await nextTick()
+  if (document.activeElement === document.body) agentPresenceAvatars.value?.focus()
+})
+
 // Unpinning removes the strip with its focused chevron; focus moves to the agent's avatar, or the
 // address field, unless you have put it somewhere else meanwhile.
 function unpinLiveStrip(): void {
@@ -421,6 +430,7 @@ useChromeSidebarOverlay({
       showUpdateStatus: showUpdateStatusPill.value,
       updateState: updateState.value,
       licenseReminderShown: licenseAskController.reminderShown.value,
+      trialLeft: licenseAskController.trialLeft.value,
       mcpEndpoint: mcpEndpoint.value,
       mcpState: mcpState.value,
       mcpPauseBusy: mcpPauseBusy.value
@@ -576,6 +586,7 @@ defineExpose({ expandTabGroup, expandTabGroupForTab, openAgentCard, takeOverFrom
         :follow-agent-activity="settings.followAgentActivity"
         :show-update-status="showUpdateStatusPill"
         :license-reminder-shown="licenseAskController.reminderShown.value"
+        :trial-left="licenseAskController.trialLeft.value"
         :update-state="updateState"
         :mcp-status-controller="mcpStatusController"
         @toggle-command-palette="runAction(actions.toggleCommandPalette)"
@@ -724,9 +735,11 @@ defineExpose({ expandTabGroup, expandTabGroupForTab, openAgentCard, takeOverFrom
         </template>
       </BrowserNavigationControls>
     </div>
-    <!-- Pinned, it holds its place on every page of a workspace, so pages do not move as agents come and go. -->
+    <!-- Pinned, it holds its place on every page of a workspace, so pages do not move as agents come and go.
+         Not pinned, it comes only while an agent of the workspace in view waits for you. -->
     <AgentLiveStrip
-      v-if="settings.pinAgentLiveStatus && !activeIsHome && !settingsOpen && activeTab?.mcpGroupId"
+      v-if="liveStripShown && activeTab?.mcpGroupId"
+      :pinned="settings.pinAgentLiveStatus"
       :workspace-id="activeTab.mcpGroupId"
       :attention-reason="userAttention?.reason"
       :attention-id="userAttention?.id"

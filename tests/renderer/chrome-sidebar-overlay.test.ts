@@ -168,6 +168,7 @@ describe('the rail over the page in the browser chrome', () => {
           showUpdateStatus: false,
           updateState: { status: 'idle', currentVersion: '1.0.0' },
           licenseReminderShown: false,
+          trialLeft: null,
           mcpEndpoint: '',
           mcpState: { status: 'ready', paused: false },
           mcpPauseBusy: false

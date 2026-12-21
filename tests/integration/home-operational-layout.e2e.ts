@@ -276,7 +276,7 @@ test('Home keeps client setup accessible in a compact layout across themes and l
         }))()`)
         // Under the header, the three views and the Agents view's own sections.
         expect.soft(layout.setupTop, `${locale}/${theme}/${width}: setup starts near the navigation`).toBeLessThan(340)
-        expect.soft(layout.copyTop, `${locale}/${theme}/${width}: primary setup action is immediately reachable`).toBeLessThan(600)
+        expect.soft(layout.copyTop, `${locale}/${theme}/${width}: the command, under what Hronaut can do itself, is immediately reachable`).toBeLessThan(620)
         expect.soft(layout.guideBottom, `${locale}/${theme}/${width}: setup guide is above the fold`).toBeLessThan(740)
         expect.soft(layout.titleSize).toBeLessThanOrEqual(28)
         expect.soft(layout.background).toBe('none')

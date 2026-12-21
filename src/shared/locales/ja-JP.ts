@@ -90,7 +90,9 @@ export const jaJP: MessageSchema = {
     dismiss: '後で',
     feedback: '購入しない理由を1問だけ教えてください ↗',
     reminder: 'ライセンスが必要です',
-    reminderTitle: 'エージェントの自動操作はロックされています。ライセンス設定を開く'
+    reminderTitle: 'エージェントの自動操作はロックされています。ライセンス設定を開く',
+    trialLeft: '試用期間: 残り {count} 日',
+    trialLeftTitle: '10 日間の試用期間は {time} に終了します。ライセンス設定を開く'
   },
   elementComments: jaJPElementComments,
   pwaLifecycle: jaJPPwaLifecycle,
@@ -3941,6 +3943,7 @@ export const jaJP: MessageSchema = {
     copyUrl: 'URL をコピー',
     connect: {
       heading: 'コーディング エージェントを接続',
+      another: '別のエージェントを接続',
       description: 'クライアントを選択してセットアップ内容をコピーし、ブラウジングの前に名前付きのワークスペースを作成します。',
       clients: '{count} 個のクライアント',
       agentsLabel: 'コーディング エージェント',
@@ -3975,12 +3978,12 @@ export const jaJP: MessageSchema = {
         configured: 'Claude Code はこのアドレス用にすでにセットアップされています。',
         otherAddress: 'Claude Code は別のアドレスの Hronaut を参照しています。',
         otherToken: 'Claude Code の Hronaut のエントリは、現在の MCP トークンを送信していません。',
-        notFound: '{path} に Claude Code の設定が見つかりませんでした。上のコマンドを使用してください。',
-        unreadable: 'Hronaut は {path} を安全に変更できません。上のコマンドを使用してください。',
+        notFound: '{path} に Claude Code の設定が見つかりませんでした。下のコマンドを使用してください。',
+        unreadable: 'Hronaut は {path} を安全に変更できません。下のコマンドを使用してください。',
         expired: 'その変更は期限切れになりました。もう一度確認してください。',
         changed: '確認後に Claude Code の設定が変更されました。変更をもう一度確認してください。',
         busy: 'Claude Code を終了してから、もう一度お試しください。',
-        failed: 'Claude Code の設定を変更できませんでした。上のコマンドを使用してください。',
+        failed: 'Claude Code の設定を変更できませんでした。下のコマンドを使用してください。',
         firstRun: 'このパソコンに Claude Code があります。Hronaut を Claude Code に自動で追加できます。'
       },
       guides: {

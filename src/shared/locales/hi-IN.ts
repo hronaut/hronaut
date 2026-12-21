@@ -90,7 +90,9 @@ export const hiIN: MessageSchema = {
     dismiss: 'अभी नहीं',
     feedback: 'नहीं खरीद रहे? एक सवाल में बताएं क्यों ↗',
     reminder: 'लाइसेंस ज़रूरी है',
-    reminderTitle: 'एजेंट ऑटोमेशन लॉक है। लाइसेंस सेटिंग खोलें'
+    reminderTitle: 'एजेंट ऑटोमेशन लॉक है। लाइसेंस सेटिंग खोलें',
+    trialLeft: 'ट्रायल: {count} दिन बाकी | ट्रायल: {count} दिन बाकी',
+    trialLeftTitle: 'आपका 10 दिन का ट्रायल खत्म होने का समय: {time}। लाइसेंस सेटिंग खोलें'
   },
   elementComments: hiINElementComments,
   pwaLifecycle: hiINPwaLifecycle,
@@ -3941,6 +3943,7 @@ export const hiIN: MessageSchema = {
     copyUrl: 'URL कॉपी करें',
     connect: {
       heading: 'अपना कोडिंग एजेंट कनेक्ट करें',
+      another: 'दूसरा एजेंट कनेक्ट करें',
       description: 'कोई क्लाइंट चुनें, सेटअप कॉपी करें, फिर ब्राउज़ करने से पहले नाम वाला वर्कस्पेस बनाएं।',
       clients: '{count} क्लाइंट',
       agentsLabel: 'कोडिंग एजेंट',
@@ -3975,12 +3978,12 @@ export const hiIN: MessageSchema = {
         configured: 'Claude Code इस पते के लिए पहले से सेट अप है।',
         otherAddress: 'Claude Code में Hronaut का कोई दूसरा पता सेट है।',
         otherToken: 'Claude Code में Hronaut की एंट्री मौजूदा MCP टोकन नहीं भेजती।',
-        notFound: 'Claude Code की सेटिंग {path} पर नहीं मिलीं। ऊपर दिया गया कमांड इस्तेमाल करें।',
-        unreadable: 'Hronaut {path} को सुरक्षित तरीके से नहीं बदल सकता। ऊपर दिया गया कमांड इस्तेमाल करें।',
+        notFound: 'Claude Code की सेटिंग {path} पर नहीं मिलीं। नीचे दिया गया कमांड इस्तेमाल करें।',
+        unreadable: 'Hronaut {path} को सुरक्षित तरीके से नहीं बदल सकता। नीचे दिया गया कमांड इस्तेमाल करें।',
         expired: 'उस बदलाव की समय-सीमा खत्म हो गई। इसकी फिर से समीक्षा करें।',
         changed: 'आपकी समीक्षा के बाद Claude Code की सेटिंग बदल गईं। बदलाव की फिर से समीक्षा करें।',
         busy: 'Claude Code बंद करें और फिर से कोशिश करें।',
-        failed: 'Claude Code की सेटिंग नहीं बदली जा सकीं। ऊपर दिया गया कमांड इस्तेमाल करें।',
+        failed: 'Claude Code की सेटिंग नहीं बदली जा सकीं। नीचे दिया गया कमांड इस्तेमाल करें।',
         firstRun: 'Claude Code इस कंप्यूटर पर है। Hronaut आपके लिए खुद को Claude Code में जोड़ सकता है।'
       },
       guides: {

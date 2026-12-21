@@ -1,6 +1,6 @@
 import { effectScope, nextTick, ref } from 'vue'
-import { describe, expect, it } from 'vitest'
-import { licenseAskReason, useLicenseAsk } from '../../src/renderer/src/features/settings/support/useLicenseAsk.js'
+import { describe, expect, it, vi } from 'vitest'
+import { licenseAskReason, trialLeft, useLicenseAsk } from '../../src/renderer/src/features/settings/support/useLicenseAsk.js'
 import type { CommercialLicenseState } from '../../src/shared/types.js'
 
 const trial: CommercialLicenseState = {
@@ -27,7 +27,40 @@ describe('licenseAskReason', () => {
   })
 })
 
+describe('trialLeft', () => {
+  const at = (time: string): number => Date.parse(time)
+
+  it('counts whole days, the last day as 1, and nothing after the end', () => {
+    expect(trialLeft(trial, at('2026-10-11T00:00:00.000Z'))).toEqual({ days: 10, endsAt: trial.trialExpiresAt })
+    expect(trialLeft(trial, at('2026-10-19T12:00:00.000Z'))?.days).toBe(2)
+    expect(trialLeft(trial, at('2026-10-20T23:59:00.000Z'))?.days).toBe(1)
+    expect(trialLeft(trial, at('2026-10-21T00:00:00.000Z'))).toBeNull()
+  })
+
+  it('says nothing before the trial, after it or with an active license', () => {
+    const now = at('2026-10-15T00:00:00.000Z')
+    expect(trialLeft({ ...trial, trialStatus: 'not-started', trialExpiresAt: undefined }, now)).toBeNull()
+    expect(trialLeft(trialEnded, now)).toBeNull()
+    expect(trialLeft(licensed, now)).toBeNull()
+  })
+})
+
 describe('useLicenseAsk', () => {
+  it('counts the trial down as time passes, without a new state', () => {
+    vi.useFakeTimers({ now: Date.parse('2026-10-18T22:30:00.000Z') })
+    try {
+      const scope = effectScope()
+      const ask = scope.run(() => useLicenseAsk(ref<CommercialLicenseState>(trial)))!
+      expect(ask.trialLeft.value?.days).toBe(3)
+      vi.advanceTimersByTime(2 * 60 * 60 * 1_000)
+      expect(ask.trialLeft.value?.days).toBe(2)
+      scope.stop()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('shows the card until Not now, then the red reminder, and asks again when the reason changes', async () => {
     const scope = effectScope()
     const state = ref<CommercialLicenseState>(trial)

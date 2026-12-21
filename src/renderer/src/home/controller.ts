@@ -402,10 +402,15 @@ export function mountHome(data: HomeBootstrap, api: HronautHomeApi, load: typeof
   }, { signal })
   /** First run: offer to add Hronaut to Claude Code when it is installed and not set up for this address. */
   function renderSetupOffer(): void {
-    const offer = document.getElementById('onboarding-claude')
-    if (offer) offer.hidden = !claudeSetup.offered()
+    const offered = claudeSetup.offered()
+    // One filled action per panel: the setup Hronaut can do itself, or else the guides.
+    element('onboarding-claude-setup').hidden = !offered
+    const connect = element('onboarding-connect')
+    connect.classList.toggle('workspace-primary', !offered)
+    connect.textContent = offered ? messages.connect.another : messages.connect.heading
+    text('onboarding-description', offered ? messages.connect.claudeSetup.firstRun : messages.connect.description)
   }
-  document.getElementById('onboarding-claude-setup')?.addEventListener('click', () => {
+  element('onboarding-claude-setup').addEventListener('click', () => {
     selectedGuide = 'claude-code'; guideChosen = true; remember('hronaut.home.guide', selectedGuide)
     selectView('connect'); renderGuide(); claudeSetup.start()
   }, { signal })

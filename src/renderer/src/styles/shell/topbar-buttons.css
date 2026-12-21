@@ -93,4 +93,6 @@
 /* Only the border changes on hover: a stronger red background would take the text below 4.5:1 in the light theme. */
 .license-reminder-pill:hover { @apply [border-color:var(--danger)]; }
 .license-reminder-pill svg { @apply flex-none [width:16px] [height:16px]; }
+.license-reminder-pill.trial { @apply [padding:0_10px] [border-color:var(--pill-border)] text-muted [background:var(--pill-bg)] [font-weight:var(--weight-medium)]; }
+.license-reminder-pill.trial:hover { @apply text-copy [border-color:var(--border)]; }
 .license-reminder-label { @apply min-w-0 overflow-hidden text-ellipsis; }

@@ -90,7 +90,9 @@ export const zhTW: MessageSchema = {
     dismiss: '稍後再說',
     feedback: '不打算購買？用一個問題告訴我們原因 ↗',
     reminder: '需要授權',
-    reminderTitle: '代理程式自動化已鎖定。開啟授權設定'
+    reminderTitle: '代理程式自動化已鎖定。開啟授權設定',
+    trialLeft: '試用期剩餘 {count} 天',
+    trialLeftTitle: '你的 10 天試用期將於 {time} 結束。開啟授權設定'
   },
   elementComments: zhTWElementComments,
   pwaLifecycle: zhTWPwaLifecycle,
@@ -3941,6 +3943,7 @@ export const zhTW: MessageSchema = {
     copyUrl: '複製網址',
     connect: {
       heading: '連結你的程式設計代理程式',
+      another: '連結其他代理程式',
       description: '選擇用戶端、複製設定，然後在瀏覽前建立具名的工作區。',
       clients: '{count} 個用戶端',
       agentsLabel: '程式設計代理程式',
@@ -3975,12 +3978,12 @@ export const zhTW: MessageSchema = {
         configured: 'Claude Code 已設定為使用這個地址。',
         otherAddress: 'Claude Code 指向其他地址的 Hronaut。',
         otherToken: 'Claude Code 中的 Hronaut 項目未傳送目前的 MCP 權杖。',
-        notFound: '在 {path} 找不到 Claude Code 的設定。請使用上方的指令。',
-        unreadable: 'Hronaut 無法安全地變更 {path}。請使用上方的指令。',
+        notFound: '在 {path} 找不到 Claude Code 的設定。請使用下方的指令。',
+        unreadable: 'Hronaut 無法安全地變更 {path}。請使用下方的指令。',
         expired: '這項變更已過期，請重新檢查。',
         changed: '你檢查後，Claude Code 的設定已變更。請重新檢查這項變更。',
         busy: '請結束 Claude Code，然後再試一次。',
-        failed: '無法變更 Claude Code 的設定。請使用上方的指令。',
+        failed: '無法變更 Claude Code 的設定。請使用下方的指令。',
         firstRun: '這部電腦上已安裝 Claude Code。Hronaut 可以為你將自己新增至 Claude Code。'
       },
       guides: {

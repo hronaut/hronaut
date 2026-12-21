@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import UiButton from "../ui/UiButton.vue"
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import IconDownload from '~icons/material-symbols/download-rounded'
 import IconDownloadDone from '~icons/material-symbols/download-done-rounded'
@@ -18,6 +18,7 @@ import IconVolumeUp from '~icons/material-symbols/volume-up-rounded'
 import type { AppUpdateState, BrowserDownloadState } from '../../../shared/types.js'
 import type { McpStatusControlsController } from '../features/mcp/useMcpStatusController.js'
 import McpStatusControls from '../features/mcp/McpStatusControls.vue'
+import type { TrialLeft } from '../features/settings/support/useLicenseAsk.js'
 import UpdateNotification from '../features/updates/UpdateNotification.vue'
 import { vTooltip } from '../ui/tooltip.js'
 import { ignoreHeldEnter } from '../held-enter.js'
@@ -40,6 +41,8 @@ const props = defineProps<{
   showUpdateStatus: boolean
   /** Agent access has ended and the license card under the toolbar was closed. */
   licenseReminderShown?: boolean
+  /** The running trial, which the bar only counts down. */
+  trialLeft?: TrialLeft | null
   updateState: AppUpdateState
   mcpStatusController: McpStatusControlsController
 }>()
@@ -58,7 +61,10 @@ const emit = defineEmits<{
   toggleSettings: []
 }>()
 
-const { t } = useI18n({ useScope: 'global' })
+const { t, locale } = useI18n({ useScope: 'global' })
+
+const trialEnds = computed(() => props.trialLeft
+  ? new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(props.trialLeft.endsAt)) : '')
 
 const licenseReminder = ref<{ focus: () => void } | null>(null)
 // The reminder appears when Not now closes the license card, which takes the focused button with it. The reminder
@@ -188,6 +194,16 @@ watch(() => props.licenseReminderShown, (shown) => {
     >
       <IconKey aria-hidden="true" />
       <span class="license-reminder-label">{{ t('licenseNotice.reminder') }}</span>
+    </UiButton>
+    <UiButton appearance="application"
+      v-else-if="trialLeft"
+      class="license-reminder-pill trial"
+      type="button"
+      v-tooltip="t('licenseNotice.trialLeftTitle', { time: trialEnds })"
+      @keydown="ignoreHeldEnter"
+      @click="emit('openLicenseSettings')"
+    >
+      <span class="license-reminder-label">{{ t('licenseNotice.trialLeft', { count: trialLeft.days }, trialLeft.days) }}</span>
     </UiButton>
   </div>
 </template>

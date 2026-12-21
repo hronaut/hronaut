@@ -1,4 +1,4 @@
-import { computed, ref, watch, type Ref } from 'vue'
+import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 import type { CommercialLicenseState } from '../../../../../shared/types.js'
 
 /** Why the license card under the toolbar asks for a license: a trial or a paid license has ended. */
@@ -9,6 +9,22 @@ export function licenseAskReason(state: CommercialLicenseState): LicenseAskReaso
   if (state.accessAllowed !== false) return null
   if (state.status !== 'not-activated') return 'license-ended'
   return state.trialStatus === 'expired' ? 'trial-ended' : null
+}
+
+const HOUR_MS = 60 * 60 * 1_000
+
+/** How much of the trial is left, for the calm note in the top bar. */
+export interface TrialLeft {
+  /** Whole days, rounded up: the last day counts as 1. */
+  days: number
+  endsAt: string
+}
+
+/** Nothing before the trial starts, after it ends or with an active license. */
+export function trialLeft(state: CommercialLicenseState, now: number): TrialLeft | null {
+  if (state.active || state.trialStatus !== 'active' || !state.trialExpiresAt) return null
+  const left = Date.parse(state.trialExpiresAt) - now
+  return left > 0 ? { days: Math.ceil(left / (24 * HOUR_MS)), endsAt: state.trialExpiresAt } : null
 }
 
 /**
@@ -26,7 +42,14 @@ export function useLicenseAsk(state: Readonly<Ref<CommercialLicenseState>>) {
   const cardReason = computed(() => dismissed.value ? null : reason.value)
   const reminderShown = computed(() => reason.value !== null && cardReason.value === null)
 
+  // Main sends a new state only when the license changes, so the days are counted again as time passes.
+  const now = ref(Date.now())
+  const clock = setInterval(() => { now.value = Date.now() }, HOUR_MS)
+  onScopeDispose(() => clearInterval(clock))
+  watch(state, () => { now.value = Date.now() }, { flush: 'sync' })
+
   return {
+    trialLeft: computed(() => trialLeft(state.value, now.value)),
     cardReason,
     reminderShown,
     dismiss: () => { dismissed.value = true }
