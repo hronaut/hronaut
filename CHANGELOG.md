@@ -4,6 +4,15 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- While an agent waits for you, a strip under the toolbar shows what it asked for, with Hand back, on every page of its workspace. It leaves once you answer. Before, the reason was only in the agent's card behind its avatar.
+- The top bar counts down the days left in your trial and opens License settings.
+
+### Changed
+
+- On first launch, when Claude Code is on the computer, "Set up Claude Code" is the main button, and the guide shows it before the manual command. The empty workspace list waits until you connect an agent or create a workspace.
+
 ## [3.14.47] - 2026-12-21
 
 ### Security

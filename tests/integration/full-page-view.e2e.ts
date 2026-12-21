@@ -84,7 +84,11 @@ test('the full-page view gives the page the window and brings the chrome back at
     succeeded(await client.callTool({ name: 'browser_request_user_attention', arguments: { tabId, reason: 'Check the total.' } }) as CallToolResult)
     await expect(shell).not.toHaveClass(/full-page-concealed/)
     await expect(appWindow.getByRole('group', { name: 'Agents in this workspace', exact: true }).getByRole('button', { name: /^Claude Code, needs you/ })).toBeVisible()
-    await expect.poll(() => pageBounds(electronApp, url)).toEqual(normal)
+    // The strip under the toolbar says why, so the page starts below it, with the same bottom edge.
+    const strip = appWindow.getByRole('group', { name: 'Live status of agents in this workspace', exact: true })
+    await expect(strip.getByText('Check the total.', { exact: true })).toBeVisible()
+    const stripHeight = (await appWindow.locator('.agent-live-strip').boundingBox())!.height
+    await expect.poll(() => pageBounds(electronApp, url)).toEqual({ ...normal, y: normal.y + stripHeight, height: normal.height - stripHeight })
     await appWindow.evaluate('window.hronaut.getUserAttention().then((request) => window.hronaut.answerUserAttention(request.id, "resolved"))')
     await expect(shell).toHaveClass(/full-page-concealed/)
 

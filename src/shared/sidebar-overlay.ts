@@ -131,6 +131,8 @@ export interface SidebarOverlayFooter {
   /** The update pill's state, while the rail shows it. */
   update?: AppUpdateState
   licenseReminderShown: boolean
+  /** The running trial: whole days left and when it ends. */
+  trialLeft?: { days: number; endsAt: string }
   mcp: { endpoint: string; state: McpControlState; pauseBusy: boolean }
 }
 
@@ -487,6 +489,13 @@ function parseMcpState(value: unknown): McpControlState {
   }
 }
 
+function parseTrialLeft(value: unknown): { days: number; endsAt: string } {
+  const trial = record(value) ?? invalid('trial')
+  const endsAt = text(trial.endsAt, 'trial', 40)
+  if (!Number.isFinite(Date.parse(endsAt))) invalid('trial')
+  return { days: count(trial.days, 'trial', 366), endsAt }
+}
+
 function parseFooter(value: unknown): SidebarOverlayFooter {
   const footer = record(value) ?? invalid('footer')
   const mcp = record(footer.mcp) ?? invalid('MCP')
@@ -508,6 +517,7 @@ function parseFooter(value: unknown): SidebarOverlayFooter {
     followAgentActivity: flag(footer.followAgentActivity, 'footer'),
     ...(footer.update !== undefined ? { update: parseUpdate(footer.update) } : {}),
     licenseReminderShown: flag(footer.licenseReminderShown, 'footer'),
+    ...(footer.trialLeft !== undefined ? { trialLeft: parseTrialLeft(footer.trialLeft) } : {}),
     mcp: { endpoint: text(mcp.endpoint, 'MCP endpoint', URL_LIMIT), state: parseMcpState(mcp.state), pauseBusy: flag(mcp.pauseBusy, 'MCP') }
   }
 }

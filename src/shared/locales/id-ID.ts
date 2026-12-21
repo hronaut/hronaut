@@ -89,7 +89,9 @@ export const idID: MessageSchema = {
     dismiss: 'Lain kali',
     feedback: 'Tidak membeli? Beri tahu kami alasannya dalam satu pertanyaan ↗',
     reminder: 'Lisensi diperlukan',
-    reminderTitle: 'Otomatisasi agen terkunci. Buka Setelan lisensi'
+    reminderTitle: 'Otomatisasi agen terkunci. Buka Setelan lisensi',
+    trialLeft: 'Uji coba: sisa {count} hari',
+    trialLeftTitle: 'Uji coba 10 hari Anda berakhir {time}. Buka Setelan lisensi'
   },
   pwaLifecycle: idIDPwaLifecycle,
   softNavigation: idIDSoftNavigation,
@@ -3935,6 +3937,7 @@ export const idID: MessageSchema = {
     copyUrl: 'Salin URL',
     connect: {
       heading: 'Hubungkan agen coding Anda',
+      another: 'Hubungkan agen lain',
       description: 'Pilih klien, salin konfigurasi penyiapan, lalu buat ruang kerja bernama sebelum menjelajah.',
       clients: '{count} klien',
       agentsLabel: 'Agen coding',
@@ -3969,12 +3972,12 @@ export const idID: MessageSchema = {
         configured: 'Claude Code sudah disiapkan untuk alamat ini.',
         otherAddress: 'Claude Code mengarah ke Hronaut di alamat lain.',
         otherToken: 'Entri Claude Code untuk Hronaut tidak mengirim token MCP saat ini.',
-        notFound: 'Setelan Claude Code tidak ditemukan di {path}. Gunakan perintah di atas.',
-        unreadable: 'Hronaut tidak dapat mengubah {path} dengan aman. Gunakan perintah di atas.',
+        notFound: 'Setelan Claude Code tidak ditemukan di {path}. Gunakan perintah di bawah.',
+        unreadable: 'Hronaut tidak dapat mengubah {path} dengan aman. Gunakan perintah di bawah.',
         expired: 'Perubahan tersebut sudah kedaluwarsa. Tinjau lagi.',
         changed: 'Setelan Claude Code berubah setelah Anda meninjaunya. Tinjau perubahan lagi.',
         busy: 'Tutup Claude Code dan coba lagi.',
-        failed: 'Tidak dapat mengubah setelan Claude Code. Gunakan perintah di atas.',
+        failed: 'Tidak dapat mengubah setelan Claude Code. Gunakan perintah di bawah.',
         firstRun: 'Claude Code ada di komputer ini. Hronaut dapat menambahkan dirinya ke Claude Code untuk Anda.'
       },
       guides: {

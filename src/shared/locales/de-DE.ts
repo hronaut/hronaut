@@ -89,7 +89,9 @@ export const deDE: MessageSchema = {
     dismiss: 'Nicht jetzt',
     feedback: 'Kein Kauf? Sagen Sie uns in einer Frage, warum ↗',
     reminder: 'Lizenz erforderlich',
-    reminderTitle: 'Die Agentenautomatisierung ist gesperrt. Lizenzeinstellungen öffnen'
+    reminderTitle: 'Die Agentenautomatisierung ist gesperrt. Lizenzeinstellungen öffnen',
+    trialLeft: 'Testphase: noch {count} Tag | Testphase: noch {count} Tage',
+    trialLeftTitle: 'Ihre 10-tägige Testphase endet {time}. Lizenzeinstellungen öffnen'
   },
   pwaLifecycle: deDEPwaLifecycle,
   softNavigation: deDESoftNavigation,
@@ -3935,6 +3937,7 @@ export const deDE: MessageSchema = {
     copyUrl: 'URL kopieren',
     connect: {
       heading: 'Coding-Agenten verbinden',
+      another: 'Anderen Agenten verbinden',
       description: 'Wählen Sie einen Client, kopieren Sie die Einrichtung und erstellen Sie vor dem Surfen einen benannten Arbeitsbereich.',
       clients: '{count} Clients',
       agentsLabel: 'Coding-Agenten',
@@ -3969,12 +3972,12 @@ export const deDE: MessageSchema = {
         configured: 'Claude Code ist für diese Adresse bereits eingerichtet.',
         otherAddress: 'Claude Code verweist auf Hronaut unter einer anderen Adresse.',
         otherToken: 'Der Hronaut-Eintrag in Claude Code sendet nicht das aktuelle MCP-Token.',
-        notFound: 'Die Einstellungen von Claude Code wurden unter {path} nicht gefunden. Verwenden Sie den Befehl oben.',
-        unreadable: 'Hronaut kann {path} nicht sicher ändern. Verwenden Sie den Befehl oben.',
+        notFound: 'Die Einstellungen von Claude Code wurden unter {path} nicht gefunden. Verwenden Sie den Befehl unten.',
+        unreadable: 'Hronaut kann {path} nicht sicher ändern. Verwenden Sie den Befehl unten.',
         expired: 'Diese Änderung ist abgelaufen. Prüfen Sie sie erneut.',
         changed: 'Die Einstellungen von Claude Code haben sich nach Ihrer Prüfung geändert. Prüfen Sie die Änderung erneut.',
         busy: 'Beenden Sie Claude Code und versuchen Sie es erneut.',
-        failed: 'Die Einstellungen von Claude Code konnten nicht geändert werden. Verwenden Sie den Befehl oben.',
+        failed: 'Die Einstellungen von Claude Code konnten nicht geändert werden. Verwenden Sie den Befehl unten.',
         firstRun: 'Claude Code ist auf diesem Computer. Hronaut kann sich für Sie in Claude Code eintragen.'
       },
       guides: {

@@ -89,7 +89,9 @@ export const ukUA: MessageSchema = {
     dismiss: 'Не зараз',
     feedback: 'Не купуєте? Розкажіть чому, лише одне питання ↗',
     reminder: 'Потрібна ліцензія',
-    reminderTitle: 'Автоматизацію агентів заблоковано. Відкрити налаштування ліцензії'
+    reminderTitle: 'Автоматизацію агентів заблоковано. Відкрити налаштування ліцензії',
+    trialLeft: 'Пробний період: залишився {count} день | Пробний період: залишилося {count} дні | Пробний період: залишилося {count} днів',
+    trialLeftTitle: '10-денний пробний період завершується {time}. Відкрити налаштування ліцензії'
   },
   pwaLifecycle: ukUAPwaLifecycle,
   softNavigation: ukUASoftNavigation,
@@ -3935,6 +3937,7 @@ export const ukUA: MessageSchema = {
     copyUrl: 'Копіювати URL',
     connect: {
       heading: 'Під’єднайте агента програмування',
+      another: 'Підключити іншого агента',
       description: 'Виберіть клієнт, скопіюйте налаштування, а потім створіть іменований робочий простір перед переглядом.',
       clients: '{count} клієнтів',
       agentsLabel: 'Агенти програмування',
@@ -3969,12 +3972,12 @@ export const ukUA: MessageSchema = {
         configured: 'Claude Code уже налаштовано на цю адресу.',
         otherAddress: 'Claude Code вказує на Hronaut за іншою адресою.',
         otherToken: 'Запис Hronaut у Claude Code не надсилає поточний токен MCP.',
-        notFound: 'Налаштування Claude Code не знайдено в {path}. Скористайтеся командою вище.',
-        unreadable: 'Hronaut не може безпечно змінити {path}. Скористайтеся командою вище.',
+        notFound: 'Налаштування Claude Code не знайдено в {path}. Скористайтеся командою нижче.',
+        unreadable: 'Hronaut не може безпечно змінити {path}. Скористайтеся командою нижче.',
         expired: 'Ця зміна застаріла. Перегляньте її знову.',
         changed: 'Налаштування Claude Code змінилися після перегляду. Перегляньте зміну знову.',
         busy: 'Закрийте Claude Code і спробуйте ще раз.',
-        failed: 'Не вдалося змінити налаштування Claude Code. Скористайтеся командою вище.',
+        failed: 'Не вдалося змінити налаштування Claude Code. Скористайтеся командою нижче.',
         firstRun: 'Claude Code є на цьому комп’ютері. Hronaut може сам додати себе до Claude Code.'
       },
       guides: {

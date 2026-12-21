@@ -89,7 +89,9 @@ export const trTR: MessageSchema = {
     dismiss: 'Şimdi değil',
     feedback: 'Satın almıyor musunuz? Nedenini tek bir soruda söyleyin ↗',
     reminder: 'Lisans gerekli',
-    reminderTitle: 'Ajan otomasyonu kilitli. Lisans ayarlarını açın'
+    reminderTitle: 'Ajan otomasyonu kilitli. Lisans ayarlarını açın',
+    trialLeft: 'Deneme: {count} gün kaldı | Deneme: {count} gün kaldı',
+    trialLeftTitle: '10 günlük deneme sürenizin bitişi: {time}. Lisans ayarlarını açın'
   },
   pwaLifecycle: trTRPwaLifecycle,
   softNavigation: trTRSoftNavigation,
@@ -3935,6 +3937,7 @@ export const trTR: MessageSchema = {
     copyUrl: 'URL’yi kopyala',
     connect: {
       heading: 'Kodlama ajanınızı bağlayın',
+      another: 'Başka bir ajan bağla',
       description: 'Bir istemci seçin, kurulumu kopyalayın, ardından gezinmeden önce adlandırılmış bir çalışma alanı oluşturun.',
       clients: '{count} istemci',
       agentsLabel: 'Kodlama ajanları',
@@ -3969,12 +3972,12 @@ export const trTR: MessageSchema = {
         configured: 'Claude Code bu adres için zaten kurulu.',
         otherAddress: 'Claude Code, Hronaut’a başka bir adresten bağlanacak şekilde ayarlı.',
         otherToken: 'Claude Code’daki Hronaut girişi geçerli MCP belirtecini göndermiyor.',
-        notFound: 'Claude Code’un ayarları {path} konumunda bulunamadı. Yukarıdaki komutu kullanın.',
-        unreadable: 'Hronaut {path} dosyasını güvenli şekilde değiştiremiyor. Yukarıdaki komutu kullanın.',
+        notFound: 'Claude Code’un ayarları {path} konumunda bulunamadı. Aşağıdaki komutu kullanın.',
+        unreadable: 'Hronaut {path} dosyasını güvenli şekilde değiştiremiyor. Aşağıdaki komutu kullanın.',
         expired: 'Bu değişikliğin süresi doldu. Yeniden inceleyin.',
         changed: 'Claude Code’un ayarları siz inceledikten sonra değişti. Değişikliği yeniden inceleyin.',
         busy: 'Claude Code’dan çıkıp tekrar deneyin.',
-        failed: 'Claude Code’un ayarları değiştirilemedi. Yukarıdaki komutu kullanın.',
+        failed: 'Claude Code’un ayarları değiştirilemedi. Aşağıdaki komutu kullanın.',
         firstRun: 'Claude Code bu bilgisayarda yüklü. Hronaut kendisini sizin için Claude Code’a ekleyebilir.'
       },
       guides: {

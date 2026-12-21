@@ -13,6 +13,8 @@ import { ignoreHeldEnter } from '../../held-enter.js'
 const props = defineProps<{
   /** The workspace of the page in view. */
   workspaceId: string
+  /** Kept under the toolbar by the person; otherwise the strip is here only while an agent waits for them. */
+  pinned?: boolean
   /** The reason of the current request for you, shown for the agent that made it. */
   attentionReason?: string
   /** That request's id, which Hand back answers. */
@@ -164,8 +166,9 @@ onUpdated(() => {
         </div>
       </template>
       <!-- Until main's presence arrives the strip holds its place without claiming no one is working. -->
-      <span v-else class="agent-live-strip-detail">{{ presence.loaded.value ? t('shell.agentStrip.empty') : '' }}</span>
+      <span v-else class="agent-live-strip-detail">{{ pinned && presence.loaded.value ? t('shell.agentStrip.empty') : '' }}</span>
       <UiButton
+        v-if="pinned"
         appearance="application"
         class="agent-live-strip-unpin"
         type="button"

@@ -89,7 +89,9 @@ export const frFR: MessageSchema = {
     dismiss: 'Plus tard',
     feedback: 'Vous n’achetez pas ? Dites-nous pourquoi en une question ↗',
     reminder: 'Licence requise',
-    reminderTitle: 'L’automatisation par les agents est bloquée. Ouvrir les paramètres de licence'
+    reminderTitle: 'L’automatisation par les agents est bloquée. Ouvrir les paramètres de licence',
+    trialLeft: 'Essai : {count} jour restant | Essai : {count} jours restants',
+    trialLeftTitle: 'Fin de votre essai de 10 jours : {time}. Ouvrir les paramètres de licence'
   },
   pwaLifecycle: frFRPwaLifecycle,
   softNavigation: frFRSoftNavigation,
@@ -3935,6 +3937,7 @@ export const frFR: MessageSchema = {
     copyUrl: 'Copier l’URL',
     connect: {
       heading: 'Connectez votre agent de programmation',
+      another: 'Connecter un autre agent',
       description: 'Choisissez un client, copiez la configuration, puis créez un espace de travail nommé avant de naviguer.',
       clients: '{count} clients',
       agentsLabel: 'Agents de programmation',
@@ -3969,12 +3972,12 @@ export const frFR: MessageSchema = {
         configured: 'Claude Code est déjà configuré pour cette adresse.',
         otherAddress: 'Claude Code pointe vers Hronaut à une autre adresse.',
         otherToken: 'L’entrée Hronaut de Claude Code n’envoie pas le jeton MCP actuel.',
-        notFound: 'Les réglages de Claude Code sont introuvables à {path}. Utilisez la commande ci-dessus.',
-        unreadable: 'Hronaut ne peut pas modifier {path} sans risque. Utilisez la commande ci-dessus.',
+        notFound: 'Les réglages de Claude Code sont introuvables à {path}. Utilisez la commande ci-dessous.',
+        unreadable: 'Hronaut ne peut pas modifier {path} sans risque. Utilisez la commande ci-dessous.',
         expired: 'Cette modification a expiré. Vérifiez-la de nouveau.',
         changed: 'Les réglages de Claude Code ont changé depuis votre vérification. Vérifiez la modification de nouveau.',
         busy: 'Quittez Claude Code et réessayez.',
-        failed: 'Impossible de modifier les réglages de Claude Code. Utilisez la commande ci-dessus.',
+        failed: 'Impossible de modifier les réglages de Claude Code. Utilisez la commande ci-dessous.',
         firstRun: 'Claude Code est sur cet ordinateur. Hronaut peut s’ajouter à Claude Code pour vous.'
       },
       guides: {

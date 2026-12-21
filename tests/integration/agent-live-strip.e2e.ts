@@ -112,3 +112,41 @@ test('pins the agent\'s live status below the toolbar, moving the page down, and
     await client.close()
   }
 })
+
+test('shows why an agent waits for you under the toolbar without pinning anything, and leaves once you hand back', async ({ appWindow, electronApp, mcpPort, mcpToken }) => {
+  await expect.poll(async () => {
+    try { return (await fetch(`http://127.0.0.1:${mcpPort}/healthz`, { headers: { authorization: `Bearer ${mcpToken}` } })).ok } catch { return false }
+  }).toBe(true)
+  const client = new Client({ name: 'Claude Code', version: '1.0.0' })
+  await client.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${mcpPort}/mcp`), { requestInit: { headers: { authorization: `Bearer ${mcpToken}` } } }))
+  try {
+    await connectMcpWorkspace(client, 'Handoff', false)
+    const url = 'data:text/html,<title>Handoff</title><main>Handoff</main>'
+    const opened = parsed(await client.callTool({ name: 'browser_new_tab', arguments: { url, active: true } }) as CallToolResult)
+    const tabId = (opened.tabs as Array<{ id: string }>)[0]!.id
+    await appWindow.evaluate(`window.hronaut.selectTab(${JSON.stringify(tabId)})`)
+    const strip = appWindow.getByRole('group', { name: 'Live status of agents in this workspace', exact: true })
+    // The first tool call starts the trial, which the top bar counts down.
+    await expect(appWindow.getByRole('button', { name: 'Trial: 10 days left', exact: true })).toBeVisible()
+    await expect(strip).toHaveCount(0)
+
+    const request = parsed(await client.callTool({ name: 'browser_request_user_attention', arguments: { tabId, reason: 'Sign in, then I carry on.' } }) as CallToolResult)
+    await expect(strip.getByText('Sign in, then I carry on.', { exact: true })).toBeVisible()
+    await expect(strip.getByRole('button', { name: 'Unpin live status', exact: true })).toHaveCount(0)
+    // Under the toolbar, never over the website.
+    await expect.poll(async () => (await pageBounds(electronApp, url))!.y).toBeGreaterThanOrEqual(Math.floor(
+      await appWindow.evaluate(() => document.querySelector('.agent-live-strip')!.getBoundingClientRect().bottom)
+    ))
+    await appWindow.screenshot({ path: test.info().outputPath('handoff.png') })
+    const answered = client.callTool({ name: 'browser_user_attention', arguments: { requestId: request.id, action: 'wait', timeoutMs: 30_000 } })
+    const handBack = strip.getByRole('button', { name: 'Hand back', exact: true })
+    await handBack.focus()
+    await appWindow.keyboard.press('Enter')
+    expect(parsed(await answered as CallToolResult).outcome).toBe('resolved')
+    await expect(strip).toHaveCount(0)
+    await expect(appWindow.getByRole('group', { name: 'Agents in this workspace', exact: true }).getByRole('button', { name: /^Claude Code, / })).toBeFocused()
+    expect(await appWindow.evaluate('window.hronautSettings.get().then(settings => settings.pinAgentLiveStatus)')).toBe(false)
+  } finally {
+    await client.close()
+  }
+})

@@ -89,7 +89,9 @@ export const ptBR: MessageSchema = {
     dismiss: 'Agora não',
     feedback: 'Não vai comprar? Conte o motivo em uma pergunta ↗',
     reminder: 'Licença necessária',
-    reminderTitle: 'A automação de agentes está bloqueada. Abrir as configurações de licença'
+    reminderTitle: 'A automação de agentes está bloqueada. Abrir as configurações de licença',
+    trialLeft: 'Avaliação: resta {count} dia | Avaliação: restam {count} dias',
+    trialLeftTitle: 'Sua avaliação de 10 dias termina em {time}. Abrir as configurações de licença'
   },
   pwaLifecycle: ptBRPwaLifecycle,
   softNavigation: ptBRSoftNavigation,
@@ -3935,6 +3937,7 @@ export const ptBR: MessageSchema = {
     copyUrl: 'Copiar URL',
     connect: {
       heading: 'Conecte seu agente de programação',
+      another: 'Conectar outro agente',
       description: 'Escolha um cliente, copie a configuração e crie um espaço de trabalho com nome antes de navegar.',
       clients: '{count} clientes',
       agentsLabel: 'Agentes de programação',
@@ -3969,12 +3972,12 @@ export const ptBR: MessageSchema = {
         configured: 'O Claude Code já está configurado para este endereço.',
         otherAddress: 'O Claude Code aponta para o Hronaut em outro endereço.',
         otherToken: 'A entrada do Claude Code para o Hronaut não envia o token MCP atual.',
-        notFound: 'As configurações do Claude Code não foram encontradas em {path}. Use o comando acima.',
-        unreadable: 'O Hronaut não consegue alterar {path} com segurança. Use o comando acima.',
+        notFound: 'As configurações do Claude Code não foram encontradas em {path}. Use o comando abaixo.',
+        unreadable: 'O Hronaut não consegue alterar {path} com segurança. Use o comando abaixo.',
         expired: 'Essa mudança expirou. Revise-a novamente.',
         changed: 'As configurações do Claude Code mudaram depois da sua revisão. Revise a mudança novamente.',
         busy: 'Encerre o Claude Code e tente novamente.',
-        failed: 'Não foi possível alterar as configurações do Claude Code. Use o comando acima.',
+        failed: 'Não foi possível alterar as configurações do Claude Code. Use o comando abaixo.',
         firstRun: 'O Claude Code está neste computador. O Hronaut pode se adicionar ao Claude Code para você.'
       },
       guides: {

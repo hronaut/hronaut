@@ -89,7 +89,9 @@ export const zhCN: MessageSchema = {
     dismiss: '以后再说',
     feedback: '不打算购买？用一个问题告诉我们原因 ↗',
     reminder: '需要许可证',
-    reminderTitle: '智能体自动化已锁定。打开许可证设置'
+    reminderTitle: '智能体自动化已锁定。打开许可证设置',
+    trialLeft: '试用期剩余 {count} 天',
+    trialLeftTitle: '您的 10 天试用期将于 {time} 结束。打开许可证设置'
   },
   pwaLifecycle: zhCNPwaLifecycle,
   softNavigation: zhCNSoftNavigation,
@@ -3935,6 +3937,7 @@ export const zhCN: MessageSchema = {
     copyUrl: '复制网址',
     connect: {
       heading: '连接您的编程智能体',
+      another: '连接其他智能体',
       description: '选择一个客户端，复制设置内容，然后在浏览之前创建一个命名的工作区。',
       clients: '{count} 个客户端',
       agentsLabel: '编程智能体',
@@ -3969,12 +3972,12 @@ export const zhCN: MessageSchema = {
         configured: 'Claude Code 已针对此地址完成设置。',
         otherAddress: 'Claude Code 指向的是另一个地址上的 Hronaut。',
         otherToken: 'Claude Code 中的 Hronaut 条目未发送当前的 MCP 令牌。',
-        notFound: '在 {path} 中找不到 Claude Code 的设置。请使用上面的命令。',
-        unreadable: 'Hronaut 无法安全地更改 {path}。请使用上面的命令。',
+        notFound: '在 {path} 中找不到 Claude Code 的设置。请使用下面的命令。',
+        unreadable: 'Hronaut 无法安全地更改 {path}。请使用下面的命令。',
         expired: '该更改已过期。请重新检查。',
         changed: '在您检查之后，Claude Code 的设置已更改。请重新检查此更改。',
         busy: '请退出 Claude Code 后重试。',
-        failed: '无法更改 Claude Code 的设置。请使用上面的命令。',
+        failed: '无法更改 Claude Code 的设置。请使用下面的命令。',
         firstRun: '此计算机上已安装 Claude Code。Hronaut 可以帮您将自己添加到 Claude Code 中。'
       },
       guides: {
