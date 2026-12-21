@@ -88,7 +88,9 @@ export const enUS = {
     dismiss: 'Not now',
     feedback: 'Not buying? Tell us why, in one question ↗',
     reminder: 'License needed',
-    reminderTitle: 'Agent automation is locked. Open License settings'
+    reminderTitle: 'Agent automation is locked. Open License settings',
+    trialLeft: 'Trial: {count} day left | Trial: {count} days left',
+    trialLeftTitle: 'Your 10-day trial ends {time}. Open License settings'
   },
   elementComments: enUSElementComments,
   pwaLifecycle: enUSPwaLifecycle,
@@ -3939,6 +3941,7 @@ export const enUS = {
     copyUrl: 'Copy URL',
     connect: {
       heading: 'Connect your coding agent',
+      another: 'Connect another agent',
       description: 'Choose a client, copy the setup, then create a named workspace before browsing.',
       clients: '{count} clients',
       agentsLabel: 'Coding agents',
@@ -3973,12 +3976,12 @@ export const enUS = {
         configured: 'Claude Code is already set up for this address.',
         otherAddress: 'Claude Code points to Hronaut at another address.',
         otherToken: 'Claude Code’s entry for Hronaut doesn’t send the current MCP token.',
-        notFound: 'Claude Code’s settings weren’t found at {path}. Use the command above.',
-        unreadable: 'Hronaut can’t safely change {path}. Use the command above.',
+        notFound: 'Claude Code’s settings weren’t found at {path}. Use the command below.',
+        unreadable: 'Hronaut can’t safely change {path}. Use the command below.',
         expired: 'That change expired. Review it again.',
         changed: 'Claude Code’s settings changed after you reviewed them. Review the change again.',
         busy: 'Quit Claude Code and try again.',
-        failed: 'Couldn’t change Claude Code’s settings. Use the command above.',
+        failed: 'Couldn’t change Claude Code’s settings. Use the command below.',
         firstRun: 'Claude Code is on this computer. Hronaut can add itself to Claude Code for you.'
       },
       guides: {

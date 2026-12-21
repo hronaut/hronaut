@@ -90,7 +90,9 @@ export const viVN: MessageSchema = {
     dismiss: 'Để sau',
     feedback: 'Không mua? Cho chúng tôi biết lý do qua một câu hỏi ↗',
     reminder: 'Cần giấy phép',
-    reminderTitle: 'Tính năng tự động hóa bằng tác nhân đang bị khóa. Mở Cài đặt giấy phép'
+    reminderTitle: 'Tính năng tự động hóa bằng tác nhân đang bị khóa. Mở Cài đặt giấy phép',
+    trialLeft: 'Dùng thử: còn {count} ngày',
+    trialLeftTitle: 'Thời gian dùng thử 10 ngày của bạn kết thúc {time}. Mở Cài đặt giấy phép'
   },
   elementComments: viVNElementComments,
   pwaLifecycle: viVNPwaLifecycle,
@@ -3941,6 +3943,7 @@ export const viVN: MessageSchema = {
     copyUrl: 'Sao chép URL',
     connect: {
       heading: 'Kết nối tác nhân lập trình của bạn',
+      another: 'Kết nối tác nhân khác',
       description: 'Chọn một ứng dụng khách, sao chép phần thiết lập, rồi tạo một không gian làm việc có tên trước khi duyệt web.',
       clients: '{count} ứng dụng khách',
       agentsLabel: 'Tác nhân lập trình',
@@ -3975,12 +3978,12 @@ export const viVN: MessageSchema = {
         configured: 'Claude Code đã được thiết lập cho địa chỉ này.',
         otherAddress: 'Claude Code đang trỏ tới Hronaut ở một địa chỉ khác.',
         otherToken: 'Mục Hronaut trong Claude Code không gửi mã thông báo MCP hiện tại.',
-        notFound: 'Không tìm thấy cài đặt của Claude Code tại {path}. Hãy dùng lệnh ở trên.',
-        unreadable: 'Hronaut không thể thay đổi {path} một cách an toàn. Hãy dùng lệnh ở trên.',
+        notFound: 'Không tìm thấy cài đặt của Claude Code tại {path}. Hãy dùng lệnh bên dưới.',
+        unreadable: 'Hronaut không thể thay đổi {path} một cách an toàn. Hãy dùng lệnh bên dưới.',
         expired: 'Thay đổi đó đã hết hạn. Hãy xem lại.',
         changed: 'Cài đặt của Claude Code đã thay đổi sau khi bạn xem lại. Hãy xem lại thay đổi lần nữa.',
         busy: 'Hãy thoát Claude Code rồi thử lại.',
-        failed: 'Không thể thay đổi cài đặt của Claude Code. Hãy dùng lệnh ở trên.',
+        failed: 'Không thể thay đổi cài đặt của Claude Code. Hãy dùng lệnh bên dưới.',
         firstRun: 'Claude Code có trên máy tính này. Hronaut có thể tự thêm mình vào Claude Code cho bạn.'
       },
       guides: {

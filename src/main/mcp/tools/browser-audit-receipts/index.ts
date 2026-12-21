@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { BrowserState } from '../../../../shared/types.js'
 import { McpActionTracker } from '../../action-tracker.js'
 import { textResult, toolDescription } from '../../tool-results.js'
-import { workspaceIdSchema } from '../../tool-schemas.js'
+import { uuidArgumentSchema, workspaceIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { getMcpGroupState } from '../../../browser/workspace-scope/workspace-scope.js'
 
@@ -38,8 +38,8 @@ export function registerBrowserAuditReceipts(context: McpToolContext): void {
       inputSchema: {
         workspaceId: workspaceIdSchema.describe('Your active or archived workspace UUID. Resume ownership before reading after reconnecting.'),
         action: z.enum(['start', 'stop', 'list', 'read', 'evidence']).default('list'),
-        runId: z.uuid().optional().describe('Retained run ID required for read or evidence lookup. The JSON response is a sanitized export.'),
-        evidenceId: z.uuid().optional().describe('Opaque evidence reference returned by a retained audit read.')
+        runId: uuidArgumentSchema.optional().describe('Retained run ID required for read or evidence lookup. The JSON response is a sanitized export.'),
+        evidenceId: uuidArgumentSchema.optional().describe('Opaque evidence reference returned by a retained audit read.')
       }
     },
     tool(async ({ workspaceId, action, runId, evidenceId }: {

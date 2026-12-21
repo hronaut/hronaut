@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { textResult, toolDescription } from '../../tool-results.js'
-import { workspaceIdSchema } from '../../tool-schemas.js'
+import { uuidArgumentSchema, workspaceIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { resolvedRequestPage } from './resolved-request-page.js'
 
@@ -13,7 +13,7 @@ export function registerBrowserUserAttention(context: McpToolContext): void {
       description: toolDescription('browser_user_attention'),
       inputSchema: {
         workspaceId: workspaceIdSchema,
-        requestId: z.uuid().describe('Exact id returned by browser_request_user_attention.'),
+        requestId: uuidArgumentSchema.describe('Exact id returned by browser_request_user_attention.'),
         action: z.enum(['status', 'wait']).default('status'),
         timeoutMs: z.number().int().min(1).max(60_000).default(30_000)
       }

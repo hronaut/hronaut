@@ -62,7 +62,7 @@ export function mountClaudeSetup(data: HomeBootstrap, api: HronautHomeApi, signa
   async function refresh(): Promise<HomeSetupState | null> {
     const current = sequence
     const next = await readState()
-    // A step the person took meanwhile has its own answer coming; a failed read keeps the command above as the way.
+    // A step the person took meanwhile has its own answer coming; a failed read keeps the command below as the way.
     if (next && current === sequence && !signal.aborted) {
       setup = next
       render()

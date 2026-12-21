@@ -363,6 +363,9 @@ describe('MCP tool sets', () => {
     )
     expect(listedMetadata(complete.tools)).toEqual(catalogMetadata('complete'))
     expect(JSON.stringify(firstEssentials.tools).length).toBeLessThan(JSON.stringify(complete.tools).length / 2)
+    // Every agent reads these definitions before its first call. Shorten another text rather than raise the number.
+    const definitions = firstEssentials.tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }))
+    expect(JSON.stringify(definitions).length).toBeLessThan(56_000)
   })
 
   it('keeps the transport-session cap under concurrent initialization', async () => {

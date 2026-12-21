@@ -131,6 +131,21 @@ describe('AppTopbarActions', () => {
     rendered.mcpStatusController.dispose()
   })
 
+  it('counts the trial down calmly and opens License settings from it', async () => {
+    const rendered = renderActions()
+    await rendered.rerender({ trialLeft: { days: 8, endsAt: '2026-10-21T12:00:00.000Z' } })
+    const pill = screen.getByRole('button', { name: 'Trial: 8 days left' })
+    expect(pill).toHaveClass('trial')
+    expect(pill.getAttribute('aria-description')).toMatch(/^Your 10-day trial ends Oct 21, 2026, .+\. Open License settings$/)
+    await userEvent.setup().click(pill)
+    expect(rendered.emitted().openLicenseSettings).toEqual([[]])
+    await rendered.rerender({ trialLeft: { days: 1, endsAt: '2026-10-21T12:00:00.000Z' } })
+    expect(screen.getByRole('button', { name: 'Trial: 1 day left' })).toBeInTheDocument()
+    // Access that has ended has its own reminder.
+    await rendered.rerender({ licenseReminderShown: true })
+    expect(screen.queryByRole('button', { name: /^Trial/ })).toBeNull()
+  })
+
   it('gives the focus to the license reminder when Not now took it with the card', async () => {
     const rendered = renderActions()
     vi.spyOn(document, 'hasFocus').mockReturnValue(true)

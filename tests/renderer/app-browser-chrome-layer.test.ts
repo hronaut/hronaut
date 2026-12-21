@@ -105,6 +105,7 @@ const AppTopbarActionsStub = defineComponent({
     followAgentActivity: Boolean,
     showUpdateStatus: Boolean,
     licenseReminderShown: Boolean,
+    trialLeft: Object,
     updateState: Object,
     mcpStatusController: Object
   },
@@ -197,6 +198,7 @@ const AgentLiveStripStub = defineComponent({
   name: 'AgentLiveStrip',
   props: {
     workspaceId: String,
+    pinned: Boolean,
     attentionReason: String,
     attentionId: String,
     attentionDecision: Boolean,
@@ -369,6 +371,7 @@ function createHarness(home = false, options: { attach?: boolean; onUpdated?: ()
   const setPinAgentLiveStatus = vi.fn(async (pin: boolean) => { settings.value = { ...settings.value, pinAgentLiveStatus: pin } })
   const settingsOpen = ref(false)
   const licenseReminderShown = ref(false)
+  const trialLeft = ref<{ days: number; endsAt: string } | null>(null)
   const addressActions = {
     resetActiveTabEmulation: vi.fn(),
     openRequestConditions: vi.fn(),
@@ -423,7 +426,7 @@ function createHarness(home = false, options: { attach?: boolean; onUpdated?: ()
         remove: addressActions.removeSitePermission
       },
       showUpdateStatusPill: ref(false),
-      licenseAskController: { reminderShown: licenseReminderShown },
+      licenseAskController: { reminderShown: licenseReminderShown, trialLeft },
       toggleFollowAgentActivity: settingsActions.toggleFollowAgentActivity
     } as never,
     collectionsController: {
@@ -487,6 +490,7 @@ function createHarness(home = false, options: { attach?: boolean; onUpdated?: ()
     state: browserState,
     setState: async (next: BrowserState) => { currentState.value = next; await nextTick() },
     licenseReminderShown,
+    trialLeft,
     customTitleBar,
     orientation,
     compact,
@@ -820,6 +824,7 @@ describe('AppBrowserChromeLayer', () => {
     harness.runtimeActiveTab.value = tab({ mcpGroupId: 'workspace-1' })
     await nextTick()
 
+    await harness.wrapper.setProps({ userAttention: null })
     // Its chevron unpins it; focus, left on nothing once the strip is gone, goes to the agent's avatar.
     harness.wrapper.getComponent(AgentLiveStripStub).vm.$emit('unpin')
     await flushPromises()
@@ -1016,6 +1021,33 @@ describe('AppBrowserChromeLayer', () => {
     await nextTick()
     expect(harness.tabActions.togglePageLifecycle).toHaveBeenCalledWith(tab)
     expect(harness.runAction).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows the live strip without pinning it while an agent of the workspace in view waits for you', async () => {
+    const harness = createHarness()
+    const request = { id: 'attention-1', reason: 'Log in.', requestedAt: '2026-10-16T00:00:00.000Z', workspaceId: 'workspace-1', tabId: 'tab-1' }
+    const strip = () => harness.wrapper.findComponent(AgentLiveStripStub)
+    await harness.wrapper.setProps({ userAttention: request })
+    expect(strip().props()).toMatchObject({ workspaceId: 'workspace-1', pinned: false, attentionReason: 'Log in.' })
+    harness.activeIsHome.value = true
+    await nextTick()
+    expect(strip().exists()).toBe(false)
+    harness.activeIsHome.value = false
+    await harness.wrapper.setProps({ userAttention: { ...request, workspaceId: 'workspace-2' } })
+    expect(strip().exists()).toBe(false)
+    await harness.wrapper.setProps({ userAttention: request })
+    expect(strip().exists()).toBe(true)
+    await harness.wrapper.setProps({ userAttention: null })
+    expect(strip().exists()).toBe(false)
+  })
+
+  it('counts the trial down in the top bar', async () => {
+    const harness = createHarness()
+    const topbar = harness.wrapper.getComponent(AppTopbarActionsStub)
+    expect(topbar.props('trialLeft')).toBeNull()
+    harness.trialLeft.value = { days: 3, endsAt: '2026-10-21T00:00:00.000Z' }
+    await nextTick()
+    expect(topbar.props('trialLeft')).toEqual({ days: 3, endsAt: '2026-10-21T00:00:00.000Z' })
   })
 
   it('shows the top bar\'s license reminder only while the license ask has one', async () => {

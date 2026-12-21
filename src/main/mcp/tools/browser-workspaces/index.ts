@@ -45,17 +45,17 @@ export function registerBrowserWorkspaces(context: McpToolContext): void {
     {
       description: toolDescription('browser_workspaces'),
       inputSchema: {
-        action: z.enum(['list', 'list-fork-sources', 'create', 'resume', 'update', 'rename', 'close', 'list-origins', 'ownership-status', 'claim-ownership', 'release-ownership']).default('list').describe('Use list to discover forkOnly sources even when direct access is disabled; create a fresh task workspace before page tools. Create and resume claim exclusive write ownership. Use ownership-status to inspect it, claim-ownership after fresh inspection to recover it, and release-ownership for handoff. Use resume only after reconnecting, with the private resumeKey returned by create or archive operations.'),
-        workspaceId: workspaceIdSchema.optional().describe('Stable UUIDv7 id returned by your own create call or by reopening your own archive. Pass this created workspace id to page tools. A rename changes only the human name, never this ID.'),
-        resumeKey: workspaceResumeKeySchema.optional().describe('Private resume key returned when this workspace was created, archived, resumed, or reopened, or given to you by the person who copied it from Hronaut. Required only for resume. Never share it with another client or website.'),
-        name: z.string().trim().min(1).max(80).optional().describe('Human-readable workspace name for create, update, or rename.'),
-        description: z.string().max(1_000).optional().describe('Durable workspace purpose and context. Describe why it exists, current work, and what useful browser state it stores. Returned by list and resume.'),
-        color: z.enum(BROWSER_TAB_GROUP_COLORS).optional().describe('Visible workspace color for create or update.'),
-        sourceWorkspaceId: workspaceIdSchema.optional().describe('Required with storage=fork-workspace. Choose a forkOnly ID from list or any active or archived ID from list-fork-sources, including sources with direct agent access disabled. Forking never authorizes access to the source.'),
-        storage: z.enum(['scratch', 'fork-workspace']).optional().describe('Required choice for an explicit create workflow: scratch (the default when omitted) starts from a clean isolated profile. fork-workspace copies reusable cookies and localStorage from sourceWorkspaceId into a fresh isolated workspace, inheriting its navigation restrictions. Forks do not copy source tabs. Source direct access may be disabled; the new agent workspace permits direct access. No fork authorizes browsing the original workspace.'),
-        origins: z.array(z.string().url()).max(100).optional().describe('Optional HTTP(S) origins whose cookies and localStorage are copied during fork-workspace. Omit to copy all available cookies and known localStorage from the selected source.'),
-        contextClass: z.enum(['standard', 'public-observer']).default('standard').describe('Use public-observer only for a clean, origin-scoped, read-only independent observation workspace.'),
-        observerOrigin: z.string().url().optional().describe('Required with contextClass=public-observer. The clean observer workspace is restricted to this HTTP(S) origin; paths, query values, and fragments are discarded.')
+        action: z.enum(['list', 'list-fork-sources', 'create', 'resume', 'update', 'rename', 'close', 'list-origins', 'ownership-status', 'claim-ownership', 'release-ownership']).default('list'),
+        workspaceId: workspaceIdSchema.optional().describe('Stable UUIDv7 id returned by your own create call or by reopening your own archive.'),
+        resumeKey: workspaceResumeKeySchema.optional().describe('Only for resume: the private key from create, archive or the person.'),
+        name: z.string().trim().min(1).max(80).optional().describe('Name for create, update or rename.'),
+        description: z.string().max(1_000).optional().describe('What the workspace is for, its current work and the useful browser state it stores. Returned by list and resume.'),
+        color: z.enum(BROWSER_TAB_GROUP_COLORS).optional(),
+        sourceWorkspaceId: workspaceIdSchema.optional().describe('Source for storage=fork-workspace, from list or list-fork-sources.'),
+        storage: z.enum(['scratch', 'fork-workspace']).optional().describe('scratch (default) starts clean; fork-workspace copies cookies and localStorage from sourceWorkspaceId.'),
+        origins: z.array(z.string().url()).max(100).optional().describe('For fork-workspace: copy only these HTTP(S) origins. Omit to copy all.'),
+        contextClass: z.enum(['standard', 'public-observer']).default('standard').describe('public-observer: a clean, read-only workspace pinned to observerOrigin.'),
+        observerOrigin: z.string().url().optional().describe('Required for public-observer; only the origin of the address is used.')
       }
     },
     tool(async ({ action, workspaceId, resumeKey, name, description, color, storage, origins, sourceWorkspaceId, contextClass, observerOrigin }: {

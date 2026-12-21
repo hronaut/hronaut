@@ -17,11 +17,11 @@ export function registerBrowserNewTab(context: McpToolContext): void {
       description: toolDescription('browser_new_tab'),
       inputSchema: {
         url: z.string().optional(),
-        label: z.string().max(MAX_TAB_LABEL_INPUT_LENGTH).refine(value => { try { normalizeTabLabel(value); return true } catch { return false } }, 'Invalid tab label').optional().describe('Optional authored task label, at most 100 Unicode code points after trim/NFC. Not verified page identity. Creation reports label persistence separately.'),
-        active: z.boolean().optional().describe('Select the new tab within the agent workspace without taking the view: Follow agents may show it once you work in it, unless the person is busy; browser_show makes it visible.'),
-        zoomIsolated: z.boolean().optional().describe('Give the new tab its own page zoom, starting at 100%, instead of sharing zoom with same-origin tabs. Set only at creation; it cannot be switched later.'),
+        label: z.string().max(MAX_TAB_LABEL_INPUT_LENGTH).refine(value => { try { normalizeTabLabel(value); return true } catch { return false } }, 'Invalid tab label').optional().describe('Your label for the tab, at most 100 characters; not a verified page identity.'),
+        active: z.boolean().optional().describe('Select the tab within your workspace, without taking the view.'),
+        zoomIsolated: z.boolean().optional().describe('Own page zoom from 100% instead of the zoom shared by same-origin tabs. Set only at creation.'),
         defaultFontSize: z.number().int().min(DEFAULT_FONT_SIZE_LIMITS.min).max(DEFAULT_FONT_SIZE_LIMITS.max).optional()
-          .describe(`Browser default (standard) font size in CSS px for this tab, ${DEFAULT_FONT_SIZE_LIMITS.min}–${DEFAULT_FONT_SIZE_LIMITS.max}; the browser default is ${DEFAULT_FONT_SIZE_LIMITS.browserDefault}. Changes text sized by the browser default and em/rem media queries, unlike page zoom or OS text scale. Set only at creation; open another tab for another size.`)
+          .describe(`Browser default font size in CSS px for accessibility checks, normally ${DEFAULT_FONT_SIZE_LIMITS.browserDefault}: changes default-sized text and em/rem media queries, unlike zoom. Set only at creation.`)
       }
     },
     tool(async ({ workspaceId, url, active, label, zoomIsolated, defaultFontSize }: { workspaceId?: string; url?: string; active?: boolean; label?: string; zoomIsolated?: boolean; defaultFontSize?: number }, call: WorkspaceToolCall<LabeledCreationSettlement | undefined>) => {

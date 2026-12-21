@@ -76,6 +76,12 @@ test('sets up Claude Code from Home after a confirmation in the dialog main asks
     // Claude Code is found on this computer, so the first-run panel offers the setup and shows the exact change.
     const firstRun = page.locator('#home-onboarding')
     await expect(firstRun.getByText('Claude Code is on this computer. Hronaut can add itself to Claude Code for you.', { exact: true })).toBeVisible()
+    await expect(firstRun.getByRole('button', { name: 'Connect another agent', exact: true })).toBeVisible()
+    // Nothing to search or list yet; a workspace can still be created by hand.
+    await expect(page.locator('#workspace-search')).toBeHidden()
+    await expect(page.locator('#workspace-grid')).toBeHidden()
+    await expect(page.locator('#home-workspaces').getByRole('button', { name: 'Create workspace', exact: true })).toBeVisible()
+    await page.screenshot({ path: test.info().outputPath('first-run.png') })
     await firstRun.getByRole('button', { name: 'Set up Claude Code', exact: true }).click()
     await expect(page.getByRole('tab', { name: 'Connect an agent', exact: true })).toHaveAttribute('aria-selected', 'true')
     await expect(page.locator('#guide-name')).toHaveText('Claude Code')

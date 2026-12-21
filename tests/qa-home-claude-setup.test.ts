@@ -128,7 +128,7 @@ describe('Agents found on this computer (#874)', () => {
     const home = await mountSetup(bridge)
     expect([...byId('agent-list').querySelectorAll<HTMLButtonElement>('[data-guide]')].map(button => button.dataset.guide)).toEqual(home.data.guides.map(guide => guide.id))
     expect(byId('agent-list').querySelector('.agent-found')).toBeNull()
-    expect(byId('home-onboarding').querySelector<HTMLElement>('#onboarding-claude')!.hidden).toBe(true)
+    expect(byId('onboarding-claude-setup').hidden).toBe(true)
   })
 
   it('marks found agents and offers the setup while MCP authentication is on', async () => {
@@ -136,7 +136,7 @@ describe('Agents found on this computer (#874)', () => {
     expect(guideButton('claude-code').querySelector('.agent-found')).not.toBeNull()
     expect(words(byId('guide-name'))).toBe('Claude Code')
     expect(panel()).toEqual({ shown: true, start: 'Set up Claude Code', startDisabled: false, status: '', preview: false })
-    expect(byId('onboarding-claude').hidden).toBe(false)
+    expect(byId('onboarding-claude-setup').hidden).toBe(false)
   })
 })
 
@@ -146,14 +146,23 @@ describe('The first-run offer (#874)', () => {
   ])('with Claude Code %s, offers the setup: %s', async (state, offered) => {
     await mountSetup(setupBridge(setupState(state, state === 'not-found' ? [] : ['claude-code'])))
     expect(byId('home-onboarding').hidden).toBe(false)
-    expect(byId('onboarding-claude').hidden).toBe(!offered)
+    expect(byId('onboarding-claude-setup').hidden).toBe(!offered)
+    // One filled button: the one-click setup when Hronaut can do it, or else the guides.
+    expect([...byId('home-onboarding').querySelectorAll<HTMLElement>('.workspace-primary')].filter(button => !button.hidden).map(words))
+      .toEqual([offered ? 'Set up Claude Code' : 'Connect your coding agent'])
+    expect(words(byId('onboarding-connect'))).toBe(offered ? 'Connect another agent' : 'Connect your coding agent')
+  })
+
+  it('puts the one-click setup before the manual command on the guide', async () => {
+    await mountSetup(setupBridge(setupState()))
+    expect(byId('claude-setup').compareDocumentPosition(byId('guide-code')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('opens the Claude Code guide, shows the change and puts focus on it', async () => {
     const bridge = setupBridge(setupState('not-configured', ['codex', 'claude-code']))
     await mountSetup(bridge)
     expect(words(byId('guide-name'))).toBe('Codex')
-    expect(words(query('#onboarding-claude span'))).toBe('Claude Code is on this computer. Hronaut can add itself to Claude Code for you.')
+    expect(words(byId('onboarding-description'))).toBe('Claude Code is on this computer. Hronaut can add itself to Claude Code for you.')
     // Pressing the button focuses it, and it keeps the focus while it hides with the first-run panel.
     byId<HTMLButtonElement>('onboarding-claude-setup').focus()
     byId<HTMLButtonElement>('onboarding-claude-setup').click()
@@ -187,7 +196,7 @@ describe('The first-run offer (#874)', () => {
   it('goes away by the next status read once Claude Code is set up', async () => {
     const bridge = setupBridge(setupState())
     await mountSetup(bridge)
-    expect(byId('onboarding-claude').hidden).toBe(false)
+    expect(byId('onboarding-claude-setup').hidden).toBe(false)
     bridge.set(setupState('configured'))
     byId<HTMLButtonElement>('onboarding-claude-setup').click()
     await flush()
@@ -195,7 +204,7 @@ describe('The first-run offer (#874)', () => {
     await flush()
     // The offer follows Home's own reads (every 2 seconds); the person is on the Connect view meanwhile.
     await vi.advanceTimersByTimeAsync(2000)
-    expect(byId('onboarding-claude').hidden).toBe(true)
+    expect(byId('onboarding-claude-setup').hidden).toBe(true)
   })
 })
 
@@ -205,8 +214,8 @@ describe('The Set up Claude Code panel (#874)', () => {
     ['other-address', 'Update Claude Code', 'Claude Code points to Hronaut at another address.'],
     ['other-token', 'Update Claude Code', 'Claude Code’s entry for Hronaut doesn’t send the current MCP token.'],
     ['configured', null, 'Claude Code is already set up for this address.'],
-    ['not-found', null, `Claude Code’s settings weren’t found at ${SETTINGS}. Use the command above.`],
-    ['unreadable', null, `Hronaut can’t safely change ${SETTINGS}. Use the command above.`]
+    ['not-found', null, `Claude Code’s settings weren’t found at ${SETTINGS}. Use the command below.`],
+    ['unreadable', null, `Hronaut can’t safely change ${SETTINGS}. Use the command below.`]
   ])('with Claude Code %s, offers %s and says "%s"', async (state, start, status) => {
     await mountSetup(setupBridge(setupState(state)))
     expect(words(byId('guide-name'))).toBe('Claude Code')
@@ -260,9 +269,9 @@ describe('The Set up Claude Code panel (#874)', () => {
   })
 
   it.each<[string, string]>([
-    ['claude-code-setup:unreadable', `Hronaut can’t safely change ${SETTINGS}. Use the command above.`],
+    ['claude-code-setup:unreadable', `Hronaut can’t safely change ${SETTINGS}. Use the command below.`],
     ['claude-code-setup:busy', 'Quit Claude Code and try again.'],
-    ['something else', 'Couldn’t change Claude Code’s settings. Use the command above.']
+    ['something else', 'Couldn’t change Claude Code’s settings. Use the command below.']
   ])('says why preparing failed (%s)', async (message, status) => {
     const bridge = setupBridge(setupState())
     bridge.prepareClaudeCodeSetup.mockRejectedValue(new Error(message))

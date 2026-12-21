@@ -90,7 +90,9 @@ export const koKR: MessageSchema = {
     dismiss: '나중에',
     feedback: '구매하지 않으시나요? 질문 하나로 이유를 알려 주세요 ↗',
     reminder: '라이선스 필요',
-    reminderTitle: '에이전트 자동화가 잠겨 있습니다. 라이선스 설정 열기'
+    reminderTitle: '에이전트 자동화가 잠겨 있습니다. 라이선스 설정 열기',
+    trialLeft: '체험 기간 {count}일 남음',
+    trialLeftTitle: '10일 체험 기간 종료: {time}. 라이선스 설정 열기'
   },
   elementComments: koKRElementComments,
   pwaLifecycle: koKRPwaLifecycle,
@@ -3941,6 +3943,7 @@ export const koKR: MessageSchema = {
     copyUrl: 'URL 복사',
     connect: {
       heading: '코딩 에이전트 연결',
+      another: '다른 에이전트 연결',
       description: '클라이언트를 선택하고 설정을 복사한 후, 탐색하기 전에 이름이 있는 작업 공간을 만드세요.',
       clients: '클라이언트 {count}개',
       agentsLabel: '코딩 에이전트',
@@ -3975,12 +3978,12 @@ export const koKR: MessageSchema = {
         configured: 'Claude Code가 이미 이 주소로 설정되어 있습니다.',
         otherAddress: 'Claude Code가 다른 주소의 Hronaut을 가리키고 있습니다.',
         otherToken: 'Claude Code의 Hronaut 항목이 현재 MCP 토큰을 보내지 않습니다.',
-        notFound: '{path}에서 Claude Code 설정을 찾을 수 없습니다. 위의 명령을 사용하세요.',
-        unreadable: 'Hronaut에서 {path}을(를) 안전하게 변경할 수 없습니다. 위의 명령을 사용하세요.',
+        notFound: '{path}에서 Claude Code 설정을 찾을 수 없습니다. 아래의 명령을 사용하세요.',
+        unreadable: 'Hronaut에서 {path}을(를) 안전하게 변경할 수 없습니다. 아래의 명령을 사용하세요.',
         expired: '변경 사항이 만료되었습니다. 다시 검토하세요.',
         changed: '검토한 후 Claude Code 설정이 변경되었습니다. 변경 사항을 다시 검토하세요.',
         busy: 'Claude Code를 종료하고 다시 시도하세요.',
-        failed: 'Claude Code 설정을 변경할 수 없습니다. 위의 명령을 사용하세요.',
+        failed: 'Claude Code 설정을 변경할 수 없습니다. 아래의 명령을 사용하세요.',
         firstRun: '이 컴퓨터에 Claude Code가 있습니다. Hronaut에서 Claude Code에 자동으로 추가할 수 있습니다.'
       },
       guides: {

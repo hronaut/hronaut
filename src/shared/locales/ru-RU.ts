@@ -90,7 +90,9 @@ export const ruRU: MessageSchema = {
     dismiss: 'Не сейчас',
     feedback: 'Не покупаете? Расскажите почему, всего один вопрос ↗',
     reminder: 'Нужна лицензия',
-    reminderTitle: 'Автоматизация агентов заблокирована. Открыть настройки лицензии'
+    reminderTitle: 'Автоматизация агентов заблокирована. Открыть настройки лицензии',
+    trialLeft: 'Пробный период: остался {count} день | Пробный период: осталось {count} дня | Пробный период: осталось {count} дней',
+    trialLeftTitle: '10-дневный пробный период заканчивается {time}. Открыть настройки лицензии'
   },
   elementComments: ruRUElementComments,
   pwaLifecycle: ruRUPwaLifecycle,
@@ -3941,6 +3943,7 @@ export const ruRU: MessageSchema = {
     copyUrl: 'Копировать URL',
     connect: {
       heading: 'Подключите агента программирования',
+      another: 'Подключить другого агента',
       description: 'Выберите клиент, скопируйте настройку, затем создайте именованную рабочую область перед просмотром.',
       clients: '{count} клиентов',
       agentsLabel: 'Агенты программирования',
@@ -3975,12 +3978,12 @@ export const ruRU: MessageSchema = {
         configured: 'Claude Code уже настроен на этот адрес.',
         otherAddress: 'Claude Code указывает на Hronaut по другому адресу.',
         otherToken: 'Запись Hronaut в Claude Code не отправляет текущий токен MCP.',
-        notFound: 'Настройки Claude Code не найдены в {path}. Используйте команду выше.',
-        unreadable: 'Hronaut не может безопасно изменить {path}. Используйте команду выше.',
+        notFound: 'Настройки Claude Code не найдены в {path}. Используйте команду ниже.',
+        unreadable: 'Hronaut не может безопасно изменить {path}. Используйте команду ниже.',
         expired: 'Это изменение устарело. Просмотрите его снова.',
         changed: 'Настройки Claude Code изменились после просмотра. Просмотрите изменение снова.',
         busy: 'Закройте Claude Code и попробуйте снова.',
-        failed: 'Не удалось изменить настройки Claude Code. Используйте команду выше.',
+        failed: 'Не удалось изменить настройки Claude Code. Используйте команду ниже.',
         firstRun: 'Claude Code есть на этом компьютере. Hronaut может сам добавить себя в Claude Code.'
       },
       guides: {

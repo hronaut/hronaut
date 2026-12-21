@@ -5,6 +5,8 @@ import { isUuidV7 } from '../uuid-v7.js'
 
 export const workspaceIdSchema = z.string().refine(isUuidV7, 'Workspace ID must be a UUIDv7.')
 export const tabIdSchema = z.string().refine(isUuidV7, 'Tab ID must be a UUIDv7.')
+/** A UUID that a tool checks but does not spell out as a pattern in its definition, which every client reads. */
+export const uuidArgumentSchema = z.string().refine(value => z.uuid().safeParse(value).success, 'Must be a UUID.')
 export const workspaceResumeKeySchema = z.string().regex(
   /^hrw1_[A-Za-z0-9_-]{43}$/,
   'Workspace resume key is malformed.'
@@ -29,12 +31,12 @@ export const consequentialReviewSchema = z.union([
 export type ConsequentialReviewStepRequest = z.infer<typeof consequentialReviewStepSchema>
 export const reconciliationConditionSchema = z.object({
   mode: z.enum(['create', 'update', 'upsert']),
-  expectedOrigin: z.string().max(2048).describe('Exact HTTP(S) origin for the authoritative visible record.'),
-  accountSelector: z.string().trim().min(1).max(256).describe('Unique selector whose bounded text identifies the expected account.'),
-  expectedAccount: z.string().trim().min(1).max(512).describe('Exact account marker. Used transiently and excluded from receipts.'),
-  stateSelector: z.string().trim().min(1).max(256).describe('Unique selector for the target record state.'),
-  expectedText: z.string().max(512).describe('Exact desired target text. Used transiently and excluded from receipts.'),
-  expectedCurrentText: z.string().max(512).optional().describe('Exact pre-write target text. Required for update and rechecked at dispatch.')
+  expectedOrigin: z.string().max(2048).describe('Exact HTTP(S) origin of the visible record.'),
+  accountSelector: z.string().trim().min(1).max(256).describe('Unique selector of the account marker.'),
+  expectedAccount: z.string().trim().min(1).max(512).describe('Its exact text; kept out of receipts.'),
+  stateSelector: z.string().trim().min(1).max(256).describe('Unique selector of the record state.'),
+  expectedText: z.string().max(512).describe('Exact text it should have; kept out of receipts.'),
+  expectedCurrentText: z.string().max(512).optional().describe('Exact text it has now. Required for update.')
 }).strict().superRefine((value, context) => {
   if (value.mode === 'update' && value.expectedCurrentText === undefined) {
     context.addIssue({ code: 'custom', path: ['expectedCurrentText'], message: 'Update reconciliation requires expectedCurrentText' })
@@ -53,4 +55,4 @@ export type PostWriteRequest = BrowserPostcondition & { timeoutMs: number; maxAt
 
 export const walletIdSchema = z.string().trim().min(1).max(128)
 export const walletRequestIdSchema = z.string().trim().min(1).max(128)
-export const walletSessionIdSchema = z.uuid()
+export const walletSessionIdSchema = uuidArgumentSchema

@@ -97,7 +97,11 @@ describe('sidebar overlay contracts', () => {
     // The split views put aside, whose tabs the rail marks as paired.
     const paired = { ...model(), rail: { ...rail, restingSplitViews: [{ firstTabId: 'alpha', secondTabId: 'beta', orientation: 'horizontal' }] } }
     expect(parseSidebarOverlayRequest({ id: 5, model: paired })).toEqual({ id: 5, model: paired })
+    const trial = { ...model(), footer: { ...model().footer, trialLeft: { days: 8, endsAt: '2026-10-21T00:00:00.000Z' } } }
+    expect(parseSidebarOverlayRequest({ id: 6, model: trial })).toEqual({ id: 6, model: trial })
     const bad: unknown[] = [
+      { ...request, model: { ...trial, footer: { ...trial.footer, trialLeft: { days: 8, endsAt: 'soon' } } } },
+      { ...request, model: { ...trial, footer: { ...trial.footer, trialLeft: { days: -1, endsAt: '2026-10-21T00:00:00.000Z' } } } },
       null,
       { id: 0, model: model() },
       { id: 1.5, model: model() },

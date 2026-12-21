@@ -198,9 +198,12 @@ export function snapshotInPage(
     const role = element.getAttribute('role') || element.tagName.toLowerCase()
     // In a shadow root, a form field is named only by its label, never by its text or options, as a component capture.
     const inShadow = element.getRootNode() instanceof ShadowRoot
-    const label = element.getAttribute('aria-label') || element.getAttribute('title') || element.getAttribute('placeholder')
-      || (inShadow && element.matches('input,textarea,select') ? stepTargetName(element, '')
-        : snapshotText.safeText(element) || (inShadow ? shownText(element) : ''))
+    // Elsewhere a field's <label> names it, and a list keeps its choices after the name.
+    const named = element.matches('input,textarea,select') ? stepTargetName(element, '') : ''
+    const choices = !inShadow && named && element.matches('select') ? snapshotText.safeText(element) : ''
+    const label = element.getAttribute('aria-label') || (choices ? named.trim() + ': ' + choices : named)
+      || element.getAttribute('title') || element.getAttribute('placeholder')
+      || (inShadow && element.matches('input,textarea,select') ? '' : snapshotText.safeText(element) || (inShadow ? shownText(element) : ''))
     if (String(label).replace(/\s+/g, ' ').trim().length > 300) omitted.controls = true
     const href = element instanceof HTMLAnchorElement ? ' href=' + JSON.stringify(safeUrl(element.href)) : ''
     const state = (element.matches(':disabled') ? ' disabled' : '') + ((element as HTMLInputElement).checked ? ' checked' : '')

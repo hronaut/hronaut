@@ -27,7 +27,7 @@ function renderStrip(agents: AgentPresence[], props: Record<string, unknown> = {
   const fake = fakeApi(agents, first)
   const view = render(AgentLiveStrip, {
     global: { plugins: [createHronautI18n('en-US')] },
-    props: { workspaceId: 'workspace-a', tabs: TABS, api: fake.api, ...props }
+    props: { workspaceId: 'workspace-a', pinned: true, tabs: TABS, api: fake.api, ...props }
   })
   return { view, ...fake }
 }
@@ -71,6 +71,20 @@ describe('pinned live strip', () => {
     await user.click(takeOver)
     expect(view.emitted('setPaused')).toHaveLength(1)
     expect(view.emitted('takeOver')).toBeUndefined()
+  })
+
+  it('has no chevron or empty line when it is here only for a request', async () => {
+    const { change } = renderStrip(
+      [agent('Windsurf', { state: 'needs-you', step: 'askYou', attentionTabId: 'tab-3' })],
+      { pinned: false, attentionReason: 'Log in to the bank.', attentionId: 'attention-1', attentionWorkspaceId: 'workspace-a', attentionTabId: 'tab-3' }
+    )
+    const group = await strip()
+    expect(await within(group).findByText('Log in to the bank.')).toBeInTheDocument()
+    expect(within(group).getByRole('button', { name: 'Hand back' })).toBeInTheDocument()
+    expect(within(group).queryByRole('button', { name: 'Unpin live status' })).toBeNull()
+    change({ revision: 2, workspaces: {} })
+    await nextTick()
+    expect(within(group).queryByText('No agent is working in this workspace')).toBeNull()
   })
 
   it('shows the reason when the agent needs you and hands back from the strip', async () => {

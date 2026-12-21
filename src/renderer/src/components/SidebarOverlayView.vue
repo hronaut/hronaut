@@ -432,6 +432,7 @@ onBeforeUnmount(() => {
           :follow-agent-activity="model.footer.followAgentActivity"
           :show-update-status="model.footer.update !== undefined"
           :license-reminder-shown="model.footer.licenseReminderShown"
+          :trial-left="model.footer.trialLeft"
           :update-state="updateState"
           :mcp-status-controller="mcpController"
           @toggle-command-palette="footer('command-palette')"

@@ -4,8 +4,22 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Hronaut does less work while agents browse, most of all with many tabs open: an agent's call reads its own tab's state instead of building the state of every tab in the window, waking or navigating a tab no longer builds a state nothing reads, and a long command reports its progress at most ten times a second.
+- The ring around the avatar of a working agent now animates on the compositor, so it no longer keeps the window painting for as long as the agent works.
+
+### Fixed
+
+- A person-needed webhook message that is tried again now uses the message format and signing secret set by then, rather than those from its first attempt.
+- A tab with ordinary agent use no longer logs a false `MaxListenersExceededWarning`.
+
+## [3.14.48] - 2026-12-22
+
 ### Added
 
+- While an agent waits for you, a strip under the toolbar shows what it asked for, with Hand back, on every page of its workspace. It leaves once you answer. Before, the reason was only in the agent's card behind its avatar.
+- The top bar counts down the days left in your trial and opens License settings.
 - **Comments for the agent** in the page tools: pick an element on the page, write what to change, and the agent working in that workspace gets the comment with the element's selector and the page's address. The new `browser_element_comments` tool (in every tool set) lists comments, waits for one, answers and resolves it, and the agent's answers show in the same panel. An agent hears of a new comment with its next browser call. Comments stay in memory with their tab, and are gone when it closes or Hronaut quits.
 - `browser_developer_tools` lists and calls the debugging tools a page provides for itself through Chrome DevTools' `devtoolstooldiscovery` event, such as React's component tree, props, hooks and render profiles, or Angular's signal graph.
 - `browser_webmcp`: cancelling a call cancels the page's tool too. A tool a website marks as consequential runs only after the person approved that exact call (tools on this computer's own pages need no approval). A listing passes on `outputSchema` once Hronaut's Chromium provides it (version 159 and later).
@@ -16,13 +30,12 @@ All notable changes to Hronaut are documented in this file.
 
 ### Changed
 
-- Hronaut does less work while agents browse, most of all with many tabs open: an agent's call reads its own tab's state instead of building the state of every tab in the window, waking or navigating a tab no longer builds a state nothing reads, and a long command reports its progress at most ten times a second.
-- The ring around the avatar of a working agent now animates on the compositor, so it no longer keeps the window painting for as long as the agent works.
+- On first launch, when Claude Code is on the computer, "Set up Claude Code" is the main button, and the guide shows it before the manual command. The empty workspace list waits until you connect an agent or create a workspace.
+- The tool definitions an agent reads before its first call are about half as long. No tool or argument was removed.
 
 ### Fixed
 
-- A person-needed webhook message that is tried again now uses the message format and signing secret set by then, rather than those from its first attempt.
-- A tab with ordinary agent use no longer logs a false `MaxListenersExceededWarning`.
+- `browser_snapshot` names a form field by its `<label>`. Before, such a field showed an empty name in a normal page.
 
 ## [3.14.47] - 2026-12-21
 

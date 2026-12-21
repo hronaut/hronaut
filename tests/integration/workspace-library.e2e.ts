@@ -123,7 +123,8 @@ test('creates a hidden protected workspace from Home at enlarged scale and keeps
   await appWindow.evaluate("window.hronautSettings.setTabPosition('left')")
   await appWindow.evaluate('window.hronautSettings.setInterfaceScale(1.25)')
   const home = await homePage(electronApp)
-  await expect(home.getByText('Your first workspace starts here', { exact: true })).toBeVisible()
+  // Home's script shows the first-run panel, and by then its buttons work.
+  await expect(home.locator('#home-onboarding')).toBeVisible()
   await home.getByRole('button', { name: 'Create workspace', exact: true }).click()
   const editor = appWindow.getByRole('dialog', { name: 'Create workspace', exact: true })
   await editor.getByRole('textbox', { name: 'Workspace name', exact: true }).fill('Private research')
