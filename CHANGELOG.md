@@ -4,6 +4,8 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+## [3.14.48] - 2026-12-22
+
 ### Added
 
 - While an agent waits for you, a strip under the toolbar shows what it asked for, with Hand back, on every page of its workspace. It leaves once you answer. Before, the reason was only in the agent's card behind its avatar.
