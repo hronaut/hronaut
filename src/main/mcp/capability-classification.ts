@@ -35,6 +35,7 @@ export const READ_ONLY_MULTI_ACTIONS: Readonly<Record<string, ReadonlySet<string
   browser_logpoint: new Set(['scripts']),
   browser_downloads: new Set(['list']),
   browser_webmcp: new Set(['status', 'list']),
+  browser_developer_tools: new Set(['list']),
   browser_zoom: new Set(['get'])
 }
 
@@ -114,6 +115,7 @@ export const MCP_NON_READ_OPERATION_CLASSES: Readonly<Record<string, McpCapabili
   browser_workers: 'interact',
   browser_logpoint: 'interact',
   browser_webmcp: 'interact',
+  browser_developer_tools: 'interact',
   wallet_list: 'wallet',
   wallet_balance: 'wallet',
   wallet_prepare_transaction: 'wallet',

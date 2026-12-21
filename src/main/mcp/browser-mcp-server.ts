@@ -126,6 +126,7 @@ import { registerBrowserNetworkRoutes } from './tools/browser-network-routes/ind
 import { registerBrowserDownloads } from './tools/browser-downloads/index.js'
 import { registerBrowserDownloadCopy } from './tools/browser-download-copy/index.js'
 import { registerBrowserWebmcp } from './tools/browser-webmcp/index.js'
+import { registerBrowserDeveloperTools } from './tools/browser-developer-tools/index.js'
 import { registerBrowserEvaluateFile } from './tools/browser-evaluate-file/index.js'
 import { registerBrowserEvaluate } from './tools/browser-evaluate/index.js'
 import { registerBrowserWorkers } from './tools/browser-workers/index.js'
@@ -770,6 +771,7 @@ export function createBrowserMcpServer(
   registerBrowserDownloads(toolContext)
   registerBrowserDownloadCopy(toolContext)
   registerBrowserWebmcp(toolContext)
+  registerBrowserDeveloperTools(toolContext)
   registerBrowserEvaluateFile(toolContext)
   registerBrowserEvaluate(toolContext)
   registerBrowserWorkers(toolContext)

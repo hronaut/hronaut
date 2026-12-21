@@ -67,6 +67,7 @@ const STEP_BY_TOOL: Readonly<Record<string, AgentStepKind>> = {
   browser_evaluate: 'script',
   browser_evaluate_file: 'script',
   browser_webmcp: 'script',
+  browser_developer_tools: 'script',
   browser_workers: 'script',
   browser_logpoint: 'script',
   browser_file_upload: 'upload',
