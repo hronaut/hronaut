@@ -9,7 +9,7 @@ import { assertWorkspaceIdle } from '../workspace-operations/workspace-operation
 import { publishChange } from '../browser-state/browser-state.js'
 
 /** The error for a workspace that is gone. Its message tells agents how to find one; a person reads that it is gone. */
-function unknownWorkspace(groupId: string): LocalizedError {
+export function unknownWorkspace(groupId: string): LocalizedError {
   return new LocalizedError('appErrors.workspace.unavailable', undefined, {
     message: `Unknown workspace: ${groupId}. List workspaces with browser_workspaces or create one first.`
   })

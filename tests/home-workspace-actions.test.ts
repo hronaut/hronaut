@@ -46,6 +46,11 @@ function harness() {
     tabs: []
   } as unknown as BrowserState
   const manager = {
+    // Home's own answer comes from the tabs and workspaces themselves, not from the state the actions check.
+    get tabs() { return new Map(state.tabs.map((tab) => [tab.id, Object.assign({ url: 'https://site.example/' }, tab)])) },
+    get activeTabId() { return state.activeTabId },
+    get allHumanInteractionLocked() { return state.allHumanInteractionLocked },
+    listMcpTabGroups: () => state.mcpTabGroups, listSavedTabGroups: () => state.savedTabGroups,
     getState: () => state, openHome: vi.fn(), selectTab: vi.fn(), newTab: vi.fn(),
     archiveWorkspaceForPerson: vi.fn(), closeWorkspace: vi.fn(), closeWorkspaceForPerson: vi.fn(), restoreSavedTabGroup: vi.fn(), deleteSavedTabGroup: vi.fn(),
     updateMcpTabGroup: vi.fn(), updateArchivedWorkspacePreferences: vi.fn(),

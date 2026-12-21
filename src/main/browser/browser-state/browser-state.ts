@@ -45,7 +45,7 @@ export function publishChange(browser: Browser, persist = true): void {
 export function buildBrowserState(browser: Browser, workspaceId?: string): BrowserState {
   const agentFollow = publishedAgentFollow(browser)
   return {
-    tabs: orderedTabs(browser).filter((tab) => workspaceId === undefined || tab.mcpGroupId === workspaceId).map((tab) => toState(browser, tab)),
+    tabs: orderedTabs(browser).filter((tab) => workspaceId === undefined || tab.mcpGroupId === workspaceId).map((tab) => tabState(browser, tab)),
     closedTabs: [...browser.closedTabs].reverse().map((tab) => ({ ...tab })),
     activeTabId: browser.activeTabId,
     ...(browser.splitView ? { splitView: { ...browser.splitView } } : {}),
@@ -62,7 +62,7 @@ export function buildBrowserState(browser: Browser, workspaceId?: string): Brows
 }
 
 /** One tab as the browser state shows it, from its fields and the browser's view of it. */
-function toState(browser: Browser, tab: BrowserTab): BrowserTabState {
+export function tabState(browser: Browser, tab: BrowserTab): BrowserTabState {
   const navigation = navigationButtons(tab)
   const webContentsDestroyed = tab.webContents.isDestroyed()
   const elementComments = elementCommentsState(tab)

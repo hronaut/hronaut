@@ -6,7 +6,8 @@ import type { BrowserState } from '../src/shared/types.js'
 
 // The browser below stubs navigate, createNewTab and getState, which a dropped link opens through and publishes with.
 vi.mock('../src/main/browser/page-navigation/page-navigation.js', () => ({
-  navigate: (browser: { navigate: (...args: unknown[]) => unknown }, ...args: unknown[]) => browser.navigate(...args)
+  navigate: (browser: { navigate: (...args: unknown[]) => unknown }, ...args: unknown[]) => browser.navigate(...args),
+  navigatePage: (browser: { navigate: (...args: unknown[]) => unknown }, ...args: unknown[]) => browser.navigate(...args)
 }))
 vi.mock('../src/main/browser/new-tabs/new-tabs.js', () => ({
   createNewTab: (browser: { createNewTab: (...args: unknown[]) => unknown }, ...args: unknown[]) => browser.createNewTab(...args)

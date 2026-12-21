@@ -21,7 +21,12 @@
 .agent-avatar:hover .agent-avatar-face { @apply [background:color-mix(in_srgb,_var(--agent-color)_42%,_var(--surface))]; }
 .agent-avatar:is([data-state="idle"], [data-state="gone"]) .agent-avatar-face { @apply text-muted [background:color-mix(in_srgb,_var(--agent-color)_10%,_var(--surface))]; }
 .agent-avatar:is([data-state="idle"], [data-state="gone"]):hover .agent-avatar-face { @apply text-copy [background:color-mix(in_srgb,_var(--agent-color)_22%,_var(--surface))]; }
-.agent-avatar[data-state="working"] .agent-avatar-face { @apply [box-shadow:0_0_0_2px_var(--accent)] [animation:agent-avatar-breathe_1.6s_ease-in-out_infinite]; }
+.agent-avatar[data-state="working"] .agent-avatar-face { @apply relative; }
+/* The ring breathes on a layer of its own by its opacity, which the compositor animates. As the face's own shadow it
+   had the window's renderer style and paint on every frame for as long as an agent worked. */
+.agent-avatar[data-state="working"] .agent-avatar-face::after {
+  @apply absolute [inset:-2px] [content:""] [border-radius:inherit] [box-shadow:0_0_0_2px_var(--accent)] pointer-events-none [animation:agent-avatar-breathe_1.6s_ease-in-out_infinite];
+}
 .agent-avatar[data-state="needs-you"] .agent-avatar-face { @apply [box-shadow:0_0_0_2px_var(--needs-you)]; }
 /* Disconnected while its card is open: dimmed, with a dashed ring. */
 .agent-avatar[data-state="gone"] .agent-avatar-face { @apply [outline:1px_dashed_var(--border-strong)] [outline-offset:1px]; }
@@ -31,9 +36,9 @@
 }
 .agent-avatar-badge svg { @apply [width:11px] [height:11px]; }
 .agent-avatar-more { @apply flex-none text-muted bg-surface-muted [font-variant-numeric:tabular-nums]; }
-@keyframes agent-avatar-breathe { 50% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); } }
+@keyframes agent-avatar-breathe { 50% { opacity: 0.3; } }
 @media (prefers-reduced-motion: reduce) {
-  .agent-avatar[data-state="working"] .agent-avatar-face { animation: none; }
+  .agent-avatar[data-state="working"] .agent-avatar-face::after { animation: none; }
 }
 @media (forced-colors: active) {
   /* Shape, not color, tells working (dashed) from needs you (thick and solid). */

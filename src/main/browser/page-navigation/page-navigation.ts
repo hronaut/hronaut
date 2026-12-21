@@ -108,8 +108,8 @@ async function wakeTabWithPage(browser: Browser, tab: BrowserTab): Promise<void>
  * and an agent gets an error saying so instead of a load that silently did not
  * happen.
  */
-export async function navigate(browser: Browser, url: string, tabId?: string,
-  options: { byPerson?: boolean; typed?: boolean } = {}): Promise<BrowserState> {
+export async function navigatePage(browser: Browser, url: string, tabId?: string,
+  options: { byPerson?: boolean; typed?: boolean } = {}): Promise<void> {
   const tab = tabWithPage(browser, tabId)
   const normalized = normalizeAddress(url, browser.options.getSearchEngine?.())
   // A link to another app the person typed or chose, such as mailto:, goes to that app, as in Chrome; an agent's stays
@@ -117,7 +117,7 @@ export async function navigate(browser: Browser, url: string, tabId?: string,
   const appScheme = options.byPerson ? appLinkScheme(normalized) : undefined
   if (appScheme) {
     await openAppLinkForPerson(browser, normalized, appScheme)
-    return browserState(browser)
+    return
   }
   if (tab.mcpGroupId && isHronautHomeUrl(normalized)) {
     throw new LocalizedError('appErrors.navigation.homeInAgentWorkspace')
@@ -155,12 +155,18 @@ export async function navigate(browser: Browser, url: string, tabId?: string,
     throw pageLoadTimedOut(webContents)
   }
   if (loaded === 'renderer-exited' && !options.byPerson) throw new RendererExitedError(true)
-  if (loaded !== 'asked-to-stay') return browserState(browser)
+  if (loaded !== 'asked-to-stay') return
   if (!options.byPerson) throw new Error(PAGE_ASKED_TO_STAY)
-  if (!await personLeavesPage(browser, tab, webContents, documentGeneration, 'leave')) return browserState(browser)
+  if (!await personLeavesPage(browser, tab, webContents, documentGeneration, 'leave')) return
   // The workspace's sites may have changed while the question was open.
   if (tab.mcpGroupId) assertWorkspaceNavigationAllowed(browser, tab.mcpGroupId, normalized, 'direct')
   await loadAddress(browser, tab, normalized, true)
+}
+
+/** Loads an address or search in the tab, as navigatePage does, for the shell, which gets the browser state as its reply. */
+export async function navigate(browser: Browser, url: string, tabId?: string,
+  options: { byPerson?: boolean; typed?: boolean } = {}): Promise<BrowserState> {
+  await navigatePage(browser, url, tabId, options)
   return browserState(browser)
 }
 

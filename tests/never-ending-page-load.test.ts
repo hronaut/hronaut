@@ -162,8 +162,8 @@ describe('waking a tab whose page never finishes loading', () => {
     expect(await stateOf(first)).toBe('pending')
     expect(await stateOf(joined)).toBe('pending')
     await vi.advanceTimersByTimeAsync(1)
-    await expect(first).resolves.toBeDefined()
-    await expect(joined).resolves.toBeDefined()
+    await expect(first).resolves.toBeUndefined()
+    await expect(joined).resolves.toBeUndefined()
     expect(tab.sleeping).toBe(false)
     expect(entries).toEqual(slept ? [ADDRESS] : ['about:blank', ADDRESS])
     expect(slept ? webContents.navigationHistory.goToIndex : webContents.loadURL).toHaveBeenCalledOnce()
@@ -175,7 +175,7 @@ describe('waking a tab whose page never finishes loading', () => {
     // The woken page commits while its load goes on; it is not a visit.
     tab.pendingHistoryUrl = ADDRESS
     await vi.advanceTimersByTimeAsync(PAGE_LOAD_WAIT_MS)
-    await expect(first).resolves.toBeDefined()
+    await expect(first).resolves.toBeUndefined()
     expect(tab.wakePromise).toBeUndefined()
     expect(tab.suppressInitialHistory).toBe(false)
     expect(tab.pendingHistoryUrl).toBeNull()

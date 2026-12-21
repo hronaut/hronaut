@@ -599,7 +599,7 @@ export class Browser {
   tabLabelLifecycleHolds = 0
   tabLabelAdmissionClosed = false
 
-  wakeTab(tabId: string): Promise<BrowserState> {
+  wakeTab(tabId: string): Promise<void> {
     return wakeTab(this, tabId)
   }
 

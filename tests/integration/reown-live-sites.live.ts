@@ -63,10 +63,17 @@ function agentOnPage(client: Client, tabId: string) {
     snapshot,
     async click(name: RegExp, options: { native?: boolean } = {}): Promise<void> {
       let ref: string | undefined
-      await expect.poll(async () => {
-        ref = (await snapshot()).split('\n').find((line) => name.test(line))?.match(/^\[(e\d+)\]/)?.[1]
-        return ref
-      }, { message: `a control named ${name} in the snapshot`, timeout: 30_000 }).toBeDefined()
+      let seen = ''
+      try {
+        await expect.poll(async () => {
+          seen = await snapshot() || seen
+          ref = seen.split('\n').find((line) => name.test(line))?.match(/^\[(e\d+)\]/)?.[1]
+          return ref
+        }, { message: `a control named ${name} in the snapshot`, timeout: 30_000 }).toBeDefined()
+      } catch (error) {
+        // The sites rename their controls; what the page showed instead says how.
+        throw new Error(`No control named ${name}. The page showed:\n${seen.slice(0, 6_000)}`, { cause: error })
+      }
       await call('browser_click', { ref, ...options })
     },
     async waitForText(expected: string | RegExp, timeout = 30_000): Promise<void> {
@@ -161,7 +168,8 @@ test('connects on the AppKit demo, whose networks are all mainnets', async ({ ca
     const agent = agentOnPage(client, tabId)
     await agent.call('browser_navigate', { url: DEMO })
     // Hronaut offers EVM and Solana, so the demo asks which one to connect.
-    await agent.click(/button "Hronaut MULTICHAIN"/, { native: true })
+    // The badge after the wallet's name comes and goes with the demo's releases.
+    await agent.click(/button "Hronaut\b/, { native: true })
     await agent.click(/button "EVM Networks"/, { native: true })
     await personAnswers(appWindow, /Connect account/i, 'Approve exact request')
     const shown = `${wallet.address.slice(0, 4)}...${wallet.address.slice(-6)}`

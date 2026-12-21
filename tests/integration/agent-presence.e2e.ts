@@ -46,7 +46,7 @@ test('shows the agents working in the workspace in view, who needs you, and forg
     })).toBe(true)
     const face = claudeAvatar.locator('.agent-avatar-face')
     await expect(face).toHaveText('C')
-    expect(await face.evaluate(element => getComputedStyle(element).animationName)).toBe('agent-avatar-breathe')
+    expect(await face.evaluate(element => getComputedStyle(element, '::after').animationName)).toBe('agent-avatar-breathe')
 
     // A second client in the same workspace joins the group, after the first.
     await connectMcpWorkspace(windsurf.client, '', false, workspace)

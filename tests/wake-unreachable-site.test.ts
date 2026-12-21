@@ -62,14 +62,14 @@ function sleepingTab(commits: string | null) {
 describe('waking a sleeping tab whose website cannot be reached', () => {
   it('leaves the tab awake on the error page at its address, without the sleeping page in its history', async () => {
     const { tab, entries, wake } = sleepingTab(ADDRESS)
-    await expect(wake()).resolves.toBeDefined()
+    await expect(wake()).resolves.toBeUndefined()
     expect(tab.sleeping).toBe(false)
     expect(entries).toEqual([ADDRESS, ADDRESS])
   })
 
   it('leaves the tab awake on the error page of the address it redirected to', async () => {
     const { tab, entries, wake } = sleepingTab('http://127.0.0.1:3001/sign-in')
-    await expect(wake()).resolves.toBeDefined()
+    await expect(wake()).resolves.toBeUndefined()
     expect(tab.sleeping).toBe(false)
     expect(entries).toEqual([ADDRESS, 'http://127.0.0.1:3001/sign-in'])
   })
@@ -94,7 +94,7 @@ describe('waking a sleeping tab whose page Electron destroys meanwhile', () => {
       destroyed = true
       throw Object.assign(new Error('ERR_FAILED (-2)'), { errno: -2, code: 'ERR_FAILED' })
     }
-    await expect(wake()).resolves.toBeDefined()
+    await expect(wake()).resolves.toBeUndefined()
     expect(tab.webContents.loadURL).not.toHaveBeenCalled()
     expect(tab.sleeping).toBe(false)
   })
@@ -107,12 +107,12 @@ describe('waking a sleeping tab whose page Electron destroys meanwhile', () => {
       destroyed = true
       throw Object.assign(new Error('ERR_FAILED (-2)'), { errno: -2, code: 'ERR_FAILED' })
     })
-    await expect(failing.wake()).resolves.toBeDefined()
+    await expect(failing.wake()).resolves.toBeUndefined()
     expect(failing.tab.sleeping).toBe(false)
 
     const gone = sleepingTab(null)
     gone.tab.webContents.isDestroyed = () => true
-    await expect(gone.wake()).resolves.toBeDefined()
+    await expect(gone.wake()).resolves.toBeUndefined()
     expect(gone.tab.sleeping).toBe(true)
     expect(gone.tab.loading).toBe(false)
   })
