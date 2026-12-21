@@ -4,6 +4,16 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Hronaut does less work while agents browse, most of all with many tabs open: an agent's call reads its own tab's state instead of building the state of every tab in the window, waking or navigating a tab no longer builds a state nothing reads, and a long command reports its progress at most ten times a second.
+- The ring around the avatar of a working agent now animates on the compositor, so it no longer keeps the window painting for as long as the agent works.
+
+### Fixed
+
+- A person-needed webhook message that is tried again now uses the message format and signing secret set by then, rather than those from its first attempt.
+- A tab with ordinary agent use no longer logs a false `MaxListenersExceededWarning`.
+
 ## [3.14.47] - 2026-12-21
 
 ### Security

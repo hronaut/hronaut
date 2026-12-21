@@ -3,7 +3,7 @@ import { hasPausedAgentTab } from '../src/main/browser/agent-pause/agent-pause.j
 import { navigationButtons } from '../src/main/browser/navigation-history.js'
 import { SLEEPING_PAGE_URL } from '../src/main/browser/tab-sleep/sleeping-page.js'
 import { BrowserVideoRecorder } from '../src/main/browser/video-recorder.js'
-import { getMcpGroupState } from '../src/main/browser/workspace-scope/workspace-scope.js'
+import { getMcpGroupState, mcpGroupTabState } from '../src/main/browser/workspace-scope/workspace-scope.js'
 import { homeWorkspaceState } from '../src/main/home/home-workspace-actions.js'
 import { homeTabsState } from '../src/main/home/home-tabs.js'
 
@@ -88,6 +88,27 @@ describe('what an agent call reads of the browser', () => {
     // The state goes to the agent, not to the shell as an action's reply, so a change waiting to be published waits on.
     expect((own.statePublication as { beforeRead: ReturnType<typeof vi.fn> }).beforeRead).not.toHaveBeenCalled()
     expect(() => getMcpGroupState(browser, 'missing')).toThrow()
+  })
+
+  it('builds only the call\'s own tab when that is all it reads', () => {
+    const tabs = [tab('one', 'first'), tab('two', 'second'), tab('three', 'first')]
+    const { browser } = browserWith(tabs)
+    expect(mcpGroupTabState(browser, 'first', 'three')).toEqual(getMcpGroupState(browser, 'first').tabs[1])
+    expect(tabs[0]!.webContents.getZoomFactor).toHaveBeenCalledOnce()
+    // Another workspace's tab, a closed tab and a closed workspace read as they do in the workspace's whole state.
+    expect(mcpGroupTabState(browser, 'first', 'two')).toBeUndefined()
+    expect(mcpGroupTabState(browser, 'first', 'closed')).toBeUndefined()
+    expect(() => mcpGroupTabState(browser, 'missing', 'one')).toThrow('Unknown workspace: missing')
+  })
+
+  it('reads what Home shows without building any tab\'s whole state', () => {
+    const tabs = [tab('one', 'first', { faviconDataUrl: 'data:image/png;base64,AA==' }), tab('two', 'second')]
+    const { browser } = browserWith(tabs)
+    expect(homeWorkspaceState(browser).tabs).toEqual([
+      { id: 'one', mcpGroupId: 'first', title: 'one', url: 'https://one.example/', faviconDataUrl: 'data:image/png;base64,AA==' },
+      { id: 'two', mcpGroupId: 'second', title: 'two', url: 'https://two.example/' }
+    ])
+    expect(tabs.every((entry) => entry.webContents.getZoomFactor.mock.calls.length === 0)).toBe(true)
   })
 
   it('lets a change waiting to be published wait on while Home reads its workspaces and tabs', () => {

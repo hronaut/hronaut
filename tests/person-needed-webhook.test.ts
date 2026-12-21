@@ -101,6 +101,21 @@ describe('the person-needed webhook', () => {
     expect(calls).toHaveLength(1)
   })
 
+  it('tries again with the message kind and signing secret set by then', async () => {
+    const { webhook: hook, calls, sleep } = await webhook([503, 200])
+    await hook.configure({ enabled: true, kind: 'json', url: 'https://hooks.example/in' })
+    sleep.mockImplementationOnce(async (_ms: number) => {
+      await hook.renewSecret()
+      await hook.configure({ enabled: true, kind: 'slack', url: 'https://hooks.example/in' })
+    })
+    expect(await hook.personNeeded(event)).toBe(true)
+    const { headers, body } = calls[1]!.init as { headers: Record<string, string>; body: string }
+    expect(JSON.parse(body)).toEqual({ text: expect.stringContaining('Claude Code needs you') })
+    const { secret } = await hook.settings()
+    const signed = createHmac('sha256', secret).update(`${headers['X-Hronaut-Timestamp']}.${body}`).digest('hex')
+    expect(headers['X-Hronaut-Signature']).toBe(`sha256=${signed}`)
+  })
+
   it('sends a test message once and says what came back', async () => {
     const { webhook: hook, calls } = await webhook([502, new Error('offline')])
     expect(await hook.test()).toEqual({ ok: false, reason: 'no-address' })

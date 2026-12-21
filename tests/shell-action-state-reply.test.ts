@@ -15,7 +15,8 @@ vi.mock('../src/main/browser/page-navigation/page-navigation.js', async (importO
   back: (browser: { back: (...args: unknown[]) => unknown }, ...args: unknown[]) => browser.back(...args),
   forward: (browser: { forward: (...args: unknown[]) => unknown }, ...args: unknown[]) => browser.forward(...args),
   reload: (browser: { reload: (...args: unknown[]) => unknown }, ...args: unknown[]) => browser.reload(...args),
-  navigate: (browser: { navigate: (...args: unknown[]) => unknown }, ...args: unknown[]) => browser.navigate(...args)
+  navigate: (browser: { navigate: (...args: unknown[]) => unknown }, ...args: unknown[]) => browser.navigate(...args),
+  navigatePage: (browser: { navigate: (...args: unknown[]) => unknown }, ...args: unknown[]) => browser.navigate(...args)
 }))
 // A fake browser that stubs no pause answers has no paused or taken-over tab.
 vi.mock('../src/main/browser/agent-pause/agent-pause.js', async (importOriginal) => ({

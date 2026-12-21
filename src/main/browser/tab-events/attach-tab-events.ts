@@ -24,9 +24,16 @@ import { attachPageTargetUrlEvents } from './page-target-url-events.js'
 import { attachRendererHealthEvents } from './renderer-health-events.js'
 import { attachWindowOpenHandler } from './window-open-handler.js'
 
+/**
+ * How many listeners of one event a page may have before Node warns of a leak. Ten features already listen for a page
+ * closing, Node's own limit, so any call that listened for it too, for as long as it ran, logged a leak that was none.
+ */
+const MAX_PAGE_EVENT_LISTENERS = 30
+
 /** Follows the tab's page from before its first page starts; `openedBy` is the page that opened it as a window. */
 export function attachTabEvents(browser: Browser, tab: BrowserTab, openedBy?: WebContents): void {
   const webContents = tab.webContents
+  webContents.setMaxListeners(MAX_PAGE_EVENT_LISTENERS)
   // A page a page opened refuses the sign-ins its opener's tab refuses.
   followSignIns(webContents, openedBy)
   refusePageScriptsInSourceView(webContents)

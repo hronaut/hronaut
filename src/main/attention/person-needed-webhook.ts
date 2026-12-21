@@ -243,7 +243,7 @@ export function createPersonNeededWebhook(options: PersonNeededWebhookOptions) {
      */
     async personNeeded(event: Omit<PersonNeededEvent, 'test'>): Promise<boolean> {
       try {
-        const current = await settings()
+        let current = await settings()
         if (!current.enabled || !current.url) return false
         for (let index = 0; ; index++) {
           const result = await attempt(current, event)
@@ -254,9 +254,11 @@ export function createPersonNeededWebhook(options: PersonNeededWebhookOptions) {
             return false
           }
           await sleep(Math.max(delay, result.retryAfterMs ?? 0))
-          // The person may have turned it off or changed it meanwhile.
+          // The person may have turned it off or changed it meanwhile. The same address may take another kind of
+          // message or check another signing secret by now, so the next attempt uses the settings as they are.
           const latest = await settings()
           if (!latest.enabled || latest.url !== current.url) return false
+          current = latest
         }
       } catch (error) {
         options.log?.(`[attention] The webhook could not send: ${error instanceof Error ? error.message : String(error)}`)

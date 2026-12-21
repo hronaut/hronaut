@@ -33,7 +33,7 @@ import type { RegisteredTool } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { auditEvidenceAvailability } from '../browser/debug-report/debug-report.js'
 import { markPageErrors, withActionPageErrors } from '../browser/console-messages/action-page-errors.js'
 import { beginWorkspaceContinuityAction, postWriteContextFingerprint, readBrowserReconciliation, readPostWritePostcondition, requireWorkspaceContinuityDispatch } from '../browser/workspace-continuity/workspace-continuity.js'
-import { requireTabInMcpGroup, getMcpGroupState, tabBelongsToMcpGroup } from '../browser/workspace-scope/workspace-scope.js'
+import { requireTabInMcpGroup, getMcpGroupState, mcpGroupTabState, tabBelongsToMcpGroup } from '../browser/workspace-scope/workspace-scope.js'
 
 function publicObserverAllowsTool(name: string, allowed: boolean): boolean {
   return name.startsWith('browser_') && (toolDefinition(name).annotations.readOnlyHint || allowed)
@@ -218,7 +218,7 @@ export function createWorkspaceToolRegistrar(scope: WorkspaceToolScope): McpTool
           }
         }
         const currentHumanInteractionGeneration = (): number | undefined => resolvedTabId
-          ? getMcpGroupState(manager, workspaceId).tabs.find(tab => tab.id === resolvedTabId)?.humanInteractionGeneration
+          ? mcpGroupTabState(manager, workspaceId, resolvedTabId)?.humanInteractionGeneration
           : undefined
         const humanInteractionGeneration = currentHumanInteractionGeneration()
         const requireCurrentHumanInput = (): void => {

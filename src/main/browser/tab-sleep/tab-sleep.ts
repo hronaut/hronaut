@@ -190,14 +190,14 @@ function forgetSleepingPageOnNextPage(browser: Browser, tab: BrowserTab): void {
  * shows no page of its own, goes back to sleep and the failure is thrown.
  * Once awake, the sleeping page leaves its history.
  */
-export async function wakeTab(browser: Browser, tabId: string): Promise<BrowserState> {
+export async function wakeTab(browser: Browser, tabId: string): Promise<void> {
   const tab = getTab(browser, tabId)
   tab.lastActiveAt = performance.now()
   if (tab.wakePromise) {
     await awaitWake(tab, tab.wakePromise)
-    return browserState(browser)
+    return
   }
-  if (!tab.sleeping) return browserState(browser)
+  if (!tab.sleeping) return
   // Its callers went on with the page it showed, which an agent may already use.
   const handedOver = (): boolean => shownWakes.has(wake)
   const wake = (async () => {
@@ -280,7 +280,6 @@ export async function wakeTab(browser: Browser, tabId: string): Promise<BrowserS
   const settled = (): void => { if (tab.wakePromise === wake) tab.wakePromise = undefined }
   wake.then(settled, settled)
   await awaitWake(tab, wake)
-  return browserState(browser)
 }
 
 /** Wakes whose callers went on once their page showed, while its load went on. */

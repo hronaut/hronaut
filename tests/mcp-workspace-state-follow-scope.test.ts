@@ -4,7 +4,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { BrowserState } from '../src/shared/types.js'
 import type { Browser } from '../src/main/browser/browser.js'
-import { getMcpGroupState } from '../src/main/browser/workspace-scope/workspace-scope.js'
+import { getMcpGroupState, mcpGroupTabState } from '../src/main/browser/workspace-scope/workspace-scope.js'
 import { McpHttpServer } from '../src/main/mcp/server.js'
 import { mcpWorkspaceState } from '../src/main/mcp/tool-results.js'
 
@@ -25,7 +25,8 @@ vi.mock('../src/main/browser/workspace-scope/workspace-scope.js', async (importO
     requireTabInMcpGroup: (browser: { requireTabInMcpGroup: (...args: unknown[]) => unknown }, ...args: unknown[]) => browser.requireTabInMcpGroup(...args),
     tabBelongsToMcpGroup: (browser: { tabBelongsToMcpGroup: (...args: unknown[]) => unknown }, ...args: unknown[]) => browser.tabBelongsToMcpGroup(...args),
     // The first tests read the real workspace state; the tool test gives the workspace's own state below.
-    getMcpGroupState: vi.fn(original.getMcpGroupState)
+    getMcpGroupState: vi.fn(original.getMcpGroupState),
+    mcpGroupTabState: vi.fn(original.mcpGroupTabState)
   }
 })
 vi.mock('../src/main/browser/mcp-tab-groups/create-mcp-tab-group.js', async (importOriginal) => ({
@@ -46,7 +47,8 @@ vi.mock('../src/main/browser/agent-pause/agent-pause.js', async (importOriginal)
 }))
 vi.mock('../src/main/browser/page-navigation/page-navigation.js', async (importOriginal) => ({
   ...await importOriginal<typeof import('../src/main/browser/page-navigation/page-navigation.js')>(),
-  navigate: (browser: { navigate: (...args: unknown[]) => unknown }, ...args: unknown[]) => browser.navigate(...args)
+  navigate: (browser: { navigate: (...args: unknown[]) => unknown }, ...args: unknown[]) => browser.navigate(...args),
+  navigatePage: (browser: { navigate: (...args: unknown[]) => unknown }, ...args: unknown[]) => browser.navigate(...args)
 }))
 
 // Original failure: with Follow agents on, the browser state carries `agentFollow`, the tab in view and the
@@ -130,6 +132,7 @@ describe('browser state returned by a workspace tool', () => {
     client = undefined
     server = undefined
     vi.mocked(getMcpGroupState).mockReset()
+    vi.mocked(mcpGroupTabState).mockReset()
   })
 
   it('leaves out another workspace\'s Follow and split views from a state result, and a navigation names only its tab', async () => {
@@ -165,6 +168,7 @@ describe('browser state returned by a workspace tool', () => {
       const { agentFollow: _agentFollow, splitView: _splitView, restingSplitViews: _restingSplitViews, ...rest } = global()
       return { ...rest, tabs: [tabs[0]!], activeTabId: tabId } as never
     })
+    vi.mocked(mcpGroupTabState).mockImplementation((_browser, _workspaceId, id) => tabs.find((entry) => entry.id === id && entry.mcpGroupId === workspaceId) as never)
     server = new McpHttpServer(manager as never, {
       host: '127.0.0.1', port: 0, version: 'test', toolSet: 'complete',
       showWindowInactive: () => undefined, getUserAttention: () => null, requestUserAttention: vi.fn(),

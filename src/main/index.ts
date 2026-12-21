@@ -51,6 +51,7 @@ import { createSiteData } from './site-data/site-data.js'
 import { registerBrowsingDataIpc } from './site-data/browsing-data-ipc.js'
 import { createHomeProtocolHandler } from './platform/home-protocol.js'
 import { registerHomeIpc } from './home/home-ipc.js'
+import { paceCommandProgress } from './mcp-runtime/command-progress.js'
 import { McpPortRecovery } from './mcp-runtime/mcp-port-suggestion.js'
 import { registerMcpControlIpc } from './mcp-runtime/mcp-control-ipc.js'
 import { shouldStartMinimized } from './startup-launch.js'
@@ -282,10 +283,8 @@ const {
   text: (key, parameters) => text(key, parameters)
 })
 const mcpPauseState = new McpPauseState()
-const mcpActionTracker = new McpActionTracker(() => {
-  // Command progress updates the shell without reloading a visible Home tab.
-  sendToShellWindows(MCP_IPC.changed, currentMcpControlState())
-})
+// Command progress updates the shell without reloading a visible Home tab.
+const mcpActionTracker = new McpActionTracker(paceCommandProgress(() => sendToShellWindows(MCP_IPC.changed, currentMcpControlState())))
 /** Why the listener could not start on its port, and the free port to offer instead; cleared once it listens. */
 const mcpPortRecovery = new McpPortRecovery({
   host: () => mcpRuntime.host,

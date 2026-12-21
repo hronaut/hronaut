@@ -2,8 +2,8 @@ import type { BrowserSplitViewState } from '../../../shared/split-view.js'
 import type { BrowserState, BrowserTabState } from '../../../shared/types.js'
 import type { Browser } from '../browser.js'
 import { findTab } from '../browser-core.js'
-import { buildBrowserState } from '../browser-state/browser-state.js'
-import { requireMcpTabGroup } from '../mcp-tab-groups/mcp-tab-groups.js'
+import { buildBrowserState, tabState } from '../browser-state/browser-state.js'
+import { requireMcpTabGroup, unknownWorkspace } from '../mcp-tab-groups/mcp-tab-groups.js'
 
 /**
  * The id of the workspace's tab, or of its active or first tab when none is
@@ -60,6 +60,16 @@ export function getMcpGroupState(browser: Browser, groupId: string): BrowserStat
     mcpTabGroups: [requireMcpTabGroup(browser, groupId)],
     savedTabGroups: []
   }
+}
+
+/**
+ * One tab as getMcpGroupState's tabs have it, or undefined when it is not open in the workspace. A call that reads only
+ * its own tab, as every agent call does several times, builds none of the workspace's other tabs, groups and closed tabs.
+ */
+export function mcpGroupTabState(browser: Browser, groupId: string, tabId: string): BrowserTabState | undefined {
+  if (!browser.mcpTabGroups.has(groupId)) throw unknownWorkspace(groupId)
+  const tab = findTab(browser, tabId)
+  return tab?.mcpGroupId === groupId ? tabState(browser, tab) : undefined
 }
 
 /** The workspace's tabs, each titled only with a title its page set itself, not a restored or fallback one. */

@@ -2,7 +2,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import type { Browser } from '../../browser/browser.js'
 import { snapshotDetails } from '../../browser/page-snapshots/page-snapshots.js'
-import { getMcpGroupState } from '../../browser/workspace-scope/workspace-scope.js'
+import { mcpGroupTabState } from '../../browser/workspace-scope/workspace-scope.js'
 import { mcpWorkspaceTab, urlDetailOmitted } from '../tool-results.js'
 import { pageObservationSettlement } from './page-observation-settlement.js'
 import type { McpToolContext, WorkspaceToolCall } from './tool-context.js'
@@ -27,7 +27,7 @@ export function pageReadSettlement(manager: Browser, input: Record<string, unkno
 
 /** The loaded tab as agents read it: its address, title and load state, with the page problem or certificate warning it shows. */
 function loadedTab(manager: Browser, workspaceId: string, tabId: string): Record<string, unknown> {
-  const tab = getMcpGroupState(manager, workspaceId).tabs.find(candidate => candidate.id === tabId)
+  const tab = mcpGroupTabState(manager, workspaceId, tabId)
   if (!tab) throw new Error(`Tab not found: ${tabId}`)
   const shown = mcpWorkspaceTab(tab, urlDetailOmitted(manager))
   return {

@@ -1,4 +1,6 @@
 import type { Browser } from '../browser/browser.js'
+import { orderedTabs } from '../browser/browser-core.js'
+import type { BrowserTab } from '../browser/browser-tab.js'
 import { HOME_CARD_ICON_MAX_LENGTH, HOME_CARD_TAB_LIMIT, type HomeWorkspaceAction, type HomeWorkspaceEditorRequest, type HomeWorkspaceState } from '../../shared/home-workspaces.js'
 import { closeWorkspaceForPerson, restoreSavedTabGroup, updateArchivedWorkspacePreferences, archiveWorkspaceForPerson, deleteSavedTabGroup } from '../browser/workspace-archive/workspace-archive.js'
 import { updateMcpTabGroup } from '../browser/mcp-tab-groups/mcp-tab-groups.js'
@@ -10,26 +12,26 @@ import { whenArchivedWorkspaceIdle, whenWorkspaceIdle } from '../browser/workspa
 import { copyWorkspaceAgentKey } from '../browser/workspace-agent-key/workspace-agent-key.js'
 
 /**
- * What Home shows of the workspaces and tabs. It goes to Home, never to the shell as an action's reply, so a change
+ * What Home shows of the workspaces and tabs, read from them alone rather than from the whole browser state, since Home
+ * reads it again after every change. It goes to Home, never to the shell as an action's reply, so a change
  * waiting to be published waits on (see StatePublication.beforeRead).
  */
 export function homeWorkspaceState(manager: Browser): HomeWorkspaceState {
-  const state = buildBrowserState(manager)
   const shown = new Map<string | undefined, number>()
   // Only the tabs a card shows carry their icon, and only a small image one, so polling stays light.
-  const icon = (tab: HomeWorkspaceState['tabs'][number]): string | undefined => {
+  const icon = (tab: BrowserTab): string | undefined => {
     const count = shown.get(tab.mcpGroupId) ?? 0
     shown.set(tab.mcpGroupId, count + 1)
     const value = tab.faviconDataUrl
     return count < HOME_CARD_TAB_LIMIT && value && value.length <= HOME_CARD_ICON_MAX_LENGTH && value.startsWith('data:image/') ? value : undefined
   }
   return {
-    activeTabId: state.activeTabId,
-    allHumanInteractionLocked: state.allHumanInteractionLocked,
-    mcpTabGroups: state.mcpTabGroups,
-    savedTabGroups: state.savedTabGroups,
+    activeTabId: manager.activeTabId,
+    allHumanInteractionLocked: manager.allHumanInteractionLocked,
+    mcpTabGroups: manager.listMcpTabGroups(),
+    savedTabGroups: manager.listSavedTabGroups(),
     // Home needs page labels for search, without diagnostics or page contents.
-    tabs: state.tabs.map(tab => {
+    tabs: orderedTabs(manager).map(tab => {
       const faviconDataUrl = icon(tab)
       return { id: tab.id, mcpGroupId: tab.mcpGroupId, title: tab.title, url: tab.url, ...(faviconDataUrl ? { faviconDataUrl } : {}) }
     })
