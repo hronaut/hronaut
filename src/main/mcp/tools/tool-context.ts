@@ -80,6 +80,8 @@ export interface WorkspaceToolCall<S = undefined> {
   /** The tab the call resolved to; undefined for tools that act on the whole workspace. */
   tabId: string | undefined
   signal: AbortSignal | undefined
+  /** The call carries a review the person approved for these exact arguments; dispatch consumed it. */
+  reviewed: boolean
   /** The MCP control revision when the call was admitted. */
   controlRevision: number
   /** The write lease generation the call holds, when it needs one. */

@@ -200,7 +200,8 @@ describe('performance audit', () => {
     expect(script).toContain('slice(-config.maxUserTimings)')
     expect(script).toContain('forcedStyleAndLayoutDurationMs')
     expect(script).not.toContain('outerHTML')
-    expect(script).not.toContain('entry.detail')
+    // Only the track names in a user timing's detail are read.
+    expect(script.match(/\.detail\b.{0,10}/g)).toEqual(['.detail?.devtools'])
     // The test transform rewrites quotes in the script, so text with quotes is checked in the page function's source.
     const pageFunction = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/shared/performance-audit.page.ts'), 'utf8')
     expect(pageFunction).toContain("scope: 'current-visit'")
@@ -210,7 +211,7 @@ describe('performance audit', () => {
     expect(pageFunction).toContain("getEntriesByType('mark')")
     expect(pageFunction).toContain("getEntriesByType('measure')")
     expect(pageFunction).not.toContain('outerHTML')
-    expect(pageFunction).not.toContain('.detail')
+    expect(pageFunction.match(/\.detail\b.{0,10}/g)).toEqual(['.detail?.devtools'])
   })
 
   it.each([
@@ -368,9 +369,13 @@ describe('performance audit', () => {
         count: 2,
         entries: [
           { type: 'mark', name: 'login-start token=user-timing-secret', startTimeMs: 10, durationMs: 0 },
-          { type: 'measure', name: 'login-duration kept', startTimeMs: 10, durationMs: 25 }
+          { type: 'measure', name: 'login-duration kept', startTimeMs: 10, durationMs: 25, track: 'Login token=track-secret', trackGroup: 'App kept' }
         ],
-        truncated: false
+        truncated: false,
+        tracks: [{
+          track: 'Login token=track-secret', trackGroup: 'App kept', count: 1, totalDurationMs: 25,
+          longest: { name: 'login token=longest-secret', startTimeMs: 10, durationMs: 25 }
+        }]
       },
       layoutShifts: {
         supported: true,
@@ -394,6 +399,8 @@ describe('performance audit', () => {
     expect(JSON.stringify(report)).not.toContain('invoker-secret')
     expect(JSON.stringify(report)).not.toContain('user-timing-secret')
     expect(JSON.stringify(report)).not.toContain('layout-source-secret')
+    expect(JSON.stringify(report)).not.toMatch(/track-secret|longest-secret/)
+    expect(report.userTimings.tracks?.[0]).toMatchObject({ trackGroup: 'App kept', count: 1, totalDurationMs: 25 })
     expect(report.url).toContain('view=kept')
     expect(report.longAnimationFrames.contributors[0]?.sourceUrl).toContain('variant=kept')
     expect(report.userTimings.entries[1]?.name).toContain('kept')

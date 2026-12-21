@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import { nativeImage, type NativeImage } from 'electron'
+import { nativeImage, type NativeImage, type WebContents } from 'electron'
 import { annotateScreenshotBitmap, normalizeScreenshotRefs, screenshotAnnotationScript, type ScreenshotAnnotationReport } from '../../../shared/screenshot-annotations.js'
 import { boundedScreenshotSize, cssScreenshotBounds, fullPageScreenshotBounds, type ScreenshotLayoutMetrics } from '../../../shared/screenshot.js'
 import { snapshotDeltaInvalidationReason } from '../../../shared/snapshot-delta.js'
-import type { BrowserScreenshotOptions } from '../../../shared/types.js'
+import type { BrowserScreenshotFormat, BrowserScreenshotOptions } from '../../../shared/types.js'
 import { LocalizedError } from '../../localized-error.js'
 import { ISOLATED_WORLDS } from '../isolated-worlds.js'
 import { pageScript } from '../../../shared/page-script.js'
@@ -69,6 +69,10 @@ export async function screenshot(browser: Browser, options: BrowserScreenshotOpt
     throw new Error('fullPage cannot be combined with ref, selector, or clip')
   }
   if (hasTarget && options.clip) throw new Error('Provide an element target or clip rectangle, not both')
+  if (options.omitBackground) {
+    if (format !== 'png') throw new Error('omitBackground needs a PNG, which has transparency; omit format or use png')
+    if (!options.fullPage && !hasTarget && !options.clip) throw new Error('omitBackground supports an element, a clip or a full page; provide ref, selector, clip or fullPage')
+  }
   if (refs) {
     if (options.fullPage || hasTarget || options.clip) throw new Error('annotateRefs supports viewport screenshots only; omit fullPage, ref, selector and clip')
     return annotatedScreenshot(browser, tab, options, refs)
@@ -95,14 +99,7 @@ export async function screenshot(browser: Browser, options: BrowserScreenshotOpt
         const bounds = cssScreenshotBounds(requestedClip, metrics.cssVisualViewport?.zoom ?? webContents.getZoomFactor())
         const pixelRatio = screenshotPixelRatio(browser, tab)
         const bounded = boundedScreenshotSize(bounds.width * pixelRatio, bounds.height * pixelRatio, options.maxWidth, options.maxHeight)
-        const result = await webContents.debugger.sendCommand('Page.captureScreenshot', {
-          format,
-          ...(format === 'jpeg' ? { quality } : {}),
-          clip: { ...bounds, scale: bounded.scale },
-          captureBeyondViewport: true,
-          fromSurface: true
-        }) as { data: string }
-        data = result.data
+        data = await captureClip(webContents, { ...bounds, scale: bounded.scale }, format, quality, options.omitBackground)
       })
       return { data: Buffer.from(data, 'base64'), mimeType: format === 'jpeg' ? 'image/jpeg' : 'image/png' }
     }
@@ -113,15 +110,7 @@ export async function screenshot(browser: Browser, options: BrowserScreenshotOpt
         const bounds = fullPageScreenshotBounds(metrics, webContents.getZoomFactor())
         const pixelRatio = screenshotPixelRatio(browser, tab)
         const bounded = boundedScreenshotSize(bounds.width * pixelRatio, bounds.height * pixelRatio, options.maxWidth, options.maxHeight)
-        const clip = { ...bounds, scale: bounded.scale }
-        const result = await webContents.debugger.sendCommand('Page.captureScreenshot', {
-          format,
-          ...(format === 'jpeg' ? { quality } : {}),
-          clip,
-          captureBeyondViewport: true,
-          fromSurface: true
-        }) as { data: string }
-        data = result.data
+        data = await captureClip(webContents, { ...bounds, scale: bounded.scale }, format, quality, options.omitBackground)
       })
       return { data: Buffer.from(data, 'base64'), mimeType: format === 'jpeg' ? 'image/jpeg' : 'image/png' }
     }
@@ -160,6 +149,34 @@ export async function screenshot(browser: Browser, options: BrowserScreenshotOpt
   }
   const png = await encoded.png
   return { data: png.data, mimeType: 'image/png', pixels: png.pixels }
+}
+
+/**
+ * Captures a rectangle of the page through the DevTools protocol, inside the page's debugger queue. With omitBackground
+ * the white that Chromium paints behind every page is transparent for that one frame, and put back afterwards.
+ */
+async function captureClip(
+  webContents: WebContents,
+  clip: { x: number; y: number; width: number; height: number; scale: number },
+  format: BrowserScreenshotFormat,
+  quality: number,
+  omitBackground = false
+): Promise<string> {
+  try {
+    if (omitBackground) await webContents.debugger.sendCommand('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } })
+    const result = await webContents.debugger.sendCommand('Page.captureScreenshot', {
+      format,
+      ...(format === 'jpeg' ? { quality } : {}),
+      clip,
+      captureBeyondViewport: true,
+      fromSurface: true
+    }) as { data: string }
+    return result.data
+  } finally {
+    if (omitBackground && !webContents.isDestroyed()) {
+      await webContents.debugger.sendCommand('Emulation.setDefaultBackgroundColorOverride').catch(() => undefined)
+    }
+  }
 }
 
 /** The size of a tab's preview made from the image. */

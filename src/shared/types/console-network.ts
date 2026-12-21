@@ -294,6 +294,8 @@ export interface BrowserNetworkRouteInput {
     status?: number
     headers?: Record<string, string>
     body?: string
+    /** Lets a page of another origin read the mock: `*`, `null`, one origin, or `request` for the requesting page with credentials. */
+    allowOrigin?: string
   }
   abort?: BrowserNetworkAbortReason
   throttle?: BrowserNetworkThrottlePreset
@@ -315,6 +317,7 @@ export interface BrowserNetworkRouteSummary {
     status: number
     headerNames: string[]
     bodyBytes: number
+    allowOrigin?: string
   }
   abort?: BrowserNetworkAbortReason
   throttle?: BrowserNetworkThrottlePreset

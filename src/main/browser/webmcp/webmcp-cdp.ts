@@ -42,6 +42,11 @@ export interface WebMcpCallObserver {
   outcome(toolName: string, frameId: string | undefined): Promise<WebMcpCdpOutcome | undefined>
   /** Asks Chromium to cancel the observed call that has no outcome yet, and reports whether it was asked. */
   cancelPending(toolName: string): Promise<boolean>
+  /**
+   * Asks Chromium to cancel the tool's call once the signal aborts, also when the page only starts the tool after that.
+   * Resolves once that was asked for; never when the signal does not abort.
+   */
+  cancelOnAbort(toolName: string, signal: AbortSignal): Promise<void>
   stop(): void
 }
 
@@ -106,6 +111,19 @@ export async function observeWebMcpCalls(browser: Browser, tab: BrowserTab): Pro
     const call = invoked.findLast(entry => entry.toolName === toolName && (!frameId || entry.frameId === frameId))
     return call ? responded.get(call.invocationId) : undefined
   }
+  let stopped = false
+  const cancelPending = async (toolName: string): Promise<boolean> => {
+    const call = invoked.findLast(entry => entry.toolName === toolName && !responded.has(entry.invocationId))
+    if (!call || contents.isDestroyed()) return false
+    try {
+      await withDebugger(browser, contents, async () => {
+        await contents.debugger.sendCommand('WebMCP.cancelInvocation', { invocationId: call.invocationId })
+      })
+      return true
+    } catch {
+      return false
+    }
+  }
   return {
     async outcome(toolName, frameId) {
       const deadline = Date.now() + OUTCOME_GRACE_MS
@@ -120,19 +138,24 @@ export async function observeWebMcpCalls(browser: Browser, tab: BrowserTab): Pro
       }
       return found
     },
-    async cancelPending(toolName) {
-      const call = invoked.findLast(entry => entry.toolName === toolName && !responded.has(entry.invocationId))
-      if (!call || contents.isDestroyed()) return false
-      try {
-        await withDebugger(browser, contents, async () => {
-          await contents.debugger.sendCommand('WebMCP.cancelInvocation', { invocationId: call.invocationId })
-        })
-        return true
-      } catch {
-        return false
-      }
+    cancelPending,
+    cancelOnAbort(toolName, signal) {
+      return new Promise<void>((resolve) => {
+        const attempt = (): void => {
+          if (!signal.aborted || stopped) return
+          if (!invoked.some(entry => entry.toolName === toolName && !responded.has(entry.invocationId))) return
+          waiters.delete(attempt)
+          signal.removeEventListener('abort', attempt)
+          void cancelPending(toolName).then(() => { resolve() })
+        }
+        // A tool the page has not started yet wakes this through its toolInvoked event.
+        waiters.add(attempt)
+        signal.addEventListener('abort', attempt)
+        attempt()
+      })
     },
     stop() {
+      stopped = true
       if (!contents.isDestroyed()) contents.debugger.removeListener('message', message)
       for (const wake of waiters) wake()
     }

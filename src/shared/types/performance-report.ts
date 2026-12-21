@@ -60,6 +60,18 @@ export interface BrowserPerformanceUserTiming {
   name: string
   startTimeMs: number
   durationMs: number
+  /** The DevTools track the page put the entry on, from its `detail.devtools`. */
+  track?: string
+  trackGroup?: string
+}
+
+/** What a page's measures on one custom DevTools track add up to. */
+export interface BrowserPerformanceTrack {
+  track: string
+  trackGroup?: string
+  count: number
+  totalDurationMs: number
+  longest: { name: string; startTimeMs: number; durationMs: number }
 }
 
 export interface BrowserPerformanceLayoutShift {
@@ -178,6 +190,8 @@ export interface BrowserPerformanceReport {
     count: number
     entries: BrowserPerformanceUserTiming[]
     truncated: boolean
+    /** The page's custom tracks, longest total first; absent when its measures name none. */
+    tracks?: BrowserPerformanceTrack[]
   }
   layoutShifts: {
     supported: boolean
