@@ -617,21 +617,21 @@ test('requires visible workspaces and keeps each tool inside its selected worksp
     expect(groupsTool?.inputSchema).toMatchObject({
       properties: {
         action: {
-          description: expect.stringContaining('Create and resume claim exclusive write ownership')
+          enum: expect.arrayContaining(['create', 'resume', 'claim-ownership', 'release-ownership'])
         },
         workspaceId: {
           description: expect.stringContaining('Stable UUIDv7 id returned by your own create call')
         },
         resumeKey: {
-          description: expect.stringContaining('Private resume key returned')
+          description: expect.stringContaining('Only for resume: the private key')
         },
         storage: {
           enum: ['scratch', 'fork-workspace'],
-          description: expect.stringContaining('scratch (the default when omitted) starts from a clean isolated profile')
+          description: expect.stringContaining('scratch (default) starts clean')
         },
         origins: {
           type: 'array',
-          description: expect.stringContaining('copied during fork-workspace')
+          description: expect.stringContaining('For fork-workspace: copy only these HTTP(S) origins')
         }
       }
     })

@@ -4,7 +4,7 @@ import { taskReviewMetrics } from '../../task-review-metrics.js'
 import type { SavedTaskDefinition, TaskRunCheckDefinition } from '../../task-run-store.js'
 import { BROWSER_TOOL_METADATA } from '../../tool-catalog.js'
 import { textResult, toolDescription } from '../../tool-results.js'
-import { tabIdSchema, workspaceIdSchema } from '../../tool-schemas.js'
+import { tabIdSchema, uuidArgumentSchema, workspaceIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { requireTabInMcpGroup, getMcpGroupState } from '../../../browser/workspace-scope/workspace-scope.js'
 
@@ -34,16 +34,16 @@ export function registerBrowserTaskRuns(context: McpToolContext): void {
           'start', 'heartbeat', 'get', 'list', 'metrics', 'complete',
           'save', 'list-saved', 'preview', 'start-saved', 'delete-saved'
         ]).default('list'),
-        taskRunId: z.uuid().optional(),
-        taskDefinitionId: z.uuid().optional(),
-        taskDefinitionRevision: z.uuid().optional(),
-        revision: z.uuid().optional().describe('Latest optimistic revision returned by start, heartbeat, get, or list.'),
+        taskRunId: uuidArgumentSchema.optional(),
+        taskDefinitionId: uuidArgumentSchema.optional(),
+        taskDefinitionRevision: uuidArgumentSchema.optional(),
+        revision: uuidArgumentSchema.optional().describe('Latest optimistic revision returned by start, heartbeat, get, or list.'),
         deadlineMs: z.number().int().min(1_000).max(604_800_000).optional().describe('Overall run deadline, from one second through seven days.'),
         heartbeatTimeoutMs: z.number().int().min(1_000).max(86_400_000).optional().describe('Maximum silence between heartbeats, capped by the overall deadline.'),
         checks: z.array(z.discriminatedUnion('type', [
           z.object({ id: z.string().trim().min(1).max(32).regex(/^[a-zA-Z0-9_-]+$/), type: z.literal('page-settled'), tabId: tabIdSchema }).strict(),
           z.object({ id: z.string().trim().min(1).max(32).regex(/^[a-zA-Z0-9_-]+$/), type: z.literal('expected-origin'), tabId: tabIdSchema, expectedOrigin: z.string().url() }).strict(),
-          z.object({ id: z.string().trim().min(1).max(32).regex(/^[a-zA-Z0-9_-]+$/), type: z.literal('audit-run'), runId: z.uuid() }).strict()
+          z.object({ id: z.string().trim().min(1).max(32).regex(/^[a-zA-Z0-9_-]+$/), type: z.literal('audit-run'), runId: uuidArgumentSchema }).strict()
         ])).max(8).optional().describe('Typed completion checks. Expected origins are persisted only as fingerprints; audit references contain no artifact body.'),
         taskName: z.string().trim().min(1).max(80).optional(),
         intent: z.string().trim().min(1).max(280).optional(),

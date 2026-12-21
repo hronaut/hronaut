@@ -1,0 +1,14 @@
+{
+  "name": "browser-mcp-benchmark",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "benchmark": "node benchmark.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@playwright/mcp": "0.0.88",
+    "chrome-devtools-mcp": "1.17.0",
+    "gpt-tokenizer": "4.1.2"
+  }
+}

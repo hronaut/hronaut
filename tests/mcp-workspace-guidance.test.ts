@@ -12,7 +12,7 @@ describe('MCP workspace guidance', () => {
     expect(description).toContain('action=create to make a fresh task workspace')
     expect(description).toContain('Creation choice 1 — from scratch: storage=scratch')
     expect(description).toContain('Creation choice 2 — fork a workspace')
-    expect(description).toContain('action=list includes metadata-only entries marked forkOnly')
+    expect(description).toContain('even when direct agent access to that source is disabled; the source stays unauthorized')
     expect(description).toContain('contextClass=public-observer')
     expect(description).toContain('blocks page mutation tools')
     for (const removed of ['fork-default', 'import-default', 'save-default', 'isDefault']) expect(description).not.toContain(removed)

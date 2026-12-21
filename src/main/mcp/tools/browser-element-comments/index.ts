@@ -5,7 +5,7 @@ import type { BrowserElementComment } from '../../../../shared/types/element-com
 import { answerElementComment } from '../../../browser/element-comments/element-comments.js'
 import { getMcpGroupState } from '../../../browser/workspace-scope/workspace-scope.js'
 import { textResult, toolDescription, urlDetailOmitted } from '../../tool-results.js'
-import { tabIdSchema, workspaceIdSchema } from '../../tool-schemas.js'
+import { tabIdSchema, uuidArgumentSchema, workspaceIdSchema } from '../../tool-schemas.js'
 import { urlWithoutDetail } from '../../../../shared/url-detail.js'
 import type { McpToolContext } from '../tool-context.js'
 
@@ -23,7 +23,7 @@ export function registerBrowserElementComments(context: McpToolContext): void {
         workspaceId: workspaceIdSchema,
         action: z.enum(['list', 'wait', 'reply', 'resolve']).default('list'),
         tabId: tabIdSchema.optional().describe('Only comments of this tab; every tab of the workspace otherwise.'),
-        commentId: z.uuid().optional().describe('Id from list, required for reply and resolve.'),
+        commentId: uuidArgumentSchema.optional().describe('Id from list, required for reply and resolve.'),
         text: z.string().trim().min(1).max(ELEMENT_COMMENT_LIMITS.textChars).optional()
           .describe('Your answer, which the person reads in Hronaut. Required for reply, optional for resolve.'),
         includeResolved: z.boolean().default(false),

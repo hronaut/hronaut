@@ -26,7 +26,7 @@ import { type PublicBrowserReconciliation, classifyMcpActivityResult, closedTabW
 import { scopeBrowserStateResult, withPostWriteVerification, withPreWriteReconciliation, withReconciliationOutcome,
   withReviewContinuation } from './workspace-tool-results.js'
 import { mcpCapabilityOperationClass } from './capability-classification.js'
-import { workspaceIdSchema } from './tool-schemas.js'
+import { uuidArgumentSchema, workspaceIdSchema } from './tool-schemas.js'
 import { pageDialogInterrupted, pageDialogInterruptedResult, withWebsiteDialogNote } from './website-dialog-calls.js'
 import type { McpToolContext, ToolActivityClassification, ToolCallSettlement, ToolOptions, WorkspaceToolCall, WorkspaceToolHandler, WorkspaceToolOptions } from './tools/tool-context.js'
 import type { RegisteredTool } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -102,9 +102,11 @@ export function createWorkspaceToolRegistrar(scope: WorkspaceToolScope): McpTool
     inputSchema?: Record<string, z.ZodType>
   }, handler: WorkspaceToolHandler<T, S>, options: WorkspaceToolOptions<S> = {}): void => {
     const inputSchema: Record<string, z.ZodType> = {
-      workspaceId: workspaceIdSchema.describe('Stable UUIDv7 id returned by your own browser_workspaces create call or by reopening your own archive. After reconnecting, resume that workspace with its private resume key before using page tools.'),
-      reviewId: z.uuid().optional().describe('Approved consequential-review ID. Supply it together with reviewRevision only for the exact proposed action.'),
-      reviewRevision: z.uuid().optional().describe('Current approved consequential-review revision. The pair is single-use and bound to this exact normalized call.'),
+      // Every workspace tool repeats these three, so they stay short; browser_workspaces and the server instructions
+      // explain workspaces, and browser_human_waiting explains reviews.
+      workspaceId: workspaceIdSchema.describe('Your workspace id from browser_workspaces.'),
+      reviewId: uuidArgumentSchema.optional().describe('Approved review of this exact call; needs reviewRevision.'),
+      reviewRevision: uuidArgumentSchema.optional(),
       ...(config.inputSchema ?? {})
     }
     if (options.tabTarget !== 'none') singleTabControlTools.add(name)

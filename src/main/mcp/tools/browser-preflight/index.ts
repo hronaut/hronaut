@@ -1,7 +1,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import { textResult, toolDescription } from '../../tool-results.js'
-import { workspaceIdSchema } from '../../tool-schemas.js'
+import { uuidArgumentSchema, workspaceIdSchema } from '../../tool-schemas.js'
 import { workspacePreflight } from '../../workspace-preflight.js'
 import type { McpToolContext } from '../tool-context.js'
 import { getMcpGroupState, tabBelongsToMcpGroup } from '../../../browser/workspace-scope/workspace-scope.js'
@@ -24,7 +24,7 @@ export function registerBrowserPreflight(context: McpToolContext): void {
       description: toolDescription('browser_preflight'),
       inputSchema: {
         workspaceId: workspaceIdSchema,
-        tabId: z.uuid().optional().describe('A tab in your workspace, or omit to check its active tab.'),
+        tabId: uuidArgumentSchema.optional().describe('A tab in your workspace, or omit to check its active tab.'),
         expectedOrigin: z.string().max(2048).optional().describe('Expected HTTP or HTTPS origin without credentials, path, query, or fragment.')
       }
     },
