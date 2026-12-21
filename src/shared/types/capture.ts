@@ -88,6 +88,8 @@ export interface BrowserScreenshotOptions {
   quality?: number
   maxWidth?: number
   maxHeight?: number
+  /** Leaves out the browser's white page background, so what the page does not paint is transparent; a PNG of an element, clip or full page. */
+  omitBackground?: boolean
 }
 
 export type BrowserVisualCompareAction = 'get' | 'set-baseline' | 'compare' | 'clear'

@@ -1,6 +1,7 @@
 import type { BrowserVideoState } from '../video.js'
 import type { BrowserTabGroupColor } from '../tab-groups.js'
 import type { BrowserJavaScriptDialog, BrowserPageProblem } from './page-problems.js'
+import type { BrowserElementComments } from './element-comments.js'
 import type { BrowserEmulationState, BrowserUnconfirmedEmulation } from './emulation.js'
 import type { BrowserCssStatePreviewSummary } from './element-inspection.js'
 import type { BrowserVirtualPasskeySummary } from '../virtual-passkey.js'
@@ -105,6 +106,8 @@ export interface BrowserTabState {
    * person keeps URL query strings and fragments from them.
    */
   handedBack?: { at: number; note: string; noteWithoutUrlDetail?: string }
+  /** Runtime only: the person's comments for the agent on elements of the tab's pages. */
+  elementComments?: BrowserElementComments
 }
 
 export type BrowserPageLifecycleState = 'active' | 'frozen' | 'unknown'

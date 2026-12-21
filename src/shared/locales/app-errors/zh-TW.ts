@@ -297,6 +297,8 @@ export const zhTWAppErrors: AppErrorMessages = {
     devToolsOpen: '請關閉這個分頁的開發人員工具，然後再試一次。',
     pageNotAnswering: '頁面在 {seconds} 秒內沒有回應，因此 Hronaut 重設了與它的連線。請再試一次；如果頁面仍然卡住，請重新載入。',
     pickOnHome: '選取元素前，請先開啟網站分頁',
+    commentTargetGone: '頁面已變更，請重新選取元素',
+    tooManyComments: '此分頁已有 {count} 則未解決的留言。請先刪除一則。',
     areaOnHome: '擷取區域前，請先開啟網站分頁',
     areaIncomplete: '所選的螢幕截圖區域不完整，請重新選取',
     areaNotFinite: '無法判斷有限的螢幕截圖區域',

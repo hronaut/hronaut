@@ -337,6 +337,7 @@ export function createWorkspaceToolRegistrar(scope: WorkspaceToolScope): McpTool
           workspaceId,
           tabId: resolvedTabId,
           signal: extra?.signal,
+          reviewed: reviewedBinding !== undefined,
           controlRevision,
           writeLeaseGeneration: writeLease?.generation,
           requireCurrentTarget,

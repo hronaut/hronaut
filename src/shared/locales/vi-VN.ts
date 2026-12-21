@@ -10,6 +10,7 @@ import { viVNNetworkAbortReasons } from './network-abort-reasons/vi-VN.js'
 import { viVNReportCaveats } from './report-caveats/vi-VN.js'
 import { viVNIncidentPaths } from './incident-paths/vi-VN.js'
 import { viVNReactInspection } from './react-inspection/vi-VN.js'
+import { viVNElementComments } from './element-comments/vi-VN.js'
 import { viVNPwaLifecycle } from './pwa-lifecycle/vi-VN.js'
 import { viVNSoftNavigation } from './soft-navigation/vi-VN.js'
 import { viVNLcpAttribution } from './lcp-attribution/vi-VN.js'
@@ -91,6 +92,7 @@ export const viVN: MessageSchema = {
     reminder: 'Cần giấy phép',
     reminderTitle: 'Tính năng tự động hóa bằng tác nhân đang bị khóa. Mở Cài đặt giấy phép'
   },
+  elementComments: viVNElementComments,
   pwaLifecycle: viVNPwaLifecycle,
   softNavigation: viVNSoftNavigation,
   emulationApplication: {
@@ -1075,6 +1077,10 @@ export const viVN: MessageSchema = {
       'dom-changes': {
         label: 'Ghi lại thay đổi DOM',
         description: 'Xem những cấu trúc trang nào thay đổi sau một thao tác'
+      },
+      'element-comments': {
+        label: 'Nhận xét về một phần tử cho tác nhân',
+        description: 'Chọn một phần tử trên trang và cho tác nhân biết cần thay đổi gì'
       },
       'visual-compare': {
         label: 'Mở so sánh trực quan',
@@ -4119,6 +4125,7 @@ export const viVN: MessageSchema = {
     network: 'Trình theo dõi mạng',
     debugReport: 'Báo cáo gỡ lỗi',
     reproRecorder: 'Trình ghi bước tái hiện',
+    elementComments: 'Nhận xét cho tác nhân',
     domChanges: 'Thay đổi DOM',
     visualCompare: 'So sánh trực quan',
     issues: 'Vấn đề',

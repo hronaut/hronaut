@@ -44,6 +44,31 @@ function cssValue(value: unknown, condition = false): string | null {
   return text(clean)
 }
 
+/** The most custom properties one declaration's var() references are resolved for. */
+const MAX_VALUE_VARIABLES = 8
+type CssVariables = NonNullable<BrowserCssProvenance['candidates'][number]['variables']>
+
+/**
+ * A declaration that uses var(), with what each named custom property computes to on the element: null when that value
+ * is one this report omits, and undefined when the element has no such property, so the fallback or nothing applies.
+ */
+function cssVariableValue(value: unknown, customProperties: Map<string, unknown> | undefined): { value: string; variables: CssVariables } | null {
+  if (!customProperties || typeof value !== 'string') return null
+  const authored = value.replace(/\/\*[\s\S]*?\*\//g, '').trim()
+  const names = [...authored.matchAll(/\bvar\(\s*(--[\w-]+)\s*(?=[,)])/gi)].map(match => match[1]!)
+  // Every var() must name a plain property, and what is left without them must be a value this report gives anyway.
+  if (!names.length || names.length !== [...authored.matchAll(/var\s*\(/gi)].length) return null
+  if (cssValue(authored.replace(/\bvar\(/gi, '(')) === null) return null
+  const unique = [...new Set(names)]
+  if (unique.length > MAX_VALUE_VARIABLES) return null
+  return {
+    value: text(authored),
+    variables: unique.map(name => customProperties.has(name)
+      ? { name: text(name, 100), value: cssValue(customProperties.get(name)) }
+      : { name: text(name, 100), value: null, undefined: true })
+  }
+}
+
 export interface CssSourceHeader { url?: string; startLine?: number; startColumn?: number; truncated?: boolean }
 export function cssSourceHeader(value: unknown): CssSourceHeader {
   const header = record(value)
@@ -55,7 +80,7 @@ const caveats = [
   'Candidate declarations only: order does not establish a winner or an overridden rule. Inheritance, layers, importance, media, animations and the complete cascade are not resolved.',
   'Top-level document only; selectors do not pierce frames or shadow roots. Ancestor declarations may not inherit for the requested property.',
   'Locations refer to generated stylesheet text, use one-based lines/columns, and are omitted when the stylesheet origin is unknown, unsupported, or too long. No source maps or stylesheet bodies are retrieved.',
-  'Only requested properties are included. URL-bearing, quoted, custom-property-dependent, attribute-dependent, invalid and overly long values are omitted. Selectors and permitted CSS are page-authored data and may still contain private information.'
+  'Only requested properties are included. A value that uses var() lists each custom property as it computes on the inspected element, which can differ from the ancestor an inherited declaration belongs to. URL-bearing, quoted, attribute-dependent, invalid and overly long values are omitted. Selectors and permitted CSS are page-authored data and may still contain private information.'
 ]
 
 export function unavailableCssProvenance(properties: CssInspectionProperty[], reason: string): BrowserCssProvenance {
@@ -70,12 +95,13 @@ export function normalizeCssProvenance(input: {
   headersTruncated?: boolean
 }): BrowserCssProvenance {
   const requested = new Set(input.properties)
+  const computedStyle = array(record(input.computed).computedStyle).map(record)
+  const customProperties = computedStyle.length
+    ? new Map(computedStyle.filter(item => typeof item.name === 'string' && item.name.startsWith('--')).map(item => [item.name as string, item.value]))
+    : undefined
   const result: BrowserCssProvenance = {
     status: 'candidates', properties: input.properties,
-    computed: input.properties.map(property => {
-      const match = array(record(input.computed).computedStyle).find(item => record(item).name === property)
-      return { property, value: cssValue(record(match).value) }
-    }),
+    computed: input.properties.map(property => ({ property, value: cssValue(computedStyle.find(item => item.name === property)?.value) })),
     candidates: [], truncated: input.headersTruncated === true || [...input.headers.values()].some(header => header.truncated === true), caveats
   }
   let scanned = 0
@@ -114,10 +140,12 @@ export function normalizeCssProvenance(input: {
       seen.add(key)
       const range = record(property.range ?? style.range)
       const line = coordinate(range.startLine), column = coordinate(range.startColumn)
-      const value = property.parsedOk === false ? null : cssValue(property.value)
+      const resolved = property.parsedOk === false ? null : cssVariableValue(property.value, customProperties)
+      const value = property.parsedOk === false ? null : resolved?.value ?? cssValue(property.value)
       const candidate: BrowserCssProvenance['candidates'][number] = {
         property: property.name as CssInspectionProperty, value,
         ...(value === null ? { valueOmitted: true } : {}),
+        ...(resolved ? { variables: resolved.variables } : {}),
         kind, inheritanceDepth, important: property.important === true,
         disabled: property.disabled === true,
         ...(selector ? { selector } : {}),

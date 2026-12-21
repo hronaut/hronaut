@@ -135,11 +135,11 @@ for (const theme of ['light', 'dark']) {
           await surface.locator('.panel-close').first().click()
           await expect(surface).toBeHidden()
         }
-        for (const tool of ['site-storage', 'responsive-preview', 'environment', 'console', 'network', 'request-conditions', 'issues', 'security', 'design-overview', 'page-metadata', 'coverage', 'cpu-profile', 'memory', 'repro-recorder', 'dom-changes', 'visual-compare', 'quality-audit', 'accessibility', 'performance', 'debug-report']) {
+        for (const tool of ['site-storage', 'responsive-preview', 'environment', 'console', 'network', 'request-conditions', 'issues', 'security', 'design-overview', 'page-metadata', 'coverage', 'cpu-profile', 'memory', 'repro-recorder', 'dom-changes', 'element-comments', 'visual-compare', 'quality-audit', 'accessibility', 'performance', 'debug-report']) {
           await appWindow.locator('.page-tools-button').click()
           const tools = appWindow.getByRole('dialog', { name: 'Page tools', exact: true })
           const names: Record<string, string> = {
-            'site-storage': 'Site storage', 'responsive-preview': 'Responsive preview', environment: 'Environment', console: 'Console', network: 'Network monitor', 'request-conditions': 'Request conditions', issues: 'Issues', security: 'Security', 'design-overview': 'Design overview', 'page-metadata': 'Page metadata', coverage: 'Code coverage', 'cpu-profile': 'JavaScript CPU', memory: 'Memory', 'repro-recorder': 'Repro recorder', 'dom-changes': 'DOM changes', 'visual-compare': 'Visual compare', 'quality-audit': 'Quality audit', accessibility: 'Accessibility', performance: 'Performance', 'debug-report': 'Debug report'
+            'site-storage': 'Site storage', 'responsive-preview': 'Responsive preview', environment: 'Environment', console: 'Console', network: 'Network monitor', 'request-conditions': 'Request conditions', issues: 'Issues', security: 'Security', 'design-overview': 'Design overview', 'page-metadata': 'Page metadata', coverage: 'Code coverage', 'cpu-profile': 'JavaScript CPU', memory: 'Memory', 'repro-recorder': 'Repro recorder', 'element-comments': 'Comments for the agent', 'dom-changes': 'DOM changes', 'visual-compare': 'Visual compare', 'quality-audit': 'Quality audit', accessibility: 'Accessibility', performance: 'Performance', 'debug-report': 'Debug report'
           }
           await tools.locator('.page-tools-grid button').filter({ has: appWindow.locator('strong', { hasText: new RegExp('^' + names[tool] + '$') }) }).click()
           const surface = appWindow.locator('[role="dialog"]:visible').last()

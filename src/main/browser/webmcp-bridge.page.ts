@@ -88,17 +88,19 @@ export function webMcpBridgeInPage(
       if (title !== undefined) descriptor.title = title
       if (description !== undefined) descriptor.description = description
       if (frame) descriptor.frame = frame
-      if (tool.inputSchema !== undefined && tool.inputSchema !== null) {
-        const inputSchema = tool.inputSchema
-        if (typeof inputSchema !== 'object' || Array.isArray(inputSchema)) {
-          throw new Error(`WebMCP tool ${tool.name} has an input schema that is not a JSON object`)
+      // Chromium 159 and later also give the schema a tool declares for its result.
+      for (const [key, label] of [['inputSchema', 'input schema'], ['outputSchema', 'output schema']] as const) {
+        const schema = tool[key]
+        if (schema === undefined || schema === null) continue
+        if (typeof schema !== 'object' || Array.isArray(schema)) {
+          throw new Error(`WebMCP tool ${tool.name} has an ${label} that is not a JSON object`)
         }
-        if (nestedDeeperThan(inputSchema, limits.maxSchemaDepth)) {
-          throw new Error(`WebMCP tool ${tool.name} has an input schema nested more than ${limits.maxSchemaDepth} levels deep`)
+        if (nestedDeeperThan(schema, limits.maxSchemaDepth)) {
+          throw new Error(`WebMCP tool ${tool.name} has an ${label} nested more than ${limits.maxSchemaDepth} levels deep`)
         }
-        const schemaJson = canonical(inputSchema)
-        if (schemaJson.length > limits.maxSchemaChars) throw new Error(`WebMCP tool ${tool.name} has an oversized input schema`)
-        descriptor.inputSchema = JSON.parse(schemaJson)
+        const schemaJson = canonical(schema)
+        if (schemaJson.length > limits.maxSchemaChars) throw new Error(`WebMCP tool ${tool.name} has an oversized ${label}`)
+        descriptor[key] = JSON.parse(schemaJson)
       }
       if (tool.annotations && typeof tool.annotations === 'object') {
         const source = tool.annotations as Record<string, unknown>

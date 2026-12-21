@@ -27,6 +27,8 @@ export const PERFORMANCE_AUDIT_LIMITS = {
   maxSourceUrlChars: 2_048,
   maxUserTimings: 50,
   maxUserTimingNameChars: 200,
+  maxTracks: 20,
+  maxTrackMeasures: 5_000,
   maxLayoutShifts: 200,
   maxReportedLayoutShifts: 20,
   maxLayoutShiftSources: 5
@@ -142,6 +144,8 @@ export function performanceAuditPageScript(
     maxSourceUrlChars: PERFORMANCE_AUDIT_LIMITS.maxSourceUrlChars,
     maxUserTimings: PERFORMANCE_AUDIT_LIMITS.maxUserTimings,
     maxUserTimingNameChars: PERFORMANCE_AUDIT_LIMITS.maxUserTimingNameChars,
+    maxTracks: PERFORMANCE_AUDIT_LIMITS.maxTracks,
+    maxTrackMeasures: PERFORMANCE_AUDIT_LIMITS.maxTrackMeasures,
     maxLayoutShifts: PERFORMANCE_AUDIT_LIMITS.maxLayoutShifts,
     maxReportedLayoutShifts: PERFORMANCE_AUDIT_LIMITS.maxReportedLayoutShifts,
     maxLayoutShiftSources: PERFORMANCE_AUDIT_LIMITS.maxLayoutShiftSources
@@ -203,10 +207,15 @@ export function sanitizePerformanceReport(report: BrowserPerformanceReport): Bro
     },
     userTimings: {
       ...report.userTimings,
-      entries: report.userTimings.entries.map((entry) => ({
-        ...entry,
-        name: safePerformanceText(entry.name, PERFORMANCE_AUDIT_LIMITS.maxUserTimingNameChars) ?? '(unnamed)'
-      }))
+      entries: report.userTimings.entries.map((entry) => ({ ...entry, ...safeTrack(entry), name: safeTimingName(entry.name) })),
+      ...(report.userTimings.tracks ? {
+        tracks: report.userTimings.tracks.map((entry) => ({
+          ...entry,
+          ...safeTrack(entry),
+          track: safeTimingName(entry.track),
+          longest: { ...entry.longest, name: safeTimingName(entry.longest.name) }
+        }))
+      } : {})
     },
     layoutShifts: {
       ...report.layoutShifts,
@@ -216,5 +225,16 @@ export function sanitizePerformanceReport(report: BrowserPerformanceReport): Bro
           .filter((source): source is string => Boolean(source))
       }))
     }
+  }
+}
+
+function safeTimingName(name: string): string {
+  return safePerformanceText(name, PERFORMANCE_AUDIT_LIMITS.maxUserTimingNameChars) ?? '(unnamed)'
+}
+
+function safeTrack(entry: { track?: string; trackGroup?: string }): { track?: string; trackGroup?: string } {
+  return {
+    ...(entry.track ? { track: safeTimingName(entry.track) } : {}),
+    ...(entry.trackGroup ? { trackGroup: safeTimingName(entry.trackGroup) } : {})
   }
 }

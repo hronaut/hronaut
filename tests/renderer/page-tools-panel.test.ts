@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import PageToolsPanel from '../../src/renderer/src/features/page-tools/PageToolsPanel.vue'
 import { useDiagnosticsController } from '../../src/renderer/src/features/diagnostics/useDiagnosticsController.js'
@@ -93,6 +93,7 @@ function renderPanel(captureBusy = false, locale: 'en-US' | 'uk-UA' = 'en-US') {
       credentialStorageAvailable: true,
       credentialCount: 1,
       diagnostics,
+      elementComments: { openCount: computed(() => 0), toggle: vi.fn() },
       labels,
       actions
     }
@@ -106,18 +107,18 @@ describe('PageToolsPanel', () => {
     const user = userEvent.setup()
     const search = screen.getByRole('searchbox', { name: 'Search page tools' })
 
-    expect(screen.getByRole('status')).toHaveTextContent('26 of 26 tools')
+    expect(screen.getByRole('status')).toHaveTextContent('27 of 27 tools')
     const content = document.querySelector<HTMLElement>('.page-tools-body')!
     content.scrollTop = 400
     await user.type(search, '  INDEXEDdb  ')
     expect(content.scrollTop).toBe(0)
     expect(screen.getByRole('button', { name: 'Site storage for example.test' })).toBeVisible()
-    expect(screen.getByRole('status')).toHaveTextContent('1 of 26 tools')
+    expect(screen.getByRole('status')).toHaveTextContent('1 of 27 tools')
     expect(screen.queryByRole('heading', { name: 'Audit & optimize' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Open Console' })).not.toBeInTheDocument()
     await user.clear(search)
     await user.type(search, 'export account')
-    expect(screen.getByRole('status')).toHaveTextContent('4 of 26 tools')
+    expect(screen.getByRole('status')).toHaveTextContent('4 of 27 tools')
     diagnostics.dispose()
   })
 
@@ -134,12 +135,12 @@ describe('PageToolsPanel', () => {
     await user.click(search)
     await user.type(search, 'does-not-exist')
     expect(screen.getByText('No matching tools')).toBeVisible()
-    expect(screen.getByRole('status')).toHaveTextContent('0 of 26 tools')
+    expect(screen.getByRole('status')).toHaveTextContent('0 of 27 tools')
     await user.keyboard('{ArrowDown}')
     expect(search).toHaveFocus()
     await user.keyboard('{Escape}')
     expect(search).toHaveValue('')
-    expect(screen.getByRole('status')).toHaveTextContent('26 of 26 tools')
+    expect(screen.getByRole('status')).toHaveTextContent('27 of 27 tools')
     expect(view.emitted()['update:open']).toBeUndefined()
     diagnostics.dispose()
   })
@@ -156,7 +157,7 @@ describe('PageToolsPanel', () => {
     await view.rerender({ open: false })
     await view.rerender({ open: true })
     expect(screen.getByRole('searchbox', { name: 'Search page tools' })).toHaveValue('')
-    expect(screen.getByRole('status')).toHaveTextContent('26 of 26 tools')
+    expect(screen.getByRole('status')).toHaveTextContent('27 of 27 tools')
     diagnostics.dispose()
   })
 
@@ -165,7 +166,7 @@ describe('PageToolsPanel', () => {
     const user = userEvent.setup()
     const search = screen.getByRole('searchbox', { name: 'Пошук інструментів сторінки' })
     await user.type(search, 'Зберегти')
-    expect(screen.getByRole('status')).toHaveTextContent('1 із 26 інструментів')
+    expect(screen.getByRole('status')).toHaveTextContent('1 із 27 інструментів')
     await user.clear(search)
     await user.type(search, 'немає-такого-інструмента')
     await user.click(screen.getAllByRole('button', { name: 'Очистити пошук' })[1])

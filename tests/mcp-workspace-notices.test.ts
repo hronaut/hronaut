@@ -66,6 +66,23 @@ describe('workspace notices', () => {
       { workspaceId, resolvedTabId: 'own', omitUrlDetail: false, requireActiveCapabilityDispatch: allowAll }))).toContain('query-canary')
   })
 
+  it('reports each message the person leaves on an element once, unless the agent read it already', () => {
+    const notices = createWorkspaceNotices()
+    const options = { workspaceId, resolvedTabId: 'own', omitUrlDetail: true, requireActiveCapabilityDispatch: allowAll }
+    const comment = { id: 'c1', url: 'https://shop.example/own?session=query-canary', resolved: false,
+      element: { selector: '#pay', tag: 'button', role: 'button', name: 'Pay' }, messages: [{ from: 'person' as const, text: 'Make it green', at: 1 }] }
+    const withComment = (value: typeof comment) => state([tab('own', { elementComments: { comments: [value] } })])
+    const shown = notes(notices.withNotices(result(), withComment(comment), options))
+    expect(shown).toContain('the person commented on "Pay" (#pay): "Make it green". Answer or resolve it with browser_element_comments and commentId "c1".')
+    expect(shown).not.toContain('query-canary')
+    expect(notices.withNotices(result(), withComment(comment), options).content).toHaveLength(1)
+    const again = { ...comment, messages: [...comment.messages, { from: 'person' as const, text: 'Darker', at: 2 }] }
+    notices.heardComment(again)
+    expect(notices.withNotices(result(), withComment(again), options).content).toHaveLength(1)
+    const fresh = createWorkspaceNotices()
+    expect(fresh.withNotices(result(), withComment({ ...comment, resolved: true }), options).content).toHaveLength(1)
+  })
+
   it('keeps an event of a tab the agent may not list for a later call that may', () => {
     const notices = createWorkspaceNotices()
     const tabs = [tab('other', { dialog: { id: 'd', type: 'alert', message: 'Hi', url: 'https://shop.example/other' } })]

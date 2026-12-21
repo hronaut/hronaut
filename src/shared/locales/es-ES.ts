@@ -10,6 +10,7 @@ import { esESNetworkAbortReasons } from './network-abort-reasons/es-ES.js'
 import { esESReportCaveats } from './report-caveats/es-ES.js'
 import { esESIncidentPaths } from './incident-paths/es-ES.js'
 import { esESReactInspection } from './react-inspection/es-ES.js'
+import { esESElementComments } from './element-comments/es-ES.js'
 import { esESPwaLifecycle } from './pwa-lifecycle/es-ES.js'
 import { esESSoftNavigation } from './soft-navigation/es-ES.js'
 import { esESLcpAttribution } from './lcp-attribution/es-ES.js'
@@ -91,6 +92,7 @@ export const esES: MessageSchema = {
     reminder: 'Se necesita licencia',
     reminderTitle: 'La automatización de agentes está bloqueada. Abrir configuración de licencia'
   },
+  elementComments: esESElementComments,
   pwaLifecycle: esESPwaLifecycle,
   softNavigation: esESSoftNavigation,
   emulationApplication: {
@@ -1075,6 +1077,10 @@ export const esES: MessageSchema = {
       'dom-changes': {
         label: 'Grabar cambios del DOM',
         description: 'Ver qué estructuras de la página cambian después de una acción'
+      },
+      'element-comments': {
+        label: 'Comentar un elemento para el agente',
+        description: 'Seleccionar un elemento de la página y decirle al agente qué cambiar'
       },
       'visual-compare': {
         label: 'Abrir comparación visual',
@@ -4119,6 +4125,7 @@ export const esES: MessageSchema = {
     network: 'Monitor de red',
     debugReport: 'Informe de depuración',
     reproRecorder: 'Grabador de reproducción',
+    elementComments: 'Comentarios para el agente',
     domChanges: 'Cambios del DOM',
     visualCompare: 'Comparación visual',
     issues: 'Problemas',

@@ -58,6 +58,7 @@ import { registerBrowserHistory } from './tools/browser-history/index.js'
 import { registerBrowserSnapshot } from './tools/browser-snapshot/index.js'
 import { registerBrowserPublicOutcome } from './tools/browser-public-outcome/index.js'
 import { registerBrowserFind } from './tools/browser-find/index.js'
+import { registerBrowserElementComments } from './tools/browser-element-comments/index.js'
 import { registerBrowserElementInspect } from './tools/browser-element-inspect/index.js'
 import { registerBrowserMediaState } from './tools/browser-media-state/index.js'
 import { registerBrowserImageState } from './tools/browser-image-state/index.js'
@@ -126,6 +127,7 @@ import { registerBrowserNetworkRoutes } from './tools/browser-network-routes/ind
 import { registerBrowserDownloads } from './tools/browser-downloads/index.js'
 import { registerBrowserDownloadCopy } from './tools/browser-download-copy/index.js'
 import { registerBrowserWebmcp } from './tools/browser-webmcp/index.js'
+import { registerBrowserDeveloperTools } from './tools/browser-developer-tools/index.js'
 import { registerBrowserEvaluateFile } from './tools/browser-evaluate-file/index.js'
 import { registerBrowserEvaluate } from './tools/browser-evaluate/index.js'
 import { registerBrowserWorkers } from './tools/browser-workers/index.js'
@@ -684,6 +686,7 @@ export function createBrowserMcpServer(
   registerBrowserShow(toolContext)
   registerBrowserUserAttention(toolContext)
   registerBrowserRequestUserAttention(toolContext)
+  registerBrowserElementComments(toolContext)
   registerBrowserTabs(toolContext)
   registerBrowserNewTab(toolContext)
   registerBrowserSelectTab(toolContext)
@@ -770,6 +773,7 @@ export function createBrowserMcpServer(
   registerBrowserDownloads(toolContext)
   registerBrowserDownloadCopy(toolContext)
   registerBrowserWebmcp(toolContext)
+  registerBrowserDeveloperTools(toolContext)
   registerBrowserEvaluateFile(toolContext)
   registerBrowserEvaluate(toolContext)
   registerBrowserWorkers(toolContext)

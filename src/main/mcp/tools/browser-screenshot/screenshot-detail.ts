@@ -25,7 +25,9 @@ export interface ScreenshotEncoding {
 }
 
 /** The format, quality and size a screenshot is taken at: what the call gave, and for the rest the defaults of its detail. */
-export function screenshotEncoding(detail: ScreenshotDetail, options: ScreenshotEncoding & { fullPage?: boolean }): ScreenshotEncoding {
+export function screenshotEncoding(
+  detail: ScreenshotDetail, options: ScreenshotEncoding & { fullPage?: boolean; omitBackground?: boolean }
+): ScreenshotEncoding {
   const given = {
     ...(options.format !== undefined ? { format: options.format } : {}),
     ...(options.quality !== undefined ? { quality: options.quality } : {}),
@@ -33,7 +35,8 @@ export function screenshotEncoding(detail: ScreenshotDetail, options: Screenshot
     ...(options.maxHeight !== undefined ? { maxHeight: options.maxHeight } : {})
   }
   if (detail === 'full') return given
-  const format = options.format ?? 'jpeg'
+  // A JPEG has no transparency.
+  const format = options.format ?? (options.omitBackground ? 'png' : 'jpeg')
   return {
     format,
     ...(format === 'jpeg' ? { quality: COMPACT_SCREENSHOT_QUALITY } : {}),

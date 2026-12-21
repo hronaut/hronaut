@@ -18,6 +18,11 @@ describe('screenshot detail', () => {
     expect(screenshotEncoding('compact', { format: 'png', quality: 40 })).toMatchObject({ format: 'png', quality: 40 })
   })
 
+  it('uses a PNG for a transparent background, which a JPEG cannot hold', () => {
+    expect(screenshotEncoding('compact', { omitBackground: true })).toEqual({ format: 'png', maxWidth: 1568, maxHeight: 1568 })
+    expect(screenshotEncoding('compact', { omitBackground: true, format: 'jpeg' })).toMatchObject({ format: 'jpeg' })
+  })
+
   it('takes the full capture as it was: a PNG at the page\'s own resolution unless the call says otherwise', () => {
     expect(screenshotEncoding('full', {})).toEqual({})
     expect(screenshotEncoding('full', { fullPage: true })).toEqual({})

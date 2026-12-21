@@ -63,6 +63,7 @@ export function useDetachedPanelActionsController(options: DetachedPanelActionsC
       case 'visual-compare': await options.diagnostics.manageVisualCompare('get'); return
       case 'issues': await options.diagnostics.refreshInspectorIssues(); return
       case 'page-tools':
+      case 'element-comments':
       case 'bookmarks':
         return
       default: {
