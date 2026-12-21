@@ -3,7 +3,7 @@ import { humanDecisionAttentionReason } from '../../../../shared/human-waiting.j
 import { mcpCapabilityOperationClass } from '../../capability-classification.js'
 import { humanWaitingArtifactHash } from '../../human-waiting-store.js'
 import { textResult, toolDefinition, toolDescription } from '../../tool-results.js'
-import { type ConsequentialReviewStepRequest, consequentialReviewSchema, workspaceIdSchema } from '../../tool-schemas.js'
+import { type ConsequentialReviewStepRequest, consequentialReviewSchema, uuidArgumentSchema, workspaceIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { requireWorkspaceContinuityReview } from '../../../browser/workspace-continuity/workspace-continuity.js'
 import { listMcpTabGroups } from '../../../browser/mcp-tab-groups/mcp-tab-groups.js'
@@ -33,12 +33,12 @@ export function registerBrowserHumanWaiting(context: McpToolContext): void {
       inputSchema: {
         workspaceId: workspaceIdSchema,
         action: z.enum(['request', 'list', 'cancel']).default('list'),
-        runId: z.uuid().optional(),
+        runId: uuidArgumentSchema.optional(),
         decision: z.enum(['review-page', 'approve-action', 'provide-input', 'resolve-unknown']).optional(),
         owner: z.string().trim().min(1).max(128).default('local-operator'),
         fallbackOwner: z.string().trim().min(1).max(128).default('local-operator'),
         timeoutMs: z.number().int().min(1).max(86_400_000).default(900_000),
-        id: z.uuid().optional(), revision: z.uuid().optional(),
+        id: uuidArgumentSchema.optional(), revision: uuidArgumentSchema.optional(),
         review: consequentialReviewSchema.optional()
       }
     },

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { toolDescription } from '../../tool-results.js'
-import { tabIdSchema } from '../../tool-schemas.js'
+import { tabIdSchema, uuidArgumentSchema } from '../../tool-schemas.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { ScreenshotObservations } from './screenshot-observations.js'
 import { screenshotSettlement, type ScreenshotSettlement } from './screenshot-settlement.js'
@@ -38,7 +38,7 @@ export function registerBrowserScreenshot(context: McpToolContext): void {
         detail: screenshotDetailSchema,
         trackChanges: z.boolean().optional()
           .describe('Plain viewport capture only: also return an observationId to pass as ifChangedSince later.'),
-        ifChangedSince: z.uuid().optional()
+        ifChangedSince: uuidArgumentSchema.optional()
           .describe('Plain viewport capture only: an observationId from this session. Returns no image when the pixels match it.')
       }
     },

@@ -19,6 +19,11 @@ All notable changes to Hronaut are documented in this file.
 ### Changed
 
 - On first launch, when Claude Code is on the computer, "Set up Claude Code" is the main button, and the guide shows it before the manual command. The empty workspace list waits until you connect an agent or create a workspace.
+- The tool definitions an agent reads before its first call are about half as long. No tool or argument was removed.
+
+### Fixed
+
+- `browser_snapshot` names a form field by its `<label>`. Before, such a field showed an empty name in a normal page.
 
 ## [3.14.47] - 2026-12-21
 

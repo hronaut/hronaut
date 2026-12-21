@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { textResult, toolDescription } from '../../tool-results.js'
-import { workspaceIdSchema } from '../../tool-schemas.js'
+import { uuidArgumentSchema, workspaceIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { armWorkspaceContinuity, inspectWorkspaceContinuity, reconcileWorkspaceContinuity } from '../../../browser/workspace-continuity/workspace-continuity.js'
 
@@ -13,7 +13,7 @@ export function registerBrowserContinuity(context: McpToolContext): void {
       inputSchema: {
         workspaceId: workspaceIdSchema,
         action: z.enum(['checkpoint', 'status', 'reconcile']),
-        reviewId: z.uuid().optional(),
+        reviewId: uuidArgumentSchema.optional(),
         acknowledgeUnknownOutcome: z.boolean().optional(),
         markerSelector: z.string().min(1).max(256).optional()
       }
