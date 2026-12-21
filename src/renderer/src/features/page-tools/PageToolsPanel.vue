@@ -5,6 +5,7 @@ import { computed, nextTick, ref, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import IconAccessibility from '~icons/material-symbols/accessibility-new-rounded'
 import IconAccountTree from '~icons/material-symbols/account-tree-rounded'
+import IconAddComment from '~icons/material-symbols/add-comment-outline-rounded'
 import IconAdsClick from '~icons/material-symbols/ads-click-rounded'
 import IconBugReport from '~icons/material-symbols/bug-report-rounded'
 import IconCheck from '~icons/material-symbols/check-rounded'
@@ -40,6 +41,7 @@ import type {
   PanelDock,
   SupportedLocale
 } from '../../../../shared/types'
+import type { ElementCommentsController } from '../element-comments/useElementComments'
 import type { DiagnosticsController } from '../diagnostics/useDiagnosticsController'
 import type { PageToolsLabels } from './usePageToolsPresentationController'
 import VideoRecorder from '../video/VideoRecorder.vue'
@@ -71,7 +73,7 @@ const props = defineProps<{
   inspectorIssueCount: number
   debugReportSignalCount: number
   elementPickerState: 'idle' | 'picking' | 'copied' | 'error'
-  elementPickerMode: 'context' | 'screenshot'
+  elementPickerMode: 'context' | 'screenshot' | 'comment'
   captureBusy: boolean
   snapshotState: 'idle' | 'copying' | 'copied' | 'error'
   pdfState: 'idle' | 'saving' | 'saved' | 'error'
@@ -80,6 +82,7 @@ const props = defineProps<{
   labels: PageToolsLabels
   actions: PageToolsActions
   diagnostics: DiagnosticsController
+  elementComments: Pick<ElementCommentsController, 'openCount' | 'toggle'>
 }>()
 
 const open = defineModel<boolean>('open', { required: true })
@@ -88,6 +91,10 @@ const labels = toRef(props, 'labels')
 const actions = toRef(props, 'actions')
 const { t } = useI18n({ useScope: 'global' })
 const localNumber = (value: number): string => formatNumber(props.locale, value)
+const { openCount: openCommentCount, toggle: toggleElementComments } = props.elementComments
+const elementCommentsStatus = computed(() => openCommentCount.value
+  ? t('elementComments.toolCount', { count: localNumber(openCommentCount.value) })
+  : t('elementComments.toolDescription'))
 const {
   accessibilityAuditState,
   accessibilityAudit,
@@ -143,6 +150,7 @@ const toolSearchEntries = computed(() => [
   { id: 'repro-recorder', group: 'diagnose', text: [t('panels.reproRecorder'), labels.value.repro].join(' ') },
   { id: 'dom-changes', group: 'diagnose', text: [t('panels.domChanges'), labels.value.domChanges].join(' ') },
   { id: 'visual-compare', group: 'diagnose', text: [t('panels.visualCompare'), labels.value.visualCompare].join(' ') },
+  { id: 'element-comments', group: 'diagnose', text: [t('panels.elementComments'), elementCommentsStatus.value].join(' ') },
   { id: 'pick-element', group: 'diagnose', text: [t('shell.pageTools.pickElement'), t('shell.pageTools.pickDescription')].join(' ') },
   { id: 'capture-element', group: 'diagnose', text: [t('shell.pageTools.elementScreenshot'), t('shell.pageTools.screenshotDescription')].join(' ') },
   { id: 'quality-audit', group: 'audit', text: [t('panels.qualityAudit'), labels.value.qualityAudit].join(' ') },
@@ -301,6 +309,12 @@ function closeAndRun(action: () => void | Promise<void>): void {
             <UiButton v-if="visibleIds.has('dom-changes')" appearance="application" :class="{ running: activeTab?.domChangesRecording?.active }" type="button" :aria-label="t('domChanges.toolAria', { status: labels.domChanges })" @click="toggleDomChanges"><IconAccountTree aria-hidden="true" /><span><strong>{{ t('panels.domChanges') }}</strong><small>{{ labels.domChanges }}</small></span></UiButton>
             <UiButton v-if="visibleIds.has('visual-compare')" appearance="application" :class="{ complete: visualCompareReport?.status === 'compared' && visualCompareReport.identical, warning: visualCompareReport?.status === 'compared' && !visualCompareReport.identical, error: visualCompareState === 'error', running: visualCompareState === 'loading' }" type="button" :aria-label="t('visualCompare.toolAria', { status: labels.visualCompare })" :disabled="visualCompareState === 'loading'" @click="toggleVisualCompare">
               <IconProgress v-if="visualCompareState === 'loading'" class="state-spinner" aria-hidden="true" /><IconDifference v-else aria-hidden="true" /><span><strong>{{ t('panels.visualCompare') }}</strong><small>{{ labels.visualCompare }}</small></span>
+            </UiButton>
+            <UiButton
+              v-if="visibleIds.has('element-comments')" appearance="application" type="button"
+              :aria-label="t('elementComments.toolAria', { status: elementCommentsStatus })" @click="toggleElementComments"
+            >
+              <IconAddComment aria-hidden="true" /><span><strong>{{ t('panels.elementComments') }}</strong><small>{{ elementCommentsStatus }}</small></span>
             </UiButton>
             <UiButton v-if="visibleIds.has('pick-element')" appearance="application" :class="{ picking: elementPickerMode === 'context' && elementPickerState === 'picking', copied: elementPickerMode === 'context' && elementPickerState === 'copied', error: elementPickerMode === 'context' && elementPickerState === 'error' }" type="button" :aria-label="labels.contextPicker" :disabled="captureBusy" @click="closeAndRun(() => actions.toggleElementPicker('context'))">
               <IconCheck v-if="elementPickerMode === 'context' && elementPickerState === 'copied'" aria-hidden="true" /><IconClose v-else-if="elementPickerMode === 'context' && elementPickerState === 'picking'" aria-hidden="true" /><IconAdsClick v-else aria-hidden="true" /><span><strong>{{ t('shell.pageTools.pickElement') }}</strong><small>{{ t('shell.pageTools.pickDescription') }}</small></span>

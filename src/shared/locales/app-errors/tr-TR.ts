@@ -297,6 +297,8 @@ export const trTRAppErrors: AppErrorMessages = {
     devToolsOpen: 'Bu sekmenin Geliştirici araçlarını kapatıp tekrar deneyin.',
     pageNotAnswering: 'Sayfa {seconds} sn boyunca yanıt vermedi, bu yüzden Hronaut sayfayla bağlantısını sıfırladı. Tekrar deneyin; sayfa takılı kalırsa yeniden yükleyin.',
     pickOnHome: 'Öğe seçmeden önce bir web sitesi sekmesi açın',
+    commentTargetGone: 'Öğeyi yeniden seçin: sayfa bu arada değişti',
+    tooManyComments: 'Bu sekmede zaten {count} açık yorum var. Önce birini silin.',
     areaOnHome: 'Alan yakalamadan önce bir web sitesi sekmesi açın',
     areaIncomplete: 'Seçilen ekran görüntüsü alanı eksikti; alanı tekrar seçmeyi deneyin',
     areaNotFinite: 'Sonlu bir ekran görüntüsü alanı belirlenemedi',

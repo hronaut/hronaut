@@ -66,6 +66,8 @@ describe('per-tab agent authorization', () => {
   it('lets an agent wait for the person while they have a tab of its workspace, but not while all agents are paused', () => {
     expect(() => fixture(false).check('browser_user_attention', { workspaceId: 'workspace', action: 'wait' })).not.toThrow()
     expect(() => fixture(true).check('browser_user_attention', { workspaceId: 'workspace', action: 'wait' })).toThrow(/paused/)
+    expect(() => fixture(false).check('browser_element_comments', { workspaceId: 'workspace', action: 'list' })).not.toThrow()
+    expect(() => fixture(true).check('browser_element_comments', { workspaceId: 'workspace', action: 'list' })).toThrow(/paused/)
   })
 })
 

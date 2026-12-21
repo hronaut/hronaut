@@ -1,9 +1,10 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
-import type { BrowserState } from '../../shared/types.js'
+import { commentWaitsForAgent } from '../../shared/element-comments.js'
+import type { BrowserElementComment, BrowserState } from '../../shared/types.js'
 import { mcpWorkspaceTab } from './tool-results.js'
 
 // An agent working in one tab of its workspace does not see what happens in the others: a page there may show a
-// dialog that holds it, its renderer may crash or hang, or the person may hand a tab back. The next result of a call
+// dialog that holds it, its renderer may crash or hang, or the person may hand a tab back or comment on an element. The next result of a call
 // in that workspace tells the agent, once for each such event.
 
 type WorkspaceTab = BrowserState['tabs'][number]
@@ -11,8 +12,17 @@ type WorkspaceTab = BrowserState['tabs'][number]
 /** The most events one session remembers having reported; the oldest are forgotten first. */
 const REPORTED_LIMIT = 1_000
 
+/** How much of a comment a notice shows; browser_element_comments has the rest. */
+const NOTICE_COMMENT_CHARS = 500
+
+const commentKey = (comment: BrowserElementComment): string => `comment:${comment.id}:${comment.messages.at(-1)!.at}`
+
 /** The event a tab shows now that an agent should hear about, with the key it is reported once under. */
-function tabNotices(tab: ReturnType<typeof mcpWorkspaceTab<WorkspaceTab>>, resolvedTabId: string | undefined): { key: string; text: string }[] {
+function tabNotices(
+  tab: ReturnType<typeof mcpWorkspaceTab<WorkspaceTab>>,
+  resolvedTabId: string | undefined,
+  comments: readonly BrowserElementComment[]
+): { key: string; text: string }[] {
   const name = `Tab ${tab.id} (${JSON.stringify(tab.title || tab.url)})`
   const notices: { key: string; text: string }[] = []
   // The call's own tab already says so in its result, every time: see withWebsiteDialogNote.
@@ -29,6 +39,15 @@ function tabNotices(tab: ReturnType<typeof mcpWorkspaceTab<WorkspaceTab>>, resol
   } else if (problem?.kind === 'unresponsive') {
     notices.push({ key: `hang:${tab.id}:${tab.navigationGeneration}:${tab.documentGeneration ?? 0}`,
       text: `${name}: its page stopped responding. Wait and check it again with browser_snapshot, or reload it with browser_history action "reload".` })
+  }
+  for (const comment of comments) {
+    if (!commentWaitsForAgent(comment)) continue
+    const { selector, name: elementName } = comment.element
+    const text = comment.messages.at(-1)!.text
+    notices.push({ key: commentKey(comment),
+      text: `${name}: the person commented on ${elementName ? `${JSON.stringify(elementName)} (${selector})` : selector}: `
+        + `${JSON.stringify(text.length > NOTICE_COMMENT_CHARS ? `${text.slice(0, NOTICE_COMMENT_CHARS)}…` : text)}. `
+        + `Answer or resolve it with browser_element_comments and commentId "${comment.id}".` })
   }
   if (tab.handedBack) notices.push({ key: `handed-back:${tab.id}:${tab.handedBack.at}`, text: `${name}: ${tab.handedBack.note}` })
   return notices
@@ -64,7 +83,8 @@ export function createWorkspaceNotices() {
       }
       const fresh: string[] = []
       for (const tab of state.tabs) {
-        const notices = tabNotices(mcpWorkspaceTab(tab, options.omitUrlDetail), options.resolvedTabId).filter(notice => !reported.has(notice.key))
+        const notices = tabNotices(mcpWorkspaceTab(tab, options.omitUrlDetail), options.resolvedTabId, tab.elementComments?.comments ?? [])
+          .filter(notice => !reported.has(notice.key))
         if (!notices.length || !readable(tab.id)) continue
         for (const notice of notices) {
           remember(notice.key)
@@ -80,6 +100,10 @@ export function createWorkspaceNotices() {
     /** A hand back the agent read in another result, as the attention request it waited on, so it is not told again. */
     heardHandBack(tabId: string, at: number): void {
       remember(`handed-back:${tabId}:${at}`)
+    },
+    /** A comment the agent read in the result of browser_element_comments, so it is not told again. */
+    heardComment(comment: BrowserElementComment): void {
+      remember(commentKey(comment))
     }
   }
 }

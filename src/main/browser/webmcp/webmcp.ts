@@ -6,6 +6,7 @@ import {
   webMcpStatusScript,
   type WebMcpToolDescriptor
 } from '../webmcp-bridge.js'
+import { isLocalHost } from '../../../shared/address-security.js'
 import type { Browser } from '../browser.js'
 import { findTab, getTab } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
@@ -44,6 +45,10 @@ export type WebMcpToolCall = {
   /** The tool's frame as action=list gave it; absent for a tool of the top-level document. */
   frame?: string
   arguments: Record<string, unknown>
+  /** Aborts when the agent cancels its call, which then cancels the page's tool. */
+  signal?: AbortSignal
+  /** The person approved this exact call in Hronaut, which a tool the page marks consequential needs. */
+  approvedByPerson?: boolean
 }
 
 /** Reports whether the tab's top-level HTTP(S) document exposes WebMCP and its Permissions-Policy leaves it on. */
@@ -148,8 +153,25 @@ export async function callWebMcpTool(browser: Browser, input: WebMcpToolCall): P
       reason: 'The descriptor was not issued by this Hronaut runtime for the current page'
     }
   }
+  const listedTool = (JSON.parse(descriptorJson) as WebMcpToolDescriptor[])
+    .find(tool => tool.name === input.toolName && (tool.frame ?? '') === (input.frame ?? ''))
+  // A page on this computer is the developer's own app under test, whose tools act on that app.
+  if (listedTool?.annotations?.consequentialHint && !input.approvedByPerson && !isLocalHost(new URL(origin).hostname)) {
+    return {
+      status: 'PERSON_APPROVAL_REQUIRED', dispatch: 'not-dispatched', effects: 'none', retrySafe: true,
+      reason: 'The website marks this tool as consequential, such as a purchase or a deletion. Ask the person with '
+        + 'browser_human_waiting (action request, decision approve-action, review with toolName browser_webmcp and these exact arguments, tabId included), '
+        + 'then repeat this call with the reviewId and reviewRevision they approved.'
+    }
+  }
+  if (input.signal?.aborted) return cancelledBeforeDispatch()
   let result: Record<string, unknown>
   const observer = await observeWebMcpCalls(browser, tab)
+  if (input.signal?.aborted) {
+    observer?.stop()
+    return cancelledBeforeDispatch()
+  }
+  if (input.signal) void observer?.cancelOnAbort(input.toolName, input.signal)
   try {
     result = webMcpCallFromPage(await tab.webContents.executeJavaScript(webMcpCallScript({
       descriptorJson,
@@ -222,6 +244,10 @@ async function withObservedOutcome(
   }
   if (outcome?.status === 'Canceled') return { ...result, error: 'The call was cancelled' }
   return result
+}
+
+function cancelledBeforeDispatch(): Record<string, unknown> {
+  return { status: 'CANCELLED', dispatch: 'not-dispatched', effects: 'none', retrySafe: true, reason: 'The call was cancelled' }
 }
 
 function webMcpHttpOrigin(url: string): string | undefined {

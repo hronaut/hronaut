@@ -20,7 +20,7 @@ export function addressSecurity(address: string | null | undefined): AddressSecu
 }
 
 /** Chromium's localhost: the name `localhost` or one under it, with or without a closing dot, or a loopback address. */
-function isLocalHost(hostname: string): boolean {
+export function isLocalHost(hostname: string): boolean {
   const name = hostname.endsWith('.') ? hostname.slice(0, -1) : hostname
   return name === 'localhost' || name.endsWith('.localhost') || name === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(name)
 }

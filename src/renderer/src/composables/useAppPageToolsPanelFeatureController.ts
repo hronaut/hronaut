@@ -15,7 +15,7 @@ import type {
 } from './useDeveloperPanelsShellController.js'
 import type { SiteStorageShellPanel } from '../features/site-storage/useSiteStorageShellController.js'
 
-type PanelRegistryOptions = Omit<AppPanelFeatureControllerOptions['registry'], 'pageToolsOpen'>
+type PanelRegistryOptions = Omit<AppPanelFeatureControllerOptions['registry'], 'pageToolsOpen' | 'elementCommentsOpen'>
 type PanelDeveloperOptions = Pick<AppPanelFeatureControllerOptions['developer'], 'keepsSeparatePanelOpen'>
 type PanelDetachedOptions = Omit<AppPanelFeatureControllerOptions['detached'], 'diagnostics'>
 
@@ -49,7 +49,8 @@ export function useAppPageToolsPanelFeatureController(
       ...options.panel,
       registry: {
         ...options.panel.registry,
-        pageToolsOpen
+        pageToolsOpen,
+        elementCommentsOpen: pageToolsController.elementCommentsPanelOpen
       },
       developer: {
         ...options.panel.developer,

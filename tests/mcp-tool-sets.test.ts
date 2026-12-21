@@ -104,7 +104,7 @@ describe('MCP tool sets', () => {
     const qa = mcpToolCatalogForSet('qa').map(({ name }) => name)
     const all = mcpToolCatalogForSet('complete').map(({ name }) => name)
 
-    expect(browse).toHaveLength(37)
+    expect(browse).toHaveLength(38)
     expect(browse).toEqual([
       'browser_workspaces',
       'browser_saved_workspaces',
@@ -112,6 +112,7 @@ describe('MCP tool sets', () => {
       'browser_show',
       'browser_request_user_attention',
       'browser_user_attention',
+      'browser_element_comments',
       'browser_tabs',
       'browser_new_tab',
       'browser_select_tab',
@@ -180,6 +181,8 @@ describe('MCP tool sets', () => {
     expect(qa).toContain('browser_network_request')
     expect(qa).toContain('browser_webmcp')
     expect(browse).not.toContain('browser_webmcp')
+    expect(qa).toContain('browser_developer_tools')
+    expect(browse).not.toContain('browser_developer_tools')
     expect(qa).not.toContain('browser_evaluate')
     expect(all).toEqual(BROWSER_TOOL_CATALOG.map(({ name }) => name))
     expect(new Set(all).size).toBe(all.length)
@@ -187,7 +190,7 @@ describe('MCP tool sets', () => {
   })
 
   it('publishes complete, conservative display and safety metadata for every tool', () => {
-    expect(BROWSER_TOOL_CATALOG).toHaveLength(108)
+    expect(BROWSER_TOOL_CATALOG).toHaveLength(110)
     for (const tool of BROWSER_TOOL_CATALOG) {
       expect(tool.title, tool.name).toMatch(/\S/)
       expect(tool.annotations, tool.name).toEqual({

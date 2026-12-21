@@ -292,6 +292,15 @@ export interface HronautPageStorageApi {
   storageChanges(options?: BrowserStorageChangesOptions): Promise<BrowserStorageChangesReport>
 }
 
+/** A person's comments for the agent on elements of a tab's page, which the tab's state lists. */
+export interface HronautElementCommentsApi {
+  pickCommentTarget(tabId?: string): Promise<{ canceled: boolean }>
+  dropCommentTarget(tabId?: string): Promise<void>
+  addElementComment(options: { tabId?: string; text: string }): Promise<void>
+  replyToElementComment(options: { tabId?: string; id: string; text: string }): Promise<void>
+  removeElementComment(options: { tabId?: string; id: string }): Promise<void>
+}
+
 /** Copying a tab's page snapshot, elements and pictures, and inspecting an element. */
 export interface HronautPageCaptureApi {
   copySnapshot(tabId?: string): Promise<BrowserSnapshotCopyResult>
@@ -371,6 +380,7 @@ export interface HronautApi extends
   HronautIncidentsApi,
   HronautPageStorageApi,
   HronautPageCaptureApi,
+  HronautElementCommentsApi,
   HronautConsoleNetworkApi,
   HronautPageAuditsApi,
   HronautProfilingApi,

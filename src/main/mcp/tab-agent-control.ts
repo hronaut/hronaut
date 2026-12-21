@@ -20,7 +20,8 @@ export function requireTabAgentControl(
   if (name === 'browser_workspaces' && ['list', 'resume', 'ownership-status', 'claim-ownership', 'release-ownership'].includes(String(input.action ?? 'list'))) return
   // Waiting for the person to finish what the agent asked of them reads no page, and goes on while they have a tab of it;
   // the page that comes with their answer is checked on its own.
-  if (name === 'browser_user_attention' && !globallyPaused) return
+  // So does reading and answering the comments they leave on elements, which they may write while they have the tab.
+  if ((name === 'browser_user_attention' || name === 'browser_element_comments') && !globallyPaused) return
   const workspaceId = typeof input.workspaceId === 'string' ? input.workspaceId
     : typeof input.sourceWorkspaceId === 'string' ? input.sourceWorkspaceId : undefined
   if (!globallyPaused && !workspaceId) return

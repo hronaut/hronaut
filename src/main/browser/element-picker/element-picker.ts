@@ -85,7 +85,7 @@ export async function captureElementScreenshot(browser: Browser, tabId?: string)
  * when the person cancels, the page goes away, or a newer picker replaces
  * this one.
  */
-async function selectElement(browser: Browser, tabId?: string): Promise<BrowserElementInspection | null> {
+export async function selectElement(browser: Browser, tabId?: string): Promise<BrowserElementInspection | null> {
   const tab = getTab(browser, tabId)
   if (isHronautHomeUrl(tab.url)) throw new LocalizedError('appErrors.pageTools.pickOnHome')
   const webContents = tab.webContents

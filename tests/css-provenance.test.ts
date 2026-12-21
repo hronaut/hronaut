@@ -89,4 +89,19 @@ describe('explicit bounded CSS provenance', () => {
     expect(cssSourceHeader({ sourceURL: 'data:text/css,private', startLine: -1 })).toEqual({ url: undefined, startLine: undefined, startColumn: undefined })
     expect(cssSourceHeader({ sourceURL: 'https://example.test/' + 'x'.repeat(9_000) }).url).toBeUndefined()
   })
+  it('gives a var() declaration with what its variables compute to, one the element lacks included', () => {
+    const matched = (value: string) => ({ matchedCSSRules: [rule(value)] })
+    const computed = { computedStyle: [
+      { name: 'color', value: 'rgb(255, 0, 0)' }, { name: '--accent', value: ' #f00 ' }, { name: '--icon', value: 'url(https://private.test/x)' }, { name: '--unused', value: 'private-unused' }
+    ] }
+    const candidate = (value: string) => normalizeCssProvenance({ properties: ['display'], headers, computed, matched: matched(value) }).candidates[0]
+    expect(candidate('var(--accent, blue) !important')).toMatchObject({ value: 'var(--accent, blue) !important', variables: [{ name: '--accent', value: '#f00' }] })
+    expect(candidate('var(--missing, var( --accent ))')).toMatchObject({ variables: [{ name: '--missing', value: null, undefined: true }, { name: '--accent', value: '#f00' }] })
+    expect(candidate('var(--icon)')).toMatchObject({ value: 'var(--icon)', variables: [{ name: '--icon', value: null }] })
+    for (const omitted of ['var(--accent) url(https://private.test/a)', 'var(--a\\62 c)', 'var(--accent, "private")', 'attr(data-private) var(--accent)']) {
+      expect(candidate(omitted)).toMatchObject({ value: null, valueOmitted: true })
+      expect(candidate(omitted)).not.toHaveProperty('variables')
+    }
+    expect(JSON.stringify(candidate('var(--accent)'))).not.toContain('private')
+  })
 })

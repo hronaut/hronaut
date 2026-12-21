@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import PageToolsPanel from '../../src/renderer/src/features/page-tools/PageToolsPanel.vue'
 import { useDiagnosticsController } from '../../src/renderer/src/features/diagnostics/useDiagnosticsController.js'
@@ -43,7 +43,7 @@ function renderPanel(copyPageSnapshot: () => Promise<void>) {
       open: true, dock: 'right', activeTab: activeTab.value, activeWebUrl: activeTab.value!.url, hostname: 'example.test',
       locale: 'en-US', environmentState: 'idle', environmentOverrideCount: 0, networkRouteCount: 0, inspectorIssueCount: 0,
       debugReportSignalCount: 0, elementPickerState: 'idle', elementPickerMode: 'context', captureBusy: false,
-      snapshotState: 'idle', pdfState: 'idle', credentialStorageAvailable: true, credentialCount: 0, diagnostics, labels,
+      snapshotState: 'idle', pdfState: 'idle', credentialStorageAvailable: true, credentialCount: 0, diagnostics, labels, elementComments: { openCount: computed(() => 0), toggle: vi.fn() },
       actions: {
         toggleSiteStorage: vi.fn(), toggleResponsivePreview: vi.fn(), toggleEnvironment: vi.fn(), toggleConsole: vi.fn(),
         toggleNetwork: vi.fn(), openRequestConditions: vi.fn(), toggleElementPicker: vi.fn(), copyPageSnapshot,

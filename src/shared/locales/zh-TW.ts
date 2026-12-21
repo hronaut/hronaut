@@ -10,6 +10,7 @@ import { zhTWNetworkAbortReasons } from './network-abort-reasons/zh-TW.js'
 import { zhTWReportCaveats } from './report-caveats/zh-TW.js'
 import { zhTWIncidentPaths } from './incident-paths/zh-TW.js'
 import { zhTWReactInspection } from './react-inspection/zh-TW.js'
+import { zhTWElementComments } from './element-comments/zh-TW.js'
 import { zhTWPwaLifecycle } from './pwa-lifecycle/zh-TW.js'
 import { zhTWSoftNavigation } from './soft-navigation/zh-TW.js'
 import { zhTWLcpAttribution } from './lcp-attribution/zh-TW.js'
@@ -91,6 +92,7 @@ export const zhTW: MessageSchema = {
     reminder: '需要授權',
     reminderTitle: '代理程式自動化已鎖定。開啟授權設定'
   },
+  elementComments: zhTWElementComments,
   pwaLifecycle: zhTWPwaLifecycle,
   softNavigation: zhTWSoftNavigation,
   emulationApplication: {
@@ -1075,6 +1077,10 @@ export const zhTW: MessageSchema = {
       'dom-changes': {
         label: '記錄 DOM 變更',
         description: '查看執行動作後哪些網頁結構發生變更'
+      },
+      'element-comments': {
+        label: '為代理程式在元素上留言',
+        description: '在頁面上選取一個元素，告訴代理程式要改什麼'
       },
       'visual-compare': {
         label: '開啟視覺比較',
@@ -4119,6 +4125,7 @@ export const zhTW: MessageSchema = {
     network: '網路監控器',
     debugReport: '偵錯報告',
     reproRecorder: '重現記錄器',
+    elementComments: '給代理程式的留言',
     domChanges: 'DOM 變更',
     visualCompare: '視覺比較',
     issues: '問題',

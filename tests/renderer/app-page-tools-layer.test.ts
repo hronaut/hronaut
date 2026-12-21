@@ -146,6 +146,7 @@ function createHarness(websiteAvailable = true) {
           loadDraft: vi.fn(), resetFeedback: vi.fn(), toggle: vi.fn(), handleEscape: vi.fn()
         }),
         EnvironmentPanel: panelStub('environment'),
+        ElementCommentsPanel: panelStub('element-comments'),
         DiagnosticsPanels: panelStub('diagnostics'),
         ConsolePanelContainer: panelStub('console', { reset: vi.fn(), refresh: vi.fn() }),
         NetworkPanel: panelStub('network', {

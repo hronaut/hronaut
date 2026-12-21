@@ -7,6 +7,7 @@ import type {
   BrowserPerformanceReport,
   BrowserPerformanceScriptContributor,
   BrowserPerformanceSoftNavigations,
+  BrowserPerformanceTrack,
   BrowserPerformanceUserTiming
 } from './types.js'
 
@@ -25,6 +26,8 @@ export interface PerformanceAuditPageConfig {
   maxSourceUrlChars: number
   maxUserTimings: number
   maxUserTimingNameChars: number
+  maxTracks: number
+  maxTrackMeasures: number
   maxLayoutShifts: number
   maxReportedLayoutShifts: number
   maxLayoutShiftSources: number
@@ -332,18 +335,54 @@ export function performanceAuditInPage(
     const userMarks = performance.getEntriesByType('mark')
     const userMeasures = performance.getEntriesByType('measure')
     const allUserTimingCount = userMarks.length + userMeasures.length
+    // A page or its framework names its own DevTools track in the entry's detail; nothing else of the detail is read.
+    const trackOf = (entry: PerformanceEntry): { track?: string; trackGroup?: string } => {
+      try {
+        const devtools = (entry as PerformanceMeasure).detail?.devtools as { track?: unknown; trackGroup?: unknown } | null | undefined
+        const track = typeof devtools?.track === 'string' ? boundedText(devtools.track, config.maxUserTimingNameChars) : undefined
+        const trackGroup = typeof devtools?.trackGroup === 'string' ? boundedText(devtools.trackGroup, config.maxUserTimingNameChars) : undefined
+        return track ? { track, ...(trackGroup ? { trackGroup } : {}) } : {}
+      } catch {
+        return {}
+      }
+    }
+    const trackMap = new Map<string, BrowserPerformanceTrack>()
+    for (const entry of userMeasures.slice(-config.maxTrackMeasures)) {
+      const { track, trackGroup } = trackOf(entry)
+      if (!track) continue
+      const measure = {
+        name: boundedText(entry.name, config.maxUserTimingNameChars) || '(unnamed)',
+        startTimeMs: finite(entry.startTime) || 0,
+        durationMs: finite(entry.duration) || 0
+      }
+      const key = JSON.stringify([trackGroup, track])
+      const total = trackMap.get(key)
+      if (!total) {
+        trackMap.set(key, { track, ...(trackGroup ? { trackGroup } : {}), count: 1, totalDurationMs: measure.durationMs, longest: measure })
+        continue
+      }
+      total.count++
+      total.totalDurationMs += measure.durationMs
+      if (measure.durationMs > total.longest.durationMs) total.longest = measure
+    }
+    const tracks = Array.from(trackMap.values())
+      .sort((left, right) => right.totalDurationMs - left.totalDurationMs)
+      .slice(0, config.maxTracks)
+      .map(track => ({ ...track, totalDurationMs: finite(track.totalDurationMs) || 0 }))
     const allUserTimings: BrowserPerformanceUserTiming[] = [
       ...userMarks.slice(-config.maxUserTimings).map((entry) => ({
         type: 'mark' as const,
         name: boundedText(entry.name, config.maxUserTimingNameChars) || '(unnamed)',
         startTimeMs: finite(entry.startTime) || 0,
-        durationMs: 0
+        durationMs: 0,
+        ...trackOf(entry)
       })),
       ...userMeasures.slice(-config.maxUserTimings).map((entry) => ({
         type: 'measure' as const,
         name: boundedText(entry.name, config.maxUserTimingNameChars) || '(unnamed)',
         startTimeMs: finite(entry.startTime) || 0,
-        durationMs: finite(entry.duration) || 0
+        durationMs: finite(entry.duration) || 0,
+        ...trackOf(entry)
       }))
     ].sort((left, right) => left.startTimeMs - right.startTimeMs)
     const contributorMap = new Map<string, BrowserPerformanceScriptContributor>()
@@ -448,7 +487,8 @@ export function performanceAuditInPage(
       userTimings: {
         count: allUserTimingCount,
         entries: allUserTimings.slice(-config.maxUserTimings),
-        truncated: allUserTimingCount > config.maxUserTimings
+        truncated: allUserTimingCount > config.maxUserTimings,
+        ...(tracks.length ? { tracks } : {})
       },
       layoutShifts: {
         supported: collector.layoutShiftSupported,

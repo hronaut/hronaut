@@ -10,6 +10,7 @@ import { hiINNetworkAbortReasons } from './network-abort-reasons/hi-IN.js'
 import { hiINReportCaveats } from './report-caveats/hi-IN.js'
 import { hiINIncidentPaths } from './incident-paths/hi-IN.js'
 import { hiINReactInspection } from './react-inspection/hi-IN.js'
+import { hiINElementComments } from './element-comments/hi-IN.js'
 import { hiINPwaLifecycle } from './pwa-lifecycle/hi-IN.js'
 import { hiINSoftNavigation } from './soft-navigation/hi-IN.js'
 import { hiINLcpAttribution } from './lcp-attribution/hi-IN.js'
@@ -91,6 +92,7 @@ export const hiIN: MessageSchema = {
     reminder: 'लाइसेंस ज़रूरी है',
     reminderTitle: 'एजेंट ऑटोमेशन लॉक है। लाइसेंस सेटिंग खोलें'
   },
+  elementComments: hiINElementComments,
   pwaLifecycle: hiINPwaLifecycle,
   softNavigation: hiINSoftNavigation,
   emulationApplication: {
@@ -1075,6 +1077,10 @@ export const hiIN: MessageSchema = {
       'dom-changes': {
         label: 'DOM बदलाव रिकॉर्ड करें',
         description: 'देखें कि किसी कार्रवाई के बाद पेज के कौनसे स्ट्रक्चर बदलते हैं'
+      },
+      'element-comments': {
+        label: 'एजेंट के लिए एलिमेंट पर टिप्पणी करें',
+        description: 'पेज पर कोई एलिमेंट चुनें और एजेंट को बताएँ कि क्या बदलना है'
       },
       'visual-compare': {
         label: 'विज़ुअल तुलना खोलें',
@@ -4119,6 +4125,7 @@ export const hiIN: MessageSchema = {
     network: 'नेटवर्क मॉनिटर',
     debugReport: 'डीबग रिपोर्ट',
     reproRecorder: 'रिप्रो रिकॉर्डर',
+    elementComments: 'एजेंट के लिए टिप्पणियाँ',
     domChanges: 'DOM बदलाव',
     visualCompare: 'विज़ुअल तुलना',
     issues: 'समस्याएं',

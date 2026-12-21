@@ -7,13 +7,13 @@ const MAX_REASON_CHARS = 500
 // Escaping can make each character of a name, title or description six in JSON; the schema's limit is on its JSON.
 const MAX_DESCRIPTOR_JSON_CHARS = WEBMCP_LIMITS.maxTools * (
   6 * (WEBMCP_LIMITS.maxNameChars + WEBMCP_LIMITS.maxTitleChars + WEBMCP_LIMITS.maxDescriptionChars)
-  + WEBMCP_LIMITS.maxSchemaChars + 512
+  + 2 * WEBMCP_LIMITS.maxSchemaChars + 512
 )
 // What the bridge keeps of a tool's result: strings, arrays and objects up to these sizes, objects nested up to this depth.
 const MAX_RESULT_STRING_CHARS = 20_000
 const MAX_RESULT_ENTRIES = 100
 const MAX_RESULT_DEPTH = 8
-const DESCRIPTOR_KEYS = new Set(['name', 'frame', 'title', 'description', 'inputSchema', 'annotations'])
+const DESCRIPTOR_KEYS = new Set(['name', 'frame', 'title', 'description', 'inputSchema', 'outputSchema', 'annotations'])
 // Frame indexes from the top-level document, as the bridge writes them: at most 16 levels of up to four digits.
 const FRAME_PATH = /^\d{1,4}(?:\.\d{1,4}){0,15}$/u
 const ANNOTATION_KEYS = new Set(['readOnlyHint', 'untrustedContentHint', 'consequentialHint', 'debugging'])
@@ -128,13 +128,15 @@ function descriptorsOf(json: string): WebMcpToolDescriptor[] | undefined {
 function descriptorOf(value: unknown): WebMcpToolDescriptor | undefined {
   const tool = recordOf(value)
   if (value !== tool || Object.keys(tool).some(key => !DESCRIPTOR_KEYS.has(key))) return undefined
-  const { name, frame, title, description, inputSchema, annotations } = tool
+  const { name, frame, title, description, inputSchema, outputSchema, annotations } = tool
   if (typeof name !== 'string' || name.length < 1 || name.length > WEBMCP_LIMITS.maxNameChars) return undefined
   if (frame !== undefined && (typeof frame !== 'string' || !FRAME_PATH.test(frame))) return undefined
   if (title !== undefined && (typeof title !== 'string' || title.length > WEBMCP_LIMITS.maxTitleChars)) return undefined
   if (description !== undefined && (typeof description !== 'string' || description.length > WEBMCP_LIMITS.maxDescriptionChars)) return undefined
-  if (inputSchema !== undefined && (nestedDeeperThan(inputSchema, WEBMCP_LIMITS.maxSchemaDepth)
-    || JSON.stringify(inputSchema).length > WEBMCP_LIMITS.maxSchemaChars)) return undefined
+  for (const schema of [inputSchema, outputSchema]) {
+    if (schema !== undefined && (nestedDeeperThan(schema, WEBMCP_LIMITS.maxSchemaDepth)
+      || JSON.stringify(schema).length > WEBMCP_LIMITS.maxSchemaChars)) return undefined
+  }
   if (annotations !== undefined) {
     const hints = recordOf(annotations)
     if (annotations !== hints || Object.entries(hints).some(([key, hint]) => !ANNOTATION_KEYS.has(key) || typeof hint !== 'boolean')) return undefined

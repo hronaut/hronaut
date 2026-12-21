@@ -46,7 +46,10 @@ export const networkRouteInputSchema = z.object({
   response: z.object({
     status: z.number().int().min(100).max(599).optional(),
     headers: responseHeadersSchema.optional(),
-    body: z.string().max(MAX_BODY_BYTES).optional()
+    body: z.string().max(MAX_BODY_BYTES).optional(),
+    allowOrigin: z.string().min(1).max(2_048).optional()
+      .describe('Lets a page of another origin read this mock: "request" for the requesting page with credentials, "*", "null" or one origin. '
+        + 'Its CORS preflight is answered too, without using up a match.')
   }).optional(),
   abort: z.enum(BROWSER_NETWORK_ABORT_REASONS).optional(),
   throttle: z.enum(['fast-4g', 'slow-4g', 'slow-3g']).optional(),
@@ -80,6 +83,15 @@ function validateResponseHeader(name: string, value: string): void {
   } catch (error) {
     throw new LocalizedError('appErrors.networkConditions.headerValue', undefined, { message: (error as Error).message, cause: error })
   }
+}
+
+function requireAllowedOrigin(value: string): void {
+  if (value === 'request' || value === '*' || value === 'null') return
+  if (URL.canParse(value)) {
+    const url = new URL(value)
+    if (/^https?:$/.test(url.protocol) && url.origin === value) return
+  }
+  throw new Error('allowOrigin must be "request", "*", "null" or an origin such as https://app.example, without a path')
 }
 
 export interface NormalizedNetworkRoute extends Omit<BrowserNetworkRouteSummary, 'id' | 'createdAt'> {
@@ -136,6 +148,13 @@ function normalizedRouteInput(value: unknown): NormalizedNetworkRoute {
       message: `Mock response cannot have more than ${MAX_HEADERS} headers`
     })
   }
+  if (response.allowOrigin !== undefined) {
+    if (input.holdUntilReleased) throw new Error('A held mock response answers only same-origin requests; omit allowOrigin')
+    if (entries.some(([name]) => name.toLowerCase() === 'access-control-allow-origin')) {
+      throw new Error('Provide allowOrigin or an Access-Control-Allow-Origin header, not both')
+    }
+    requireAllowedOrigin(response.allowOrigin)
+  }
   let headerBytes = 0
   for (const [name, value] of entries) {
     validateResponseHeader(name, value)
@@ -150,7 +169,10 @@ function normalizedRouteInput(value: unknown): NormalizedNetworkRoute {
     ...base,
     behavior: 'fulfill',
     ...(input.holdUntilReleased ? { hold: { seconds: input.holdSeconds ?? DEFAULT_HOLD_SECONDS } } : {}),
-    response: { status: response.status ?? 200, headerNames: entries.map(([name]) => name), bodyBytes },
+    response: {
+      status: response.status ?? 200, headerNames: entries.map(([name]) => name), bodyBytes,
+      ...(response.allowOrigin ? { allowOrigin: response.allowOrigin } : {})
+    },
     responseHeaders: Object.fromEntries(entries),
     responseBody: body
   }

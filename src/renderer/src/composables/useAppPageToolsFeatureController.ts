@@ -1,10 +1,11 @@
-import type { Ref } from 'vue'
+import { computed, type Ref } from 'vue'
 import type { BrowserTabState } from '../../../shared/types.js'
 import { friendlyUiError, type AppToastTone } from './useAppToastController.js'
 import {
   useDiagnosticsController,
   type DiagnosticsControllerOptions
 } from '../features/diagnostics/useDiagnosticsController.js'
+import { useElementComments, type ElementCommentsOptions } from '../features/element-comments/useElementComments.js'
 import {
   usePageCaptureController,
   type PageCaptureControllerOptions
@@ -23,6 +24,7 @@ export interface AppPageToolsFeatureControllerOptions {
   browser: PageCaptureControllerOptions['browser']
     & PageExportControllerOptions['browser']
     & DiagnosticsControllerOptions['browser']
+    & ElementCommentsOptions['browser']
   emulation: PageToolsPresentationControllerOptions['emulation']
   environmentState: PageToolsPresentationControllerOptions['environmentState']
   environmentOverrideCount: PageToolsPresentationControllerOptions['environmentOverrideCount']
@@ -45,6 +47,7 @@ export function useAppPageToolsFeatureController(options: AppPageToolsFeatureCon
       options.translate(mode === 'screenshot' ? 'runtime.toast.elementScreenshotCopied' : 'runtime.toast.elementCopied'),
       options.translate(mode === 'screenshot' ? 'runtime.capture.pastePng' : 'runtime.capture.safeContext')
     ),
+    onCommentTargetPicked: () => elementCommentsController.open(),
     onElementFailed: (mode, error) => options.showToast(
       'error',
       options.translate(mode === 'screenshot' ? 'runtime.toast.elementScreenshotFailed' : 'runtime.toast.elementFailed'),
@@ -81,6 +84,19 @@ export function useAppPageToolsFeatureController(options: AppPageToolsFeatureCon
         ? options.translate('runtimeActions.capture.areaCopyFailed', { error: message })
         : options.translate('runtimeActions.capture.pageCopyFailed', { area: captureName, error: message })
     }
+  })
+  const elementCommentsController = useElementComments({
+    activeTab: options.activeTab,
+    browser: options.browser,
+    picking: computed(() => pageCaptureController.elementMode.value === 'comment' && pageCaptureController.elementState.value === 'picking'),
+    togglePicker: () => pageCaptureController.toggleElementPicker('comment'),
+    closeTransientPanels: options.closeTransientPanels,
+    keepsSeparatePanelOpen: options.keepsSeparatePanelOpen,
+    reportFailure: (error) => options.showToast(
+      'error',
+      options.translate('elementComments.failed'),
+      friendlyUiError(error, options.translate('elementComments.failed'))
+    )
   })
   const pageExportController = usePageExportController({
     activeTab: options.activeTab,
@@ -138,6 +154,7 @@ export function useAppPageToolsFeatureController(options: AppPageToolsFeatureCon
   function disposeCaptureAndExport(): void {
     if (captureAndExportDisposed) return
     captureAndExportDisposed = true
+    elementCommentsController.dispose()
     pageCaptureController.dispose()
     pageExportController.dispose()
   }
@@ -156,6 +173,7 @@ export function useAppPageToolsFeatureController(options: AppPageToolsFeatureCon
   return {
     pageCaptureController,
     pageExportController,
+    elementCommentsController,
     diagnosticsController,
     pageToolsPresentationController,
     elementPickerState: pageCaptureController.elementState,
@@ -180,6 +198,7 @@ export function useAppPageToolsFeatureController(options: AppPageToolsFeatureCon
     memoryPanelOpen: diagnosticsController.memoryPanelOpen,
     debugReportPanelOpen: diagnosticsController.debugReportPanelOpen,
     reproPanelOpen: diagnosticsController.reproPanelOpen,
+    elementCommentsPanelOpen: elementCommentsController.panelOpen,
     domChangesPanelOpen: diagnosticsController.domChangesPanelOpen,
     visualComparePanelOpen: diagnosticsController.visualComparePanelOpen,
     inspectorIssuesOpen: diagnosticsController.inspectorIssuesOpen,
@@ -192,6 +211,7 @@ export function useAppPageToolsFeatureController(options: AppPageToolsFeatureCon
     toggleMemoryReport: diagnosticsController.toggleMemoryReport,
     toggleDebugReport: diagnosticsController.toggleDebugReport,
     toggleReproRecorder: diagnosticsController.toggleReproRecorder,
+    toggleElementComments: elementCommentsController.toggle,
     toggleDomChanges: diagnosticsController.toggleDomChanges,
     toggleVisualCompare: diagnosticsController.toggleVisualCompare,
     toggleInspectorIssues: diagnosticsController.toggleInspectorIssues,

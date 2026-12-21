@@ -2,7 +2,8 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { createHash } from 'node:crypto'
 import { type BrowserReconciliationCondition, type BrowserReconciliationResult, classifyBrowserReconciliation } from '../../shared/browser-reconciliation.js'
-import type { BrowserState, McpActivityResult } from '../../shared/types.js'
+import { commentWaitsForAgent } from '../../shared/element-comments.js'
+import type { BrowserElementComments, BrowserState, McpActivityResult } from '../../shared/types.js'
 import { titleWithoutUrlDetail, urlWithoutDetail } from '../../shared/url-detail.js'
 import { DebuggerOperationStalledError } from '../browser/debugger-queue.js'
 import { NativeClickAdmissionError, type NativeClickProgress, nativeClickEffectsPossible, nativeClickReason } from '../browser/native-click-admission.js'
@@ -233,16 +234,20 @@ export function urlDetailOmitted(manager: { omitAgentUrlDetail?: () => boolean }
  * A tab as agents read it. With `omitUrlDetail`, the person's setting, its addresses carry no query or fragment. Whether
  * the person changed a permission of its website since it loaded stays the person's.
  */
-export function mcpWorkspaceTab<T extends AddressedTab & { mcpGroupId?: string; mcpGroupName?: string; networkConditionState?: import('../../shared/types.js').BrowserNetworkConditionState; permissionReloadOffered?: true }>(tab: T, omitUrlDetail = false): Omit<T, 'mcpGroupId' | 'mcpGroupName' | 'networkConditionState' | 'permissionReloadOffered'> & {
+export function mcpWorkspaceTab<T extends AddressedTab & { elementComments?: BrowserElementComments; mcpGroupId?: string; mcpGroupName?: string; networkConditionState?: import('../../shared/types.js').BrowserNetworkConditionState; permissionReloadOffered?: true }>(tab: T, omitUrlDetail = false): Omit<T, 'mcpGroupId' | 'mcpGroupName' | 'networkConditionState' | 'permissionReloadOffered' | 'elementComments'> & {
+  /** How many of the person's comments on elements wait for an agent; browser_element_comments reads them. */
+  elementCommentsWaiting?: number
   networkConditionState?: { application: import('../../shared/types.js').BrowserNetworkConditionState['application']; retainedRuleCount: number }
   workspaceId?: string
   workspaceName?: string
   urlDetail?: 'omitted'
 } {
-  const { mcpGroupId, mcpGroupName, networkConditionState, permissionReloadOffered: _personal, ...rest } = tab
+  const { mcpGroupId, mcpGroupName, networkConditionState, permissionReloadOffered: _personal, elementComments, ...rest } = tab
+  const elementCommentsWaiting = elementComments?.comments.filter(commentWaitsForAgent).length
   return {
     ...(omitUrlDetail ? tabWithoutUrlDetail(rest) : withoutOmittedNote(rest)),
     ...(networkConditionState ? { networkConditionState: { application: networkConditionState.application, retainedRuleCount: networkConditionState.retainedRules.length } } : {}),
+    ...(elementCommentsWaiting ? { elementCommentsWaiting } : {}),
     ...(mcpGroupId ? { workspaceId: mcpGroupId } : {}),
     ...(mcpGroupName ? { workspaceName: mcpGroupName } : {})
   }

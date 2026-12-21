@@ -21,6 +21,7 @@ export const DETACHABLE_PANEL_IDS = [
   'debug-report',
   'repro-recorder',
   'dom-changes',
+  'element-comments',
   'visual-compare',
   'issues',
   'bookmarks'

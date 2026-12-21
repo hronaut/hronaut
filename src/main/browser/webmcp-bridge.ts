@@ -23,6 +23,8 @@ export interface WebMcpToolDescriptor {
   title?: string
   description?: string
   inputSchema?: unknown
+  /** The JSON Schema the tool declares for its result, which Chromium gives from version 159. The page may not keep to it. */
+  outputSchema?: unknown
   annotations?: {
     readOnlyHint?: boolean
     untrustedContentHint?: boolean

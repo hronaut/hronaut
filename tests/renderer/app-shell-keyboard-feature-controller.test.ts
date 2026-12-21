@@ -40,6 +40,7 @@ function createHarness() {
     debugReport: ref(false),
     repro: ref(false),
     domChanges: ref(false),
+    elementComments: ref(false),
     visualCompare: ref(false),
     inspectorIssues: ref(false),
     network: ref(false),
@@ -116,6 +117,7 @@ function createHarness() {
       debugReportPanelOpen: surfaces.debugReport,
       reproPanelOpen: surfaces.repro,
       domChangesPanelOpen: surfaces.domChanges,
+      elementCommentsPanelOpen: surfaces.elementComments,
       visualComparePanelOpen: surfaces.visualCompare,
       inspectorIssuesOpen: surfaces.inspectorIssues,
       areaCaptureState: surfaces.areaCaptureState,
@@ -224,6 +226,7 @@ describe('useAppShellKeyboardFeatureController', () => {
       'debug-report': 'debugReport',
       'repro-recorder': 'repro',
       'dom-changes': 'domChanges',
+      'element-comments': 'elementComments',
       'visual-compare': 'visualCompare',
       issues: 'inspectorIssues',
       bookmarks: 'bookmarks'

@@ -10,6 +10,7 @@ import { ukUANetworkAbortReasons } from './network-abort-reasons/uk-UA.js'
 import { ukUAReportCaveats } from './report-caveats/uk-UA.js'
 import { ukUAIncidentPaths } from './incident-paths/uk-UA.js'
 import { ukUAReactInspection } from './react-inspection/uk-UA.js'
+import { ukUAElementComments } from './element-comments/uk-UA.js'
 import { ukUAPwaLifecycle } from './pwa-lifecycle/uk-UA.js'
 import { ukUASoftNavigation } from './soft-navigation/uk-UA.js'
 import { ukUALcpAttribution } from './lcp-attribution/uk-UA.js'
@@ -91,6 +92,7 @@ export const ukUA: MessageSchema = {
     reminder: 'Потрібна ліцензія',
     reminderTitle: 'Автоматизацію агентів заблоковано. Відкрити налаштування ліцензії'
   },
+  elementComments: ukUAElementComments,
   pwaLifecycle: ukUAPwaLifecycle,
   softNavigation: ukUASoftNavigation,
   emulationApplication: {
@@ -1075,6 +1077,10 @@ export const ukUA: MessageSchema = {
       'dom-changes': {
         label: 'Записати зміни DOM',
         description: 'Побачити зміни структури сторінки після дії'
+      },
+      'element-comments': {
+        label: 'Прокоментувати елемент для агента',
+        description: 'Вибрати елемент на сторінці й написати агенту, що змінити'
       },
       'visual-compare': {
         label: 'Відкрити візуальне порівняння',
@@ -4119,6 +4125,7 @@ export const ukUA: MessageSchema = {
     network: 'Монітор мережі',
     debugReport: 'Звіт налагодження',
     reproRecorder: 'Запис відтворення',
+    elementComments: 'Коментарі агенту',
     domChanges: 'Зміни DOM',
     visualCompare: 'Візуальне порівняння',
     issues: 'Проблеми',
