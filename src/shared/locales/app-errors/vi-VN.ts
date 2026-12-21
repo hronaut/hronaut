@@ -297,6 +297,8 @@ export const viVNAppErrors: AppErrorMessages = {
     devToolsOpen: 'Hãy đóng Công cụ cho nhà phát triển của thẻ này, rồi thử lại.',
     pageNotAnswering: 'Trang không phản hồi trong {seconds} giây nên Hronaut đã đặt lại kết nối với trang. Hãy thử lại; nếu trang vẫn bị treo, hãy tải lại trang.',
     pickOnHome: 'Hãy mở một thẻ trang web trước khi chọn phần tử',
+    commentTargetGone: 'Hãy chọn lại phần tử: trang đã thay đổi',
+    tooManyComments: 'Thẻ này đã có {count} nhận xét đang mở. Hãy xóa một nhận xét trước.',
     areaOnHome: 'Hãy mở một thẻ trang web trước khi chụp một vùng',
     areaIncomplete: 'Vùng chụp màn hình đã chọn chưa đầy đủ; hãy thử chọn lại',
     areaNotFinite: 'Không thể xác định vùng chụp màn hình hữu hạn',

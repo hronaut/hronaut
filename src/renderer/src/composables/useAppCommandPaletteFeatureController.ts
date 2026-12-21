@@ -32,6 +32,7 @@ type PageToolsCommands = Pick<
   | 'toggleDebugReport'
   | 'toggleReproRecorder'
   | 'toggleDomChanges'
+  | 'toggleElementComments'
   | 'toggleVisualCompare'
   | 'toggleQualityAudit'
   | 'toggleAccessibilityAudit'
@@ -126,6 +127,7 @@ export function useAppCommandPaletteFeatureController<
       'debug-report': options.pageTools.toggleDebugReport,
       'repro-recorder': options.pageTools.toggleReproRecorder,
       'dom-changes': options.pageTools.toggleDomChanges,
+      'element-comments': options.pageTools.toggleElementComments,
       'visual-compare': options.pageTools.toggleVisualCompare,
       'quality-audit': options.pageTools.toggleQualityAudit,
       accessibility: options.pageTools.toggleAccessibilityAudit,

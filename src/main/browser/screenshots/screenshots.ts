@@ -71,7 +71,9 @@ export async function screenshot(browser: Browser, options: BrowserScreenshotOpt
   if (hasTarget && options.clip) throw new Error('Provide an element target or clip rectangle, not both')
   if (options.omitBackground) {
     if (format !== 'png') throw new Error('omitBackground needs a PNG, which has transparency; omit format or use png')
-    if (!options.fullPage && !hasTarget && !options.clip) throw new Error('omitBackground supports an element, a clip or a full page; provide ref, selector, clip or fullPage')
+    if (!options.fullPage && !hasTarget && !options.clip) {
+      throw new Error('omitBackground supports an element, a clip or a full page; provide ref, selector, clip or fullPage')
+    }
   }
   if (refs) {
     if (options.fullPage || hasTarget || options.clip) throw new Error('annotateRefs supports viewport screenshots only; omit fullPage, ref, selector and clip')

@@ -30,6 +30,7 @@ export type CommandPaletteCommandId =
   | 'debug-report'
   | 'repro-recorder'
   | 'dom-changes'
+  | 'element-comments'
   | 'visual-compare'
   | 'quality-audit'
   | 'accessibility'
@@ -98,6 +99,10 @@ export const COMMAND_PALETTE_COMMANDS: readonly CommandPaletteCommand[] = [
   { id: 'debug-report', label: 'Create debug report', description: 'Collect bounded console and failed-request evidence', category: 'Current website', keywords: ['console', 'errors'], websiteOnly: true },
   { id: 'repro-recorder', label: 'Open repro recorder', description: 'Record safe steps for reproducing a problem', category: 'Current website', keywords: ['steps', 'record'], websiteOnly: true },
   { id: 'dom-changes', label: 'Record DOM changes', description: 'See which page structures change after an action', category: 'Current website', keywords: ['mutation', 'html', 'attribute', 'node', 'diff'], websiteOnly: true },
+  {
+    id: 'element-comments', label: 'Comment on an element for the agent', description: 'Pick an element on the page and tell the agent what to change',
+    category: 'Current website', keywords: ['feedback', 'annotate', 'note', 'point'], websiteOnly: true
+  },
   { id: 'visual-compare', label: 'Open visual compare', description: 'Compare the current page with a baseline', category: 'Current website', keywords: ['diff', 'screenshot'], websiteOnly: true },
   { id: 'quality-audit', label: 'Run quality audit', description: 'Check accessibility, Web Vitals, metadata, security, PWA readiness, and Chromium issues together', category: 'Current website', keywords: ['quality', 'audit', 'seo', 'pwa', 'accessibility', 'performance', 'security'], websiteOnly: true },
   { id: 'accessibility', label: 'Run accessibility audit', description: 'Check the current website against WCAG AA', category: 'Current website', keywords: ['a11y', 'wcag'], websiteOnly: true },

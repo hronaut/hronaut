@@ -10,6 +10,7 @@ import { itITNetworkAbortReasons } from './network-abort-reasons/it-IT.js'
 import { itITReportCaveats } from './report-caveats/it-IT.js'
 import { itITIncidentPaths } from './incident-paths/it-IT.js'
 import { itITReactInspection } from './react-inspection/it-IT.js'
+import { itITElementComments } from './element-comments/it-IT.js'
 import { itITPwaLifecycle } from './pwa-lifecycle/it-IT.js'
 import { itITSoftNavigation } from './soft-navigation/it-IT.js'
 import { itITLcpAttribution } from './lcp-attribution/it-IT.js'
@@ -91,6 +92,7 @@ export const itIT: MessageSchema = {
     reminder: 'Licenza necessaria',
     reminderTitle: 'L’automazione degli agenti è bloccata. Apri Impostazioni licenza'
   },
+  elementComments: itITElementComments,
   pwaLifecycle: itITPwaLifecycle,
   softNavigation: itITSoftNavigation,
   emulationApplication: {
@@ -1075,6 +1077,10 @@ export const itIT: MessageSchema = {
       'dom-changes': {
         label: 'Registra modifiche al DOM',
         description: 'Scopri quali strutture della pagina cambiano dopo un’azione'
+      },
+      'element-comments': {
+        label: 'Commenta un elemento per l’agente',
+        description: 'Scegliere un elemento della pagina e dire all’agente cosa cambiare'
       },
       'visual-compare': {
         label: 'Apri confronto visivo',
@@ -4119,6 +4125,7 @@ export const itIT: MessageSchema = {
     network: 'Monitor di rete',
     debugReport: 'Report di debug',
     reproRecorder: 'Registratore di riproduzione',
+    elementComments: 'Commenti per l’agente',
     domChanges: 'Modifiche al DOM',
     visualCompare: 'Confronto visivo',
     issues: 'Problemi',

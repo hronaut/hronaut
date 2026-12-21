@@ -10,6 +10,7 @@ import { jaJPNetworkAbortReasons } from './network-abort-reasons/ja-JP.js'
 import { jaJPReportCaveats } from './report-caveats/ja-JP.js'
 import { jaJPIncidentPaths } from './incident-paths/ja-JP.js'
 import { jaJPReactInspection } from './react-inspection/ja-JP.js'
+import { jaJPElementComments } from './element-comments/ja-JP.js'
 import { jaJPPwaLifecycle } from './pwa-lifecycle/ja-JP.js'
 import { jaJPSoftNavigation } from './soft-navigation/ja-JP.js'
 import { jaJPLcpAttribution } from './lcp-attribution/ja-JP.js'
@@ -91,6 +92,7 @@ export const jaJP: MessageSchema = {
     reminder: 'ライセンスが必要です',
     reminderTitle: 'エージェントの自動操作はロックされています。ライセンス設定を開く'
   },
+  elementComments: jaJPElementComments,
   pwaLifecycle: jaJPPwaLifecycle,
   softNavigation: jaJPSoftNavigation,
   emulationApplication: {
@@ -1075,6 +1077,10 @@ export const jaJP: MessageSchema = {
       'dom-changes': {
         label: 'DOM の変更を記録',
         description: '操作の後にどのページ構造が変化するかを確認します'
+      },
+      'element-comments': {
+        label: 'エージェント向けに要素へコメント',
+        description: 'ページ上の要素を選び、変更してほしい内容をエージェントに伝えます'
       },
       'visual-compare': {
         label: 'ビジュアル比較を開く',
@@ -4119,6 +4125,7 @@ export const jaJP: MessageSchema = {
     network: 'ネットワーク モニター',
     debugReport: 'デバッグ レポート',
     reproRecorder: '再現レコーダー',
+    elementComments: 'エージェントへのコメント',
     domChanges: 'DOM の変更',
     visualCompare: 'ビジュアル比較',
     issues: '問題',

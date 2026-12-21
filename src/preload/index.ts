@@ -9,6 +9,7 @@ import { browsingDataApi } from './bridges/browsing-data.js'
 import { credentialsApi } from './bridges/credentials.js'
 import { debugReportApi, pageAuditsApi, profilingApi, recordingApi, visualCompareApi } from './bridges/diagnostics.js'
 import { downloadsApi } from './bridges/downloads.js'
+import { elementCommentsApi } from './bridges/element-comments.js'
 import { emulationApi } from './bridges/emulation.js'
 import { historyApi } from './bridges/history.js'
 import { incidentsApi } from './bridges/incidents.js'
@@ -49,6 +50,7 @@ const api: HronautApi = {
   ...incidentsApi,
   ...pageStorageApi,
   ...pageCaptureApi,
+  ...elementCommentsApi,
   ...consoleNetworkApi,
   ...pageAuditsApi,
   ...profilingApi,

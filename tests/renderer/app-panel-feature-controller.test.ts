@@ -130,6 +130,7 @@ function createHarness(
       siteControlsOpen: panels['site-controls'],
       siteStorageOpen: panels['site-storage'],
       pageToolsOpen: panels['page-tools'],
+      elementCommentsOpen: panels['element-comments'],
       responsivePanelOpen: panels['responsive-preview'],
       environmentPanelOpen: panels.environment,
       bookmarksOpen: panels.bookmarks,

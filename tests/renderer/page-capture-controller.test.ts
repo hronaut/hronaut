@@ -23,6 +23,7 @@ function createController() {
   const activeTab = ref<BrowserTabState | undefined>(tab())
   const browser = {
     pickElement: vi.fn(async (): Promise<BrowserElementSelection> => ({ canceled: false, copied: true })),
+    pickCommentTarget: vi.fn(async () => ({ canceled: false })),
     captureElement: vi.fn(async (): Promise<BrowserElementCaptureResult> => ({ canceled: false, copied: true })),
     cancelElementPicker: vi.fn(async () => true),
     captureArea: vi.fn(async (): Promise<BrowserAreaCaptureResult> => ({ canceled: false, copied: true })),
@@ -31,6 +32,7 @@ function createController() {
   }
   const onElementCopied = vi.fn()
   const onElementFailed = vi.fn()
+  const onCommentTargetPicked = vi.fn()
   const onCaptureCopied = vi.fn()
   const onCaptureFailed = vi.fn(() => 'capture failed')
   const controller = usePageCaptureController({
@@ -38,6 +40,7 @@ function createController() {
     browser,
     onElementCopied,
     onElementFailed,
+    onCommentTargetPicked,
     onCaptureCopied,
     onCaptureFailed
   })
@@ -47,6 +50,7 @@ function createController() {
     controller,
     onElementCopied,
     onElementFailed,
+    onCommentTargetPicked,
     onCaptureCopied,
     onCaptureFailed
   }
@@ -55,6 +59,20 @@ function createController() {
 describe('page capture controller', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
+
+  it('hands a picked element to its comment without copying anything', async () => {
+    const { browser, controller, onCommentTargetPicked, onElementCopied } = createController()
+    await controller.toggleElementPicker('comment')
+    expect(browser.pickCommentTarget).toHaveBeenCalledWith('tab-1')
+    expect(onCommentTargetPicked).toHaveBeenCalledOnce()
+    expect(onElementCopied).not.toHaveBeenCalled()
+    expect(controller.elementState.value).toBe('idle')
+
+    browser.pickCommentTarget.mockResolvedValueOnce({ canceled: true })
+    await controller.toggleElementPicker('comment')
+    expect(onCommentTargetPicked).toHaveBeenCalledOnce()
+    controller.dispose()
+  })
 
   it('does not let an old copied-state timer reset a newly started element picker', async () => {
     const pending = deferred<BrowserElementSelection>()

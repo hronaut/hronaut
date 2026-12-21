@@ -58,6 +58,7 @@ import { registerBrowserHistory } from './tools/browser-history/index.js'
 import { registerBrowserSnapshot } from './tools/browser-snapshot/index.js'
 import { registerBrowserPublicOutcome } from './tools/browser-public-outcome/index.js'
 import { registerBrowserFind } from './tools/browser-find/index.js'
+import { registerBrowserElementComments } from './tools/browser-element-comments/index.js'
 import { registerBrowserElementInspect } from './tools/browser-element-inspect/index.js'
 import { registerBrowserMediaState } from './tools/browser-media-state/index.js'
 import { registerBrowserImageState } from './tools/browser-image-state/index.js'
@@ -685,6 +686,7 @@ export function createBrowserMcpServer(
   registerBrowserShow(toolContext)
   registerBrowserUserAttention(toolContext)
   registerBrowserRequestUserAttention(toolContext)
+  registerBrowserElementComments(toolContext)
   registerBrowserTabs(toolContext)
   registerBrowserNewTab(toolContext)
   registerBrowserSelectTab(toolContext)

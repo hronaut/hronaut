@@ -169,7 +169,10 @@ function normalizedRouteInput(value: unknown): NormalizedNetworkRoute {
     ...base,
     behavior: 'fulfill',
     ...(input.holdUntilReleased ? { hold: { seconds: input.holdSeconds ?? DEFAULT_HOLD_SECONDS } } : {}),
-    response: { status: response.status ?? 200, headerNames: entries.map(([name]) => name), bodyBytes, ...(response.allowOrigin ? { allowOrigin: response.allowOrigin } : {}) },
+    response: {
+      status: response.status ?? 200, headerNames: entries.map(([name]) => name), bodyBytes,
+      ...(response.allowOrigin ? { allowOrigin: response.allowOrigin } : {})
+    },
     responseHeaders: Object.fromEntries(entries),
     responseBody: body
   }

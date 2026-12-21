@@ -4,10 +4,12 @@ import type { HronautApi, BrowserTabState } from '../../../../shared/types.js'
 
 type PageCaptureBrowserApi = Pick<
   HronautApi,
-  'pickElement' | 'captureElement' | 'cancelElementPicker' | 'captureArea' | 'cancelAreaCapture' | 'capturePage'
+  'pickElement' | 'pickCommentTarget' | 'captureElement' | 'cancelElementPicker' | 'captureArea' | 'cancelAreaCapture' | 'capturePage'
 >
 
-export type ElementPickerMode = 'context' | 'screenshot'
+type CopyingPickerMode = 'context' | 'screenshot'
+/** What the picked element is for: context or a picture to copy, or a comment for the agent. */
+export type ElementPickerMode = CopyingPickerMode | 'comment'
 export type ElementPickerState = 'idle' | 'picking' | 'copied' | 'error'
 export type ScreenshotCaptureMode = 'area' | 'viewport' | 'full-page'
 export type ScreenshotCaptureState = 'idle' | 'picking' | 'capturing' | 'copied' | 'error'
@@ -15,8 +17,9 @@ export type ScreenshotCaptureState = 'idle' | 'picking' | 'capturing' | 'copied'
 export interface PageCaptureControllerOptions {
   activeTab: Readonly<Ref<BrowserTabState | undefined>>
   browser: PageCaptureBrowserApi
-  onElementCopied: (mode: ElementPickerMode) => void
+  onElementCopied: (mode: CopyingPickerMode) => void
   onElementFailed: (mode: ElementPickerMode, error: unknown) => void
+  onCommentTargetPicked: () => void
   onCaptureCopied: (mode: ScreenshotCaptureMode) => void
   onCaptureFailed: (mode: ScreenshotCaptureMode, error: unknown) => string
 }
@@ -153,6 +156,14 @@ export function usePageCaptureController(options: PageCaptureControllerOptions) 
     elementMode.value = mode
     elementState.value = 'picking'
     try {
+      if (mode === 'comment') {
+        const { canceled } = await options.browser.pickCommentTarget(request.tabId)
+        if (!elementRequestIsCurrent(request)) return
+        elementTabId = undefined
+        resetElementState()
+        if (!canceled) options.onCommentTargetPicked()
+        return
+      }
       const result = mode === 'screenshot'
         ? await options.browser.captureElement(request.tabId)
         : await options.browser.pickElement(request.tabId)

@@ -10,6 +10,7 @@ import { deDENetworkAbortReasons } from './network-abort-reasons/de-DE.js'
 import { deDEReportCaveats } from './report-caveats/de-DE.js'
 import { deDEIncidentPaths } from './incident-paths/de-DE.js'
 import { deDEReactInspection } from './react-inspection/de-DE.js'
+import { deDEElementComments } from './element-comments/de-DE.js'
 import { deDEPwaLifecycle } from './pwa-lifecycle/de-DE.js'
 import { deDESoftNavigation } from './soft-navigation/de-DE.js'
 import { deDELcpAttribution } from './lcp-attribution/de-DE.js'
@@ -91,6 +92,7 @@ export const deDE: MessageSchema = {
     reminder: 'Lizenz erforderlich',
     reminderTitle: 'Die Agentenautomatisierung ist gesperrt. Lizenzeinstellungen öffnen'
   },
+  elementComments: deDEElementComments,
   pwaLifecycle: deDEPwaLifecycle,
   softNavigation: deDESoftNavigation,
   emulationApplication: {
@@ -1075,6 +1077,10 @@ export const deDE: MessageSchema = {
       'dom-changes': {
         label: 'DOM-Änderungen aufzeichnen',
         description: 'Erkennen, welche Seitenstrukturen sich nach einer Aktion ändern'
+      },
+      'element-comments': {
+        label: 'Element für den Agenten kommentieren',
+        description: 'Ein Element auf der Seite auswählen und dem Agenten sagen, was sich ändern soll'
       },
       'visual-compare': {
         label: 'Visuellen Vergleich öffnen',
@@ -4119,6 +4125,7 @@ export const deDE: MessageSchema = {
     network: 'Netzwerkmonitor',
     debugReport: 'Debugbericht',
     reproRecorder: 'Reproduktionsaufzeichnung',
+    elementComments: 'Kommentare für den Agenten',
     domChanges: 'DOM-Änderungen',
     visualCompare: 'Visueller Vergleich',
     issues: 'Probleme',

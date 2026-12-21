@@ -35,7 +35,9 @@ export async function developerToolsInPage(
     }
     const invalid = candidate.tools.find(tool => !tool || typeof tool.name !== 'string' || typeof tool.description !== 'string'
       || !tool.inputSchema || typeof tool.inputSchema !== 'object' || typeof tool.execute !== 'function')
-    if (candidate.tools.length && invalid !== undefined) problems.push(`${candidate.name}: a tool without a name, description, inputSchema or execute`.slice(0, 200))
+    if (candidate.tools.length && invalid !== undefined) {
+      problems.push(`${candidate.name}: a tool without a name, description, inputSchema or execute`.slice(0, 200))
+    }
     else groups.push(candidate)
   }
   const event = Object.assign(new CustomEvent('devtoolstooldiscovery'), { respondWith: answer })

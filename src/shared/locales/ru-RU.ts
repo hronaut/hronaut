@@ -10,6 +10,7 @@ import { ruRUNetworkAbortReasons } from './network-abort-reasons/ru-RU.js'
 import { ruRUReportCaveats } from './report-caveats/ru-RU.js'
 import { ruRUIncidentPaths } from './incident-paths/ru-RU.js'
 import { ruRUReactInspection } from './react-inspection/ru-RU.js'
+import { ruRUElementComments } from './element-comments/ru-RU.js'
 import { ruRUPwaLifecycle } from './pwa-lifecycle/ru-RU.js'
 import { ruRUSoftNavigation } from './soft-navigation/ru-RU.js'
 import { ruRULcpAttribution } from './lcp-attribution/ru-RU.js'
@@ -91,6 +92,7 @@ export const ruRU: MessageSchema = {
     reminder: 'Нужна лицензия',
     reminderTitle: 'Автоматизация агентов заблокирована. Открыть настройки лицензии'
   },
+  elementComments: ruRUElementComments,
   pwaLifecycle: ruRUPwaLifecycle,
   softNavigation: ruRUSoftNavigation,
   emulationApplication: {
@@ -1075,6 +1077,10 @@ export const ruRU: MessageSchema = {
       'dom-changes': {
         label: 'Записать изменения DOM',
         description: 'Узнать, какие структуры страницы меняются после действия'
+      },
+      'element-comments': {
+        label: 'Прокомментировать элемент для агента',
+        description: 'Выбрать элемент на странице и написать агенту, что изменить'
       },
       'visual-compare': {
         label: 'Открыть визуальное сравнение',
@@ -4119,6 +4125,7 @@ export const ruRU: MessageSchema = {
     network: 'Монитор сети',
     debugReport: 'Отчёт отладки',
     reproRecorder: 'Запись воспроизведения',
+    elementComments: 'Комментарии агенту',
     domChanges: 'Изменения DOM',
     visualCompare: 'Визуальное сравнение',
     issues: 'Проблемы',

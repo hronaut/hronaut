@@ -6,7 +6,8 @@ import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 
 // A page's tools and results are its own data, so the text is compact JSON: indenting it could multiply its size.
-const compactTextResult = (value: Record<string, unknown>): CallToolResult => ({ content: [{ type: 'text', text: JSON.stringify(value) }], structuredContent: value })
+const compactTextResult = (value: Record<string, unknown>): CallToolResult =>
+  ({ content: [{ type: 'text', text: JSON.stringify(value) }], structuredContent: value })
 
 const NOT_FOUND_ADVICE: Record<string, string> = {
   TOOL_NOT_FOUND: 'The page has no such tool now. Use action list.',

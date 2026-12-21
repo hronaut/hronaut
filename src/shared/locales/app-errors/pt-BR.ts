@@ -297,6 +297,8 @@ export const ptBRAppErrors: AppErrorMessages = {
     devToolsOpen: 'Feche as Ferramentas do desenvolvedor desta guia e tente novamente.',
     pageNotAnswering: 'A página não respondeu por {seconds} s, então o Hronaut redefiniu a conexão com ela. Tente novamente; se a página continuar travada, recarregue-a.',
     pickOnHome: 'Abra uma guia de site antes de selecionar um elemento',
+    commentTargetGone: 'Escolha o elemento novamente: a página mudou',
+    tooManyComments: 'Esta aba já tem {count} comentários abertos. Exclua um primeiro.',
     areaOnHome: 'Abra uma guia de site antes de capturar uma área',
     areaIncomplete: 'A área selecionada para a captura de tela estava incompleta; tente selecioná-la novamente',
     areaNotFinite: 'Não foi possível determinar uma área finita para a captura de tela',

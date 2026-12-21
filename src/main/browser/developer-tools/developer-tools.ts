@@ -57,7 +57,9 @@ function answerOf(value: unknown): Record<string, unknown> | undefined {
 type Ended = { ended: 'TIMEOUT' | 'CANCELLED' }
 
 /** The page's answer, or why it was not waited for: the page's own timers cannot be relied on. */
-async function pageAnswer(browser: Browser, tabId: string | undefined, request: DeveloperToolsRequest, timeoutMs: number, signal?: AbortSignal): Promise<{ answer: unknown } | Ended> {
+async function pageAnswer(
+  browser: Browser, tabId: string | undefined, request: DeveloperToolsRequest, timeoutMs: number, signal?: AbortSignal
+): Promise<{ answer: unknown } | Ended> {
   const tab = getTab(browser, tabId)
   if (!/^https?:/i.test(tab.url)) throw new Error('Developer tools are read from top-level HTTP(S) pages only')
   const generation = tab.navigationGeneration
@@ -84,7 +86,9 @@ async function pageAnswer(browser: Browser, tabId: string | undefined, request: 
 export async function listDeveloperTools(browser: Browser, tabId?: string, signal?: AbortSignal): Promise<DeveloperToolList> {
   const id = getTab(browser, tabId).id
   const outcome = await pageAnswer(browser, id, { mode: 'list' }, LIST_TIMEOUT_MS, signal)
-  if ('ended' in outcome) throw new Error(outcome.ended === 'CANCELLED' ? 'The listing was cancelled' : 'The page did not answer the discovery of its developer tools in time')
+  if ('ended' in outcome) {
+    throw new Error(outcome.ended === 'CANCELLED' ? 'The listing was cancelled' : 'The page did not answer the discovery of its developer tools in time')
+  }
   const listed = answerOf(outcome.answer)
   if (!listed || !Array.isArray(listed.groups)) throw new Error('The page returned no valid list of developer tools')
   const { groups, truncated, problems } = listed as Omit<DeveloperToolList, 'tabId'>

@@ -18,6 +18,7 @@ import type {
 import type { SiteStorageShellPanel } from '../features/site-storage/useSiteStorageShellController.js'
 import ConsolePanelContainer from '../features/console/ConsolePanelContainer.vue'
 import DiagnosticsPanels from '../features/diagnostics/DiagnosticsPanels.vue'
+import ElementCommentsPanel from '../features/element-comments/ElementCommentsPanel.vue'
 import EnvironmentPanel from '../features/emulation/EnvironmentPanel.vue'
 import NetworkPanel from '../features/network/NetworkPanel.vue'
 import PageToolsPanel from '../features/page-tools/PageToolsPanel.vue'
@@ -77,6 +78,7 @@ const {
 } = props.emulationController
 const {
   diagnosticsController,
+  elementCommentsController,
   elementPickerState,
   elementPickerMode,
   areaCaptureState,
@@ -139,6 +141,7 @@ function setSiteStoragePanel(value: unknown): void {
     :credential-storage-available="credentialStorageAvailable"
     :credential-count="activeCredentials.length"
     :diagnostics="diagnosticsController"
+    :element-comments="elementCommentsController"
     :labels="pageToolsLabels"
     :actions="{
       toggleSiteStorage,
@@ -185,6 +188,7 @@ function setSiteStoragePanel(value: unknown): void {
     :update-preservation="updatePreservation"
     :keeps-separate-panel-open="keepsSeparatePanelOpen"
   />
+  <ElementCommentsPanel v-model:dock="dock" :active-tab="activeTab" :controller="elementCommentsController" />
   <ConsolePanelContainer
     :ref="setConsolePanel"
     v-model:open="consolePanelOpen"

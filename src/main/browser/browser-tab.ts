@@ -17,6 +17,7 @@ import type {
   BrowserVisualSnapshot
 } from '../../shared/types.js'
 import type { BrowserConsoleMessageRecord, ConsoleCapture } from './console-messages/console-messages.js'
+import type { TabElementComments } from './element-comments/element-comments-state.js'
 import type { BrowserDomRecordingState } from './dom-recorder/dom-recorder.js'
 import type { TabInputLockState } from './interaction-lock/input-lock-state.js'
 import type { BrowserLiveRegionRecordingState } from './live-region-recorder/live-region-recorder.js'
@@ -129,6 +130,8 @@ export interface BrowserTab extends BrowserProfilingState, BrowserNetworkRecordi
   takeOver?: TakeOverMark
   /** Runtime only: the person's latest hand back, with its note for the agent. */
   handedBack?: { at: number; note: string; noteWithoutUrlDetail?: string }
+  /** Runtime only: the person's comments for the agent on elements of the tab's pages. */
+  elementComments?: TabElementComments
   zoomIsolated: boolean
   /** Construction-time WebPreferences value; undefined is the browser default of 16. */
   defaultFontSize?: number
