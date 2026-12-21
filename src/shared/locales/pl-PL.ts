@@ -10,6 +10,7 @@ import { plPLNetworkAbortReasons } from './network-abort-reasons/pl-PL.js'
 import { plPLReportCaveats } from './report-caveats/pl-PL.js'
 import { plPLIncidentPaths } from './incident-paths/pl-PL.js'
 import { plPLReactInspection } from './react-inspection/pl-PL.js'
+import { plPLElementComments } from './element-comments/pl-PL.js'
 import { plPLPwaLifecycle } from './pwa-lifecycle/pl-PL.js'
 import { plPLSoftNavigation } from './soft-navigation/pl-PL.js'
 import { plPLLcpAttribution } from './lcp-attribution/pl-PL.js'
@@ -93,6 +94,7 @@ export const plPL: MessageSchema = {
     trialLeft: 'Próba: został {count} dzień | Próba: zostały {count} dni | Próba: zostało {count} dni',
     trialLeftTitle: 'Twoja 10-dniowa próba kończy się {time}. Otwórz ustawienia licencji'
   },
+  elementComments: plPLElementComments,
   pwaLifecycle: plPLPwaLifecycle,
   softNavigation: plPLSoftNavigation,
   emulationApplication: {
@@ -1077,6 +1079,10 @@ export const plPL: MessageSchema = {
       'dom-changes': {
         label: 'Zapisz zmiany DOM',
         description: 'Zobacz, które struktury strony zmieniają się po działaniu'
+      },
+      'element-comments': {
+        label: 'Skomentuj element dla agenta',
+        description: 'Wybierz element na stronie i napisz agentowi, co zmienić'
       },
       'visual-compare': {
         label: 'Otwórz porównanie wizualne',
@@ -4122,6 +4128,7 @@ export const plPL: MessageSchema = {
     network: 'Monitor sieci',
     debugReport: 'Raport debugowania',
     reproRecorder: 'Rejestrator odtwarzania',
+    elementComments: 'Komentarze dla agenta',
     domChanges: 'Zmiany DOM',
     visualCompare: 'Porównanie wizualne',
     issues: 'Problemy',

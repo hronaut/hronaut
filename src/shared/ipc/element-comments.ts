@@ -1,0 +1,18 @@
+import type { InvokeChannel } from './channel.js'
+
+/**
+ * The comments a person leaves for the agent on elements of a tab's page. The shell reads them from the tab's state;
+ * these change them. A tab named by no id is the active one.
+ */
+export const ELEMENT_COMMENTS_IPC = {
+  /** Shell → main: lets the person pick the element the next comment is about; resolves whether they picked one. */
+  pick: 'browser:element-comment-pick' as InvokeChannel<[tabId?: string], { canceled: boolean }>,
+  /** Shell → main: forgets the picked element without a comment. */
+  dropTarget: 'browser:element-comment-drop-target' as InvokeChannel<[tabId?: string], void>,
+  /** Shell → main: comments on the picked element. */
+  add: 'browser:element-comment-add' as InvokeChannel<[options: { tabId?: string; text: string }], void>,
+  /** Shell → main: answers on a comment, which opens it again when it was resolved. */
+  reply: 'browser:element-comment-reply' as InvokeChannel<[options: { tabId?: string; id: string; text: string }], void>,
+  /** Shell → main: deletes a comment. */
+  remove: 'browser:element-comment-remove' as InvokeChannel<[options: { tabId?: string; id: string }], void>
+}

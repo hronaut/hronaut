@@ -10,6 +10,7 @@ import { enUSNetworkAbortReasons } from './network-abort-reasons/en-US.js'
 import { enUSReportCaveats } from './report-caveats/en-US.js'
 import { enUSIncidentPaths } from './incident-paths/en-US.js'
 import { enUSReactInspection } from './react-inspection/en-US.js'
+import { enUSElementComments } from './element-comments/en-US.js'
 import { enUSPwaLifecycle } from './pwa-lifecycle/en-US.js'
 import { enUSSoftNavigation } from './soft-navigation/en-US.js'
 import { enUSLcpAttribution } from './lcp-attribution/en-US.js'
@@ -91,6 +92,7 @@ export const enUS = {
     trialLeft: 'Trial: {count} day left | Trial: {count} days left',
     trialLeftTitle: 'Your 10-day trial ends {time}. Open License settings'
   },
+  elementComments: enUSElementComments,
   pwaLifecycle: enUSPwaLifecycle,
   softNavigation: enUSSoftNavigation,
   emulationApplication: {
@@ -1075,6 +1077,10 @@ export const enUS = {
       'dom-changes': {
         label: 'Record DOM changes',
         description: 'See which page structures change after an action'
+      },
+      'element-comments': {
+        label: 'Comment on an element for the agent',
+        description: 'Pick an element on the page and tell the agent what to change'
       },
       'visual-compare': {
         label: 'Open visual compare',
@@ -4120,6 +4126,7 @@ export const enUS = {
     network: 'Network monitor',
     debugReport: 'Debug report',
     reproRecorder: 'Repro recorder',
+    elementComments: 'Comments for the agent',
     domChanges: 'DOM changes',
     visualCompare: 'Visual compare',
     issues: 'Issues',

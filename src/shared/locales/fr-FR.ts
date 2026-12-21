@@ -10,6 +10,7 @@ import { frFRNetworkAbortReasons } from './network-abort-reasons/fr-FR.js'
 import { frFRReportCaveats } from './report-caveats/fr-FR.js'
 import { frFRIncidentPaths } from './incident-paths/fr-FR.js'
 import { frFRReactInspection } from './react-inspection/fr-FR.js'
+import { frFRElementComments } from './element-comments/fr-FR.js'
 import { frFRPwaLifecycle } from './pwa-lifecycle/fr-FR.js'
 import { frFRSoftNavigation } from './soft-navigation/fr-FR.js'
 import { frFRLcpAttribution } from './lcp-attribution/fr-FR.js'
@@ -93,6 +94,7 @@ export const frFR: MessageSchema = {
     trialLeft: 'Essai : {count} jour restant | Essai : {count} jours restants',
     trialLeftTitle: 'Fin de votre essai de 10 jours : {time}. Ouvrir les paramètres de licence'
   },
+  elementComments: frFRElementComments,
   pwaLifecycle: frFRPwaLifecycle,
   softNavigation: frFRSoftNavigation,
   emulationApplication: {
@@ -1077,6 +1079,10 @@ export const frFR: MessageSchema = {
       'dom-changes': {
         label: 'Enregistrer les modifications du DOM',
         description: 'Voir quelles structures de la page changent après une action'
+      },
+      'element-comments': {
+        label: 'Commenter un élément pour l’agent',
+        description: 'Sélectionner un élément de la page et dire à l’agent quoi changer'
       },
       'visual-compare': {
         label: 'Ouvrir la comparaison visuelle',
@@ -4122,6 +4128,7 @@ export const frFR: MessageSchema = {
     network: 'Moniteur réseau',
     debugReport: 'Rapport de débogage',
     reproRecorder: 'Enregistreur de reproduction',
+    elementComments: 'Commentaires pour l’agent',
     domChanges: 'Modifications du DOM',
     visualCompare: 'Comparaison visuelle',
     issues: 'Problèmes',

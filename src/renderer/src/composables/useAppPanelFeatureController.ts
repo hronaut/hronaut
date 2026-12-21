@@ -26,6 +26,7 @@ export interface AppPanelFeatureControllerOptions {
     siteControlsOpen: Ref<boolean>
     siteStorageOpen: Ref<boolean>
     pageToolsOpen: Ref<boolean>
+    elementCommentsOpen: Ref<boolean>
     responsivePanelOpen: Ref<boolean>
     environmentPanelOpen: Ref<boolean>
     bookmarksOpen: Ref<boolean>
@@ -99,6 +100,7 @@ export function useAppPanelFeatureController(options: AppPanelFeatureControllerO
       'debug-report': options.detached.diagnostics.debugReportPanelOpen,
       'repro-recorder': options.detached.diagnostics.reproPanelOpen,
       'dom-changes': options.detached.diagnostics.domChangesPanelOpen,
+      'element-comments': options.registry.elementCommentsOpen,
       'visual-compare': options.detached.diagnostics.visualComparePanelOpen,
       issues: options.detached.diagnostics.inspectorIssuesOpen,
       bookmarks: options.registry.bookmarksOpen

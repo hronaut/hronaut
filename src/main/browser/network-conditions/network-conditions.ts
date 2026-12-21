@@ -10,6 +10,7 @@ import { networkRoutePatternMatches } from '../../../shared/network-routes.js'
 import { networkRouteRefusal, normalizeNetworkRouteInput } from '../network-route-input.js'
 import { isHronautHomeUrl } from '../url.js'
 import { LocalizedError } from '../../localized-error.js'
+import { mockCorsHeaders, mockPreflightHeaders, preflightMethod } from './mock-cors.js'
 import { endHeldResponses, heldResponseCount, holdNetworkResponse, MAX_HELD_RESPONSES } from './held-responses.js'
 import type { Browser } from '../browser.js'
 import { findTab, getTab } from '../browser-core.js'
@@ -338,7 +339,7 @@ async function handleNetworkRouteRequest(browser: Browser, tab: BrowserTab, para
   if (tab.networkConditionEpoch !== requestEpoch) return
   const details = params as {
     requestId?: string
-    request?: { url?: string; method?: string }
+    request?: { url?: string; method?: string; headers?: Record<string, string> }
     frameId?: string
     resourceType?: string
     redirectedRequestId?: string
@@ -349,8 +350,12 @@ async function handleNetworkRouteRequest(browser: Browser, tab: BrowserTab, para
   if (!requestId || !url || !method || tab.webContents.isDestroyed()) return
 
   const ownedRoutes = tab.networkRoutes
+  const requestHeaders = details.request?.headers
+  const preflightFor = preflightMethod(method, requestHeaders)
   const route = ownedRoutes.find((candidate) => (
-    candidate.enabled && (!candidate.method || candidate.method === method)
+    candidate.enabled && (!candidate.method || candidate.method === method
+      // A mock that allows another origin also answers the preflight of the request it is for.
+      || (candidate.response?.allowOrigin !== undefined && candidate.method === preflightFor))
     && networkRoutePatternMatches(candidate.urlPattern, url)
     && (!candidate.hold || holdable(tab, details.frameId, details.resourceType, details.redirectedRequestId, url))
   ))
@@ -362,6 +367,12 @@ async function handleNetworkRouteRequest(browser: Browser, tab: BrowserTab, para
     }
     if (route.behavior === 'throttle') {
       await tab.webContents.debugger.sendCommand('Fetch.continueRequest', { requestId })
+      return
+    }
+    if (preflightFor && route.response?.allowOrigin !== undefined && route.method !== 'OPTIONS') {
+      await tab.webContents.debugger.sendCommand('Fetch.fulfillRequest', {
+        requestId, responseCode: 204, responseHeaders: mockPreflightHeaders(route.response.allowOrigin, requestHeaders)
+      })
       return
     }
     // Reserve the match once before disposition. Lost acknowledgements never
@@ -379,7 +390,10 @@ async function handleNetworkRouteRequest(browser: Browser, tab: BrowserTab, para
         errorReason: route.abort
       })
     } else {
-      const responseHeaders = Object.entries(route.responseHeaders ?? {}).map(([name, value]) => ({ name, value }))
+      const responseHeaders = [
+        ...Object.entries(route.responseHeaders ?? {}).map(([name, value]) => ({ name, value })),
+        ...mockCorsHeaders(route.response?.allowOrigin, requestHeaders)
+      ]
       await tab.webContents.debugger.sendCommand('Fetch.fulfillRequest', {
         requestId,
         responseCode: route.response?.status ?? 200,

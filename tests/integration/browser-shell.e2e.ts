@@ -1071,7 +1071,7 @@ test('keeps the tab strip but removes website navigation controls on Home', asyn
   }
   const pageToolGroups = [
     ['Inspect & simulate', 6],
-    ['Diagnose & reproduce', 8],
+    ['Diagnose & reproduce', 9],
     ['Audit & optimize', 8],
     ['Export & account', 4]
   ] as const

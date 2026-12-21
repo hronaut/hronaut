@@ -297,6 +297,8 @@ export const deDEAppErrors: AppErrorMessages = {
     devToolsOpen: 'Schließen Sie die Entwicklertools für diesen Tab und versuchen Sie es dann erneut.',
     pageNotAnswering: 'Die Seite hat {seconds} s lang nicht reagiert, daher hat Hronaut die Verbindung zu ihr zurückgesetzt. Versuchen Sie es erneut; wenn die Seite weiterhin hängt, laden Sie sie neu.',
     pickOnHome: 'Öffnen Sie einen Website-Tab, bevor Sie ein Element auswählen.',
+    commentTargetGone: 'Wählen Sie das Element erneut aus: Die Seite hat sich inzwischen geändert',
+    tooManyComments: 'Dieser Tab hat bereits {count} offene Kommentare. Löschen Sie zuerst einen.',
     areaOnHome: 'Öffnen Sie einen Website-Tab, bevor Sie einen Bereich aufnehmen.',
     areaIncomplete: 'Der ausgewählte Bildschirmfoto-Bereich war unvollständig; wählen Sie ihn erneut aus.',
     areaNotFinite: 'Die Grenzen des Bildschirmfoto-Bereichs konnten nicht bestimmt werden.',

@@ -10,6 +10,7 @@ import { idIDNetworkAbortReasons } from './network-abort-reasons/id-ID.js'
 import { idIDReportCaveats } from './report-caveats/id-ID.js'
 import { idIDIncidentPaths } from './incident-paths/id-ID.js'
 import { idIDReactInspection } from './react-inspection/id-ID.js'
+import { idIDElementComments } from './element-comments/id-ID.js'
 import { idIDPwaLifecycle } from './pwa-lifecycle/id-ID.js'
 import { idIDSoftNavigation } from './soft-navigation/id-ID.js'
 import { idIDLcpAttribution } from './lcp-attribution/id-ID.js'
@@ -93,6 +94,7 @@ export const idID: MessageSchema = {
     trialLeft: 'Uji coba: sisa {count} hari',
     trialLeftTitle: 'Uji coba 10 hari Anda berakhir {time}. Buka Setelan lisensi'
   },
+  elementComments: idIDElementComments,
   pwaLifecycle: idIDPwaLifecycle,
   softNavigation: idIDSoftNavigation,
   emulationApplication: {
@@ -1077,6 +1079,10 @@ export const idID: MessageSchema = {
       'dom-changes': {
         label: 'Rekam perubahan DOM',
         description: 'Lihat struktur halaman mana yang berubah setelah suatu tindakan'
+      },
+      'element-comments': {
+        label: 'Beri komentar pada elemen untuk agen',
+        description: 'Pilih elemen di halaman dan beri tahu agen apa yang perlu diubah'
       },
       'visual-compare': {
         label: 'Buka perbandingan visual',
@@ -4122,6 +4128,7 @@ export const idID: MessageSchema = {
     network: 'Monitor jaringan',
     debugReport: 'Laporan debug',
     reproRecorder: 'Perekam reproduksi',
+    elementComments: 'Komentar untuk agen',
     domChanges: 'Perubahan DOM',
     visualCompare: 'Perbandingan visual',
     issues: 'Masalah',

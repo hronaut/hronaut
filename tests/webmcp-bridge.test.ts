@@ -296,4 +296,19 @@ describe('WebMCP page bridge', () => {
       status: 'WEBMCP_ERROR', error: 'WebMCP tool text has an input schema that is not a JSON object'
     })
   })
+
+  it('lists the result schema a tool declares and refuses one that is not a JSON object', async () => {
+    const tool: TestTool = {
+      name: 'total', outputSchema: { type: 'object', properties: { total: { type: 'number' } } }, window, origin: location.origin, execute: () => ({ total: 1 })
+    }
+    installModelContext([tool])
+    const listed = await window.eval(webMcpListScript()) as WebMcpPageListing
+    expect(webMcpListingFromPage(listed)).toMatchObject({
+      listed: true, tools: [{ name: 'total', outputSchema: { type: 'object', properties: { total: { type: 'number' } } } }]
+    })
+    tool.outputSchema = 'number'
+    expect(await window.eval(webMcpListScript())).toMatchObject({
+      status: 'WEBMCP_ERROR', error: 'WebMCP tool total has an output schema that is not a JSON object'
+    })
+  })
 })

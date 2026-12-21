@@ -10,6 +10,7 @@ import { koKRNetworkAbortReasons } from './network-abort-reasons/ko-KR.js'
 import { koKRReportCaveats } from './report-caveats/ko-KR.js'
 import { koKRIncidentPaths } from './incident-paths/ko-KR.js'
 import { koKRReactInspection } from './react-inspection/ko-KR.js'
+import { koKRElementComments } from './element-comments/ko-KR.js'
 import { koKRPwaLifecycle } from './pwa-lifecycle/ko-KR.js'
 import { koKRSoftNavigation } from './soft-navigation/ko-KR.js'
 import { koKRLcpAttribution } from './lcp-attribution/ko-KR.js'
@@ -93,6 +94,7 @@ export const koKR: MessageSchema = {
     trialLeft: '체험 기간 {count}일 남음',
     trialLeftTitle: '10일 체험 기간 종료: {time}. 라이선스 설정 열기'
   },
+  elementComments: koKRElementComments,
   pwaLifecycle: koKRPwaLifecycle,
   softNavigation: koKRSoftNavigation,
   emulationApplication: {
@@ -1077,6 +1079,10 @@ export const koKR: MessageSchema = {
       'dom-changes': {
         label: 'DOM 변경 사항 기록',
         description: '작업 후 변경되는 페이지 구조 확인'
+      },
+      'element-comments': {
+        label: '에이전트용으로 요소에 댓글 남기기',
+        description: '페이지에서 요소를 선택하고 에이전트에게 바꿀 내용을 알려 줍니다'
       },
       'visual-compare': {
         label: '시각적 비교 열기',
@@ -4122,6 +4128,7 @@ export const koKR: MessageSchema = {
     network: '네트워크 모니터',
     debugReport: '디버그 보고서',
     reproRecorder: '재현 기록기',
+    elementComments: '에이전트에게 남기는 댓글',
     domChanges: 'DOM 변경 사항',
     visualCompare: '시각적 비교',
     issues: '문제',

@@ -9,7 +9,7 @@ test('inspects explicit CSS candidates without changing the page or disrupting d
   const server = createServer((request, response) => {
     if (request.url?.startsWith('/style.css')) {
       response.writeHead(200, { 'content-type': 'text/css' })
-      response.end('@layer base { .toast { display:block; color:red; } }\n.parent { font-size:22px; }\n.toast { display:none !important; content:"private-content-canary"; color:var(--private-css-canary); }\n#target { display:block; }\n@media (min-width:1px) { .toast { opacity:0.75; } }\n:root{--private-css-canary:red}')
+      response.end('@layer base { .toast { display:block; color:red; } }\n.parent { font-size:22px; }\n.toast { display:none !important; content:"private-content-canary"; color:var(--toast-ink); }\n#target { display:block; }\n@media (min-width:1px) { .toast { opacity:0.75; } }\n:root{--toast-ink:red;--unused:private-css-canary}')
       return
     }
     response.writeHead(200, { 'content-type': 'text/html' })
@@ -45,7 +45,10 @@ test('inspects explicit CSS candidates without changing the page or disrupting d
     expect(candidates.some(candidate => candidate.inheritanceDepth === 1 && candidate.property === 'font-size' && candidate.value === '22px')).toBe(true)
     expect(candidates.some(candidate => candidate.conditions.some(condition => condition.type === 'media' && condition.text?.includes('min-width')))).toBe(true)
     expect(candidates.some(candidate => candidate.conditions.some(condition => condition.type === 'layers' && condition.text === 'base'))).toBe(true)
-    expect(candidates.some(candidate => candidate.property === 'color' && candidate.valueOmitted)).toBe(true)
+    // A value that uses var() comes with what the variable computes to on the element.
+    expect(candidates.find(candidate => candidate.property === 'color' && candidate.variables)).toMatchObject({
+      value: 'var(--toast-ink)', variables: [{ name: '--toast-ink', value: 'red' }]
+    })
     expect(JSON.stringify(report)).not.toMatch(/private-(content|css|query|form)-canary|cssText|styleSheetId|"winner"/)
     expect(await state()).toEqual(before)
     expect(await appWindow.evaluate('window.hronaut.getState().then(state => state.activeTabId)')).toBe(selected)

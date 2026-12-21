@@ -28,6 +28,7 @@ import { app, autoUpdater as nativeAutoUpdater, BrowserWindow, dialog, ipcMain, 
 import electronUpdater from 'electron-updater'
 import { enableNativeWebMcp } from './native-webmcp-switch.js'
 import { createAppUpdates, type AppUpdatesState } from './updates/app-updates.js'
+import { registerElementCommentsIpc } from './element-comments-ipc.js'
 import { registerPageInspectionIpc } from './page-inspection-ipc.js'
 import { registerQrCodeIpc } from './qr-code-ipc.js'
 import { DownloadHistoryStore } from './browser/download-history/download-history.js'
@@ -892,21 +893,10 @@ function registerIpc(): void {
     runWorkspaceRead,
     tabs: () => tabRuntime.tabs
   })
-  registerEmulationIpc({
-    assertTrustedSender: assertTrustedShellSender,
-    handleBrowserIpc,
-    tabs: () => tabRuntime.tabs
-  })
-  registerVirtualPasskeyIpc({
-    assertTrustedSender: assertTrustedShellSender,
-    handleBrowserIpc,
-    tabs: () => tabRuntime.tabs
-  })
-  registerLogpointIpc({
-    assertTrustedSender: assertTrustedShellSender,
-    handleBrowserIpc,
-    tabs: () => tabRuntime.tabs
-  })
+  const tabIpcHost = { assertTrustedSender: assertTrustedShellSender, handleBrowserIpc, tabs: () => tabRuntime.tabs }
+  registerEmulationIpc(tabIpcHost)
+  registerVirtualPasskeyIpc(tabIpcHost)
+  registerLogpointIpc(tabIpcHost)
   registerWorkspacesIpc({
     assertTrustedSender: assertTrustedShellSender,
     handleBrowserIpc,
@@ -951,16 +941,13 @@ function registerIpc(): void {
     tabs: () => tabRuntime.tabs,
     defaultPdfPageSize: () => regionalPdfPageSize(app.getLocaleCountryCode(), app.getSystemLocale())
   })
-  registerNetworkRoutesIpc({
-    assertTrustedSender: assertTrustedShellSender,
-    handleBrowserIpc,
-    tabs: () => tabRuntime.tabs
-  })
+  registerNetworkRoutesIpc(tabIpcHost)
   registerTaskManagerIpc({
     assertMainSender: assertMainShellSender,
     handleBrowserIpc,
     tabs: () => tabRuntime.tabs
   })
+  registerElementCommentsIpc(tabIpcHost)
   registerPageInspectionIpc({
     assertTrustedSender: assertTrustedShellSender,
     handleBrowserIpc,

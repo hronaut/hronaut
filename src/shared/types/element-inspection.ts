@@ -32,6 +32,8 @@ export interface BrowserCssProvenance {
     property: CssInspectionProperty
     value: string | null
     valueOmitted?: boolean
+    /** The custom properties a var() in the value names, with what each computes to on the inspected element. */
+    variables?: Array<{ name: string; value: string | null; undefined?: boolean }>
     kind: 'rule' | 'inline' | 'attributes'
     inheritanceDepth: number
     important: boolean

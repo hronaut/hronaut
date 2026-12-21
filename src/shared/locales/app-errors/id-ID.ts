@@ -297,6 +297,8 @@ export const idIDAppErrors: AppErrorMessages = {
     devToolsOpen: 'Tutup Alat Developer untuk tab ini, lalu coba lagi.',
     pageNotAnswering: 'Halaman tidak merespons selama {seconds} detik, jadi Hronaut menyetel ulang koneksinya ke halaman itu. Coba lagi; jika halaman tetap macet, muat ulang halaman.',
     pickOnHome: 'Buka tab situs sebelum memilih elemen',
+    commentTargetGone: 'Pilih elemen lagi: halaman sudah berubah',
+    tooManyComments: 'Tab ini sudah punya {count} komentar terbuka. Hapus satu terlebih dahulu.',
     areaOnHome: 'Buka tab situs sebelum mengambil area',
     areaIncomplete: 'Area screenshot yang dipilih tidak lengkap; coba pilih lagi',
     areaNotFinite: 'Tidak dapat menentukan area screenshot yang terbatas',

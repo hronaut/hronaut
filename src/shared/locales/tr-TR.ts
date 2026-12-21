@@ -10,6 +10,7 @@ import { trTRNetworkAbortReasons } from './network-abort-reasons/tr-TR.js'
 import { trTRReportCaveats } from './report-caveats/tr-TR.js'
 import { trTRIncidentPaths } from './incident-paths/tr-TR.js'
 import { trTRReactInspection } from './react-inspection/tr-TR.js'
+import { trTRElementComments } from './element-comments/tr-TR.js'
 import { trTRPwaLifecycle } from './pwa-lifecycle/tr-TR.js'
 import { trTRSoftNavigation } from './soft-navigation/tr-TR.js'
 import { trTRLcpAttribution } from './lcp-attribution/tr-TR.js'
@@ -93,6 +94,7 @@ export const trTR: MessageSchema = {
     trialLeft: 'Deneme: {count} gün kaldı | Deneme: {count} gün kaldı',
     trialLeftTitle: '10 günlük deneme sürenizin bitişi: {time}. Lisans ayarlarını açın'
   },
+  elementComments: trTRElementComments,
   pwaLifecycle: trTRPwaLifecycle,
   softNavigation: trTRSoftNavigation,
   emulationApplication: {
@@ -1077,6 +1079,10 @@ export const trTR: MessageSchema = {
       'dom-changes': {
         label: 'DOM değişikliklerini kaydet',
         description: 'Bir eylemden sonra hangi sayfa yapılarının değiştiğini görün'
+      },
+      'element-comments': {
+        label: 'Ajan için bir öğeye yorum yap',
+        description: 'Sayfada bir öğe seçip ajana neyi değiştireceğini söyleyin'
       },
       'visual-compare': {
         label: 'Görsel karşılaştırmayı aç',
@@ -4122,6 +4128,7 @@ export const trTR: MessageSchema = {
     network: 'Ağ izleyici',
     debugReport: 'Hata ayıklama raporu',
     reproRecorder: 'Yeniden oluşturma kaydedici',
+    elementComments: 'Ajan için yorumlar',
     domChanges: 'DOM değişiklikleri',
     visualCompare: 'Görsel karşılaştırma',
     issues: 'Sorunlar',

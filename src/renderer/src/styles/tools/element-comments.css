@@ -1,0 +1,24 @@
+/* The panel of the person's comments for the agent on page elements. */
+.element-comments-list { @apply grid min-h-0 content-start overflow-y-auto [gap:10px] [padding:12px]; }
+.element-comments-list > article,
+.element-comment-new { @apply grid [gap:8px] [padding:10px_12px] [border:1px_solid_var(--border-soft)] [border-radius:var(--corner-2)] bg-surface; }
+.element-comment-new { @apply [border-color:var(--accent)]; }
+.element-comments-list > article > header { @apply flex items-center [gap:8px]; }
+.element-comments-list strong { @apply min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-copy [font-size:var(--type-body-size)]; }
+.element-comments-list p { @apply grid [margin:0] [gap:2px] whitespace-pre-wrap text-copy [font-size:var(--type-body-size)] [line-height:1.45] [overflow-wrap:anywhere]; }
+.element-comments-list p.agent { @apply [padding-left:10px] [border-left:2px_solid_var(--accent)]; }
+.element-comments-list p small { @apply text-muted [font-size:var(--type-micro-size)]; }
+.element-comments-list > article.resolved > p { @apply text-muted; }
+.element-comments-list > article > button { @apply justify-self-start; }
+.element-comments-list form { @apply grid [gap:8px]; }
+.element-comments-list textarea { @apply [width:100%] resize-y [padding:8px] [border:1px_solid_var(--border-strong)] [border-radius:var(--corner-1)] text-copy bg-surface [font:inherit] [font-size:var(--type-body-size)]; }
+.element-comments-list textarea:focus-visible { @apply outline-none [box-shadow:0_0_0_3px_var(--focus-ring)]; }
+.element-comment-status { @apply flex-none text-muted [font-size:var(--type-small-size)]; }
+.element-comment-status.answered { @apply text-accent-copy; }
+.element-comments-list button { @apply inline-flex [min-height:32px] items-center justify-center [gap:5px] [padding:0_10px] [border:1px_solid_var(--border-soft)] [border-radius:var(--corner-1)] text-copy bg-surface-raised [font-size:var(--type-small-size)] [font-weight:var(--weight-strong)] cursor-pointer; }
+.element-comments-list button:hover:not(:disabled) { @apply [border-color:var(--border-strong)]; }
+.element-comments-list button:focus-visible { @apply outline-none [box-shadow:0_0_0_3px_var(--focus-ring)]; }
+.element-comments-list button:disabled { @apply [opacity:.45] cursor-default; }
+.element-comments-list button svg { @apply [width:16px] [height:16px]; }
+.element-comments-list > article > header button { @apply flex-none [width:32px] [padding:0] text-muted bg-transparent [border-color:transparent]; }
+.element-comments-list button.primary { @apply border-accent text-button-copy bg-accent; }

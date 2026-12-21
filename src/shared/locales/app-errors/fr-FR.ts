@@ -297,6 +297,8 @@ export const frFRAppErrors: AppErrorMessages = {
     devToolsOpen: 'Fermez les outils de développement de cet onglet, puis réessayez.',
     pageNotAnswering: 'La page n’a pas répondu pendant {seconds} s, Hronaut a donc réinitialisé sa connexion avec elle. Réessayez ; si la page reste bloquée, rechargez-la.',
     pickOnHome: 'Ouvrez un onglet de site web avant de sélectionner un élément.',
+    commentTargetGone: 'Sélectionnez de nouveau l’élément : la page a changé entre-temps',
+    tooManyComments: 'Cet onglet a déjà {count} commentaires ouverts. Supprimez-en un d’abord.',
     areaOnHome: 'Ouvrez un onglet de site web avant de capturer une zone.',
     areaIncomplete: 'La zone de capture sélectionnée était incomplète ; sélectionnez-la de nouveau.',
     areaNotFinite: 'Impossible de déterminer les limites de la zone de capture.',

@@ -3,6 +3,7 @@ import type { Browser } from '../browser.js'
 import { orderedTabs } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
 import { showsUntrustedCertificate } from '../certificate-errors/certificate-errors.js'
+import { elementCommentsState } from '../element-comments/element-comments-state.js'
 import { persistedState } from './persisted-state.js'
 import { publishedAgentFollow } from '../agent-follow/published-agent-follow.js'
 import { navigationButtons } from '../navigation-history.js'
@@ -64,6 +65,7 @@ export function buildBrowserState(browser: Browser, workspaceId?: string): Brows
 function toState(browser: Browser, tab: BrowserTab): BrowserTabState {
   const navigation = navigationButtons(tab)
   const webContentsDestroyed = tab.webContents.isDestroyed()
+  const elementComments = elementCommentsState(tab)
   return {
     id: tab.id,
     title: tab.title,
@@ -88,6 +90,7 @@ function toState(browser: Browser, tab: BrowserTab): BrowserTabState {
     agentPaused: browser.isTabAgentPaused(tab.id),
     ...(browser.isTabTakenOver(tab.id) ? { takenOverAt: tab.takeOver!.at } : {}),
     ...(tab.handedBack ? { handedBack: { ...tab.handedBack } } : {}),
+    ...(elementComments ? { elementComments } : {}),
     preserveDiagnosticLogs: tab.preserveDiagnosticLogs,
     videoRecording: browser.videoRecorder.status(tab.id),
     zoomPercent: webContentsDestroyed ? 100 : Math.round(tab.webContents.getZoomFactor() * 100),

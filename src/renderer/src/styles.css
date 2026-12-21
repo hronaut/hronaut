@@ -90,6 +90,7 @@
 @import './styles/tools/emulation.css' layer(application);
 @import './styles/tools/performance-report.css' layer(application);
 @import './styles/tools/design-overview.css' layer(application);
+@import './styles/tools/element-comments.css' layer(application);
 @import './styles/tools/page-metadata.css' layer(application);
 @import './styles/tools/security-report.css' layer(application);
 @import './styles/tools/code-coverage.css' layer(application);

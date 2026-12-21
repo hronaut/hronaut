@@ -130,6 +130,7 @@ export function createPanelWindow(host: PanelWindowHost): {
       'debug-report': 'panels.debugReport',
       'repro-recorder': 'panels.reproRecorder',
       'dom-changes': 'panels.domChanges',
+      'element-comments': 'panels.elementComments',
       'visual-compare': 'panels.visualCompare',
       issues: 'panels.issues',
       bookmarks: 'panels.bookmarks'

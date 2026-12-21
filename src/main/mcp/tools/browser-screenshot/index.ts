@@ -33,6 +33,8 @@ export function registerBrowserScreenshot(context: McpToolContext): void {
         quality: z.number().int().min(1).max(100).optional(),
         maxWidth: z.number().int().min(64).max(7680).optional(),
         maxHeight: z.number().int().min(64).max(7680).optional(),
+        omitBackground: z.boolean().optional()
+          .describe('Transparent PNG of an element, clip or full page: leaves out the white behind the page. Backgrounds the page paints itself stay.'),
         detail: screenshotDetailSchema,
         trackChanges: z.boolean().optional()
           .describe('Plain viewport capture only: also return an observationId to pass as ifChangedSince later.'),
@@ -51,6 +53,7 @@ export function registerBrowserScreenshot(context: McpToolContext): void {
       quality?: number
       maxWidth?: number
       maxHeight?: number
+      omitBackground?: boolean
       detail?: ScreenshotDetail
       trackChanges?: boolean
       ifChangedSince?: string
@@ -58,8 +61,8 @@ export function registerBrowserScreenshot(context: McpToolContext): void {
       const { trackChanges, ifChangedSince, detail, ...requested } = options
       const captureOptions = { ...requested, ...screenshotEncoding(detail ?? 'compact', requested) }
       if (trackChanges || ifChangedSince !== undefined) {
-        if (trackChanges === false || captureOptions.fullPage || captureOptions.ref !== undefined || captureOptions.selector !== undefined || captureOptions.clip || captureOptions.annotateRefs) {
-          throw new TypeError('trackChanges and ifChangedSince support plain viewport screenshots only; omit fullPage, ref, selector, clip and annotateRefs, and do not set trackChanges to false')
+        if (trackChanges === false || captureOptions.fullPage || captureOptions.ref !== undefined || captureOptions.selector !== undefined || captureOptions.clip || captureOptions.annotateRefs || captureOptions.omitBackground) {
+          throw new TypeError('trackChanges and ifChangedSince support plain viewport screenshots only; omit fullPage, ref, selector, clip, omitBackground and annotateRefs, and do not set trackChanges to false')
         }
         const { tabId, format, quality, maxWidth, maxHeight } = captureOptions
         const previewBefore = cssStatePreviewMarker(manager, tabId)

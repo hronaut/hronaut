@@ -79,4 +79,39 @@ describe('WebMCP through Chromium protocol', () => {
     expect(f.sent.at(-1)).toEqual({ method: 'WebMCP.cancelInvocation', params: { invocationId: 'I3' } })
     observer.stop()
   })
+
+  it('cancels a call when the agent aborts, also when the page starts the tool only after that', async () => {
+    const f = fixture()
+    const observer = (await observeWebMcpCalls({} as never, f.tab))!
+    const cancelled = (): unknown[] => f.sent.filter(command => command.method === 'WebMCP.cancelInvocation').map(command => command.params?.invocationId)
+    const running = new AbortController()
+    const asked = observer.cancelOnAbort('slow', running.signal)
+    f.emit('WebMCP.toolInvoked', { invocationId: 'I4', toolName: 'slow', frameId: 'F' })
+    expect(cancelled()).toEqual([])
+    running.abort()
+    await asked
+    expect(cancelled()).toEqual(['I4'])
+
+    const early = new AbortController()
+    early.abort()
+    const late = observer.cancelOnAbort('later', early.signal)
+    expect(cancelled()).toEqual(['I4'])
+    f.emit('WebMCP.toolInvoked', { invocationId: 'I5', toolName: 'later', frameId: 'F' })
+    await late
+    expect(cancelled()).toEqual(['I4', 'I5'])
+    observer.stop()
+  })
+
+  it('leaves a call alone that ended, or whose observer stopped, before the agent aborted', async () => {
+    const f = fixture()
+    const observer = (await observeWebMcpCalls({} as never, f.tab))!
+    const controller = new AbortController()
+    void observer.cancelOnAbort('done', controller.signal)
+    f.emit('WebMCP.toolInvoked', { invocationId: 'I6', toolName: 'done', frameId: 'F' })
+    f.emit('WebMCP.toolResponded', { invocationId: 'I6', status: 'Completed', output: 1 })
+    observer.stop()
+    controller.abort()
+    await Promise.resolve()
+    expect(f.sent.some(command => command.method === 'WebMCP.cancelInvocation')).toBe(false)
+  })
 })

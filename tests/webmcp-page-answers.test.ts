@@ -50,6 +50,8 @@ describe('what main takes from the WebMCP page bridge, which runs where the page
       [{ name: 'read', description: 'd'.repeat(WEBMCP_LIMITS.maxDescriptionChars + 1) }],
       [{ name: 'read', inputSchema: { description: 's'.repeat(WEBMCP_LIMITS.maxSchemaChars) } }],
       [{ name: 'read', inputSchema: nested(64) }],
+      [{ name: 'read', outputSchema: { description: 's'.repeat(WEBMCP_LIMITS.maxSchemaChars) } }],
+      [{ name: 'read', outputSchema: nested(64) }],
       [{ name: 'read', annotations: { readOnlyHint: 'yes' } }],
       [{ name: 'read', annotations: { trusted: true } }],
       [{ name: 'read', execute: 'code' }],

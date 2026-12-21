@@ -31,6 +31,7 @@ type PageToolsSurfaces = Pick<
   | 'debugReportPanelOpen'
   | 'reproPanelOpen'
   | 'domChangesPanelOpen'
+  | 'elementCommentsPanelOpen'
   | 'visualComparePanelOpen'
   | 'inspectorIssuesOpen'
   | 'areaCaptureState'
@@ -159,6 +160,8 @@ export function useAppShellKeyboardFeatureController(
         isOpen: () => pageTools.elementPickerState.value === 'picking',
         close: () => { void pageTools.cancelActiveElementPicker() }
       },
+      // After the picker, so Escape cancels a pick before it closes the panel that started it.
+      panel(refSurface(pageTools.elementCommentsPanelOpen)),
       refSurface(overlays.updateNotice)
     ],
     runShortcut: options.runShortcut

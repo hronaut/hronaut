@@ -147,3 +147,14 @@ it('marks its own refusals for agents but not a schema error', () => {
   expect(isNetworkRouteRefusal(schema)).toBe(false)
   expect(isNetworkRouteRefusal(Object.assign(new Error('Network route URL pattern must include a scheme'), { refusal: true }))).toBe(false)
 })
+
+it('takes who may read a mock from another origin, and refuses what CORS has no form for', () => {
+  for (const allowOrigin of ['request', '*', 'null', 'https://app.example', 'http://localhost:5173']) {
+    expect(normalizeNetworkRouteInput({ urlPattern, response: { allowOrigin } }).response).toEqual({ status: 200, headerNames: [], bodyBytes: 0, allowOrigin })
+  }
+  for (const allowOrigin of ['https://app.example/', 'https://app.example/path', 'app.example', 'file:///tmp', 'https://user@app.example']) {
+    expect(() => normalizeNetworkRouteInput({ urlPattern, response: { allowOrigin } })).toThrow('allowOrigin must be')
+  }
+  expect(() => normalizeNetworkRouteInput({ urlPattern, response: { allowOrigin: '*', headers: { 'access-control-allow-origin': '*' } } })).toThrow('not both')
+  expect(() => normalizeNetworkRouteInput({ urlPattern, holdUntilReleased: true, response: { allowOrigin: '*' } })).toThrow('same-origin')
+})

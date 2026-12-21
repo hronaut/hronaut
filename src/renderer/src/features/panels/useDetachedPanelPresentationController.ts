@@ -28,6 +28,7 @@ const PANEL_LABEL_KEYS: Record<DetachablePanelId, string> = {
   'debug-report': 'panels.debugReport',
   'repro-recorder': 'panels.reproRecorder',
   'dom-changes': 'panels.domChanges',
+  'element-comments': 'panels.elementComments',
   'visual-compare': 'panels.visualCompare',
   issues: 'panels.issues',
   bookmarks: 'panels.bookmarks'

@@ -8,6 +8,13 @@ All notable changes to Hronaut are documented in this file.
 
 - While an agent waits for you, a strip under the toolbar shows what it asked for, with Hand back, on every page of its workspace. It leaves once you answer. Before, the reason was only in the agent's card behind its avatar.
 - The top bar counts down the days left in your trial and opens License settings.
+- **Comments for the agent** in the page tools: pick an element on the page, write what to change, and the agent working in that workspace gets the comment with the element's selector and the page's address. The new `browser_element_comments` tool (in every tool set) lists comments, waits for one, answers and resolves it, and the agent's answers show in the same panel. An agent hears of a new comment with its next browser call. Comments stay in memory with their tab, and are gone when it closes or Hronaut quits.
+- `browser_developer_tools` lists and calls the debugging tools a page provides for itself through Chrome DevTools' `devtoolstooldiscovery` event, such as React's component tree, props, hooks and render profiles, or Angular's signal graph.
+- `browser_webmcp`: cancelling a call cancels the page's tool too. A tool a website marks as consequential runs only after the person approved that exact call (tools on this computer's own pages need no approval). A listing passes on `outputSchema` once Hronaut's Chromium provides it (version 159 and later).
+- `browser_network_routes`: `response.allowOrigin` lets a page of another origin read a mock, and answers the preflight request for it.
+- `browser_element_inspect`: a CSS declaration that uses `var()` lists the custom properties it uses with their values, and marks the undefined ones.
+- `browser_screenshot`: `omitBackground` captures an element, a clip or the full page as a PNG without the default white background.
+- `browser_performance` adds up the custom DevTools tracks a page or its framework records with `performance.measure`.
 
 ### Changed
 

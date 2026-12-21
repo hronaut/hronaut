@@ -10,6 +10,7 @@ import { zhCNNetworkAbortReasons } from './network-abort-reasons/zh-CN.js'
 import { zhCNReportCaveats } from './report-caveats/zh-CN.js'
 import { zhCNIncidentPaths } from './incident-paths/zh-CN.js'
 import { zhCNReactInspection } from './react-inspection/zh-CN.js'
+import { zhCNElementComments } from './element-comments/zh-CN.js'
 import { zhCNPwaLifecycle } from './pwa-lifecycle/zh-CN.js'
 import { zhCNSoftNavigation } from './soft-navigation/zh-CN.js'
 import { zhCNLcpAttribution } from './lcp-attribution/zh-CN.js'
@@ -93,6 +94,7 @@ export const zhCN: MessageSchema = {
     trialLeft: '试用期剩余 {count} 天',
     trialLeftTitle: '您的 10 天试用期将于 {time} 结束。打开许可证设置'
   },
+  elementComments: zhCNElementComments,
   pwaLifecycle: zhCNPwaLifecycle,
   softNavigation: zhCNSoftNavigation,
   emulationApplication: {
@@ -1077,6 +1079,10 @@ export const zhCN: MessageSchema = {
       'dom-changes': {
         label: '记录 DOM 变化',
         description: '查看操作后哪些页面结构发生了变化'
+      },
+      'element-comments': {
+        label: '为智能体评论元素',
+        description: '在页面上选取一个元素，告诉智能体要改什么'
       },
       'visual-compare': {
         label: '打开视觉比较',
@@ -4122,6 +4128,7 @@ export const zhCN: MessageSchema = {
     network: '网络监视器',
     debugReport: '调试报告',
     reproRecorder: '重现记录器',
+    elementComments: '给智能体的评论',
     domChanges: 'DOM 变化',
     visualCompare: '视觉比较',
     issues: '问题',

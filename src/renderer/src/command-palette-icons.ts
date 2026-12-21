@@ -1,4 +1,5 @@
 import type { Component } from 'vue'
+import IconAddCommentOutlineRounded from '~icons/material-symbols/add-comment-outline-rounded'
 import IconSpaceDashboardOutlineRounded from '~icons/material-symbols/space-dashboard-outline-rounded'
 import IconTabNewRightOutlineRounded from '~icons/material-symbols/tab-new-right-outline-rounded'
 import IconTabSearchRounded from '~icons/material-symbols/tab-search-rounded'
@@ -82,6 +83,7 @@ export const COMMAND_PALETTE_ICONS: Record<CommandPaletteCommandId, Component> =
   'debug-report': IconBugReportOutlineRounded,
   'repro-recorder': IconRadioButtonCheckedOutline,
   'dom-changes': IconDifferenceOutlineRounded,
+  'element-comments': IconAddCommentOutlineRounded,
   'visual-compare': IconCompareRounded,
   'quality-audit': IconFactCheckOutlineRounded,
   accessibility: IconAccessibilityNewRounded,

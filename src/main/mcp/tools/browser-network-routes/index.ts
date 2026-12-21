@@ -59,7 +59,7 @@ export function registerBrowserNetworkRoutes(context: McpToolContext): void {
       urlPattern?: string
       method?: string
       times?: number
-      response?: { status?: number; headers?: Record<string, string>; body?: string }
+      response?: { status?: number; headers?: Record<string, string>; body?: string; allowOrigin?: string }
       abort?: BrowserNetworkAbortReason
       throttle?: 'fast-4g' | 'slow-4g' | 'slow-3g'
       holdUntilReleased?: boolean

@@ -10,6 +10,7 @@ import { ptBRNetworkAbortReasons } from './network-abort-reasons/pt-BR.js'
 import { ptBRReportCaveats } from './report-caveats/pt-BR.js'
 import { ptBRIncidentPaths } from './incident-paths/pt-BR.js'
 import { ptBRReactInspection } from './react-inspection/pt-BR.js'
+import { ptBRElementComments } from './element-comments/pt-BR.js'
 import { ptBRPwaLifecycle } from './pwa-lifecycle/pt-BR.js'
 import { ptBRSoftNavigation } from './soft-navigation/pt-BR.js'
 import { ptBRLcpAttribution } from './lcp-attribution/pt-BR.js'
@@ -93,6 +94,7 @@ export const ptBR: MessageSchema = {
     trialLeft: 'Avaliação: resta {count} dia | Avaliação: restam {count} dias',
     trialLeftTitle: 'Sua avaliação de 10 dias termina em {time}. Abrir as configurações de licença'
   },
+  elementComments: ptBRElementComments,
   pwaLifecycle: ptBRPwaLifecycle,
   softNavigation: ptBRSoftNavigation,
   emulationApplication: {
@@ -1077,6 +1079,10 @@ export const ptBR: MessageSchema = {
       'dom-changes': {
         label: 'Gravar mudanças no DOM',
         description: 'Veja quais estruturas da página mudam após uma ação'
+      },
+      'element-comments': {
+        label: 'Comentar um elemento para o agente',
+        description: 'Escolher um elemento da página e dizer ao agente o que mudar'
       },
       'visual-compare': {
         label: 'Abrir comparação visual',
@@ -4122,6 +4128,7 @@ export const ptBR: MessageSchema = {
     network: 'Monitor de rede',
     debugReport: 'Relatório de depuração',
     reproRecorder: 'Gravador de reprodução',
+    elementComments: 'Comentários para o agente',
     domChanges: 'Mudanças no DOM',
     visualCompare: 'Comparação visual',
     issues: 'Problemas',

@@ -42,7 +42,7 @@ export function registerBrowserWebmcp(context: McpToolContext): void {
       toolName?: string
       frame?: string
       arguments?: Record<string, unknown>
-    }) => {
+    }, call) => {
       if (action === 'status') {
         const result = { workspaceId, ...await webMcpStatus(manager, tabId) }
         return { ...compactTextResult(result), structuredContent: result }
@@ -64,7 +64,9 @@ export function registerBrowserWebmcp(context: McpToolContext): void {
           descriptorDigest,
           toolName,
           ...(frame ? { frame } : {}),
-          arguments: toolArguments ?? {}
+          arguments: toolArguments ?? {},
+          ...(call.signal ? { signal: call.signal } : {}),
+          approvedByPerson: call.reviewed
         })
       }
       // A call observes the page's address before and after it; keep their detail from agents when the person chose to.
