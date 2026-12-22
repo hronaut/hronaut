@@ -4,6 +4,8 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+## [3.14.49] - 2026-12-22
+
 ### Changed
 
 - Hronaut does less work while agents browse, most of all with many tabs open: an agent's call reads its own tab's state instead of building the state of every tab in the window, waking or navigating a tab no longer builds a state nothing reads, and a long command reports its progress at most ten times a second.
