@@ -8,7 +8,7 @@ export const koKRSettingsSections = {
     mcp: '토큰 인증 포트 원격 네트워크 lan 도구 세트 권한 프로필 captcha url 에이전트',
     privacy: '작업 공간 프로필 방문 기록 삭제 쿠키 저장소 데이터 복사 이동 전송 웹사이트 개인정보 보안 dns doh dns over https 암호화 cloudflare google quad9',
     permissions: '카메라 마이크 위치 알림 클립보드 파일 허용 차단 권한',
-    credentials: '비밀번호 로그인 자격 증명 계정',
+    credentials: '비밀번호 로그인 자격 증명 계정 가져오기 csv',
     wallets: '암호화폐 지갑 crypto evm solana tron 보관소 암호 문구',
     updates: '버전 확인 출시 노트 업데이트',
     support: '라이선스 키 활성화 구독 체험판 구매 creem 지원'

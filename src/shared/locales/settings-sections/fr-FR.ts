@@ -8,7 +8,7 @@ export const frFRSettingsSections = {
     mcp: 'jeton authentification port distant réseau lan outils profil de capacités captcha url agents',
     privacy: 'espace de travail profil historique effacer cookies stockage données copier déplacer transférer sites dns sécurisé doh dns over https chiffré cloudflare google quad9',
     permissions: 'caméra micro microphone position notifications presse-papiers fichiers autoriser refuser',
-    credentials: 'mot de passe identifiants connexion',
+    credentials: 'mot de passe identifiants connexion importer importation csv',
     wallets: 'crypto evm solana tron coffre phrase secrète portefeuilles',
     updates: 'version vérifier notes de version mise à jour',
     support: 'licence clé activer abonnement essai acheter creem'

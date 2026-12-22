@@ -18,6 +18,8 @@ export const idIDElementComments = {
   agent: 'Agen',
   waiting: 'Menunggu agen',
   answered: 'Agen sudah menjawab',
+  agentResolved: 'Agen menyelesaikan komentar Anda',
+  showAnswer: 'Tampilkan',
   resolved: 'Selesai',
   reply: 'Balas',
   replyLabel: 'Balasan Anda',

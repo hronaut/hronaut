@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import IconClose from '~icons/material-symbols/close-rounded'
 import UiIconButton from './UiIconButton.vue'
 
 defineOptions({ inheritAttrs: false })
@@ -101,7 +102,7 @@ onBeforeUnmount(() => document.body.classList.remove('ui-dialog-open'))
             <h2 :id="titleId"><slot name="title">{{ title }}</slot></h2>
             <p v-if="description" :id="descriptionId">{{ description }}</p>
           </div>
-          <UiIconButton v-if="dismissible" :label="closeLabel" @click="close">×</UiIconButton>
+          <UiIconButton v-if="dismissible" :label="closeLabel" @click="close"><IconClose aria-hidden="true" /></UiIconButton>
         </header>
         <div v-if="$slots.default" class="ui-dialog__body"><slot /></div>
         <footer v-if="$slots.footer" class="ui-dialog__footer"><slot name="footer" :close="close" /></footer>

@@ -19,14 +19,14 @@
   /* Room for the shadow; main places the view this far outside the card (AGENT_CARD_TOP_ROOM above, AGENT_CARD_SHADOW_ROOM elsewhere). */
   #agent-card-root { display: inline-block; padding: 4px 12px 12px; }
 
-  /* At most 340 x 480 px, the limits main also applies (AGENT_CARD_MAX_WIDTH, AGENT_CARD_MAX_HEIGHT). */
+  /* At most 340 x 600 px, the limits main also applies (AGENT_CARD_MAX_WIDTH, AGENT_CARD_MAX_HEIGHT). */
   .agent-card {
     /* The agent's avatar color, set on each card from its model. */
     --agent-color: var(--accent);
     display: grid;
     gap: 12px;
     width: 320px;
-    max-height: min(480px, calc(100vh - 16px));
+    max-height: min(600px, calc(100vh - 16px));
     overflow: auto;
     padding: 14px;
     border: 1px solid var(--border-soft);

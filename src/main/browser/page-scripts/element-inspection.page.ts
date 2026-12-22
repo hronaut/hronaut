@@ -291,7 +291,11 @@ export function elementInspectionToolsInPage(createSnapshotText: CreateSnapshotT
  * pointer with its box model and a label, and resolves with the clicked element's inspection, or canceled on Escape,
  * on a new picker or on the screenshot area picker. Native input from main moves and clicks it the same way.
  */
-export function elementPickerInPage(createTools: CreateInspectionTools, createSnapshotText: CreateSnapshotText): Promise<ElementPickerPageResult> {
+export function elementPickerInPage(
+  purpose: 'copy' | 'capture' | 'comment',
+  createTools: CreateInspectionTools,
+  createSnapshotText: CreateSnapshotText
+): Promise<ElementPickerPageResult> {
   return new Promise((resolve) => {
     const page = window as ElementPickerPage
     const areaPicker = page.__hronautScreenshotArea
@@ -372,7 +376,7 @@ export function elementPickerInPage(createTools: CreateInspectionTools, createSn
         inspection.selector + ' · ' + Math.round(rect.width) + ' × ' + Math.round(rect.height) + ' px' + layout,
         'content ' + rect.contentWidth + ' × ' + rect.contentHeight + ' · padding ' + edgeSummary(padding) + ' · margin ' + edgeSummary(margin),
         inspection.accessibility.role + accessibleName + ' · ' + (inspection.accessibility.focusable ? 'keyboard focusable' : 'not keyboard focusable') + contrast,
-        'Click to copy · Esc to cancel'
+        'Click to ' + purpose + ' · Esc to cancel'
       ].join('\n')
       const labelTop = rect.y >= 92 ? rect.y - 88 : Math.min(innerHeight - 84, rect.y + rect.height + 5)
       label.style.left = Math.max(8, Math.min(innerWidth - 520, rect.x)) + 'px'

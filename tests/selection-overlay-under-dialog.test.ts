@@ -11,7 +11,7 @@ const { guardPageCallsDuringWebsiteDialog } = await import('../src/main/browser/
 const { PAGE_IPC } = await import('../src/shared/ipc/page.js')
 
 const SCRIPT_NAMES = new Map([
-  [elementPickerScript(), 'pick'],
+  [elementPickerScript('copy'), 'pick'],
   [cancelElementPickerScript(), 'cancel pick'],
   [screenshotAreaScript(), 'select area'],
   [cancelScreenshotAreaScript(), 'cancel area']

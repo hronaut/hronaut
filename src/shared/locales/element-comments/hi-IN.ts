@@ -18,6 +18,8 @@ export const hiINElementComments = {
   agent: 'एजेंट',
   waiting: 'एजेंट का इंतज़ार है',
   answered: 'एजेंट ने जवाब दिया',
+  agentResolved: 'एजेंट ने आपकी टिप्पणी का समाधान कर दिया',
+  showAnswer: 'दिखाएँ',
   resolved: 'हल हो गई',
   reply: 'जवाब दें',
   replyLabel: 'आपका जवाब',

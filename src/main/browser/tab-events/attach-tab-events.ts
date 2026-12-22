@@ -6,6 +6,7 @@ import { attachPageContextMenuEvents } from '../context-menus/page-context-menu-
 import { attachDevToolsEvents } from '../devtools/devtools-events.js'
 import { followSignIns } from '../http-auth/http-auth.js'
 import { attachPageFullscreenEvents } from '../page-fullscreen/page-fullscreen.js'
+import { keepPageScriptErrorsFromPage } from '../page-script-errors.js'
 import { runPageScriptsOnceDocumentReady } from '../page-script-readiness.js'
 import { attachPageWheelZoom } from '../page-zoom/page-wheel-zoom.js'
 import { allowPinchZoom } from '../page-zoom/pinch-zoom.js'
@@ -36,6 +37,7 @@ export function attachTabEvents(browser: Browser, tab: BrowserTab, openedBy?: We
   webContents.setMaxListeners(MAX_PAGE_EVENT_LISTENERS)
   // A page a page opened refuses the sign-ins its opener's tab refuses.
   followSignIns(webContents, openedBy)
+  keepPageScriptErrorsFromPage(webContents)
   refusePageScriptsInSourceView(webContents)
   guardPageCallsAcrossRendererExit(webContents)
   guardPageCallsDuringPrintDialog(webContents)

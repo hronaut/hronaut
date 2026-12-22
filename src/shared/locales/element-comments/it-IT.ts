@@ -18,6 +18,8 @@ export const itITElementComments = {
   agent: 'Agente',
   waiting: 'In attesa dell’agente',
   answered: 'L’agente ha risposto',
+  agentResolved: 'L’agente ha risolto il tuo commento',
+  showAnswer: 'Mostra',
   resolved: 'Risolto',
   reply: 'Rispondi',
   replyLabel: 'La tua risposta',

@@ -41,6 +41,9 @@ test('a person comments on a picked element and its agent hears, answers and res
   // An agent already waiting gets the comment as it is sent.
   const waiting = comments({ action: 'wait', timeoutMs: 30_000 })
   await field.fill('Make this button green')
+  // The page reloads while the person writes, as after an edit of the site; what they wrote and picked stays.
+  await call('browser_history', { workspaceId: workspace.workspaceId, tabId, action: 'reload' })
+  await expect(field).toHaveValue('Make this button green')
   await panel.getByRole('button', { name: 'Send to the agent' }).click()
   const heard = await waiting
   expect(heard).toMatchObject({ outcome: 'commented', comments: [{
@@ -72,6 +75,12 @@ test('a person comments on a picked element and its agent hears, answers and res
   await appWindow.screenshot({ path: testInfo.outputPath('element-comments-resolved.png') })
   expect(await comments()).toEqual({ comments: [] })
   expect((await comments({ includeResolved: true })).comments).toHaveLength(1)
+
+  // With the panel closed, a message says the agent wrote, and opens it.
+  await panel.getByRole('button', { name: 'Close comments' }).click()
+  await comments({ action: 'reply', commentId, text: 'Anything else?' })
+  await expect(appWindow.getByText('Save order: Anything else?')).toBeAttached()
+  await openPageTool('Comments for the agent: Point at an element and say what to change')
 
   await panel.getByRole('button', { name: 'Delete comment' }).click()
   expect((await comments({ includeResolved: true })).comments).toHaveLength(0)

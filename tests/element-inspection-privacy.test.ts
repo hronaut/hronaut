@@ -50,7 +50,7 @@ it('rechecks a live picker subtree after a new editor is inserted', async () => 
   document.body.innerHTML = '<section id="live">Public live label</section>'
   const target = document.querySelector('#live')!
   Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => target })
-  const pending = window.eval(elementPickerScript())
+  const pending = window.eval(elementPickerScript('copy'))
   try {
     window.eval(elementPickerNativeInputScript('move', 1, 1, 100, 100))
     expect(document.querySelector('[data-hronaut-element-picker="label"]')!.textContent).toContain('Public live label')

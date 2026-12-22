@@ -22,8 +22,8 @@ import {
   type InspectionTarget
 } from './element-inspection.page.js'
 
-export function elementPickerScript(): string {
-  return pageScript(elementPickerInPage, elementInspectionToolsInPage, snapshotTextInPage)
+export function elementPickerScript(purpose: 'copy' | 'capture' | 'comment'): string {
+  return pageScript(elementPickerInPage, purpose, elementInspectionToolsInPage, snapshotTextInPage)
 }
 
 export function cancelElementPickerScript(): string {

@@ -425,8 +425,8 @@ const {
   dispose: disposeAppPageToolsPanelFeatureController
 } = useAppPageToolsPanelFeatureController({
   pageTools: {
-    activeTab,
-    browser,
+    activeTab, browser,
+    tabs: computed(() => state.value.tabs),
     emulation: emulationController,
     environmentState,
     environmentOverrideCount: activeEnvironmentOverrideCount,

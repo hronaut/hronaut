@@ -18,6 +18,8 @@ export const viVNElementComments = {
   agent: 'Tác nhân',
   waiting: 'Đang chờ tác nhân',
   answered: 'Tác nhân đã trả lời',
+  agentResolved: 'Tác nhân đã xử lý nhận xét của bạn',
+  showAnswer: 'Hiển thị',
   resolved: 'Đã giải quyết',
   reply: 'Trả lời',
   replyLabel: 'Câu trả lời của bạn',

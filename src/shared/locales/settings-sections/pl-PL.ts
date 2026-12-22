@@ -8,7 +8,7 @@ export const plPLSettingsSections = {
     mcp: 'token uwierzytelnianie port zdalny sieć lan narzędzia profil uprawnień captcha url agenci',
     privacy: 'obszar roboczy profil historia wyczyść ciasteczka cookies pamięć dane kopiuj przenieś przenoszenie witryny bezpieczny dns doh dns przez https szyfrowany cloudflare google quad9',
     permissions: 'kamera mikrofon lokalizacja powiadomienia schowek pliki zezwól odmów',
-    credentials: 'hasło hasła dane logowania logowanie',
+    credentials: 'hasło hasła dane logowania logowanie import importuj csv',
     wallets: 'krypto evm solana tron sejf hasło portfele',
     updates: 'wersja sprawdź informacje o wersji aktualizacja',
     support: 'licencja klucz aktywuj subskrypcja okres próbny kup creem'

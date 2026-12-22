@@ -18,6 +18,8 @@ export const ukUAElementComments = {
   agent: 'Агент',
   waiting: 'Чекає на агента',
   answered: 'Агент відповів',
+  agentResolved: 'Агент закрив ваш коментар',
+  showAnswer: 'Показати',
   resolved: 'Вирішено',
   reply: 'Відповісти',
   replyLabel: 'Ваша відповідь',

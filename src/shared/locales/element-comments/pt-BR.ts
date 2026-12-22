@@ -18,6 +18,8 @@ export const ptBRElementComments = {
   agent: 'Agente',
   waiting: 'Aguarda o agente',
   answered: 'O agente respondeu',
+  agentResolved: 'O agente resolveu seu comentário',
+  showAnswer: 'Mostrar',
   resolved: 'Resolvido',
   reply: 'Responder',
   replyLabel: 'Sua resposta',

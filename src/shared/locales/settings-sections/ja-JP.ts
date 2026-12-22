@@ -8,7 +8,7 @@ export const jaJPSettingsSections = {
     mcp: 'トークン 認証 ポート リモート ネットワーク lan ツール セット 機能プロファイル captcha url エージェント',
     privacy: 'ワークスペース プロファイル 履歴 消去 削除 cookie ストレージ データ コピー 移動 転送 ウェブサイト サイト プライバシー セキュア dns doh dns over https 暗号化 cloudflare google quad9',
     permissions: 'カメラ マイク 位置情報 現在地 通知 クリップボード ファイル 許可 ブロック 拒否',
-    credentials: 'パスワード ログイン サインイン 認証情報 ログイン情報',
+    credentials: 'パスワード ログイン サインイン 認証情報 ログイン情報 インポート 取り込み csv',
     wallets: '暗号資産 仮想通貨 crypto evm solana tron 保管庫 パスフレーズ ウォレット',
     updates: 'バージョン 確認 リリースノート アップデート 更新',
     support: 'ライセンス キー 有効化 サブスクリプション 試用 トライアル 購入 creem'

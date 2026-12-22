@@ -56,13 +56,13 @@ it.each([undefined, '#target'])('retains checked state for disabled controls in 
     <input type="checkbox" aria-label="Enabled checkbox" checked>
   `
   const text = capture(selector).text
-  expect(text).toContain('input "Selected checkbox" disabled checked')
-  expect(text).toContain('input "Selected radio" disabled checked')
-  expect(text).toContain('input "Unselected checkbox" disabled\n')
-  expect(text).toContain('input "Enabled checkbox" checked')
+  expect(text).toContain('input "Selected checkbox" type=checkbox disabled checked')
+  expect(text).toContain('input "Selected radio" type=radio disabled checked')
+  expect(text).toContain('input "Unselected checkbox" type=checkbox disabled\n')
+  expect(text).toContain('input "Enabled checkbox" type=checkbox checked')
   expect(text).not.toContain('private-')
   document.querySelector<HTMLInputElement>('[aria-label="Selected checkbox"]')!.checked = false
-  expect(capture(selector).text).toContain('input "Selected checkbox" disabled\n')
+  expect(capture(selector).text).toContain('input "Selected checkbox" type=checkbox disabled\n')
 })
 it.each([['#missing', 'missing-root'], ['section', 'ambiguous-root'], ['[', 'invalid-selector']])('rejects %s without a document fallback', (selector, error) => {
   fixture()

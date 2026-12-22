@@ -11,7 +11,7 @@ export const enUSSettingsSections = {
     mcp: 'token authentication port remote network lan tool set capability profile captcha url agents',
     privacy: 'workspace profile history clear cookies storage data copy move transfer websites secure dns doh dns over https encrypted cloudflare google quad9',
     permissions: 'camera microphone location notifications clipboard files allow deny',
-    credentials: 'password login sign in credentials',
+    credentials: 'password login sign in credentials import csv',
     wallets: 'crypto evm solana tron vault passphrase',
     updates: 'version check release notes',
     support: 'license key activate subscription trial buy creem'

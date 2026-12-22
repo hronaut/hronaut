@@ -8,7 +8,7 @@ export const zhCNSettingsSections = {
     mcp: '令牌 身份验证 端口 远程 网络 局域网 lan 工具集 能力配置 人机验证 captcha 网址 url 智能体 token port',
     privacy: '工作区 配置文件 历史记录 清除 cookie 存储 数据 复制 移动 转移 网站 workspace history 安全 dns doh https 加密 cloudflare google quad9',
     permissions: '摄像头 麦克风 位置 通知 剪贴板 文件 允许 拒绝 camera microphone',
-    credentials: '密码 登录 凭据 password login',
+    credentials: '密码 登录 凭据 password login 导入 csv',
     wallets: '钱包 加密货币 crypto evm solana tron 保管库 密码短语 wallet',
     updates: '版本 检查 更新 版本说明 version update',
     support: '许可证 密钥 激活 订阅 试用 购买 creem license'

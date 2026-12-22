@@ -18,6 +18,8 @@ export const plPLElementComments = {
   agent: 'Agent',
   waiting: 'Czeka na agenta',
   answered: 'Agent odpowiedział',
+  agentResolved: 'Agent rozwiązał Twój komentarz',
+  showAnswer: 'Pokaż',
   resolved: 'Rozwiązane',
   reply: 'Odpowiedz',
   replyLabel: 'Twoja odpowiedź',

@@ -18,6 +18,8 @@ export const enUSElementComments = {
   agent: 'Agent',
   waiting: 'Waits for the agent',
   answered: 'Agent answered',
+  agentResolved: 'Agent resolved your comment',
+  showAnswer: 'Show',
   resolved: 'Resolved',
   reply: 'Reply',
   replyLabel: 'Your reply',

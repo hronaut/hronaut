@@ -8,7 +8,7 @@ export const zhTWSettingsSections = {
     mcp: 'token 權杖 驗證 連接埠 port 遠端 網路 lan 工具組 能力 設定檔 captcha 驗證碼 url 網址 代理程式',
     privacy: '隱私 工作區 設定檔 記錄 清除 cookie 儲存空間 資料 複製 移動 轉移 網站 安全 dns doh https 加密 cloudflare google quad9',
     permissions: '權限 相機 麥克風 位置 通知 剪貼簿 檔案 允許 拒絕',
-    credentials: '密碼 登入 憑證 帳戶',
+    credentials: '密碼 登入 憑證 帳戶 匯入 csv',
     wallets: '錢包 加密貨幣 crypto evm solana tron 保險庫 密語',
     updates: '更新 版本 檢查 版本資訊',
     support: '授權 金鑰 啟用 訂閱 試用 購買 creem'

@@ -56,6 +56,7 @@ function createFeature() {
   const showToast = vi.fn()
   const options = {
     activeTab: ref<BrowserTabState | undefined>(tab()),
+    tabs: ref<BrowserTabState[]>([tab()]),
     browser,
     emulation: { activeEmulation: ref(undefined) },
     environmentState: ref<'idle' | 'applying' | 'applied' | 'error'>('idle'),

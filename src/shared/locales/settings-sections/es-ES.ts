@@ -8,7 +8,7 @@ export const esESSettingsSections = {
     mcp: 'token autenticación puerto remoto red lan herramientas perfil de capacidades captcha url agentes',
     privacy: 'espacio de trabajo perfil historial borrar cookies almacenamiento datos copiar mover transferir sitios dns seguro doh dns sobre https cifrado cloudflare google quad9',
     permissions: 'cámara micrófono ubicación notificaciones portapapeles archivos permitir denegar',
-    credentials: 'contraseña credenciales inicio de sesión',
+    credentials: 'contraseña credenciales inicio de sesión importar csv',
     wallets: 'cripto evm solana tron bóveda frase de contraseña carteras',
     updates: 'versión comprobar notas de la versión actualizar',
     support: 'licencia clave activar suscripción prueba comprar creem'
