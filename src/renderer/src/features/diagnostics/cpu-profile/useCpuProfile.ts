@@ -1,7 +1,8 @@
-import { ref, watch, type Ref } from 'vue'
+import { ref, type Ref } from 'vue'
 import type { BrowserCpuProfileResult, BrowserTabState, HronautApi } from '../../../../../shared/types.js'
 import type { DiagnosticsRecorderRequests } from '../diagnostics-request.js'
 import { friendlyUiError } from '../../../composables/useAppToastController.js'
+import { watchRecordingEnd } from '../../../composables/watchRecordingEnd.js'
 
 interface CpuProfileOptions {
   activeTab: Readonly<Ref<BrowserTabState | undefined>>
@@ -51,8 +52,8 @@ export function useCpuProfile(
 
   /** The controller registers this after its page-context watcher, so a context reset runs first. */
   function watchCpuProfileRecording(): () => void {
-    return watch(() => options.activeTab.value?.cpuProfileRecording?.startedAt, (currentValue, previous) => {
-      if (!currentValue && previous && cpuProfilePanelOpen.value && cpuProfileResult.value?.status === 'recording') void manageCpuProfile('get')
+    return watchRecordingEnd(() => options.activeTab.value, 'cpuProfileRecording', () => {
+      if (cpuProfilePanelOpen.value && cpuProfileResult.value?.status === 'recording') void manageCpuProfile('get')
     })
   }
 

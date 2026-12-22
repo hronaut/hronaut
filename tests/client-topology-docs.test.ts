@@ -14,7 +14,7 @@ describe('client topology documentation', () => {
   it('routes repository setup and reference readers to the canonical reachability guide', async () => {
     const [readme, reference] = await Promise.all([
       readFile('README.md', 'utf8'),
-      readFile('REFERENCE.md', 'utf8')
+      readFile('docs/reference/setup.md', 'utf8')
     ])
 
     expect(readme).toContain(canonicalGuide)

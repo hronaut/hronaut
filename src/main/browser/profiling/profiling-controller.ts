@@ -65,6 +65,8 @@ export interface BrowserProfilingState {
   codeCoverage?: BrowserCodeCoverageInternal
   cpuProfile?: BrowserCpuProfileInternal
   memoryAllocation?: BrowserMemoryAllocationInternal
+  /** How many recordings a detached debugger ended. */
+  profilingRecordingsCutOff?: number
 }
 
 export interface BrowserProfilingTab extends BrowserProfilingState {
@@ -115,6 +117,9 @@ export class BrowserProfilingController<Tab extends BrowserProfilingTab> {
   }
 
   handleDebuggerDetached(tab: Tab): void {
+    if (tab.codeCoverage?.recording || tab.cpuProfile?.recording || tab.memoryAllocation?.recording) {
+      tab.profilingRecordingsCutOff = (tab.profilingRecordingsCutOff ?? 0) + 1
+    }
     if (tab.codeCoverage?.recording) tab.codeCoverage = undefined
     if (tab.cpuProfile?.recording) tab.cpuProfile = undefined
     if (tab.memoryAllocation?.recording) tab.memoryAllocation = undefined

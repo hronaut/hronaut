@@ -1,4 +1,4 @@
-import { ref, watch, type Ref } from 'vue'
+import { ref, type Ref } from 'vue'
 import type {
   BrowserCodeCoverageMode,
   BrowserCodeCoverageResult,
@@ -7,6 +7,7 @@ import type {
 } from '../../../../../shared/types.js'
 import type { DiagnosticsRecorderRequests } from '../diagnostics-request.js'
 import { friendlyUiError } from '../../../composables/useAppToastController.js'
+import { watchRecordingEnd } from '../../../composables/watchRecordingEnd.js'
 
 interface CodeCoverageOptions {
   activeTab: Readonly<Ref<BrowserTabState | undefined>>
@@ -62,8 +63,8 @@ export function useCodeCoverage(
 
   /** The controller registers this after its page-context watcher, so a context reset runs first. */
   function watchCodeCoverageRecording(): () => void {
-    return watch(() => options.activeTab.value?.codeCoverageRecording?.startedAt, (currentValue, previous) => {
-      if (!currentValue && previous && coveragePanelOpen.value && coverageResult.value?.status === 'recording') void manageCodeCoverage('get')
+    return watchRecordingEnd(() => options.activeTab.value, 'codeCoverageRecording', () => {
+      if (coveragePanelOpen.value && coverageResult.value?.status === 'recording') void manageCodeCoverage('get')
     })
   }
 

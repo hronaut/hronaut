@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -141,6 +141,14 @@ function checkCurrentClaims(label: string, source: string): void {
   for (const stale of staleClaims) report(!stale.pattern.test(source), `${label} contains ${stale.description}`)
 }
 
+for (const page of readdirSync(resolve(repositoryRoot, 'docs/reference'))) {
+  const path = `docs/reference/${page}`
+  const source = read(path)
+  for (const stale of staleClaims) report(!stale.pattern.test(source), `${path} contains ${stale.description}`)
+  for (const claim of unsupportedDeploymentClaims) {
+    report(!claim.test(source), `${path} contains an unsupported remote deployment claim`)
+  }
+}
 for (const path of currentSurfaces) {
   const source = read(path)
   checkCurrentClaims(path, source)

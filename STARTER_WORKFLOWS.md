@@ -8,7 +8,7 @@ These recipes test web pages in Hronaut. For native desktop tests and consequent
 
 - Create a fresh scratch workspace for each task with `browser_workspaces`. Use only your task workspace.
 - If a site should be constrained, configure its allowlist in the trusted Hronaut workspace editor first. Agents cannot change that policy. See the [workspace site-access policy](docs/WORKSPACE_SITE_ACCESS.md).
-- Tool titles and safety annotations help MCP clients describe actions, but they are advisory. Review the [MCP tool reference](REFERENCE.md#mcp-tools) before granting broad permissions.
+- Tool titles and safety annotations help MCP clients describe actions, but they are advisory. Review the [MCP tool reference](docs/reference/mcp-tools.md) before granting broad permissions.
 - Keep the private resume capability returned for a workspace private. It grants access to that workspace; it is not a public workspace identifier.
 
 ## Choose and check your browser setup
@@ -33,7 +33,7 @@ Using Hronaut, create a new isolated workspace named “Workspace first run” w
 
 1. Confirm the named workspace and Example Domain page are visible. Use **Pause agents** beside the agent status (such as **Ready for agents**) before taking over. Pause blocks new commands; it does not undo dispatched actions or stop later page events. Inspect the current page before continuing.
 2. Manually follow the page's link to IANA in Hronaut. Resume agent access, then ask the agent to take a fresh snapshot in the same workspace and report the current page. Expect it to observe your navigation.
-3. End the agent conversation while leaving Hronaut open. The workspace remains available in the desktop browser. A different MCP session needs the workspace's private resume capability; its name alone does not grant access. Keep that capability private, and use the [workspace reference](REFERENCE.md#mcp-tools) for resumption and archive behavior.
+3. End the agent conversation while leaving Hronaut open. The workspace remains available in the desktop browser. A different MCP session needs the workspace's private resume capability; its name alone does not grant access. Keep that capability private, and use the [workspace reference](docs/reference/mcp-tools.md) for resumption and archive behavior.
 
 This checks the visible handoff and independently running browser. Choose it when managing several project identities or continuing scoped work across clients is useful. Website storage is isolated per workspace; application-wide history and bookmarks are not. Pricing and trial terms live in the canonical [License section](README.md#license).
 
@@ -83,4 +83,4 @@ Use `browser_emulate` only when the task requires a specific locale, media prefe
 - They do not authorize state-changing actions beyond the stated test. Ask before submitting forms or mutating application data.
 - They do not turn Hronaut into a hosted browser service. Browser state and MCP access remain on the machine running Hronaut.
 
-For the complete tool catalog, inputs, and security notes, use the [MCP tool reference](REFERENCE.md#mcp-tools).
+For the complete tool catalog, inputs, and security notes, use the [MCP tool reference](docs/reference/mcp-tools.md).

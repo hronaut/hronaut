@@ -91,7 +91,7 @@ describe('version-matched operator manifest', () => {
   })
 
   it('documents the release download and read-back flow', async () => {
-    const reference = await readFile('REFERENCE.md', 'utf8')
+    const reference = await readFile('docs/reference/setup.md', 'utf8')
 
     expect(reference).toContain('hronaut-operator-manifest.json')
     expect(reference).toContain('independent bounded read-back')

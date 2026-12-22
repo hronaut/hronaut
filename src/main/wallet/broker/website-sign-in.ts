@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import type { WalletDescriptor, WalletPolicy } from '../../../shared/wallet.js'
 import type { WalletApprovalRecord } from '../approvals.js'
-import type { WalletBrokerContext } from '../broker.js'
+import type { WalletBrokerContext } from './broker-types.js'
 import {
   websiteSignInPolicyApplies,
   websiteTypedDataPolicyApplies,

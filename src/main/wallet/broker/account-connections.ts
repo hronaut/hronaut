@@ -1,6 +1,6 @@
 import type { WalletDescriptor, WalletOperation, WalletPolicy } from '../../../shared/wallet.js'
 import type { WalletApprovalRecord } from '../approvals.js'
-import type { WalletBrokerContext, WalletBrokerOptions } from '../broker.js'
+import type { WalletBrokerContext, WalletBrokerOptions } from './broker-types.js'
 import type { WalletPolicyDecision } from '../policy.js'
 import type { WalletService } from '../service.js'
 import type { AccountProviderSession } from '../solana-tron-provider.js'

@@ -5,7 +5,8 @@ import {
   WalletSecretFormatSchema, WalletUpdateInputSchema, WalletWatchOnlyInputSchema,
   type WalletCreateInput, type WalletDescriptor, type WalletProviderRequest, type WalletServiceStatus
 } from '../../shared/wallet.js'
-import type { WalletBroker, WalletBrokerContext } from './broker.js'
+import type { WalletBroker } from './broker.js'
+import type { WalletBrokerContext } from './broker/broker-types.js'
 import type { WalletService } from './service.js'
 import { LocalizedError } from '../localized-error.js'
 import { WALLETS_IPC } from '../../shared/ipc/wallets.js'

@@ -33,7 +33,7 @@ describe('starter workflow documentation', () => {
     expect(guide).toContain('Pause MCP in Hronaut before entering anything sensitive')
     expect(guide).toContain('Do not request network bodies unless the failure requires them')
     expect(guide).toContain('restore the normal viewport when finished')
-    expect(guide).toContain('REFERENCE.md#mcp-tools')
+    expect(guide).toContain('docs/reference/mcp-tools.md')
     expect(guide).toContain('docs/WORKSPACE_SITE_ACCESS.md')
   })
 })

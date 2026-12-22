@@ -1,10 +1,8 @@
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch, type ComputedRef, type Ref } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { addressPasteText } from '../../../../shared/address-paste.js'
-import type { AddressSuggestion, AddressSuggestionOverlayRequest, AddressSuggestionOverlayTheme, AddressSuggestionSelection } from '../../../../shared/address-suggestions.js'
+import type { AddressSuggestion, AddressSuggestionOverlayTheme } from '../../../../shared/address-suggestions.js'
 import {
-  ADDRESS_SUGGESTION_TITLE_MAX_LENGTH,
-  ADDRESS_SUGGESTION_URL_MAX_LENGTH,
   addressSuggestionScope,
   buildLocalAddressSuggestions,
   hasSwitchToTabButton,
@@ -25,21 +23,8 @@ import { createAddressTabEdits } from './address-tab-edits.js'
 import { useAddressFocusReturn } from './useAddressFocusReturn.js'
 import { useAddressFieldDrop } from './useAddressFieldDrop.js'
 import { insertAsPaste, type PasteInsertion } from './address-field-insert.js'
+import { useAddressSuggestionsOverlay, type AddressOverlayApi } from './useAddressSuggestionsOverlay.js'
 import { useAddressKeywordMode } from './useAddressKeywordMode.js'
-
-/**
- * The toolbar's address field fills the free space (styles/shell/toolbar.css). The take-over prompt takes room from it
- * only while it stays at least this wide, and its suggestions are never narrower than this.
- */
-export const ADDRESS_FIELD_COMFORT_WIDTH = 520
-
-interface AddressOverlayApi {
-  show(request: AddressSuggestionOverlayRequest): void
-  hide(): void
-  returnFocus(): void
-  onSelected(listener: (selection: AddressSuggestionSelection) => void): () => void
-  onDismissed(listener: (sessionId: number) => void): () => void
-}
 
 interface AddressBarControllerOptions {
   activeTab: ComputedRef<BrowserTabState | undefined>
@@ -70,8 +55,6 @@ function displayedAddress(url: string | undefined): string {
   return url === 'about:blank' || url === 'hronaut://home/' ? '' : url ?? ''
 }
 
-let nextAddressOverlaySessionId = 0
-
 export function useAddressBarController(options: AddressBarControllerOptions) {
   const address = ref('')
   const input = ref<HTMLInputElement | null>(null)
@@ -80,7 +63,7 @@ export function useAddressBarController(options: AddressBarControllerOptions) {
   const open = computed({
     get: () => openState.value,
     set: (value: boolean) => {
-      if (!value) discardPresentedSuggestions()
+      if (!value) suggestionsOverlay.discard()
       openState.value = value
     }
   })
@@ -142,10 +125,17 @@ export function useAddressBarController(options: AddressBarControllerOptions) {
   const switchFocusedState = ref(false)
   const switchFocused = computed(() => switchFocusedState.value && visible.value && hasSwitchToTabButton(selected.value))
   let blurTimer: number | undefined
-  let presentedSuggestions: AddressSuggestion[] = []
-  let presentedSuggestionOwner: Pick<BrowserTabState, 'id'> | null = null
-  let overlayPresented = false
-  let overlaySessionId = 0
+  const suggestionsOverlay = useAddressSuggestionsOverlay({
+    overlay: options.overlay,
+    form,
+    visible: () => visible.value,
+    suggestions: () => suggestions.value,
+    selectedIndex: () => selection.value,
+    switchFocused: () => switchFocused.value,
+    activeTabId: () => options.activeTab.value?.id,
+    theme: options.theme,
+    locale: options.locale
+  })
   let cleanupCallbacks: (() => void)[] = []
   // The highlighted row Shift+Delete forgot, whose highlight goes to the row that takes its place.
   let forgottenRow: string | null = null
@@ -195,11 +185,6 @@ export function useAddressBarController(options: AddressBarControllerOptions) {
     hideSuggestions()
   }
 
-  function discardPresentedSuggestions(): void {
-    presentedSuggestions = []
-    presentedSuggestionOwner = null
-  }
-
   function openSuggestions(): void {
     if (disposed) return
     cancelBlur()
@@ -208,9 +193,7 @@ export function useAddressBarController(options: AddressBarControllerOptions) {
     // can focus the address bar again before the destroyed overlay's dismissal
     // event has completed its IPC round trip.
     if (!open.value) {
-      overlaySessionId = ++nextAddressOverlaySessionId
-      discardPresentedSuggestions()
-      options.overlay?.hide()
+      suggestionsOverlay.startSession()
     }
     open.value = true
     options.onOpen()
@@ -539,7 +522,7 @@ export function useAddressBarController(options: AddressBarControllerOptions) {
     if (event.key === 'Escape' && (open.value || dirty.value)) {
       event.preventDefault()
       close()
-      discardPresentedSuggestions()
+      suggestionsOverlay.discard()
       restoreActiveAddress()
       input.value?.select()
       return
@@ -562,54 +545,11 @@ export function useAddressBarController(options: AddressBarControllerOptions) {
   }
 
   function syncOverlay(): void {
-    if (disposed) return
-    const overlay = options.overlay
-    if (!overlay) return
-    if (!visible.value || !form.value) {
-      // The rows change with each page that loads, and each hide is a message to main: hide only what was shown.
-      if (overlayPresented) overlay.hide()
-      overlayPresented = false
-      return
-    }
-    const formBounds = form.value.getBoundingClientRect()
-    const viewportMargin = 12
-    const availableWidth = Math.max(1, window.innerWidth - viewportMargin * 2)
-    // As wide as the address field, and never narrower than its comfortable width, so a field squeezed by a narrow
-    // window still gets readable suggestions.
-    const width = Math.min(availableWidth, Math.max(formBounds.width + 2, Math.min(ADDRESS_FIELD_COMFORT_WIDTH + 2, availableWidth)))
-    const x = Math.max(viewportMargin, Math.min(formBounds.left - 1, window.innerWidth - width - viewportMargin))
-    const y = Math.ceil(formBounds.bottom + 7)
-    const maxHeight = Math.max(1, Math.min(440, window.innerHeight - y - viewportMargin))
-    const activeTab = options.activeTab.value
-    presentedSuggestions = suggestions.value.map((suggestion) => ({ ...suggestion }))
-    presentedSuggestionOwner = activeTab ? { id: activeTab.id } : null
-    overlay.show({
-      sessionId: overlaySessionId,
-      bounds: { x, y, width, maxHeight },
-      suggestions: presentedSuggestions.map(forSuggestionsView),
-      selectedIndex: selection.value,
-      ...(switchFocused.value ? { selectedAction: 'switch-tab' as const } : {}),
-      theme: options.theme(),
-      locale: options.locale()
-    })
-    overlayPresented = true
+    if (!disposed) suggestionsOverlay.sync()
   }
 
   function handleResize(): void {
     syncOverlay()
-  }
-
-  // The suggestions view shows at most so much of an address or title. An open tab's address can be longer, as a data:
-  // page's or one kept in the fragment is; the field keeps the whole one to open.
-  function forSuggestionsView(suggestion: AddressSuggestion): AddressSuggestion {
-    if (suggestion.url.length <= ADDRESS_SUGGESTION_URL_MAX_LENGTH && suggestion.title.length <= ADDRESS_SUGGESTION_TITLE_MAX_LENGTH) {
-      return suggestion
-    }
-    return {
-      ...suggestion,
-      url: suggestion.url.slice(0, ADDRESS_SUGGESTION_URL_MAX_LENGTH),
-      title: suggestion.title.slice(0, ADDRESS_SUGGESTION_TITLE_MAX_LENGTH)
-    }
   }
 
   const registrations: Array<() => () => void> = [
@@ -703,13 +643,11 @@ export function useAddressBarController(options: AddressBarControllerOptions) {
         // A middle press gave the suggestions view the keyboard. The field takes it back, and shows its suggestions
         // again, whether or not the row still opens.
         if (disposition) overlay.returnFocus()
-        if (sessionId !== overlaySessionId) return
-        const activeTab = options.activeTab.value
+        if (!suggestionsOverlay.isCurrentSession(sessionId)) return
         // A row picked for another tab does nothing. A pick for this tab opens even when the tab's own page has changed
         // its address since, as a page still loading or one that moves its address to the section in view does, just as
         // Enter on the row opens it. Such a click did nothing before.
-        if (!activeTab || activeTab.id !== presentedSuggestionOwner?.id) return
-        const suggestion = presentedSuggestions.find((candidate) => candidate.id === suggestionId)
+        const suggestion = suggestionsOverlay.presentedForActiveTab(suggestionId)
         if (!suggestion) return
         if (!disposition) {
           void (action === 'switch-tab' || suggestion.kind === 'tab' ? switchToTab(suggestion) : chooseSuggestion(suggestion))
@@ -719,9 +657,9 @@ export function useAddressBarController(options: AddressBarControllerOptions) {
         void openInNewTab(suggestion.url, true)
       }),
       () => overlay.onDismissed((sessionId) => {
-        if (disposed || sessionId !== overlaySessionId) return
+        if (disposed || !suggestionsOverlay.isCurrentSession(sessionId)) return
         open.value = false
-        discardPresentedSuggestions()
+        suggestionsOverlay.discard()
         overlay.hide()
       })
     )
@@ -738,7 +676,7 @@ export function useAddressBarController(options: AddressBarControllerOptions) {
     disposed = true
     cancelBlur()
     open.value = false
-    discardPresentedSuggestions()
+    suggestionsOverlay.discard()
     pendingNavigation = null
     tabEdits.clear()
     const callbacks = cleanupCallbacks

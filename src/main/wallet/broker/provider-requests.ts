@@ -9,7 +9,7 @@ import { evmRequest, type EvmProviderAccess } from '../evm-provider.js'
 import { solanaRequest, tronRequest, type SolanaTronProviderAccess } from '../solana-tron-provider.js'
 import type { WalletPageLog } from '../page-log.js'
 import type { WalletService } from '../service.js'
-import type { WalletBrokerContext, WalletPageCallFailure } from '../broker.js'
+import type { WalletBrokerContext, WalletPageCallFailure } from './broker-types.js'
 import { sanitizedError } from './sanitized-error.js'
 
 /**

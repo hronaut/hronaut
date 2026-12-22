@@ -18,7 +18,7 @@ Hronaut's own [Docker Electron and native-dialog checks](AGENTS.md#verification)
 
 ## Browser approval and downstream authorization
 
-Human approval is not a substitute for domain authorization. Hronaut's pause control rejects new MCP commands; it does not cancel dispatched actions, undo writes, or stop later page events. `browser_request_user_attention` requests a manual browser step. Neither a client approval prompt nor an attention request grants permission in the target service. See the [pause contract](REFERENCE.md#pause-agents-instantly).
+Human approval is not a substitute for domain authorization. Hronaut's pause control rejects new MCP commands; it does not cancel dispatched actions, undo writes, or stop later page events. `browser_request_user_attention` requests a manual browser step. Neither a client approval prompt nor an attention request grants permission in the target service. See the [pause contract](docs/reference/safety-and-permissions.md#pause-agents-instantly).
 
 The target service must enforce identity, authorization, and business rules at the API or transaction boundary, including requests that bypass the browser UI. Keep non-negotiable invariants and their authoritative checks outside the agent's writable workspace and permissions. An agent must not be able to make a failing check pass by editing the policy, expected result, or enforcement service.
 

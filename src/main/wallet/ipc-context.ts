@@ -1,4 +1,4 @@
-import type { WalletBrokerContext } from './broker.js'
+import type { WalletBrokerContext } from './broker/broker-types.js'
 
 export interface WalletIpcPageContext {
   tabId: string

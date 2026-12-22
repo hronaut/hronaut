@@ -65,7 +65,7 @@ describe('setup feedback issue form', () => {
   it('keeps public setup summaries aligned with every built-in named client', async () => {
     const [readme, reference] = await Promise.all([
       readFile('README.md', 'utf8'),
-      readFile('REFERENCE.md', 'utf8')
+      readFile('docs/reference/window-and-home.md', 'utf8')
     ])
     const readmeStart = readme.indexOf('### Works with your coding agent')
     const readmeEnd = readme.indexOf('## When Hronaut is the right browser')
@@ -80,7 +80,7 @@ describe('setup feedback issue form', () => {
       if (id === 'generic') continue
       const name = AGENT_GUIDE_NAMES[id]
       expect(readmeClientDirectory, `README client directory: ${name}`).toContain(name)
-      expect(referenceHomeLine, `REFERENCE Home summary: ${name}`).toContain(name)
+      expect(referenceHomeLine, `reference Home summary: ${name}`).toContain(name)
     }
   })
 })

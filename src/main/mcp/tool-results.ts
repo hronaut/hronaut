@@ -232,9 +232,10 @@ export function urlDetailOmitted(manager: { omitAgentUrlDetail?: () => boolean }
 
 /**
  * A tab as agents read it. With `omitUrlDetail`, the person's setting, its addresses carry no query or fragment. Whether
- * the person changed a permission of its website since it loaded stays the person's.
+ * the person changed a permission of its website since it loaded stays the person's, and the count of recordings cut off
+ * is only for Hronaut's panels.
  */
-export function mcpWorkspaceTab<T extends AddressedTab & { elementComments?: BrowserElementComments; mcpGroupId?: string; mcpGroupName?: string; networkConditionState?: import('../../shared/types.js').BrowserNetworkConditionState; permissionReloadOffered?: true }>(tab: T, omitUrlDetail = false): Omit<T, 'mcpGroupId' | 'mcpGroupName' | 'networkConditionState' | 'permissionReloadOffered' | 'elementComments'> & {
+export function mcpWorkspaceTab<T extends AddressedTab & { elementComments?: BrowserElementComments; mcpGroupId?: string; mcpGroupName?: string; networkConditionState?: import('../../shared/types.js').BrowserNetworkConditionState; permissionReloadOffered?: true; profilingRecordingsCutOff?: number }>(tab: T, omitUrlDetail = false): Omit<T, 'mcpGroupId' | 'mcpGroupName' | 'networkConditionState' | 'permissionReloadOffered' | 'profilingRecordingsCutOff' | 'elementComments'> & {
   /** How many of the person's comments on elements wait for an agent; browser_element_comments reads them. */
   elementCommentsWaiting?: number
   networkConditionState?: { application: import('../../shared/types.js').BrowserNetworkConditionState['application']; retainedRuleCount: number }
@@ -242,7 +243,10 @@ export function mcpWorkspaceTab<T extends AddressedTab & { elementComments?: Bro
   workspaceName?: string
   urlDetail?: 'omitted'
 } {
-  const { mcpGroupId, mcpGroupName, networkConditionState, permissionReloadOffered: _personal, elementComments, ...rest } = tab
+  const {
+    mcpGroupId, mcpGroupName, networkConditionState, permissionReloadOffered: _personal, profilingRecordingsCutOff: _panels,
+    elementComments, ...rest
+  } = tab
   const elementCommentsWaiting = elementComments?.comments.filter(commentWaitsForAgent).length
   return {
     ...(omitUrlDetail ? tabWithoutUrlDetail(rest) : withoutOmittedNote(rest)),

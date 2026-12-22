@@ -2,7 +2,6 @@
 import { shortcutKey } from '../../../../shared/shortcut-key.js'
 import UiButton from "../../ui/UiButton.vue"
 import BrowserTabRow from './BrowserTabRow.vue'
-import { friendlyUiError } from '../../composables/useAppToastController.js'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import IconAdd from '~icons/material-symbols/add-rounded'
@@ -18,18 +17,18 @@ import IconSearch from '~icons/material-symbols/search-rounded'
 import IconVisibility from '~icons/material-symbols/visibility-rounded'
 import IconStacks from '~icons/material-symbols/stacks-rounded'
 import type { BrowserState, BrowserTabGroupColor, BrowserTabState, DroppedLinkTarget, McpTabActivity, UserAttentionRequest } from '../../../../shared/types.js'
-import { AGENT_AVATAR_VISIBLE_LIMIT, agentAvatarColorHex, type AgentPresence, type HronautAgentPresenceApi } from '../../../../shared/agent-presence.js'
+import { AGENT_AVATAR_VISIBLE_LIMIT, agentAvatarColorHex, type HronautAgentPresenceApi } from '../../../../shared/agent-presence.js'
 import { BROWSER_TAB_GROUP_COLOR_HEX, defaultTabGroupColor } from '../../../../shared/tab-groups.js'
 import { foldRailWorkspaces, pinnedWorkspacesFirst } from '../../../../shared/workspace-rail.js'
-import { keyedPinnedWorkspaces } from '../../../../shared/workspace-shortcuts.js'
-import { attentionReasonText } from '../agents/agent-attention-reason.js'
+import { useWorkspaceHeaderText } from '../workspaces/useWorkspaceHeaderText.js'
 import { useWorkspaceGroupAgents } from '../workspaces/useWorkspaceGroupAgents.js'
 import { useCollapsedTabGroups } from './useCollapsedTabGroups.js'
 import { useTabDragReorder } from './useTabDragReorder.js'
 import { useTabLinkDrop } from './useTabLinkDrop.js'
 import { useTabSelection } from './useTabSelection.js'
+import { useTabWorkerCaptureStop } from './useTabWorkerCaptureStop.js'
 import { useTabStripScroll } from './useTabStripScroll.js'
-import { useTabStripModel, type StripTab, type StripWorkspace } from './useTabStripModel.js'
+import { useTabStripModel, type StripTab } from './useTabStripModel.js'
 import { vTooltip } from '../../ui/tooltip.js'
 import { ignoreHeldEnter } from '../../held-enter.js'
 
@@ -206,52 +205,25 @@ const followingLabel = computed(() => {
   return follow ? t('shell.tabs.followingAgent', { name: follow.agentName || t('shell.agents.unnamed') }) : ''
 })
 
-// Why the agent needs you, as the tab and workspace tooltips say it.
-const attentionLine = computed(() => props.userAttention
-  ? t('shell.tabs.agentAttentionReason', { reason: attentionReasonText(t, props.userAttention.reason, props.userAttention.humanWaitingDecisionId !== undefined) })
-  : '')
-
-// A request names its tab when it has one; that tab's workspace is the one
-// waiting, even when the person has folded it or moved to another workspace.
-function workspaceNeedsYou(groupId: string): boolean {
-  const request = props.userAttention
-  if (!request) return false
-  if (request.tabId) return strip.tabs.value.some((tab) => tab.id === request.tabId && tab.mcpGroupId === groupId)
-  return request.workspaceId === groupId
-}
-
-function tabGroupLabelName(workspace: StripWorkspace): string {
-  const count = tabGroupTabCount(workspace.id)
-  const name = t(isTabGroupCollapsed(workspace.id) ? 'runtime.tabs.expandAria' : 'runtime.tabs.collapseAria', { name: workspace.name, count: props.formatNumber(count) }, count)
-  return workspaceNeedsYou(workspace.id) ? `${name}, ${t('shell.tabs.needsYou')}` : name
-}
-
-const AGENT_STATE_KEYS: Record<AgentPresence['state'], string> = { idle: 'idle', working: 'working', 'needs-you': 'needsYou' }
-
-function tabGroupAgentsDescription(workspaceId: string): string {
-  const agents = groupAgents.agents(workspaceId)
-  if (!agents.length) return ''
-  const names = agents.slice(0, AGENT_AVATAR_VISIBLE_LIMIT).map((agent) => t('shell.tabs.groupAgent', {
-    name: agent.name || t('shell.agents.unnamed'),
-    state: t(`shell.agentCard.states.${AGENT_STATE_KEYS[agent.state]}`)
-  }))
-  // The rest are counted, as the avatars do.
-  if (agents.length > AGENT_AVATAR_VISIBLE_LIMIT) names.push(`+${props.formatNumber(agents.length - AGENT_AVATAR_VISIBLE_LIMIT)}`)
-  return t('shell.tabs.groupAgents', { agents: names.join(', ') })
-}
-
-// The first nine pinned workspaces in the rail have a key each: Alt with their number, Control on macOS.
-const pinnedWorkspaceKeys = computed(() => {
-  const modifier = (props.platform ?? window.hronautShell?.windowChrome.platform) === 'darwin' ? 'Control' : 'Alt'
-  return new Map(keyedPinnedWorkspaces(workspaces.value).map((group, index) => [group.id, `${modifier}+${index + 1}`]))
+const { attentionLine, workspaceNeedsYou, tabGroupLabelName, tabGroupLabelDescription } = useWorkspaceHeaderText({
+  tabs: strip.tabs,
+  workspaces,
+  userAttention: () => props.userAttention,
+  isCollapsed: isTabGroupCollapsed,
+  tabCount: tabGroupTabCount,
+  agents: (workspaceId) => groupAgents.agents(workspaceId),
+  platform: () => props.platform ?? window.hronautShell?.windowChrome.platform,
+  formatNumber: (value) => props.formatNumber(value)
 })
 
-function tabGroupLabelDescription(workspace: StripWorkspace): string | undefined {
-  const reason = workspaceNeedsYou(workspace.id) ? attentionLine.value : ''
-  const key = pinnedWorkspaceKeys.value.get(workspace.id)
-  const pinned = workspace.pinnedAt ? (key ? t('shell.tabs.pinnedWorkspaceKey', { key }) : t('shell.tabs.pinnedWorkspace')) : ''
-  return [reason, pinned, tabGroupAgentsDescription(workspace.id), workspace.description].filter(Boolean).join('\n\n') || undefined
-}
+// In the rail, a group shows its agents in its header and opens by itself when an agent starts working there or it
+// starts waiting for you. The top strip has room for neither; the toolbar shows the agents of the workspace in view.
+const groupAgents = useWorkspaceGroupAgents({
+  api: props.presenceApi ?? window.hronautAgentPresence,
+  workspaceIds: () => workspaces.value.map((group) => group.id),
+  needsYou: workspaceNeedsYou,
+  open: (groupId) => { if (vertical.value) expandTabGroup(groupId) }
+})
 
 // Pinned workspaces stay on top, in the order the person pinned them.
 const sidebarWorkspaces = computed(() => pinnedWorkspacesFirst(workspaces.value.filter(group => !vertical.value || !group.hiddenFromSidebar)))
@@ -411,15 +383,6 @@ watch(() => visibleTabs.value.map((tab) => tab.id), async (ids, previousIds) => 
   focusTab(target)
 }, { flush: 'pre' })
 
-// In the rail, a group shows its agents in its header and opens by itself when an agent starts working there or it
-// starts waiting for you. The top strip has room for neither; the toolbar shows the agents of the workspace in view.
-const groupAgents = useWorkspaceGroupAgents({
-  api: props.presenceApi ?? window.hronautAgentPresence,
-  workspaceIds: () => workspaces.value.map((group) => group.id),
-  needsYou: workspaceNeedsYou,
-  open: (groupId) => { if (vertical.value) expandTabGroup(groupId) }
-})
-
 function expandTabGroupForTab(tab: Pick<BrowserTabState, 'mcpGroupId'>): void {
   if (tab.mcpGroupId) expandTabGroup(tab.mcpGroupId)
 }
@@ -528,19 +491,12 @@ function scrollTabListTo(top: number): void {
   if (tabsStrip.value) tabsStrip.value.scrollTop = top
 }
 
-/** Why stopping a tab's worker capture failed, shown on that tab's Stop button until a stop works or the capture ends. */
-const workerCaptureErrors = ref(new Map<string, string>())
-const capturingTabIds = (): string[] => props.readState().tabs.filter((tab) => tab.pwaLifecycleActive).map((tab) => tab.id)
-watch(capturingTabIds, (capturing) => {
-  for (const tabId of workerCaptureErrors.value.keys()) if (!capturing.includes(tabId)) workerCaptureErrors.value.delete(tabId)
+const { workerCaptureErrors, stopWorkerCapture } = useTabWorkerCaptureStop({
+  capturingTabIds: () => props.readState().tabs.filter((tab) => tab.pwaLifecycleActive).map((tab) => tab.id),
+  stop: (tabId) => props.stopTabWorkerCapture
+    ? props.stopTabWorkerCapture(tabId)
+    : window.hronaut.pwaLifecycle({ tabId, action: 'stop' })
 })
-async function stopWorkerCapture(tabId: string): Promise<void> {
-  workerCaptureErrors.value.delete(tabId)
-  try { await (props.stopTabWorkerCapture ? props.stopTabWorkerCapture(tabId) : window.hronaut.pwaLifecycle({ tabId, action: 'stop' })) }
-  catch (error) {
-    if (capturingTabIds().includes(tabId)) workerCaptureErrors.value.set(tabId, friendlyUiError(error, ''))
-  }
-}
 
 defineExpose({
   expandTabGroup,

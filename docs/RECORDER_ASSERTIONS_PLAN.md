@@ -5,7 +5,7 @@ Status: native-picker proposal, originally reviewed September 24, 2026 against
 
 Selector-based visible, hidden, user-authored exact-text, checked and unchecked
 checkpoints have shipped in the Repro panel and MCP, with deterministic Playwright
-assertions. See the current [Repro contract](../REFERENCE.md#mcp-tools).
+assertions. See the current [Repro contract](reference/mcp-tools.md).
 The native-picker route described below remains deferred; these design and
 verification requirements do not imply that all assertion support is unimplemented.
 Further expansion still requires concrete evaluator evidence under #335.

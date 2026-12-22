@@ -2,7 +2,10 @@
 import type { AppSettingsFeatureController } from '../composables/useAppSettingsFeatureController.js'
 import type { HelpDialogController } from '../features/help/useHelpDialogController.js'
 import TrustedDialog from '../trusted-dialogs/TrustedDialog.vue'
-import type { TrustedDialogController } from '../trusted-dialogs/useTrustedDialogController.js'
+import TaskManagerDialog from '../features/task-manager/TaskManagerDialog.vue'
+import QrCodeDialog from '../features/qr-code/QrCodeDialog.vue'
+import type { AppDialogsFeatureController } from '../composables/useAppDialogsFeatureController.js'
+import type { BrowserTabState } from '../../../shared/types.js'
 import HelpDialog from '../features/help/HelpDialog.vue'
 import SettingsDialog from '../features/settings/SettingsDialog.vue'
 import WalletApprovalDialog from '../features/wallets/WalletApprovalDialog.vue'
@@ -11,8 +14,10 @@ import WhatsNewDialog from '../features/updates/WhatsNewDialog.vue'
 const props = defineProps<{
   settingsController: AppSettingsFeatureController
   helpController: HelpDialogController
-  /** Main's own questions, such as a website's permission request; drawn above every other dialog. */
-  trustedDialogController: TrustedDialogController
+  dialogsController: AppDialogsFeatureController
+  /** The detached panel window has no Task manager or QR code. */
+  detachedWindow: boolean
+  readTabs: () => readonly BrowserTabState[]
   workspaces: Array<{ id: string; name: string }>
   dataWorkspaces: Array<{ id: string; name: string; archived: boolean; tabCount: number; storageOriginCount: number }>
   formatBytes: (bytes: number) => string
@@ -45,6 +50,8 @@ const {
   settingsDialogController,
   walletsController
 } = props.settingsController
+// Main's own questions, such as a website's permission request, are drawn above every other dialog.
+const { taskManagerController, qrCodeController, trustedDialogController } = props.dialogsController
 const { state: updateState } = updateSettingsController
 </script>
 
@@ -90,4 +97,17 @@ const { state: updateState } = updateSettingsController
     :report-layout="reportLayout"
   />
   <TrustedDialog :controller="trustedDialogController" />
+  <TaskManagerDialog
+    v-if="!detachedWindow"
+    :controller="taskManagerController"
+    :read-tabs="readTabs"
+    :workspaces="workspaces"
+    :format-bytes="formatBytes"
+    :report-layout="reportLayout"
+  />
+  <QrCodeDialog
+    v-if="!detachedWindow"
+    :controller="qrCodeController"
+    :report-layout="reportLayout"
+  />
 </template>

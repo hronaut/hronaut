@@ -6,11 +6,8 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createPublicClient, custom, encodeFunctionData, getAddress, keccak256, parseAbi, verifyMessage, type Hex } from 'viem'
 import { TronWeb } from 'tronweb'
-import {
-  WalletBroker as BaseWalletBroker,
-  type WalletBrokerContext,
-  type WalletBrokerOptions
-} from '../src/main/wallet/broker.js'
+import { WalletBroker as BaseWalletBroker } from '../src/main/wallet/broker.js'
+import type { WalletBrokerContext, WalletBrokerOptions } from '../src/main/wallet/broker/broker-types.js'
 import type { WalletChainAdapter, WalletNormalizedTransaction } from '../src/main/wallet/adapters/types.js'
 import { EvmWalletAdapter } from '../src/main/wallet/adapters/evm.js'
 import { EvmCallBundleStore } from '../src/main/wallet/evm-call-bundles.js'

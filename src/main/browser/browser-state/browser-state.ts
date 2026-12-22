@@ -140,6 +140,7 @@ export function tabState(browser: Browser, tab: BrowserTab): BrowserTabState {
         startedAt: tab.memoryAllocation.recording.startedAt
       }
     } : {}),
+    ...(tab.profilingRecordingsCutOff ? { profilingRecordingsCutOff: tab.profilingRecordingsCutOff } : {}),
     ...(tab.pageProblem ? { pageProblem: { ...tab.pageProblem } } : {}),
     ...(!webContentsDestroyed && showsUntrustedCertificate(tab) ? { untrustedCertificate: true as const } : {}),
     ...(tab.dialog ? { dialog: { ...tab.dialog } } : {}),

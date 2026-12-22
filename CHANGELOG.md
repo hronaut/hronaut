@@ -26,6 +26,7 @@ All notable changes to Hronaut are documented in this file.
 - In Russian, a workspace has one name everywhere.
 - A person-needed webhook message that is tried again now uses the message format and signing secret set by then, rather than those from its first attempt.
 - Wallet activity says in words what happened, to which wallet and for which website, and website permissions name their workspace instead of showing its id.
+- The CPU profile, code coverage and memory panels no longer keep saying they record when Developer Tools opened right after the recording began and ended it.
 - The split view, area capture and element picker buttons stay readable while they are on and the pointer is over them.
 - The keyboard focus ring uses Hronaut's accent color everywhere, instead of the system's orange in some places.
 - Opening a panel in its own window no longer logs refused requests.

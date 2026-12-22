@@ -123,6 +123,6 @@ credentials, MCP tokens, resume keys and live account or customer identifiers.
 It is evaluation evidence from synthetic fixtures, not proof that a production
 target enforces its own authorization or business rules.
 
-For the tool contracts used here, see [bounded task runs](REFERENCE.md#track-bounded-task-runs),
-[action audit receipts](REFERENCE.md#record-action-audit-receipts), and
+For the tool contracts used here, see [bounded task runs](docs/reference/task-records.md#track-bounded-task-runs),
+[action audit receipts](docs/reference/task-records.md#record-action-audit-receipts), and
 [browser approval and downstream authorization](AUTOMATION_BOUNDARIES.md#browser-approval-and-downstream-authorization).

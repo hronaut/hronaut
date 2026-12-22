@@ -1,7 +1,8 @@
-import { ref, watch, type Ref } from 'vue'
+import { ref, type Ref } from 'vue'
 import type { BrowserMemoryReport, BrowserTabState, HronautApi } from '../../../../../shared/types.js'
 import type { DiagnosticsRequests } from '../diagnostics-request.js'
 import { friendlyUiError } from '../../../composables/useAppToastController.js'
+import { watchRecordingEnd } from '../../../composables/watchRecordingEnd.js'
 
 interface MemoryReportOptions {
   activeTab: Readonly<Ref<BrowserTabState | undefined>>
@@ -92,8 +93,8 @@ export function useMemoryReport(
 
   /** The controller registers this after its page-context watcher, so a context reset runs first. */
   function watchMemoryAllocationRecording(): () => void {
-    return watch(() => options.activeTab.value?.memoryAllocationRecording?.startedAt, (currentValue, previous) => {
-      if (!currentValue && previous && memoryPanelOpen.value && memoryReport.value?.allocationStatus === 'recording') {
+    return watchRecordingEnd(() => options.activeTab.value, 'memoryAllocationRecording', () => {
+      if (memoryPanelOpen.value && memoryReport.value?.allocationStatus === 'recording') {
         memoryReport.value = {
           ...memoryReport.value,
           allocationStatus: 'idle',

@@ -95,7 +95,7 @@ test('adds heading bookmarks to a PDF export only when asked', async ({ appWindo
     ])
     expect(outlined.toString('latin1')).toContain('/StructTreeRoot')
     expect(outlined.toString('latin1')).toContain('/Lang (en)')
-    // Tagging also writes image alt text into the file, which REFERENCE.md warns about.
+    // Tagging also writes image alt text into the file, which docs/reference/saved-data.md warns about.
     expect(outlined.toString('latin1')).toContain('/Alt (Setup diagram)')
 
     // Omitted or false keeps today's untagged export without bookmarks.

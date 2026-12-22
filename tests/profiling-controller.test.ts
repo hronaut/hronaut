@@ -81,6 +81,15 @@ describe('browser profiling controller', () => {
     })
   }
 
+  it('counts a recording the debugger took down, and nothing when none was running', () => {
+    const f = fixture()
+    f.controller.handleDebuggerDetached(f.tab)
+    expect(f.tab.profilingRecordingsCutOff).toBeUndefined()
+    f.tab.cpuProfile = { recording: { startedAt: '2026-08-21T12:00:00Z', startedUrl: f.tab.url } }
+    f.controller.handleDebuggerDetached(f.tab)
+    expect(f.tab).toMatchObject({ profilingRecordingsCutOff: 1, cpuProfile: undefined })
+  })
+
   for (const kind of ['cpu', 'coverage'] as const) {
     it.each(['detached', 'closed', 'replaced', 'destroyed', 'newer-recording'] as const)(
       `does not publish an obsolete ${kind} stop after its recording is %s`, async (change) => {

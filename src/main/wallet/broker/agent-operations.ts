@@ -1,4 +1,4 @@
-import type { WalletBrokerContext, WalletBrokerOptions } from '../broker.js'
+import type { WalletBrokerContext, WalletBrokerOptions } from './broker-types.js'
 import type { EvmProviderSession } from '../evm-provider.js'
 import type { WalletService } from '../service.js'
 import type { AccountProviderSession } from '../solana-tron-provider.js'

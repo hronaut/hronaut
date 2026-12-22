@@ -8,27 +8,27 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { requireTabAgentControl } from './tab-agent-control.js'
 import { BROWSER_SERVER_INSTRUCTIONS, BROWSER_TOOL_CATALOG, mcpToolCatalogForSet } from './tool-catalog.js'
 import { assertMcpToolRegistrationContract } from './tool-registration-contract.js'
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import type { AuditReceiptService } from './audit-receipt-service.js'
 import type { AuditReceiptAuthorization } from './audit-receipt-store.js'
-import type { HumanWaitingReviewBinding, HumanWaitingService } from './human-waiting-service.js'
-import { humanWaitingArtifactHash } from './human-waiting-store.js'
+import type { HumanWaitingService } from './human-waiting-service.js'
 import type { TaskRunService } from './task-run-service.js'
-import { McpCapabilityAuthorizationError, type McpCapabilityGrant, type McpCapabilityProfile, type McpCapabilityProfileStore, type McpCapabilityRequest } from './capability-profile-store.js'
+import { McpCapabilityAuthorizationError, type McpCapabilityGrant, type McpCapabilityProfile, type McpCapabilityProfileStore } from './capability-profile-store.js'
 import { McpActionTracker } from './action-tracker.js'
 import { WorkspaceWriteLeaseError, WorkspaceWriteLeaseRegistry } from './workspace-write-leases.js'
 import type { AgentCall } from './agent-presence.js'
-import { agentStepAddress } from '../../shared/agent-steps.js'
-import { webAddress } from '../browser/url.js'
 import type { Browser } from '../browser/browser.js'
 import type { McpTabActivity, UserAttentionInput, UserAttentionRequest } from '../../shared/types.js'
 import type { McpToolSet } from '../../shared/mcp-tool-sets.js'
 import { errorResult, textResult, toolDefinition } from './tool-results.js'
 import { pageDialogInterrupted } from './website-dialog-calls.js'
-import { mcpCapabilityAction, mcpCapabilityOperationClass } from './capability-classification.js'
+import { mcpCapabilityOperationClass } from './capability-classification.js'
+import { createAgentCallTracker } from './agent-call-tracker.js'
+import { capabilityAllowsUrl, createCapabilityRequests } from './capability-requests.js'
+import { createHumanReviewBinding } from './human-review-binding.js'
 import { registerBrowserWorkspaces } from './tools/browser-workspaces/index.js'
 import { registerBrowserSavedWorkspaces } from './tools/browser-saved-workspaces/index.js'
 import { registerBrowserHumanWaiting } from './tools/browser-human-waiting/index.js'
@@ -147,8 +147,6 @@ import { createWorkspaceToolRegistrar, requiresWorkspaceWriteLease } from './wor
 import { createWorkspaceNotices } from './workspace-notices.js'
 import { listMcpTabGroups, requireMcpTabGroup } from '../browser/mcp-tab-groups/mcp-tab-groups.js'
 import { suspendWorkspaceContinuity } from '../browser/workspace-continuity/workspace-continuity.js'
-import { getMcpGroupState } from '../browser/workspace-scope/workspace-scope.js'
-import { agentStepName } from '../browser/page-snapshots/page-snapshots.js'
 import { runAgentCall } from '../browser/browser-state/agent-calls.js'
 import { hidePersonTypedText } from './person-typed-redaction.js'
 
@@ -241,44 +239,7 @@ export function createBrowserMcpServer(
   }
   const implementedToolNames: string[] = []
   const registeredToolNames: string[] = []
-  const capabilityRequest = (
-    name: string,
-    input: Record<string, unknown>,
-    target?: { workspaceId: string; tabId?: string; origins?: string[] }
-  ): McpCapabilityRequest => {
-    const origins: string[] = [...(target?.origins ?? [])]
-    for (const key of ['url', 'origin', 'expectedOrigin', 'targetUrl'] as const) {
-      if (typeof input[key] === 'string') origins.push(input[key])
-    }
-    if (Array.isArray(input.origins)) {
-      origins.push(...input.origins.filter((origin): origin is string => typeof origin === 'string'))
-    }
-    const workspaceId = target?.workspaceId
-      ?? (typeof input.workspaceId === 'string' ? input.workspaceId : undefined)
-    const pageOrigins = toolOptions.get(name)?.pageOrigins
-    if (workspaceId && pageOrigins !== 'none') {
-      try {
-        const state = getMcpGroupState(manager, workspaceId)
-        const tabId = target?.tabId
-          ?? (typeof input.tabId === 'string' ? input.tabId : state.activeTabId)
-        if (pageOrigins === 'all-tabs') origins.push(...state.tabs.map(tab => tab.url))
-        else {
-          const tab = state.tabs.find(candidate => candidate.id === tabId)
-          if (tab) origins.push(tab.url)
-        }
-      } catch {
-        // Workspace ownership and availability are checked by the tool itself.
-      }
-    }
-    return {
-      toolName: name,
-      ...(mcpCapabilityAction(name, input) ? { action: mcpCapabilityAction(name, input) } : {}),
-      operationClass: mcpCapabilityOperationClass(name, input),
-      ...(workspaceId ? { workspaceId } : {}),
-      ...(origins.length ? { origins: [...new Set(origins)] } : {}),
-      arguments: input
-    }
-  }
+  const capabilityRequest = createCapabilityRequests(manager, (name) => toolOptions.get(name)?.pageOrigins)
   const authorizeCapability = async (
     name: string,
     input: Record<string, unknown>,
@@ -302,61 +263,17 @@ export function createBrowserMcpServer(
     if (!capability) return undefined
     return capability.store.authorizeActiveDispatch(capability.grant, capabilityRequest(name, input, target))
   }
-  const capabilityAllowsUrl = (profile: McpCapabilityProfile | undefined, url: string): boolean => {
-    if (!profile?.origins) return true
-    try {
-      const parsed = new URL(url)
-      return (parsed.protocol === 'http:' || parsed.protocol === 'https:')
-        && profile.origins.includes(parsed.origin)
-    } catch {
-      return false
-    }
-  }
   // The settlement of the call in progress, for checks that run outside its wrapper.
   const frameRequests = new AsyncLocalStorage<{ settlement?: ToolCallSettlement }>()
   const rememberInputPolicy = (error: unknown): void => {
     frameRequests.getStore()?.settlement?.rememberInputPolicy?.(error)
   }
-  // What a call acts on, for the shell's plain-words steps only: the name Hronaut's own snapshot of the page
-  // showed for the control it names by ref, or the host and path of a page it opens. Never a selector,
-  // typed text, query or anything the agent wrote, and a lookup that fails never fails the call.
-  const agentCallTarget = (name: string, input: Record<string, unknown>, workspaceId: string): string | undefined => {
-    try {
-      const target = toolOptions.get(name)?.stepTarget?.(input)
-      if (!target) return undefined
-      if ('url' in target) {
-        // Search terms name no page: the search engine is the user's, so the step keeps its general phrase.
-        const address = typeof target.url === 'string' && target.url.trim() ? webAddress(target.url) : undefined
-        return address ? agentStepAddress(address) : undefined
-      }
-      return typeof target.ref === 'string' ? agentStepName(manager, workspaceId, typeof input.tabId === 'string' ? input.tabId : undefined, target.ref) : undefined
-    } catch {
-      return undefined
-    }
-  }
-  // Each call in a workspace this client may use shows it in that workspace's
-  // toolbar, whatever the tool; a refused call shows no one.
-  const startAgentCall = (name: string, input: unknown): ((failed: boolean) => void) | undefined => {
-    if (!onAgentCall || !input || typeof input !== 'object' || Array.isArray(input)) return undefined
-    const { workspaceId, tabId } = input as { workspaceId?: unknown; tabId?: unknown }
-    if (typeof workspaceId !== 'string' || !activeWorkspaceIds.has(workspaceId) || !manager.isWorkspaceAgentAccessible(workspaceId)) return undefined
-    const target = agentCallTarget(name, input as Record<string, unknown>, workspaceId)
-    const call = { activityId: randomUUID(), toolName: name, source: 'call' as const, ...(typeof tabId === 'string' ? { tabId } : {}), ...(target ? { target } : {}) }
-    onAgentCall({ ...call, phase: 'started', occurredAt: Date.now() }, workspaceId)
-    return (failed) => onAgentCall({ ...call, phase: failed ? 'failed' : 'finished', occurredAt: Date.now() }, workspaceId)
-  }
-  const trackAgentCall = async <R>(name: string, input: unknown, run: () => Promise<R>): Promise<R> => {
-    const finish = startAgentCall(name, input)
-    if (!finish) return run()
-    let failed = true
-    try {
-      const result = await run()
-      failed = (result as { isError?: unknown } | undefined)?.isError === true
-      return result
-    } finally {
-      finish(failed)
-    }
-  }
+  const trackAgentCall = createAgentCallTracker({
+    manager,
+    onAgentCall,
+    stepTarget: (name, input) => toolOptions.get(name)?.stepTarget?.(input),
+    isActiveWorkspace: (workspaceId) => activeWorkspaceIds.has(workspaceId)
+  })
   // A tool's settlement, when it has one, is created per call before admission (see ToolCallSettlement).
   const registerToolWithSettlement = (
     name: string,
@@ -544,46 +461,8 @@ export function createBrowserMcpServer(
   }
 
   const workspaceToolInputSchemas = new Map<string, z.ZodObject<Record<string, z.ZodType>>>()
-  const humanReviewSessionBinding = createHash('sha256')
-    .update('hronaut-human-review-session-v1\0')
-    .update(randomUUID())
-    .digest('hex')
   const publicOutcomeFingerprintKey = randomBytes(32)
-  const argumentNormalizers = new Map<string, (args: Record<string, unknown>) => Record<string, unknown>>()
-  const reviewedActionArguments = (input: Record<string, unknown>, toolName?: string): Record<string, unknown> => {
-    const { reviewId: _reviewId, reviewRevision: _reviewRevision, ...arguments_ } = input
-    const normalize = toolName === undefined ? undefined : argumentNormalizers.get(toolName)
-    return normalize ? normalize(arguments_) : arguments_
-  }
-  const reviewBinding = (name: string, input: Record<string, unknown>): HumanWaitingReviewBinding | undefined => {
-    if (typeof input.reviewId !== 'string' || typeof input.reviewRevision !== 'string') return undefined
-    const workspaceId = input.workspaceId
-    if (typeof workspaceId !== 'string') return undefined
-    const state = getMcpGroupState(manager, workspaceId)
-    const tabId = typeof input.tabId === 'string' ? input.tabId : state.activeTabId ?? undefined
-    const tab = tabId ? state.tabs.find(candidate => candidate.id === tabId) : undefined
-    let origin: string | undefined
-    if (tab) {
-      try {
-        const url = new URL(tab.url)
-        origin = url.origin === 'null' ? url.protocol : url.origin
-      } catch { /* A malformed current URL cannot match a persisted reviewed origin. */ }
-    }
-    return {
-      id: input.reviewId,
-      revision: input.reviewRevision,
-      toolName: name,
-      artifactHash: humanWaitingArtifactHash(name, reviewedActionArguments(input, name)),
-      sessionBinding: humanReviewSessionBinding,
-      ...(origin ? { origin } : {}),
-      ...(tab ? {
-        tabId: tab.id,
-        navigationGeneration: tab.navigationGeneration,
-        humanInputGeneration: tab.humanInteractionGeneration ?? 0,
-        browserSessionGeneration: tab.browserSessionGeneration ?? 0
-      } : {})
-    }
-  }
+  const { humanReviewSessionBinding, argumentNormalizers, reviewedActionArguments, reviewBinding } = createHumanReviewBinding(manager)
   const workspaceNotices = createWorkspaceNotices()
   const registerWorkspaceTool = createWorkspaceToolRegistrar({
     actionTracker,

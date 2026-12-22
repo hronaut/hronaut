@@ -2,7 +2,7 @@ import type { WalletChainFamily } from '../../shared/wallet.js'
 import type { WalletApprovalRecord } from './approvals.js'
 import type { WalletChainAdapter, WalletNormalizedTransaction } from './adapters/types.js'
 import { restoreWalletJson } from './json-safe.js'
-import type { WalletBrokerOptions } from './broker.js'
+import type { WalletBrokerOptions } from './broker/broker-types.js'
 import type { WalletService } from './service.js'
 
 // The block holding the transaction that replaced another can still leave the

@@ -8,6 +8,7 @@ out
 dist
 docs/*
 !docs/*.md
+!docs/reference
 !docs/PUBLIC_FACTS.json
 playwright-report
 test-results

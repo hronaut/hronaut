@@ -39,7 +39,7 @@ and shared audit contracts. Entries distinguish proposals from completed work.
    intended conditions remain separate from the observed match. Action-only
    recordings retain the expected-result TODO, while unresolved or dropped steps
    still prevent an incomplete export from silently passing. See the current
-   [Repro contract](../REFERENCE.md#mcp-tools) and
+   [Repro contract](reference/mcp-tools.md) and
    [executed-export regression coverage](../tests/integration/repro-checkpoints.e2e.ts).
    Text is supplied and reviewed by the user, not harvested from page content;
    checked-state expectations do not capture input values or imply consent.
