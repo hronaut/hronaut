@@ -35,7 +35,10 @@ import { useNetworkController } from './useNetworkController'
 import { ignoreHeldEnter } from '../../held-enter.js'
 import NetworkContentSearch from './NetworkContentSearch.vue'
 import NetworkRequestConditions from './NetworkRequestConditions.vue'
+import NetworkRequestMessages from './NetworkRequestMessages.vue'
 import NetworkRequestPriority from './NetworkRequestPriority.vue'
+import NetworkRequestRelationships from './NetworkRequestRelationships.vue'
+import NetworkRequestTiming from './NetworkRequestTiming.vue'
 import PanelDockPicker from '../panels/PanelDockPicker.vue'
 import { vTooltip } from '../../ui/tooltip.js'
 
@@ -545,161 +548,33 @@ onBeforeUnmount(dispose)
                   <p v-if="!networkRequestDetails.initiator.url && !networkRequestDetails.initiator.redirectedFrom && !networkRequestDetails.initiator.stack?.length">{{ t('network.details.initiatorUnavailable') }}</p>
                 </div>
               </details>
-              <details v-if="networkRequestDetails.relationships" open>
-                <summary>
-                  {{ t('network.details.relationships') }}
-                  <span>{{ t('network.details.relatedCount', { count: localNumber(networkRelationshipCount(networkRequestDetails)) }, networkRelationshipCount(networkRequestDetails)) }}</span>
-                </summary>
-                <div class="network-relationship-details">
-                  <section v-if="networkRequestDetails.relationships.triggeredBy">
-                    <header>
-                      <strong>{{ t('network.details.triggeredBy') }}</strong>
-                      <span>{{ t('network.details.reportedByChromium') }}</span>
-                    </header>
-                    <UiButton appearance="application"
-                      type="button"
-                      :aria-label="t('network.details.inspectTrigger', { request: networkRequestName(networkRequestDetails.relationships.triggeredBy) })"
-                      @click="selectRelatedNetworkRequest(networkRequestDetails.relationships.triggeredBy)"
-                    >
-                      <span>
-                        <strong>{{ networkRequestName(networkRequestDetails.relationships.triggeredBy) }}</strong>
-                        <small>{{ networkRequestDetails.relationships.triggeredBy.method }} · {{ networkResourceTypeLabel(networkRequestDetails.relationships.triggeredBy.resourceType) }}</small>
-                      </span>
-                      <code>{{ networkRequestStatus(networkRequestDetails.relationships.triggeredBy) }}</code>
-                    </UiButton>
-                  </section>
-                  <section v-if="networkRequestDetails.relationships.redirectChain.length > 1">
-                    <header>
-                      <strong>{{ t('network.details.redirectChain') }}</strong>
-                      <span>{{ t('network.details.retainedHops', { count: localNumber(networkRequestDetails.relationships.redirectChain.length) }, networkRequestDetails.relationships.redirectChain.length) }}</span>
-                    </header>
-                    <UiButton appearance="application"
-                      v-for="(related, index) in networkRequestDetails.relationships.redirectChain"
-                      :key="related.id"
-                      type="button"
-                      :disabled="related.id === networkRequestDetails.id"
-                      :aria-current="related.id === networkRequestDetails.id ? 'true' : undefined"
-                      :aria-label="related.id === networkRequestDetails.id
-                        ? t('network.details.inspectCurrent', { request: networkRequestName(related) })
-                        : t('network.details.inspectRedirect', { number: localNumber(index + 1), request: networkRequestName(related) })"
-                      @click="selectRelatedNetworkRequest(related)"
-                    >
-                      <i>{{ index + 1 }}</i>
-                      <span>
-                        <strong>{{ networkRequestName(related) }}</strong>
-                        <small>{{ related.id === networkRequestDetails.id ? t('network.details.currentRequest') : `${related.method} · ${networkResourceTypeLabel(related.resourceType)}` }}</small>
-                      </span>
-                      <code>{{ networkRequestStatus(related) }}</code>
-                    </UiButton>
-                  </section>
-                  <section v-if="networkRequestDetails.relationships.dependents.length">
-                    <header>
-                      <strong>{{ t('network.details.triggeredRequests') }}</strong>
-                      <span>{{ t('network.details.directCount', { count: localNumber(networkRequestDetails.relationships.dependents.length) }, networkRequestDetails.relationships.dependents.length) }}</span>
-                    </header>
-                    <UiButton appearance="application"
-                      v-for="related in networkRequestDetails.relationships.dependents"
-                      :key="related.id"
-                      type="button"
-                      :aria-label="t('network.details.inspectTriggered', { request: networkRequestName(related) })"
-                      @click="selectRelatedNetworkRequest(related)"
-                    >
-                      <span>
-                        <strong>{{ networkRequestName(related) }}</strong>
-                        <small>{{ related.method }} · {{ networkResourceTypeLabel(related.resourceType) }}</small>
-                      </span>
-                      <code>{{ networkRequestStatus(related) }}</code>
-                    </UiButton>
-                  </section>
-                  <p v-if="networkRequestDetails.relationships.truncated">{{ t('network.details.boundedRelationships') }}</p>
-                </div>
-              </details>
-              <details v-if="networkRequestDetails.webSocket" open>
-                <summary>
-                  {{ t('network.details.messages') }}
-                  <span>{{ localNumber(networkRequestDetails.webSocket.messages.length) }}<template v-if="networkRequestDetails.webSocket.droppedMessages">{{ ' ' + t('network.details.olderCount', { count: localNumber(networkRequestDetails.webSocket.droppedMessages) }) }}</template></span>
-                </summary>
-                <div class="network-websocket-summary">
-                  <span :class="networkRequestDetails.webSocket.open ? 'open' : 'closed'">{{ networkRequestDetails.webSocket.open ? t('network.details.connectionOpen') : t('network.details.connectionClosed') }}</span>
-                  <small>{{ t('network.details.socketSafety') }}</small>
-                </div>
-                <div v-if="networkRequestDetails.webSocket.messages.length" class="network-websocket-messages">
-                  <article
-                    v-for="(message, index) in networkRequestDetails.webSocket.messages"
-                    :key="`${message.timestamp}:${message.direction}:${index}`"
-                    :class="[message.direction, message.kind]"
-                  >
-                    <header>
-                      <span>{{ networkMessageDirectionLabel(message.direction) }}</span>
-                      <strong>{{ networkMessageKindLabel(message.kind) }}</strong>
-                      <small>{{ debugTimestamp(message.timestamp) }}</small>
-                      <code>{{ formatBytes(message.sizeBytes) }}</code>
-                    </header>
-                    <pre v-if="message.text">{{ message.text }}</pre>
-                    <p v-else>{{ t('network.details.payloadOmitted', { kind: networkMessageKindLabel(message.kind) }) }}<template v-if="message.opcode !== undefined">{{ ' ' + t('network.details.opcode', { opcode: message.opcode }) }}</template>.</p>
-                  </article>
-                </div>
-                <p v-else>{{ t('network.details.noMessages') }}</p>
-                <p v-if="networkRequestDetails.webSocket.droppedMessages">{{ t('network.details.olderMessages', { count: localNumber(networkRequestDetails.webSocket.droppedMessages) }, networkRequestDetails.webSocket.droppedMessages) }}</p>
-              </details>
-              <details v-if="networkRequestDetails.eventSource" open>
-                <summary>
-                  {{ t('network.details.eventStream') }}
-                  <span>{{ localNumber(networkRequestDetails.eventSource.messages.length) }}<template v-if="networkRequestDetails.eventSource.droppedMessages">{{ ' ' + t('network.details.olderCount', { count: localNumber(networkRequestDetails.eventSource.droppedMessages) }) }}</template></span>
-                </summary>
-                <div class="network-websocket-summary">
-                  <span :class="networkRequestDetails.eventSource.open ? 'open' : 'closed'">{{ networkRequestDetails.eventSource.open ? t('network.details.streamOpen') : t('network.details.streamClosed') }}</span>
-                  <small>{{ t('network.details.eventSafety') }}</small>
-                </div>
-                <div v-if="networkRequestDetails.eventSource.messages.length" class="network-websocket-messages network-eventsource-messages">
-                  <article
-                    v-for="(message, index) in networkRequestDetails.eventSource.messages"
-                    :key="`${message.timestamp}:${message.eventName}:${message.eventId || ''}:${index}`"
-                    class="received text"
-                  >
-                    <header>
-                      <span>{{ t('network.details.event') }}</span>
-                      <strong>{{ message.eventName }}</strong>
-                      <small v-tooltip="message.eventId ? t('network.details.eventId', { id: message.eventId }) : undefined">{{ message.eventId ? `${message.eventId} · ` : '' }}{{ debugTimestamp(message.timestamp) }}</small>
-                      <code>{{ formatBytes(message.sizeBytes) }}</code>
-                    </header>
-                    <pre v-if="message.data">{{ message.data }}</pre>
-                    <p v-else>{{ t('network.details.emptyEvent') }}</p>
-                    <p v-if="message.truncated || message.redacted">{{ [message.truncated ? t('network.details.truncated') : '', message.redacted ? t('network.details.sanitized') : ''].filter(Boolean).join(' · ') }}</p>
-                  </article>
-                </div>
-                <p v-else>{{ t('network.details.noEvents') }}</p>
-                <p v-if="networkRequestDetails.eventSource.droppedMessages">{{ t('network.details.olderEvents', { count: localNumber(networkRequestDetails.eventSource.droppedMessages) }, networkRequestDetails.eventSource.droppedMessages) }}</p>
-              </details>
-              <details v-if="networkRequestDetails.timing || networkRequestDetails.response.serverTiming?.length" open>
-                <summary>{{ t('network.details.timing') }} <span>{{ networkRequestDetails.timing?.totalMs !== undefined ? formatNetworkMilliseconds(networkRequestDetails.timing.totalMs) : t('network.details.serverMetrics', { count: localNumber(networkRequestDetails.response.serverTiming?.length || 0) }, networkRequestDetails.response.serverTiming?.length || 0) }}</span></summary>
-                <div v-if="networkRequestDetails.timing" class="network-timing-list">
-                  <div
-                    v-for="phase in networkTimingRows(networkRequestDetails.timing)"
-                    :key="phase.key"
-                    :class="{ subphase: phase.subphase, total: phase.key === 'total' }"
-                  >
-                    <span>{{ phase.label }}</span>
-                    <span class="network-timing-bar" aria-hidden="true"><i :style="{ width: `${networkTimingPercent(phase.value, networkRequestDetails.timing)}%` }" /></span>
-                    <strong>{{ formatNetworkMilliseconds(phase.value) }}</strong>
-                  </div>
-                </div>
-                <p v-if="networkRequestDetails.timing">{{ t('network.details.overlap') }}</p>
-                <div v-if="networkRequestDetails.response.serverTiming?.length" class="network-server-timing">
-                  <header>
-                    <strong>{{ t('network.details.serverTiming') }}</strong>
-                    <span>{{ t('network.details.reportedByResponse') }}</span>
-                  </header>
-                  <div v-for="(metric, index) in networkRequestDetails.response.serverTiming" :key="`${metric.name}:${index}`">
-                    <span>
-                      <strong>{{ metric.name }}</strong>
-                      <small v-if="metric.description">{{ metric.description }}</small>
-                    </span>
-                    <code>{{ metric.durationMs !== undefined ? formatNetworkMilliseconds(metric.durationMs) : t('network.details.noDuration') }}</code>
-                  </div>
-                  <p>{{ t('network.details.serverCaveat') }}</p>
-                </div>
-              </details>
+              <NetworkRequestRelationships
+                v-if="networkRequestDetails.relationships"
+                :request="networkRequestDetails"
+                :relationships="networkRequestDetails.relationships"
+                :related-count="networkRelationshipCount(networkRequestDetails)"
+                :request-name="networkRequestName"
+                :request-status="networkRequestStatus"
+                :resource-type-label="networkResourceTypeLabel"
+                :format-number="localNumber"
+                @select="selectRelatedNetworkRequest"
+              />
+              <NetworkRequestMessages
+                :request="networkRequestDetails"
+                :direction-label="networkMessageDirectionLabel"
+                :kind-label="networkMessageKindLabel"
+                :format-number="localNumber"
+                :format-bytes="formatBytes"
+                :format-timestamp="debugTimestamp"
+              />
+              <NetworkRequestTiming
+                :timing="networkRequestDetails.timing"
+                :server-timing="networkRequestDetails.response.serverTiming"
+                :rows="networkTimingRows"
+                :percent="networkTimingPercent"
+                :format-number="localNumber"
+                :format-milliseconds="formatNetworkMilliseconds"
+              />
               <details open>
                 <summary>{{ t('network.details.requestHeaders') }} <span>{{ localNumber(Object.keys(networkRequestDetails.request.headers).length) }}</span></summary>
                 <dl v-if="Object.keys(networkRequestDetails.request.headers).length" class="network-header-list">

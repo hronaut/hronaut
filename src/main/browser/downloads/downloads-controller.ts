@@ -1,43 +1,19 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
-import { access, lstat } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { basename } from 'node:path'
 import { shell, type DownloadItem, type Event, type Session, type WebContents } from 'electron'
 import { isActiveDownload } from '../../../shared/download-state.js'
-import { redactNetworkUrl } from '../../../shared/network-details.js'
-import { isWindowsReservedFilename } from '../../../shared/portable-filename.js'
 import type { BrowserDownloadAction, BrowserDownloadState } from '../../../shared/types.js'
 import { LocalizedError } from '../../localized-error.js'
 import { DownloadDragIcons } from '../download-drag-icons.js'
-import { downloadExtension } from './download-extension.js'
+import { completedFileIdentity, fileStillThere, type CompletedDownloadFile } from './completed-download-file.js'
+import { isRetryableUrl, retainedDownloadUrl } from './download-address.js'
+import { DownloadPathReservations } from './download-paths.js'
 import { savedDownloads, type DownloadHistoryStore, type SavedDownload } from '../download-history/download-history.js'
 import { SavedLinkNames, savedLinkFilename, staysOnOrigin } from '../saved-link-names.js'
 
 const MAX_DOWNLOAD_HISTORY = 200
 /** How soon after a change the download history is saved for the next start. */
 const HISTORY_SAVE_MS = 1_000
-const MAX_DOWNLOAD_URL_CHARS = 4_096
-
-/**
- * The download address a record keeps, with credentials and secret query values redacted. A `data:` address holds the
- * file itself, often generated from the page's own data, so only its media type is kept, as `data:text/csv,`; any other
- * address is cut at 4,096 characters. Every list, MCP result and panel update carries this address.
- */
-function retainedDownloadUrl(downloadUrl: string): string {
-  // Checked after redaction, which parses the address, so leading spaces cannot hide a `data:` scheme.
-  const redacted = redactNetworkUrl(downloadUrl)
-  if (/^data:/i.test(redacted)) {
-    const mediaType = /^data:([a-z\d!#$&^_.+-]{1,127}\/[a-z\d!#$&^_.+-]{1,127})[;,]/i.exec(redacted)?.[1]
-    return `data:${mediaType?.toLowerCase() ?? ''},`
-  }
-  return redacted.slice(0, MAX_DOWNLOAD_URL_CHARS)
-}
-
-/** Retry downloads an address again only over HTTP(S): a `blob:` address ends with its page and a `data:` one is not kept. */
-function isRetryableUrl(downloadUrl: string): boolean {
-  return /^https?:/i.test(downloadUrl)
-}
-
 /** A retry started in a session that has not started downloading yet, which has no page to name its workspace. */
 interface PendingRetry {
   url: string
@@ -49,16 +25,6 @@ interface PendingRetry {
 
 /** How long a retry waits for its download to start, as a server can take a while to answer. */
 const PENDING_RETRY_MS = 5 * 60_000
-
-/** A finished download's file, with its identity as Hronaut saw it when the download completed. */
-export interface CompletedDownloadFile {
-  savePath: string
-  /**
-   * Device, inode, and modification and change times in nanoseconds, as decimal strings so no precision is lost.
-   * Any write or metadata change moves the change time, which programs cannot set back.
-   */
-  identity: { dev: string; ino: string; size: number; mtimeNs: string; ctimeNs: string }
-}
 
 interface BrowserDownloadsHost {
   getSettings(): { downloadDirectory: string; askWhereToSaveDownloads?: boolean; saveDialogTitle: string }
@@ -87,17 +53,6 @@ interface BrowserDownloadsHost {
   publish(downloads: BrowserDownloadState[]): void
 }
 
-/** Whether a finished download's file is still there. Only a missing file counts as gone; one Hronaut may not read stays. */
-async function fileStillThere(path: string): Promise<boolean> {
-  try {
-    await access(path)
-    return true
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException | undefined)?.code
-    return code !== 'ENOENT' && code !== 'ENOTDIR'
-  }
-}
-
 /** Owns native downloads; the manager remains authoritative for tabs and workspaces. */
 export class BrowserDownloadsController {
   private readonly downloadHookSessions = new Map<Session, () => void>()
@@ -110,8 +65,7 @@ export class BrowserDownloadsController {
   /** The session each download in progress runs in, which a closed workspace's storage keeps for it until it ends. */
   private readonly downloadSessions = new Map<string, Session>()
   private readonly downloadWorkspaceIds = new Map<string, string | undefined>()
-  /** Save paths handed to downloads that Chromium may not have created yet, keyed by `reservationKey`. */
-  private readonly reservedDownloadPaths = new Set<string>()
+  private readonly paths: DownloadPathReservations
   /** Read once when each download completes, so a later copy can refuse a file that was replaced or changed. */
   private readonly completedFileIdentities = new Map<string, Promise<CompletedDownloadFile['identity'] | undefined>>()
   private downloadNotifyTimer: NodeJS.Timeout | null = null
@@ -141,7 +95,9 @@ export class BrowserDownloadsController {
   private readonly retryUrls = new Map<string, string>()
   private readonly pendingRetries = new Map<Session, PendingRetry[]>()
 
-  constructor(private readonly host: BrowserDownloadsHost, private readonly platform = process.platform) {}
+  constructor(private readonly host: BrowserDownloadsHost, platform = process.platform) {
+    this.paths = new DownloadPathReservations(platform)
+  }
 
   /**
    * Brings back the downloads kept from before the restart, as Chrome's Downloads page lists them, each with its
@@ -259,7 +215,7 @@ export class BrowserDownloadsController {
     this.deletedWorkspaceIds.clear()
     this.retryUrls.clear()
     this.pendingRetries.clear()
-    this.reservedDownloadPaths.clear()
+    this.paths.clear()
     this.completedFileIdentities.clear()
     this.fileChecks.clear()
     this.savedLinkNames.clear()
@@ -615,8 +571,8 @@ export class BrowserDownloadsController {
         if (isRetryableUrl(downloadUrl)) this.retryUrls.set(id, downloadUrl)
         let suggestedPath = ''
         try {
-          suggestedPath = savedPath ?? this.reserveAvailableDownloadPath(filename, settings.downloadDirectory)
-          if (savedPath) this.reservedDownloadPaths.add(this.reservationKey(savedPath))
+          suggestedPath = savedPath ?? this.paths.reserveAvailable(filename, settings.downloadDirectory)
+          if (savedPath) this.paths.reserve(savedPath)
           if (asks) {
             item.setSaveDialogOptions({
               title: settings.saveDialogTitle,
@@ -626,7 +582,7 @@ export class BrowserDownloadsController {
             item.setSavePath(suggestedPath)
           }
         } catch {
-          this.reservedDownloadPaths.delete(this.reservationKey(suggestedPath))
+          this.paths.release(suggestedPath)
           event.preventDefault()
           download.state = 'interrupted'
           download.failureReason = 'destination-unavailable'
@@ -654,7 +610,7 @@ export class BrowserDownloadsController {
         }
         const onDone = (_downloadEvent: Event, state: 'completed' | 'cancelled' | 'interrupted') => {
           detachItemListeners()
-          this.reservedDownloadPaths.delete(this.reservationKey(suggestedPath))
+          this.paths.release(suggestedPath)
           if (this.awaitingSavePath.delete(id) && state === 'cancelled' && !item.getSavePath()) {
             // Cancelled in the save dialog, so as in Chrome it leaves no Cancelled row behind.
             this.downloads.delete(id)
@@ -672,7 +628,7 @@ export class BrowserDownloadsController {
           download.paused = false
           download.canResume = false
           download.completedAt = new Date().toISOString()
-          if (state === 'completed' && download.savePath) this.recordCompletedFile(id, download.savePath)
+          if (state === 'completed' && download.savePath) this.completedFileIdentities.set(id, completedFileIdentity(download.savePath))
           // Read now, so a drag out of Downloads starts at once.
           if (state === 'completed' && download.savePath) void this.dragIcons.icon(download.savePath)
           // Only a download that did not complete is downloaded again, so a completed one's address is not kept.
@@ -699,68 +655,6 @@ export class BrowserDownloadsController {
       browserSession.on('will-download', onWillDownload)
       this.downloadHookSessions.set(browserSession, () => browserSession.removeListener('will-download', onWillDownload))
     }
-  }
-
-  private reserveAvailableDownloadPath(filename: string, directory: string): string {
-    const sourceFilename = basename(filename) || 'download'
-    const safeFilename = isWindowsReservedFilename(sourceFilename)
-      ? `download-${sourceFilename}`
-      : sourceFilename
-    const sourceExtension = downloadExtension(safeFilename)
-    // An extension too long to keep with any of the name is cut along with it.
-    const extension = Buffer.byteLength(sourceExtension) <= 200 ? sourceExtension : ''
-    const stem = safeFilename.slice(0, safeFilename.length - extension.length)
-    // Chromium's suggested name may be longer than file systems allow (255 bytes), which Chrome shortens only when it
-    // picks the path itself, and a collision suffix needs room too. Shorten the name before its extension in one pass,
-    // as a page can suggest a very long name, without splitting a Unicode character. A shortened name loses trailing
-    // spaces and dots, which Windows would drop itself, and is named `download` when nothing else is left or prefixed
-    // with it when it became a Windows device name.
-    const fitted = (suffix: string): string => {
-      if (Buffer.byteLength(stem) + Buffer.byteLength(suffix) <= 255) return stem + suffix
-      let room = 255 - Buffer.byteLength(suffix)
-      let kept = ''
-      for (const character of stem) {
-        room -= Buffer.byteLength(character)
-        if (room < 0) break
-        kept += character
-      }
-      const name = (kept.replace(/[ .]+$/, '') || 'download') + suffix
-      return isWindowsReservedFilename(name) ? `download-${name}` : name
-    }
-    const direct = join(directory, fitted(extension))
-    const directKey = this.reservationKey(direct)
-    if (!existsSync(direct) && !this.reservedDownloadPaths.has(directKey)) {
-      this.reservedDownloadPaths.add(directKey)
-      return direct
-    }
-    for (let index = 1; index <= 9_999; index += 1) {
-      const candidate = join(directory, fitted(` (${index})${extension}`))
-      const candidateKey = this.reservationKey(candidate)
-      if (existsSync(candidate) || this.reservedDownloadPaths.has(candidateKey)) continue
-      this.reservedDownloadPaths.add(candidateKey)
-      return candidate
-    }
-    throw new Error(`Could not allocate a unique download path for ${safeFilename}`)
-  }
-
-  /**
-   * The default file systems of macOS and Windows treat names that differ only in letter case as the same file, and
-   * macOS also names that differ only in Unicode normalization, so two downloads reserved as `Report.pdf` and
-   * `report.pdf` would end up in one file there. Linux's usual file systems keep them apart.
-   */
-  private reservationKey(path: string): string {
-    if (this.platform === 'darwin') return path.normalize('NFC').toLowerCase()
-    return this.platform === 'win32' ? path.toLowerCase() : path
-  }
-
-  /** Records the completed file's identity, without following a symbolic link; anything but a regular file records none. */
-  private recordCompletedFile(downloadId: string, savePath: string): void {
-    this.completedFileIdentities.set(downloadId, lstat(savePath, { bigint: true }).then(
-      info => info.isFile()
-        ? { dev: String(info.dev), ino: String(info.ino), size: Number(info.size), mtimeNs: String(info.mtimeNs), ctimeNs: String(info.ctimeNs) }
-        : undefined,
-      () => undefined
-    ))
   }
 
   private syncDownloadPath(download: BrowserDownloadState, item: DownloadItem): void {

@@ -7,7 +7,7 @@ import { withHiddenWalletAddresses, type EvmAssetSuggestionLog } from './evm-wat
 import type { WalletPageLog } from './page-log.js'
 import type { WalletChainAdapter, WalletTokenBalance } from './adapters/types.js'
 import type { WalletService } from './service.js'
-import type { WalletBrokerContext, WalletPageCallFailure } from './broker.js'
+import type { WalletBrokerContext, WalletPageCallFailure } from './broker/broker-types.js'
 import {
   agentSimulation,
   agentSummary,

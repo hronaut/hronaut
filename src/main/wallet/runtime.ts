@@ -1,6 +1,7 @@
 import { app, safeStorage, type BrowserWindow, type IpcMainInvokeEvent, type MessageBoxReturnValue } from 'electron'
 import { join } from 'node:path'
-import { WalletBroker, type WalletBrokerContext } from './broker.js'
+import { WalletBroker } from './broker.js'
+import type { WalletBrokerContext } from './broker/broker-types.js'
 import { walletBrokerContextFromIpc } from './ipc-context.js'
 import type { WalletSafeStorage } from './key-provider.js'
 import { generateWalletWithRecoveryConfirmation } from './onboarding.js'

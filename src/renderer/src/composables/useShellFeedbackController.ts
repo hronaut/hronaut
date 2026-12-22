@@ -7,7 +7,7 @@ interface ShellFeedbackBrowserApi {
   copyText(text: string): Promise<void>
 }
 
-interface ShellFeedbackFailure {
+export interface ShellFeedbackFailure {
   error: unknown
 }
 

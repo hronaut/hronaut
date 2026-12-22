@@ -9,14 +9,11 @@ import type {
   WalletDescriptor,
   WalletOperation,
   WalletPolicy,
-  WalletProviderEvent,
   WalletProviderRequest,
-  WalletRequester,
   WalletRequestSummary,
   WalletServiceStatus,
   WalletUpdateInput
 } from '../../shared/wallet.js'
-import { walletAllowsWorkspace } from '../../shared/wallet.js'
 import type { WalletMessageSigningInput } from './accounts.js'
 import type { WalletApprovalRecord } from './approvals.js'
 import { EvmWalletAdapter } from './adapters/evm.js'
@@ -99,50 +96,22 @@ import {
   type WalletManagementAccess
 } from './broker/wallet-management.js'
 import { sanitizedError } from './broker/sanitized-error.js'
-
-export interface WalletBrokerContext {
-  workspaceId: string
-  tabId: string
-  navigationGeneration: number
-  topLevelOrigin: string
-  requester: WalletRequester
-  signal?: AbortSignal
-}
-
-export interface WalletBrokerOptions {
-  assertAgentAccess?: () => void
-  adapters?: Partial<Record<WalletChainFamily, WalletChainAdapter>>
-  now?: () => Date
-  requestTtlMs?: number
-  requestExpiryScheduler?: (callback: () => void, delay: number) => () => void
-  permissionExpiryScheduler?: (callback: () => void, delay: number) => () => void
-  confirmationPollIntervalMs?: number
-  shutdownDrainTimeoutMs?: number
-  onPendingChanged?: (requests: WalletRequestSummary[]) => void
-  onProviderEvent?: (tabId: string, event: WalletProviderEvent) => void
-}
+import type { WalletBrokerContext, WalletBrokerOptions, WalletPageCallFailure } from './broker/broker-types.js'
+import { messageBytes } from './broker/message-bytes.js'
+import { atNextPermissionExpiry } from './broker/permission-expiry.js'
+import { WorkspaceWallets } from './broker/workspace-wallets.js'
 
 /** Failed wallet calls remembered per tab for `wallet_page_requests`; the oldest is dropped first. */
 const MAX_PAGE_CALL_FAILURES_PER_TAB = 20
 /** Tabs whose failed wallet calls are remembered at once; closing a tab forgets them sooner. */
 const MAX_PAGE_CALL_FAILURE_TABS = 256
 
-/** A wallet call a page made that failed, as an agent testing the page sees it. */
-export interface WalletPageCallFailure {
-  family: WalletChainFamily
-  /** The method the page called, or `invalid` when it is not a plain method name. */
-  method: string
-  /** The error the page received, which never holds request parameters or the RPC URL. */
-  error: string
-  failedAt: string
-}
-
 const DEFAULT_CONFIRMATION_POLL_INTERVAL_MS = 5_000
-const MAX_TIMEOUT_MS = 2_147_483_647
 
 export class WalletBroker {
   private readonly adapters: Record<WalletChainFamily, WalletChainAdapter>
   private readonly policy = new WalletPolicyEngine()
+  private readonly wallets: WorkspaceWallets
   private readonly pending = new Map<string, PendingResult>()
   private readonly pendingConnections = new Map<string, Promise<unknown>>()
   private readonly pendingMessages = new Map<string, WalletMessageSigningInput>()
@@ -178,6 +147,7 @@ export class WalletBroker {
       solana: options.adapters?.solana ?? new SolanaWalletAdapter(),
       tron: options.adapters?.tron ?? new TronWalletAdapter()
     }
+    this.wallets = new WorkspaceWallets(service, () => this.now())
     resumeSubmittedConfirmations(this.transactionConfirmationAccess())
   }
 
@@ -290,9 +260,9 @@ export class WalletBroker {
       evmCallBundles: this.evmCallBundles,
       replacedTransactionHashes: this.replacedTransactionHashes,
       withAgentOperation: (context, operation) => this.withAgentOperation(context, operation),
-      requireAccessibleWallet: (context, walletId) => this.requireAccessibleWallet(context, walletId),
-      requireWallet: (walletId) => this.requireWallet(walletId),
-      hasAddressPermission: (context, wallet) => this.hasAddressPermission(context, wallet),
+      requireAccessibleWallet: (context, walletId) => this.wallets.requireAccessible(context, walletId),
+      requireWallet: (walletId) => this.wallets.require(walletId),
+      hasAddressPermission: (context, wallet) => this.wallets.hasAddressPermission(context, wallet),
       assertRequestContextActive: (context) => this.assertRequestContextActive(context),
       createAddressPermissionRequest: (context, wallet) => this.createAddressPermissionRequest(context, wallet),
       transactionRequest: (context, wallet, payload, broadcast, returnSummary) => (
@@ -348,7 +318,7 @@ export class WalletBroker {
       isShuttingDown: () => this.shuttingDown,
       isRequestContextActive: (context) => this.isRequestContextActive(context),
       assertRequestContextActive: (context) => this.assertRequestContextActive(context),
-      accessibleWallets: (context, family) => this.accessibleWallets(context, family),
+      accessibleWallets: (context, family) => this.wallets.accessible(context, family),
       evmProviderAccess: () => this.evmProviderAccess(),
       solanaTronProviderAccess: () => this.solanaTronProviderAccess(),
       now: () => this.now()
@@ -374,7 +344,7 @@ export class WalletBroker {
       fail: (requestId, error) => this.fail(requestId, error),
       rejectPending: (requestId, error) => this.rejectPending(requestId, error),
       clearRequestExpiry: (requestId) => this.clearRequestExpiry(requestId),
-      requireWallet: (walletId) => this.requireWallet(walletId),
+      requireWallet: (walletId) => this.wallets.require(walletId),
       publish: () => this.publish(),
       now: () => this.now()
     }
@@ -485,10 +455,10 @@ export class WalletBroker {
       closedTabs: this.closedTabs,
       replacedTransactionHashes: this.replacedTransactionHashes,
       isShuttingDown: () => this.shuttingDown,
-      accessibleWallets: (context, family) => this.accessibleWallets(context, family),
-      selectWallet: (wallets) => this.selectWallet(wallets),
-      hasAddressPermission: (context, wallet) => this.hasAddressPermission(context, wallet),
-      assertAddressPermission: (context, wallet, capability) => this.assertAddressPermission(context, wallet, capability),
+      accessibleWallets: (context, family) => this.wallets.accessible(context, family),
+      selectWallet: (wallets) => this.wallets.select(wallets),
+      hasAddressPermission: (context, wallet) => this.wallets.hasAddressPermission(context, wallet),
+      assertAddressPermission: (context, wallet, capability) => this.wallets.assertAddressPermission(context, wallet, capability),
       isRequestContextActive: (context) => this.isRequestContextActive(context),
       assertRequestContextActive: (context) => this.assertRequestContextActive(context),
       scheduleProviderPermissionExpiry: () => this.scheduleProviderPermissionExpiry(),
@@ -497,7 +467,7 @@ export class WalletBroker {
       disconnectWallet: (context, wallet) => this.disconnectWallet(context, wallet),
       transactionRequest: (context, wallet, payload, broadcast) => this.transactionRequest(context, wallet, payload, broadcast),
       messageRequest: (context, wallet, input, rawSigning) => this.messageRequest(context, wallet, input, rawSigning),
-      messageBytes: (value, encoding) => this.messageBytes(value, encoding),
+      messageBytes,
       sanitizedError: (error) => sanitizedError(error),
       now: () => this.now()
     }
@@ -513,10 +483,10 @@ export class WalletBroker {
       adapters: this.adapters,
       options: this.options,
       accountProviderSessions: this.accountProviderSessions,
-      accessibleWallets: (context, family) => this.accessibleWallets(context, family),
-      selectWallet: (wallets) => this.selectWallet(wallets),
-      hasAddressPermission: (context, wallet) => this.hasAddressPermission(context, wallet),
-      assertAddressPermission: (context, wallet, capability) => this.assertAddressPermission(context, wallet, capability),
+      accessibleWallets: (context, family) => this.wallets.accessible(context, family),
+      selectWallet: (wallets) => this.wallets.select(wallets),
+      hasAddressPermission: (context, wallet) => this.wallets.hasAddressPermission(context, wallet),
+      assertAddressPermission: (context, wallet, capability) => this.wallets.assertAddressPermission(context, wallet, capability),
       assertRequestContextActive: (context) => this.assertRequestContextActive(context),
       scheduleProviderPermissionExpiry: () => this.scheduleProviderPermissionExpiry(),
       connect: (context, wallet) => this.connect(context, wallet),
@@ -525,7 +495,7 @@ export class WalletBroker {
         this.transactionRequest(context, wallet, payload, broadcast, returnSummary, prepared)
       ),
       messageRequest: (context, wallet, input) => this.messageRequest(context, wallet, input),
-      messageBytes: (value) => this.messageBytes(value)
+      messageBytes
     }
   }
 
@@ -543,22 +513,10 @@ export class WalletBroker {
     this.permissionExpiryCancellation?.()
     this.permissionExpiryCancellation = null
     if (this.shuttingDown || (!this.evmProviderSessions.size && !this.accountProviderSessions.size)) return
-    const now = this.now().getTime()
-    const nextExpiry = this.service.permissions.list().reduce((earliest, permission) => {
-      const expiresAt = Date.parse(permission.expiresAt)
-      return expiresAt > now && expiresAt < earliest ? expiresAt : earliest
-    }, Number.POSITIVE_INFINITY)
-    if (!Number.isFinite(nextExpiry)) return
-    const reconcile = () => {
+    this.permissionExpiryCancellation = atNextPermissionExpiry(this.service, this.now(), this.options.permissionExpiryScheduler, () => {
       this.permissionExpiryCancellation = null
       if (!this.shuttingDown) this.reconcileProviderSessions()
-    }
-    const delay = Math.min(MAX_TIMEOUT_MS, Math.max(0, nextExpiry - now))
-    this.permissionExpiryCancellation = this.options.permissionExpiryScheduler?.(reconcile, delay) ?? (() => {
-      const timer = setTimeout(reconcile, delay)
-      timer.unref()
-      return () => clearTimeout(timer)
-    })()
+    })
   }
 
   private clearEvmProviderSessions(predicate: (session: EvmProviderSession) => boolean): void {
@@ -579,8 +537,8 @@ export class WalletBroker {
       service: this.service,
       options: this.options,
       pendingConnections: this.pendingConnections,
-      hasAddressPermission: (context, wallet) => this.hasAddressPermission(context, wallet),
-      requireAccessibleWallet: (context, walletId) => this.requireAccessibleWallet(context, walletId),
+      hasAddressPermission: (context, wallet) => this.wallets.hasAddressPermission(context, wallet),
+      requireAccessibleWallet: (context, walletId) => this.wallets.requireAccessible(context, walletId),
       createRequest: (context, wallet, operation, capability, payload) => this.createRequest(context, wallet, operation, capability, payload),
       wait: (requestId) => this.wait(requestId),
       fail: (requestId, error) => this.fail(requestId, error),
@@ -618,9 +576,9 @@ export class WalletBroker {
       adapters: this.adapters,
       policy: this.policy,
       assertRequestContextActive: (context) => this.assertRequestContextActive(context),
-      requireAccessibleWallet: (context, walletId) => this.requireAccessibleWallet(context, walletId),
-      requireWallet: (walletId) => this.requireWallet(walletId),
-      assertAddressPermission: (context, wallet, capability) => this.assertAddressPermission(context, wallet, capability),
+      requireAccessibleWallet: (context, walletId) => this.wallets.requireAccessible(context, walletId),
+      requireWallet: (walletId) => this.wallets.require(walletId),
+      assertAddressPermission: (context, wallet, capability) => this.wallets.assertAddressPermission(context, wallet, capability),
       createRequest: (context, wallet, operation, capability, payload) => this.createRequest(context, wallet, operation, capability, payload),
       execute: (record, activeAgentContext) => this.execute(record, activeAgentContext),
       wait: (requestId) => this.wait(requestId),
@@ -648,8 +606,8 @@ export class WalletBroker {
     return {
       service: this.service,
       pendingMessages: this.pendingMessages,
-      requireAccessibleWallet: (context, walletId) => this.requireAccessibleWallet(context, walletId),
-      assertAddressPermission: (context, wallet, capability) => this.assertAddressPermission(context, wallet, capability),
+      requireAccessibleWallet: (context, walletId) => this.wallets.requireAccessible(context, walletId),
+      assertAddressPermission: (context, wallet, capability) => this.wallets.assertAddressPermission(context, wallet, capability),
       createRequest: (context, wallet, operation, capability, payload) => this.createRequest(context, wallet, operation, capability, payload),
       websiteSignInDecision: (context, wallet, recordId, message) => this.websiteSignInDecision(context, wallet, recordId, message),
       approveWebsiteSignIn: (context, wallet, recordId, policies, policyId, typedData) =>
@@ -678,7 +636,7 @@ export class WalletBroker {
       service: this.service,
       policy: this.policy,
       assertRequestContextActive: (context) => this.assertRequestContextActive(context),
-      requireAccessibleWallet: (context, walletId) => this.requireAccessibleWallet(context, walletId),
+      requireAccessibleWallet: (context, walletId) => this.wallets.requireAccessible(context, walletId),
       execute: (record, activeAgentContext, options) => this.execute(record, activeAgentContext, options),
       queueLifecycle: (operation) => this.queueLifecycle(operation),
       now: () => this.now()
@@ -713,7 +671,7 @@ export class WalletBroker {
       pendingMessages: this.pendingMessages,
       assertRecordPageActive: (record) => this.assertRecordPageActive(record),
       assertRequestContextActive: (context) => this.assertRequestContextActive(context),
-      requireWallet: (walletId) => this.requireWallet(walletId),
+      requireWallet: (walletId) => this.wallets.require(walletId),
       evmProviderAccess: () => this.evmProviderAccess(),
       scheduleProviderPermissionExpiry: () => this.scheduleProviderPermissionExpiry(),
       clearPendingMessage: (requestId) => this.clearPendingMessage(requestId),
@@ -792,58 +750,6 @@ export class WalletBroker {
   private confirmationPollIntervalMs(): number {
     const value = this.options.confirmationPollIntervalMs ?? DEFAULT_CONFIRMATION_POLL_INTERVAL_MS
     return Number.isSafeInteger(value) && value > 0 ? value : DEFAULT_CONFIRMATION_POLL_INTERVAL_MS
-  }
-
-  private accessibleWallets(context: WalletBrokerContext, family: WalletChainFamily): WalletDescriptor[] {
-    return this.service.list().filter((wallet) => wallet.chainFamily === family && walletAllowsWorkspace(wallet, context.workspaceId))
-  }
-
-  private requireAccessibleWallet(context: WalletBrokerContext, walletId: string): WalletDescriptor {
-    const wallet = this.requireWallet(walletId)
-    if (!walletAllowsWorkspace(wallet, context.workspaceId)) {
-      throw new Error('Wallet is not attached to the requesting workspace')
-    }
-    return wallet
-  }
-
-  private requireWallet(walletId: string): WalletDescriptor {
-    const wallet = this.service.list().find((entry) => entry.id === walletId)
-    if (!wallet) throw new Error('Wallet not found')
-    return wallet
-  }
-
-  private selectWallet(wallets: WalletDescriptor[]): WalletDescriptor {
-    const wallet = wallets.find((entry) => entry.kind !== 'watch-only') ?? wallets[0]
-    if (!wallet) throw new Error('No wallet is attached to this workspace for the requested chain')
-    return wallet
-  }
-
-  private hasAddressPermission(context: WalletBrokerContext, wallet: WalletDescriptor): boolean {
-    return this.service.permissions.allows({
-      walletId: wallet.id, workspaceId: context.workspaceId, origin: context.topLevelOrigin,
-      account: wallet.publicAddress, chainFamily: wallet.chainFamily, networkId: wallet.network.id,
-      requester: context.requester, capability: 'read'
-    }, this.now())
-  }
-
-  private assertAddressPermission(context: WalletBrokerContext, wallet: WalletDescriptor, capability: 'sign' | 'send'): void {
-    if (!this.service.permissions.allows({
-      walletId: wallet.id, workspaceId: context.workspaceId, origin: context.topLevelOrigin,
-      account: wallet.publicAddress, chainFamily: wallet.chainFamily, networkId: wallet.network.id,
-      requester: context.requester, capability: 'read'
-    }, this.now())) throw new Error(`Wallet account access must be approved before ${capability}`)
-  }
-
-  private messageBytes(value: unknown, encoding: 'utf8' | 'hex-or-utf8' = 'utf8'): Uint8Array {
-    if (value instanceof Uint8Array) {
-      if (!value.length || value.length > 1_048_576) throw new Error('Wallet message is invalid')
-      return Uint8Array.from(value)
-    }
-    if (typeof value !== 'string' || !value.length) throw new Error('Wallet message is invalid')
-    if (encoding === 'hex-or-utf8' && /^0x(?:[a-fA-F0-9]{2})+$/.test(value)) return Buffer.from(value.slice(2), 'hex')
-    const bytes = Buffer.from(value, 'utf8')
-    if (bytes.length > 1_048_576) throw new Error('Wallet message is invalid')
-    return bytes
   }
 
   private rejectCancelled(): void {

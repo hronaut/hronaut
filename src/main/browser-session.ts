@@ -1,12 +1,13 @@
 import { app, session, type Session, type WebContents } from 'electron'
-import { statSync } from 'node:fs'
-import { isAbsolute, join } from 'node:path'
+import { join } from 'node:path'
 import { flushBrowserSessionStorage } from './browser/workspace-storage.js'
 import { isHronautHomeUrl } from '../shared/home-url.js'
 import {
   ALLOWED_WITHOUT_ASKING_PERMISSIONS, FRESH_CONSENT_PERMISSIONS, mediaDevicePermission, normalizeSitePermissionOrigin, SitePermissionStore,
   TOP_LEVEL_ONLY_PERMISSIONS
 } from './site-data/site-permission-store.js'
+import { MAX_FILE_USES, emptiedBySaveDialogAt, permissionHold, type PagePermissionRequests } from './site-data/page-permission-requests.js'
+import { documentPermissionOrigin, embeddingSiteOf, namedEmbeddingSite } from './site-data/permission-sites.js'
 import { createPermissionDismissals } from './site-data/permission-dismissals.js'
 import type { MessageKey, MessageParameters } from '../shared/i18n.js'
 import { sitePermissionName } from '../shared/site-permission-names.js'
@@ -77,112 +78,6 @@ function shownScheme(scheme: string): string {
 }
 /** How often a permission prompt checks that the frame that asked is still there, since Electron reports no removed frame. */
 const STALE_PROMPT_CHECK_MS = 500
-
-/**
- * The website a document's permissions belong to: the HTTP or HTTPS origin the document runs as, which `documentOrigin`
- * (the frame's real origin) gives. An about:blank or about:srcdoc document runs as the origin of the page that made it,
- * and a blob: address names the origin that made it. A document whose address names another origin than the one it runs
- * as, such as a sandboxed frame running as the opaque origin "null", gets none.
- */
-function documentPermissionOrigin(documentUrl: string, documentOrigin: string): string | null {
-  const origin = normalizeSitePermissionOrigin(documentOrigin)
-  if (!origin) return null
-  let url: URL
-  try {
-    url = new URL(documentUrl)
-  } catch {
-    return null
-  }
-  if (url.protocol === 'about:') return url.pathname === 'blank' || url.pathname === 'srcdoc' ? origin : null
-  return normalizeSitePermissionOrigin(url.protocol === 'blob:' ? url.origin : url.href) === origin ? origin : null
-}
-
-/**
- * The website a requester at `origin` is embedded in: the website of the page's main frame, resolved as its documents'
- * are, when it is another website. The page's own website, in its main frame or in any of its frames, is embedded in
- * none. A page whose website cannot be known, or that is gone, gives null: its frames get no permission, since neither
- * another page's decision nor the website's own may stand in for it.
- */
-function embeddingSiteOf(webContents: WebContents, origin: string, isMainFrame: boolean): string | undefined | null {
-  if (isMainFrame) return undefined
-  if (webContents.isDestroyed()) return null
-  const mainFrame = webContents.mainFrame
-  const pageOrigin = documentPermissionOrigin(mainFrame.url, mainFrame.origin)
-  if (!pageOrigin) return null
-  return pageOrigin === origin ? undefined : pageOrigin
-}
-
-/**
- * The website a check without a page names as the page around its requester, such as a storage-access check Chromium
- * makes for an embedded website: none when it names none or the requester's own website, and null when it names
- * something that is not an HTTP or HTTPS website, which gets no permission.
- */
-function namedEmbeddingSite(embeddingOrigin: string | undefined, origin: string): string | undefined | null {
-  if (embeddingOrigin === undefined) return undefined
-  const site = normalizeSitePermissionOrigin(embeddingOrigin)
-  if (!site) return null
-  return site === origin ? undefined : site
-}
-
-/**
- * What one page asked for. The page's document and each frame's have a number: the page's is renewed when the main
- * frame loads another document, and a frame's when that frame does, so a request belongs to the document that made it.
- * A prompt waiting or showing gives its answer to every identical request from the same frame's document. A Deny for a
- * permission Hronaut never remembers holds for the page's document: the same request from any of its frames that runs
- * as the same website, including a frame that loads again or a new one, is refused without asking until the main frame
- * loads another document. An Allow for one also holds for that document, but only for what Chromium checks: writing a
- * file or folder the website holds. Every request still asks.
- */
-interface PagePermissionRequests {
-  /** The number of the main frame's document; every Deny holds until it is renewed. */
-  pageDocument: number
-  /** The number of each frame's document, for a frame that loaded one since the page's; any other frame's is the page's. */
-  frameDocuments: Map<number, number>
-  /** The answer each prompt waiting or showing will give, by frame document and request. */
-  prompts: Map<string, Promise<boolean>>
-  /** The requests the person denied for the page's document, by page document, website, permission and scope. */
-  denied: Set<string>
-  /** What the person allowed for the page's document, by page document, website, permission and scope. */
-  allowed: Set<string>
-  /**
-   * The prompts the person closed without an answer for the page's document, by the same key, with when: the requests
-   * that waited meanwhile are refused too, as several frames asking at once are, but a later one asks again.
-   */
-  dismissed: Map<string, number>
-  /**
-   * Whether the page asked to open a link in another app since the person last clicked, pressed a key or touched it,
-   * in any of its frames. As in Chrome, a page then asks no more until they do, so it cannot ask over and over, a new
-   * scheme each time.
-   */
-  appLinkAsked: boolean
-}
-
-/** How long after a website's Save dialog empties the file the person picked Hronaut still takes it for that file. */
-const SAVE_DIALOG_FILE_MS = 60_000
-
-/** How many single files Hronaut remembers a session's websites using; a file beyond them is taken for one you opened. */
-const MAX_FILE_USES = 10_000
-
-/**
- * When a website's Save dialog emptied a file, if it may have just done so. Chromium creates the file the person picked,
- * or empties it after they agreed to replace it, before Hronaut is asked anything, and then asks only the permission
- * check whether the website may write it: it is a regular file with nothing in it, changed moments ago. A file with
- * anything in it never is, so this never lets a website change what a file holds.
- */
-function emptiedBySaveDialogAt(path: string, now: number): number | undefined {
-  if (!isAbsolute(path)) return undefined
-  try {
-    const file = statSync(path, { throwIfNoEntry: false })
-    return file?.isFile() && file.size === 0 && Math.abs(now - file.mtimeMs) <= SAVE_DIALOG_FILE_MS ? file.mtimeMs : undefined
-  } catch {
-    return undefined
-  }
-}
-
-/** The key a Deny, an Allow or a closed prompt holds under for the page's document. */
-function permissionHold(page: PagePermissionRequests, origin: string, permission: string, scope: string): string {
-  return [page.pageDocument, origin, permission, scope].join('\u0000')
-}
 
 /**
  * The browser sessions pages run in: each gets the download folder, a permission check that admits only what the

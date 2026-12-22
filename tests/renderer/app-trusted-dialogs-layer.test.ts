@@ -39,7 +39,9 @@ describe('AppTrustedDialogsLayer', () => {
       props: {
         settingsController: controllers as never,
         helpController: helpController as never,
-        trustedDialogController: trustedDialogController as never,
+        dialogsController: { trustedDialogController, taskManagerController: {}, qrCodeController: {} } as never,
+        detachedWindow: false,
+        readTabs: () => [],
         workspaces,
         dataWorkspaces,
         formatBytes,

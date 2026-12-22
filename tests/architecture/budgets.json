@@ -1,10 +1,7 @@
 {
   "oversizedFiles": {
-    "src/main/browser/downloads/downloads-controller.ts": 807,
     "src/main/index.ts": 988,
-    "src/main/mcp/http-server.ts": 854,
-    "src/main/wallet/broker.ts": 884,
-    "src/renderer/src/App.vue": 1003
+    "src/renderer/src/App.vue": 959
   },
   "accessFiles": [],
   "longLines": {
@@ -152,8 +149,8 @@
     "src/main/mcp/audit-receipt-store.ts": 4,
     "src/main/mcp/browser-action-authority.ts": 2,
     "src/main/mcp/browser-click-input.ts": 2,
-    "src/main/mcp/browser-mcp-server.ts": 8,
-    "src/main/mcp/http-server.ts": 4,
+    "src/main/mcp/browser-mcp-server.ts": 6,
+    "src/main/mcp/http-server.ts": 2,
     "src/main/mcp/human-waiting-store.ts": 4,
     "src/main/mcp/post-write-verification.ts": 1,
     "src/main/mcp/server.ts": 1,
@@ -241,7 +238,6 @@
     "src/main/workspaces-ipc.ts": 7,
     "src/preload/react-inspection-bootstrap.ts": 2,
     "src/preload/wallet-provider-bootstrap.ts": 1,
-    "src/renderer/src/App.vue": 1,
     "src/renderer/src/address-overlay.ts": 1,
     "src/renderer/src/agent-card.ts": 2,
     "src/renderer/src/components/AppToastRegion.vue": 2,
@@ -257,7 +253,6 @@
     "src/renderer/src/composables/useAppToastController.ts": 1,
     "src/renderer/src/composables/useChromeSidebarOverlay.ts": 1,
     "src/renderer/src/features/address-bar/BrowserAddressBar.vue": 4,
-    "src/renderer/src/features/address-bar/useAddressBarController.ts": 1,
     "src/renderer/src/features/agents/AgentPresenceAvatars.vue": 1,
     "src/renderer/src/features/agents/AgentStepsDialog.vue": 1,
     "src/renderer/src/features/agents/AgentTakeOverPrompt.vue": 3,
@@ -303,7 +298,7 @@
     "src/renderer/src/features/mcp/McpSettingsPanel.vue": 12,
     "src/renderer/src/features/mcp/McpStatusControls.vue": 5,
     "src/renderer/src/features/network/NetworkContentSearch.vue": 6,
-    "src/renderer/src/features/network/NetworkPanel.vue": 31,
+    "src/renderer/src/features/network/NetworkPanel.vue": 15,
     "src/renderer/src/features/network/NetworkRequestConditions.vue": 15,
     "src/renderer/src/features/page-tools/PageToolsPanel.vue": 44,
     "src/renderer/src/features/page-tools/usePageToolsPresentationController.ts": 1,
@@ -327,7 +322,7 @@
     "src/renderer/src/features/split-view/SplitViewControl.vue": 7,
     "src/renderer/src/features/split-view/useSplitViewResizeController.ts": 2,
     "src/renderer/src/features/tabs/BrowserTabRow.vue": 3,
-    "src/renderer/src/features/tabs/BrowserTabsBar.vue": 9,
+    "src/renderer/src/features/tabs/BrowserTabsBar.vue": 7,
     "src/renderer/src/features/tabs/useTabLinkDrop.ts": 1,
     "src/renderer/src/features/tabs/useTabRailCollapseMotion.ts": 1,
     "src/renderer/src/features/task-manager/TaskManagerDialog.vue": 2,

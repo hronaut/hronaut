@@ -4,7 +4,7 @@ import { normalizeTronProviderChainId, tronProviderChainId } from '../../shared/
 import { solanaSignInMessage } from './solana-sign-in.js'
 import type { WalletMessageSigningInput } from './accounts.js'
 import type { WalletChainAdapter, WalletNormalizedTransaction } from './adapters/types.js'
-import type { WalletBrokerContext, WalletBrokerOptions } from './broker.js'
+import type { WalletBrokerContext, WalletBrokerOptions } from './broker/broker-types.js'
 
 /** A page's connection to one Solana or Tron account, which the broker drops when the page or its account permission goes away. */
 export interface AccountProviderSession {

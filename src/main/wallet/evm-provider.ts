@@ -16,7 +16,7 @@ import { parseWatchAsset, watchAssetRefusal, type EvmAssetSuggestionLog, type Ev
 import { TYPED_DATA_V3_UNSUPPORTED, typedDataV3MatchesV4 } from './typed-data-v3.js'
 import { recoverPersonalSigner } from './evm-ec-recover.js'
 import type { WalletChainAdapter } from './adapters/types.js'
-import type { WalletBrokerContext, WalletBrokerOptions } from './broker.js'
+import type { WalletBrokerContext, WalletBrokerOptions } from './broker/broker-types.js'
 
 // A batch waits for each call to be mined before preparing the next one.
 const EVM_BATCH_CONFIRMATION_POLL_MS = 1_000

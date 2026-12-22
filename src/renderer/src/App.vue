@@ -16,9 +16,6 @@ import EmulationFrame from './features/emulation/EmulationFrame.vue'
 import PageSnapshot from './features/page-tools/PageSnapshot.vue'
 import PageCard from './features/page-tools/PageCard.vue'
 import AppTrustedDialogsLayer from './components/AppTrustedDialogsLayer.vue'
-import TaskManagerDialog from './features/task-manager/TaskManagerDialog.vue'
-import QrCodeDialog from './features/qr-code/QrCodeDialog.vue'
-import { useTrustedDialogController } from './trusted-dialogs/useTrustedDialogController.js'
 import AppTransientShellLayer from './components/AppTransientShellLayer.vue'
 import { useBrowserStore } from './stores/browser'
 import { useSettingsStore } from './stores/settings'
@@ -28,17 +25,15 @@ import { useAppPageToolsPanelFeatureController } from './composables/useAppPageT
 import { useAppSettingsFeatureController } from './composables/useAppSettingsFeatureController'
 import { useAppShellPresentationFeatureController } from './composables/useAppShellPresentationFeatureController'
 import { useHelpDialogController } from './features/help/useHelpDialogController'
-import { useTaskManagerController } from './features/task-manager/useTaskManagerController'
-import { useQrCodeDialogController } from './features/qr-code/useQrCodeDialogController'
 import { useAppEventsController } from './composables/useAppEventsController'
 import { useAppBrowserCollectionsFeatureController } from './composables/useAppBrowserCollectionsFeatureController'
 import { useAppShellInteractionFeatureController } from './composables/useAppShellInteractionFeatureController'
 import { useAppSiteNavigationFeatureController } from './composables/useAppSiteNavigationFeatureController'
 import { useAppStartupFeatureController } from './composables/useAppStartupFeatureController'
-import { friendlyUiError, useAppToastController } from './composables/useAppToastController'
-import { useUndoToasts } from './composables/useUndoToasts'
-import { shellToastFocusedPart, useToastOverlay } from './composables/useToastOverlay'
-import { useShellFeedbackController } from './composables/useShellFeedbackController'
+import { friendlyUiError } from './composables/useAppToastController'
+import { useAppDialogsFeatureController } from './composables/useAppDialogsFeatureController'
+import { useAppFeedbackFeatureController } from './composables/useAppFeedbackFeatureController'
+import { resolveDetachedPanelId } from './detached-panel-window'
 import { useLocaleFormatters } from './composables/useLocaleFormatters'
 import { useAppShellLayoutFeatureController } from './composables/useAppShellLayoutFeatureController'
 import { useAppTabRuntimeFeatureController } from './composables/useAppTabRuntimeFeatureController'
@@ -74,22 +69,11 @@ const {
 } = useLocaleFormatters(resolvedLocale)
 const browser = window.hronaut
 const { request: userAttention, dispose: disposeAttention } = useUserAttention(browser)
-const appToastController = useAppToastController()
 const {
   toasts: appToasts,
-  show: showAppToast,
-  dismiss: dismissAppToast,
-  retain: retainAppToast,
-  release: releaseAppToast,
-  act: actAppToast,
-  dispose: disposeAppToastController
-} = appToastController
-const { dispose: disposeUndoToasts } = useUndoToasts({
-  browser,
-  toasts: appToastController,
-  translate
-})
-const {
+  toastsMirrored,
+  toastHandlers,
+  showToast: showAppToast,
   reportActionError: reportShellActionError,
   reportStartupFailure: reportAppBootstrapFailure,
   reportStartupRecovered,
@@ -100,11 +84,13 @@ const {
   reportWorkspaceError,
   reportShortcutError,
   reportClipboardFailure,
-  reportBrowserActionFailure
-} = useShellFeedbackController({
+  reportBrowserActionFailure,
+  dispose: disposeAppFeedbackFeatureController
+} = useAppFeedbackFeatureController({
   browser,
-  translate,
-  showToast: showAppToast
+  toastOverlay: resolveDetachedPanelId(window.location.search) ? undefined : window.hronautToastOverlay,
+  theme: () => effectiveTheme.value,
+  translate
 })
 const appTabRuntimeFeatureController = useAppTabRuntimeFeatureController({
   state,
@@ -148,14 +134,6 @@ const {
   panelsInOwnWindow,
   persistDock: persistPanelDock
 } = appShellPresentationFeatureController
-// Main draws toasts at the bottom of the page area, clear of tabs and the toolbar; the panel window keeps its own.
-const { mirrored: toastsMirrored, focusChanged: toastFocusChanged } = useToastOverlay({
-  api: isDetachedPanelWindow ? undefined : window.hronautToastOverlay,
-  toasts: appToasts,
-  controller: appToastController,
-  theme: () => effectiveTheme.value,
-  focusedPart: () => shellToastFocusedPart(document.activeElement)
-})
 const shell = ref<HTMLElement | null>(null)
 const appTransientShellLayerController = useAppTransientShellLayerController()
 const {
@@ -248,25 +226,18 @@ const {
   dispose: disposeAppSettingsFeatureController
 } = appSettingsFeatureController
 const { open: releaseHistoryOpen } = appSettingsFeatureController.releaseHistoryController
-const taskManagerController = useTaskManagerController({
-  api: window.hronautTaskManager,
-  beforeOpen: () => {
-    commandPaletteOpen.value = false
-    closeTransientPanels()
-  },
-  formatError: (error) => friendlyUiError(error, t('taskManager.unavailable'))
-})
-const { open: taskManagerOpen, dispose: disposeTaskManagerController } = taskManagerController
-const qrCodeController = useQrCodeDialogController({
-  api: browser,
+const appDialogsFeatureController = useAppDialogsFeatureController({
+  taskManagerApi: window.hronautTaskManager,
+  browser,
+  trustedDialogsApi: window.hronautTrustedDialogs,
   tabIds: computed(() => state.value.tabs.map((tab) => tab.id)),
   beforeOpen: () => {
     commandPaletteOpen.value = false
     closeTransientPanels()
   },
-  formatError: (error) => friendlyUiError(error, t('native.errors.actionFailed'))
+  translate
 })
-const { open: qrCodeOpen } = qrCodeController
+const { taskManagerController, qrCodeController, trustedDialogController } = appDialogsFeatureController
 const {
   entries: sitePermissions,
   replace: replaceSitePermissions
@@ -298,8 +269,6 @@ const { active: fullPageActive, concealed: fullPageConcealed } = fullPageView
 // A hidden rail gives the page its room; the tabs keep their vertical layout for when it shows again.
 const pageRailWidth = computed(() => fullPageConcealed.value ? 0 : tabRailWidth.value)
 const { approvalOpen: walletApprovalOpen } = walletsController
-// Main's own questions, such as a website's permission request, drawn over the page instead of a system dialog.
-const trustedDialogController = useTrustedDialogController(window.hronautTrustedDialogs)
 const { walletWorkspaces, dataWorkspaces } = useSettingsWorkspaceLists(state)
 
 const {
@@ -640,8 +609,8 @@ const {
     commandPalette: commandPaletteOpen,
     helpDialog: helpDialogOpen,
     releaseHistory: releaseHistoryOpen,
-    taskManager: taskManagerOpen,
-    qrCode: qrCodeOpen,
+    taskManager: taskManagerController.open,
+    qrCode: qrCodeController.open,
     workspaceEditor: workspaceEditorOpen,
     credentialPicker: credentialPickerOpen,
     walletApproval: walletApprovalOpen,
@@ -776,13 +745,11 @@ useAppLifecycleController({
     disposeAttention,
     disposeAppPageToolsPanelFeatureController,
     disposeHelpDialogController,
-    disposeTaskManagerController,
     disposeAppSiteNavigationFeatureController,
     disposeAppSettingsFeatureController,
     disposeAppBrowserCollectionsFeatureController,
-    disposeUndoToasts,
-    disposeAppToastController,
-    trustedDialogController.dispose
+    disposeAppFeedbackFeatureController,
+    appDialogsFeatureController.dispose
   ]
 })
 </script>
@@ -950,7 +917,9 @@ useAppLifecycleController({
     <AppTrustedDialogsLayer
       :settings-controller="appSettingsFeatureController"
       :help-controller="helpDialogController"
-      :trusted-dialog-controller="trustedDialogController"
+      :dialogs-controller="appDialogsFeatureController"
+      :detached-window="isDetachedPanelWindow"
+      :read-tabs="readTabs"
       :workspaces="walletWorkspaces"
       :data-workspaces="dataWorkspaces"
       :format-bytes="formatBytes"
@@ -965,19 +934,6 @@ useAppLifecycleController({
       @manage-workspace="openWorkspaceFromSettings"
       @create-workspace="createWorkspaceFromSettings"
       @transfer-workspace-data="transferWorkspaceDataFromSettings"
-    />
-    <TaskManagerDialog
-      v-if="!isDetachedPanelWindow"
-      :controller="taskManagerController"
-      :read-tabs="readTabs"
-      :workspaces="walletWorkspaces"
-      :format-bytes="formatBytes"
-      :report-layout="reportShellHeight"
-    />
-    <QrCodeDialog
-      v-if="!isDetachedPanelWindow"
-      :controller="qrCodeController"
-      :report-layout="reportShellHeight"
     />
     <DetachedPanelUnavailableState
       v-if="detachedPanelUnavailable"
@@ -999,5 +955,5 @@ useAppLifecycleController({
       @reset="resetPanelDockSize"
     />
   </header>
-  <AppToastRegion :toasts="appToasts" :home="activeIsHome" :rail-width="pageRailWidth" :mirrored="toastsMirrored" @dismiss="dismissAppToast" @retain="retainAppToast" @release="releaseAppToast" @act="actAppToast" @focus-part="toastFocusChanged" />
+  <AppToastRegion :toasts="appToasts" :home="activeIsHome" :rail-width="pageRailWidth" :mirrored="toastsMirrored" v-on="toastHandlers" />
 </template>

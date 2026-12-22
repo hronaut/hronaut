@@ -1,5 +1,5 @@
 import type { WalletApprovalRecord } from '../approvals.js'
-import type { WalletBrokerContext, WalletBrokerOptions, WalletPageCallFailure } from '../broker.js'
+import type { WalletBrokerContext, WalletBrokerOptions, WalletPageCallFailure } from './broker-types.js'
 import type { EvmCallBundleStore } from '../evm-call-bundles.js'
 import type { EvmFilterRegistry } from '../evm-filters.js'
 import type { EvmProviderSession } from '../evm-provider.js'

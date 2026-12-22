@@ -6,7 +6,7 @@ import { withDebugger } from '../debugger-lease/debugger-lease.js'
 import { LogpointSets } from './logpoints.js'
 import { getTab } from '../browser-core.js'
 import type { LogpointAction, LogpointReport, LogpointRequest, LogpointScriptsReport } from '../../../shared/logpoint.js'
-import type { LogpointAuthority } from './logpoints.js'
+import type { LogpointAuthority } from './logpoint-records.js'
 
 /**
  * Logpoints in the browser's tabs, through Hronaut's own DevTools session on each page, unless another of its

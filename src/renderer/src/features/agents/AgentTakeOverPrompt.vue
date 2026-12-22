@@ -20,7 +20,7 @@ import {
   type HronautAgentPresenceApi
 } from '../../../../shared/agent-presence.js'
 import { useAgentPresence } from './useAgentPresence.js'
-import { ADDRESS_FIELD_COMFORT_WIDTH } from '../address-bar/useAddressBarController.js'
+import { ADDRESS_FIELD_COMFORT_WIDTH } from '../address-bar/useAddressSuggestionsOverlay.js'
 import UiButton from '../../ui/UiButton.vue'
 import { vTooltip } from '../../ui/tooltip.js'
 
