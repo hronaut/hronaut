@@ -1,0 +1,337 @@
+{
+  "measuredAt": "2026-12-22",
+  "tokenizer": "o200k_base",
+  "runs": 10,
+  "results": [
+    {
+      "browser": "Playwright MCP",
+      "setup": "defaults, --isolated",
+      "tools": 25,
+      "version": "0.0.88",
+      "definitionTokens": 4056,
+      "session": {
+        "calls": 0,
+        "sent": 0,
+        "received": 0,
+        "milliseconds": 0
+      },
+      "tasks": {
+        "read": {
+          "calls": 2,
+          "sentTokens": 35,
+          "receivedTokens": 2288,
+          "milliseconds": 42,
+          "allMilliseconds": [
+            40,
+            42,
+            41,
+            40,
+            41,
+            57,
+            42,
+            42,
+            48,
+            48
+          ]
+        },
+        "form": {
+          "calls": 4,
+          "sentTokens": 175,
+          "receivedTokens": 1249,
+          "milliseconds": 668,
+          "allMilliseconds": [
+            675,
+            661,
+            673,
+            668,
+            666,
+            668,
+            675,
+            668,
+            679,
+            662
+          ]
+        },
+        "table": {
+          "calls": 3,
+          "sentTokens": 65,
+          "receivedTokens": 510,
+          "milliseconds": 719,
+          "allMilliseconds": [
+            717,
+            720,
+            717,
+            719,
+            718,
+            718,
+            721,
+            720,
+            721,
+            719
+          ]
+        },
+        "debug": {
+          "calls": 6,
+          "sentTokens": 97,
+          "receivedTokens": 786,
+          "milliseconds": 1086,
+          "allMilliseconds": [
+            1087,
+            1087,
+            1121,
+            1085,
+            1103,
+            1087,
+            1083,
+            1084,
+            1083,
+            1084
+          ]
+        }
+      }
+    },
+    {
+      "browser": "Chrome DevTools MCP",
+      "setup": "defaults, --isolated, usage statistics off",
+      "tools": 38,
+      "version": "1.17.0",
+      "definitionTokens": 7897,
+      "session": {
+        "calls": 1,
+        "sent": 10,
+        "received": 11,
+        "milliseconds": 436
+      },
+      "tasks": {
+        "read": {
+          "calls": 2,
+          "sentTokens": 42,
+          "receivedTokens": 1936,
+          "milliseconds": 128,
+          "allMilliseconds": [
+            128,
+            132,
+            130,
+            127,
+            128,
+            132,
+            129,
+            128,
+            126,
+            127
+          ]
+        },
+        "form": {
+          "calls": 4,
+          "sentTokens": 142,
+          "receivedTokens": 953,
+          "milliseconds": 806,
+          "allMilliseconds": [
+            799,
+            804,
+            808,
+            800,
+            810,
+            808,
+            812,
+            810,
+            798,
+            799
+          ]
+        },
+        "table": {
+          "calls": 4,
+          "sentTokens": 82,
+          "receivedTokens": 22945,
+          "milliseconds": 561,
+          "allMilliseconds": [
+            559,
+            578,
+            566,
+            555,
+            562,
+            584,
+            560,
+            560,
+            561,
+            559
+          ]
+        },
+        "debug": {
+          "calls": 6,
+          "sentTokens": 120,
+          "receivedTokens": 823,
+          "milliseconds": 380,
+          "allMilliseconds": [
+            381,
+            380,
+            374,
+            382,
+            380,
+            374,
+            380,
+            379,
+            379,
+            384
+          ]
+        }
+      }
+    },
+    {
+      "browser": "Hronaut (essentials tools)",
+      "setup": "defaults",
+      "tools": 38,
+      "version": "3.14.48",
+      "definitionTokens": 12967,
+      "session": {
+        "calls": 2,
+        "sent": 58,
+        "received": 924,
+        "milliseconds": 35
+      },
+      "tasks": {
+        "read": {
+          "calls": 1,
+          "sentTokens": 53,
+          "receivedTokens": 1705,
+          "milliseconds": 22,
+          "allMilliseconds": [
+            23,
+            23,
+            22,
+            22,
+            21,
+            23,
+            21,
+            23,
+            20,
+            25
+          ]
+        },
+        "form": {
+          "calls": 4,
+          "sentTokens": 225,
+          "receivedTokens": 759,
+          "milliseconds": 53,
+          "allMilliseconds": [
+            53,
+            50,
+            52,
+            52,
+            54,
+            54,
+            51,
+            53,
+            53,
+            53
+          ]
+        },
+        "table": {
+          "calls": 4,
+          "sentTokens": 183,
+          "receivedTokens": 696,
+          "milliseconds": 57,
+          "allMilliseconds": [
+            58,
+            58,
+            56,
+            58,
+            56,
+            56,
+            54,
+            57,
+            56,
+            59
+          ]
+        }
+      }
+    },
+    {
+      "browser": "Hronaut (qa tools)",
+      "setup": "the QA tool set, chosen in Settings, which has the console and network tools",
+      "tools": 85,
+      "version": "3.14.48",
+      "definitionTokens": 30471,
+      "session": {
+        "calls": 2,
+        "sent": 58,
+        "received": 921,
+        "milliseconds": 37
+      },
+      "tasks": {
+        "read": {
+          "calls": 1,
+          "sentTokens": 53,
+          "receivedTokens": 1704,
+          "milliseconds": 26,
+          "allMilliseconds": [
+            22,
+            23,
+            25,
+            24,
+            27,
+            25,
+            29,
+            27,
+            29,
+            27
+          ]
+        },
+        "form": {
+          "calls": 4,
+          "sentTokens": 225,
+          "receivedTokens": 758,
+          "milliseconds": 59,
+          "allMilliseconds": [
+            52,
+            56,
+            56,
+            53,
+            55,
+            62,
+            63,
+            68,
+            70,
+            69
+          ]
+        },
+        "table": {
+          "calls": 4,
+          "sentTokens": 183,
+          "receivedTokens": 693,
+          "milliseconds": 62,
+          "allMilliseconds": [
+            59,
+            60,
+            56,
+            55,
+            59,
+            65,
+            73,
+            77,
+            72,
+            74
+          ]
+        },
+        "debug": {
+          "calls": 5,
+          "sentTokens": 238,
+          "receivedTokens": 1398,
+          "milliseconds": 51,
+          "allMilliseconds": [
+            50,
+            45,
+            46,
+            46,
+            47,
+            51,
+            58,
+            59,
+            64,
+            57
+          ]
+        }
+      }
+    }
+  ]
+}
