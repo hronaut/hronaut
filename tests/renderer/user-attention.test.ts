@@ -45,6 +45,15 @@ describe('useUserAttention', () => {
     expect(ended.attention.request.value).toBeNull()
   })
 
+  it('asks nothing in the window of a detached panel, which main refuses', () => {
+    window.history.replaceState(null, '', '?hronautPanel=console')
+    try {
+      expect(harness().browser.getUserAttention).not.toHaveBeenCalled()
+    } finally {
+      window.history.replaceState(null, '', window.location.pathname)
+    }
+  })
+
   it('stops listening when disposed', () => {
     const h = harness()
     h.attention.dispose()

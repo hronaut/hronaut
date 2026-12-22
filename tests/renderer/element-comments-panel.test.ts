@@ -9,7 +9,7 @@ import type { BrowserElementComment, BrowserElementComments, BrowserTabState } f
 
 const element = { selector: '#pay', tag: 'button', role: 'button', name: 'Pay now' }
 const comment = (overrides: Partial<BrowserElementComment> = {}): BrowserElementComment => ({
-  id: 'c1', url: 'https://shop.example/', element, resolved: false, messages: [{ from: 'person', text: 'Make it green', at: 1 }], ...overrides
+  id: 'c1', number: 1, url: 'https://shop.example/', element, resolved: false, messages: [{ from: 'person', text: 'Make it green', at: 1 }], ...overrides
 })
 const tab = (elementComments?: BrowserElementComments, id = 'tab-1') =>
   ({ id, url: 'https://shop.example/', mcpGroupId: 'ws', ...(elementComments ? { elementComments } : {}) }) as BrowserTabState
@@ -17,7 +17,7 @@ const tab = (elementComments?: BrowserElementComments, id = 'tab-1') =>
 function renderPanel(elementComments?: BrowserElementComments, separate = false) {
   const activeTab = ref<BrowserTabState | undefined>(tab(elementComments))
   const browser = {
-    dropCommentTarget: vi.fn(async () => undefined), addElementComment: vi.fn(async () => undefined),
+    showCommentMarks: vi.fn(async () => undefined), dropCommentTarget: vi.fn(async () => undefined), addElementComment: vi.fn(async () => undefined),
     replyToElementComment: vi.fn(async () => undefined), removeElementComment: vi.fn(async () => undefined)
   }
   const togglePicker = vi.fn(async () => undefined)

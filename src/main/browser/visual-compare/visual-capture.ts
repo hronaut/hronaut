@@ -7,7 +7,7 @@ import { dismissAgentPointer } from '../agent-pointer/agent-pointer.js'
 import type { Browser } from '../browser.js'
 import { findTab } from '../browser-core.js'
 import type { BrowserTab, BrowserVisualCapture } from '../browser-tab.js'
-import { withRenderableTab } from '../renderable-tab/renderable-tab.js'
+import { captureTabPage } from '../element-comments/comment-marks.js'
 
 /** The largest visual capture compared; larger captures are scaled down to fit. */
 const MAX_VISUAL_COMPARE_WIDTH = 1_920
@@ -52,7 +52,7 @@ export async function captureVisual(browser: Browser, tab: BrowserTab, settleMs:
       throw new Error('The page changed while the visual capture was pending. Capture it again.')
     }
   }
-  return withRenderableTab(browser, tab, async () => {
+  return captureTabPage(browser, tab, async () => {
     await dismissAgentPointer(tab.webContents)
     if (settleMs > 0) await new Promise<void>((resolve) => setTimeout(resolve, settleMs))
     assertCurrent()

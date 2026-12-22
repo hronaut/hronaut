@@ -1,5 +1,6 @@
 import { ref, shallowRef, type Ref, type ShallowRef } from 'vue'
 import { EMPTY_AGENT_PRESENCE, type AgentPresenceSnapshot, type HronautAgentPresenceApi } from '../../../../shared/agent-presence.js'
+import { resolveDetachedPanelId } from '../../detached-panel-window.js'
 
 export interface AgentPresenceSubscription {
   snapshot: Readonly<ShallowRef<AgentPresenceSnapshot>>
@@ -22,7 +23,8 @@ export function useAgentPresence(api: HronautAgentPresenceApi = window.hronautAg
     loaded.value = true
   }
   const unsubscribe = api.onChanged(accept)
-  void api.get().then(accept, () => undefined)
+  // Main answers only the main window; a detached panel's window keeps its shell parts hidden and has nothing to show.
+  if (!resolveDetachedPanelId(window.location.search)) void api.get().then(accept, () => undefined)
   return {
     snapshot,
     loaded,

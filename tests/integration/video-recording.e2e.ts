@@ -139,6 +139,7 @@ test('human recording controls and annotation editor export a clip', async ({ ca
   await expect(panel.getByRole('button', { name: 'Pause video' })).toBeVisible()
   await expect.poll(() => appWindow.evaluate(async id => (await (window as unknown as VideoTestWindow).hronaut.manageVideo({ tabId: id, action: 'get' })).durationMs, capabilities.tabId)).toBeGreaterThan(1100)
   await panel.getByRole('button', { name: 'Stop video' }).click()
+  await panel.getByText('Add an annotation').click()
   await panel.getByLabel('Caption text').fill('Open the project')
   await panel.getByRole('button', { name: 'Add annotation' }).click()
   await expect(panel.getByRole('button', { name: 'Remove annotation 1' })).toBeVisible()

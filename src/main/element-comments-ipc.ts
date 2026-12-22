@@ -1,7 +1,8 @@
-import type { IpcMainInvokeEvent } from 'electron'
+import type { IpcMainInvokeEvent, WebContents } from 'electron'
 import { ELEMENT_COMMENTS_IPC } from '../shared/ipc/element-comments.js'
 import type { Browser } from './browser/browser.js'
 import { addElementComment, dropCommentTarget, pickCommentTarget, removeElementComment, replyToAgent } from './browser/element-comments/element-comments.js'
+import { showCommentMarks } from './browser/element-comments/comment-marks.js'
 import type { TypedIpcMain } from './typed-ipc.js'
 
 interface ElementCommentsIpcHost {
@@ -37,6 +38,23 @@ export function registerElementCommentsIpc(host: ElementCommentsIpcHost): void {
   host.handleBrowserIpc(ELEMENT_COMMENTS_IPC.dropTarget, (event, tabId: unknown) => {
     host.assertTrustedSender(event)
     dropCommentTarget(host.tabs()!, optionalTabId(tabId))
+  })
+  const watchedWindows = new WeakSet<WebContents>()
+  host.handleBrowserIpc(ELEMENT_COMMENTS_IPC.showMarks, (event, tabId: unknown) => {
+    host.assertTrustedSender(event)
+    if (tabId !== null && typeof tabId !== 'string') throw new TypeError('Invalid tab ID')
+    const shell = event.sender
+    const shellId = shell.id
+    showCommentMarks(host.tabs()!, shellId, tabId)
+    if (tabId === null || watchedWindows.has(shell)) return
+    watchedWindows.add(shell)
+    // A panel's own window that closes, or a shell that reloads, shows no comments any more.
+    const hide = (): void => {
+      const browser = host.tabs()
+      if (browser) showCommentMarks(browser, shellId, null)
+    }
+    shell.on('did-start-loading', hide)
+    shell.once('destroyed', hide)
   })
   host.handleBrowserIpc(ELEMENT_COMMENTS_IPC.add, (event, value: unknown) => {
     host.assertTrustedSender(event)

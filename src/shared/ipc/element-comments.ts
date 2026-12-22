@@ -9,6 +9,8 @@ export const ELEMENT_COMMENTS_IPC = {
   pick: 'browser:element-comment-pick' as InvokeChannel<[tabId?: string], { canceled: boolean }>,
   /** Shell → main: forgets the picked element without a comment. */
   dropTarget: 'browser:element-comment-drop-target' as InvokeChannel<[tabId?: string], void>,
+  /** Shell → main: the tab whose comments this window shows, so their elements are numbered on the page, or none. */
+  showMarks: 'browser:element-comment-show-marks' as InvokeChannel<[tabId: string | null], void>,
   /** Shell → main: comments on the picked element. */
   add: 'browser:element-comment-add' as InvokeChannel<[options: { tabId?: string; text: string }], void>,
   /** Shell → main: answers on a comment, which opens it again when it was resolved. */

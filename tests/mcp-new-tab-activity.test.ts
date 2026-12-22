@@ -64,6 +64,7 @@ async function openTab(meanwhile: (string | [string, string])[], moved = false) 
   let tabs = [tab(existingTabId, workspaceId)]
   const state = () => ({ tabs, closedTabs: [], activeTabId: existingTabId, profilePath: '/p', mcpTabGroups: [workspace], savedTabGroups: [] })
   const manager = {
+    tabs: new Map(),
     suspendWorkspaceContinuity: vi.fn(() => false), inspectWorkspaceContinuity: vi.fn(),
     requireWorkspaceContinuityDispatch: vi.fn(), beginWorkspaceContinuityAction: vi.fn(() => vi.fn()),
     createMcpTabGroup: vi.fn(async () => workspace), listWorkspaceForkSources: vi.fn(() => []),

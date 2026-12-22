@@ -1,4 +1,5 @@
-import { DETACHABLE_PANEL_IDS, type DetachablePanelId } from '../../../../shared/types.js'
+import type { DetachablePanelId } from '../../../../shared/types.js'
+import { resolveDetachedPanelId } from '../../detached-panel-window.js'
 
 type Translate = (key: string, params?: Record<string, unknown>) => string
 
@@ -32,13 +33,6 @@ const PANEL_LABEL_KEYS: Record<DetachablePanelId, string> = {
   'visual-compare': 'panels.visualCompare',
   issues: 'panels.issues',
   bookmarks: 'panels.bookmarks'
-}
-
-export function resolveDetachedPanelId(search: string): DetachablePanelId | null {
-  const value = new URLSearchParams(search).get('hronautPanel')
-  return value !== null && (DETACHABLE_PANEL_IDS as readonly string[]).includes(value)
-    ? value as DetachablePanelId
-    : null
 }
 
 export function useDetachedPanelPresentationController(options: DetachedPanelPresentationOptions) {

@@ -156,12 +156,12 @@ describe('usePanelDockLayout', () => {
   it('composes a vertical tab rail with docked panel insets', async () => {
     const right = mountHarness('right', 280)
     right.controller.reportShellHeight()
-    expect(right.setContentInsets).toHaveBeenLastCalledWith({ top: 0, right: 490, bottom: 10, left: 280 })
+    expect(right.setContentInsets).toHaveBeenLastCalledWith({ top: 0, right: 370, bottom: 10, left: 280 })
     right.wrapper.unmount()
 
     const left = mountHarness('left', 280)
     left.controller.reportShellHeight()
-    expect(left.setContentInsets).toHaveBeenLastCalledWith({ top: 0, right: 10, bottom: 10, left: 770 })
+    expect(left.setContentInsets).toHaveBeenLastCalledWith({ top: 0, right: 10, bottom: 10, left: 650 })
     left.wrapper.unmount()
   })
 
@@ -227,6 +227,16 @@ describe('usePanelDockLayout', () => {
     }
   })
 
+  it('leaves most of the window to the website until the person sizes a side panel', () => {
+    for (const [innerWidth, size] of [[1000, 360], [1280, 384], [1440, 432], [2560, 460]] as const) {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: innerWidth })
+      const harness = mountHarness()
+      harness.controller.reportShellHeight()
+      expect(harness.controller.size.value).toBe(size)
+      harness.wrapper.unmount()
+    }
+  })
+
   it('falls back to default dock sizes when local preference storage cannot be read', () => {
     const storage = memoryStorage()
     vi.spyOn(storage, 'getItem').mockImplementation(() => {
@@ -239,7 +249,7 @@ describe('usePanelDockLayout', () => {
       harness = mountHarness()
     }).not.toThrow()
     harness?.controller.reportShellHeight()
-    expect(harness?.controller.size.value).toBe(480)
+    expect(harness?.controller.size.value).toBe(360)
     harness?.wrapper.unmount()
   })
 
@@ -294,7 +304,7 @@ describe('usePanelDockLayout', () => {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1500 })
       Object.defineProperty(window, 'innerHeight', { configurable: true, value: 1000 })
       harness.controller.reportShellHeight()
-      expect(harness.controller.size.value).toBe(dock === 'right' ? 600 : 450)
+      expect(harness.controller.size.value).toBe(dock === 'right' ? 450 : 450)
     } finally { harness.wrapper.unmount() }
   })
 
@@ -356,8 +366,8 @@ describe('usePanelDockLayout', () => {
       if (type === 'lostpointercapture') handle.dispatchEvent(event)
       else window.dispatchEvent(event)
       expect(harness.controller.resizeGesture.value).toBeNull()
-      expect(harness.controller.size.value).toBe(520)
-      expect(window.localStorage.getItem('hronaut:panel-dock-size-horizontal')).toBe('520')
+      expect(harness.controller.size.value).toBe(400)
+      expect(window.localStorage.getItem('hronaut:panel-dock-size-horizontal')).toBe('400')
     } finally { harness.wrapper.unmount() }
   })
 
@@ -368,13 +378,13 @@ describe('usePanelDockLayout', () => {
 
     harness.controller.startResize(pointerEvent(handle, { pointerId: 7, clientX: 700 }))
     harness.controller.moveResize(pointerEvent(handle, { pointerId: 7, clientX: 620 }))
-    expect(harness.controller.size.value).toBe(560)
+    expect(harness.controller.size.value).toBe(440)
 
     harness.dock.value = 'bottom'
     await nextTick()
     expect(harness.controller.resizeGesture.value).toBeNull()
     expect(releasePointerCapture).toHaveBeenCalledWith(7)
-    expect(window.localStorage.getItem('hronaut:panel-dock-size-horizontal')).toBe('560')
+    expect(window.localStorage.getItem('hronaut:panel-dock-size-horizontal')).toBe('440')
     expect(window.localStorage.getItem('hronaut:panel-dock-size-vertical')).toBeNull()
     expect(harness.controller.size.value).toBe(360)
 
@@ -392,7 +402,7 @@ describe('usePanelDockLayout', () => {
     Object.defineProperty(lostCapture, 'pointerId', { value: 11 })
     first.handle.dispatchEvent(lostCapture)
     expect(harness.controller.resizeGesture.value).toBeNull()
-    expect(window.localStorage.getItem('hronaut:panel-dock-size-horizontal')).toBe('480')
+    expect(window.localStorage.getItem('hronaut:panel-dock-size-horizontal')).toBe('360')
 
     const second = resizeHandle()
     harness.controller.startResize(pointerEvent(second.handle, { pointerId: 12, clientX: 700 }))

@@ -110,6 +110,7 @@ const invokes: Array<[api: string, method: string, args: unknown[], channel: str
   ['hronaut', 'manageRepro', ['start'], 'browser:repro-recording', [{ action: 'start', tabId: undefined }]],
   ['hronaut', 'manageDomChanges', ['get', 'tab-1'], 'browser:dom-changes', [{ action: 'get', tabId: 'tab-1' }]],
   ['hronaut', 'pickCommentTarget', ['tab-1'], 'browser:element-comment-pick', ['tab-1']],
+  ['hronaut', 'showCommentMarks', ['tab-1'], 'browser:element-comment-show-marks', ['tab-1']],
   ['hronaut', 'dropCommentTarget', ['tab-1'], 'browser:element-comment-drop-target', ['tab-1']],
   ['hronaut', 'addElementComment', [{ tabId: 'tab-1', text: 'Bigger' }], 'browser:element-comment-add', [{ tabId: 'tab-1', text: 'Bigger' }]],
   ['hronaut', 'replyToElementComment', [{ tabId: 'tab-1', id: 'c1', text: 'No' }], 'browser:element-comment-reply', [{ tabId: 'tab-1', id: 'c1', text: 'No' }]],

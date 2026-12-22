@@ -55,6 +55,7 @@ export function registerBrowserElementComments(context: McpToolContext): void {
         workspaceNotices.heardComment(comment)
         return {
           id: comment.id,
+          number: comment.number,
           tabId,
           url: urlDetailOmitted(manager) ? urlWithoutDetail(comment.url) : comment.url,
           element: comment.element,

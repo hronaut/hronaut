@@ -175,9 +175,17 @@ export function createWorkspaceToolRegistrar(scope: WorkspaceToolScope): McpTool
           || (options.tabTarget === 'if-any'
             && requestedTabId === undefined
             && getMcpGroupState(manager, workspaceId).tabs.length === 0)
-        const resolvedTabId = skipsTabTarget
+        const opensMissingTab = options.openMissingTab && requestedTabId === undefined
+          && getMcpGroupState(manager, workspaceId).tabs.length === 0
+        if (opensMissingTab) requireAgentControl(name, input)
+        const openedTabId = opensMissingTab ? await options.openMissingTab!(actionInput, workspaceId) : undefined
+        if (openedTabId) {
+          requireAgentWorkspace(workspaceId)
+          requireContinuity()
+        }
+        const resolvedTabId = openedTabId ?? (skipsTabTarget
           ? undefined
-          : preservePresentation ? requireTabInMcpGroup(manager, workspaceId, requestedTabId, true) : requireTabInMcpGroup(manager, workspaceId, requestedTabId)
+          : requireTabInMcpGroup(manager, workspaceId, requestedTabId, preservePresentation))
         const definition = toolDefinition(name)
         const actionTarget = browserActionTarget(actionInput)
         const actionPayloadFingerprint = browserActionPayloadFingerprint(actionInput)

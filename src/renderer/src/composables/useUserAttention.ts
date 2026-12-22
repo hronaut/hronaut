@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { resolveDetachedPanelId } from '../detached-panel-window.js'
 import type { HronautApi, UserAttentionRequest } from '../../../shared/types.js'
 
 /**
@@ -13,7 +14,8 @@ export function useUserAttention(browser: Pick<HronautApi, 'getUserAttention' | 
     request.value = next
   })
   const initialRevision = revision
-  void browser.getUserAttention().then((initial) => {
+  // Main answers only the main window; a detached panel's window never shows the request.
+  if (!resolveDetachedPanelId(window.location.search)) void browser.getUserAttention().then((initial) => {
     if (revision === initialRevision) request.value = initial
   })
   return { request, dispose }

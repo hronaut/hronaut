@@ -13,6 +13,7 @@ import { LocalizedError } from '../localized-error.js'
 import { MAX_TAB_TITLE_CHARS, normalizeTabTitle } from './tab-metadata.js'
 import { isAgentWorkspaceNavigationUrl } from './url.js'
 import { normalizeWorkspaceDescription } from '../../shared/workspace-description.js'
+import { savedElementComments } from './element-comments/saved-element-comments.js'
 import { UNTITLED_TAB_TITLE } from '../../shared/tab-title.js'
 import { plainWorkspaceName } from '../../shared/plain-workspace-name.js'
 import {
@@ -24,6 +25,7 @@ import type {
   BrowserWorkspaceNavigationAuditEntry,
   BrowserWorkspaceNavigationPolicy
 } from '../../shared/types.js'
+import type { BrowserElementComment } from '../../shared/types/element-comments.js'
 
 export const TAB_STATE_VERSION = 3 as const
 
@@ -40,6 +42,7 @@ export interface PersistedTab {
   humanInteractionLocked?: boolean
   faviconDataUrl?: string
   mcpGroupId?: string
+  elementComments?: BrowserElementComment[]
 }
 
 export interface PersistedTabGroup {
@@ -598,6 +601,7 @@ export class TabStateStore {
           ? UNTITLED_TAB_TITLE
           : normalizeTabTitle(sanitizedUrlFallbackTitle(candidate.title, candidate.url as string, normalizedUrl), normalizedUrl)
         if (normalizedTitle !== candidate.title) repairedPersistedState = true
+        const elementComments = savedElementComments(candidate.elementComments)
         usedTabIds.add(candidate.id)
         tabs.push({
           id: candidate.id,
@@ -611,7 +615,8 @@ export class TabStateStore {
           ...(candidate.zoomIsolated === true ? { zoomIsolated: true as const } : {}),
           ...(defaultFontSize ? { defaultFontSize } : {}),
           ...(faviconDataUrl ? { faviconDataUrl } : {}),
-          ...(typeof candidate.mcpGroupId === 'string' ? { mcpGroupId: candidate.mcpGroupId } : {})
+          ...(typeof candidate.mcpGroupId === 'string' ? { mcpGroupId: candidate.mcpGroupId } : {}),
+          ...(elementComments.length ? { elementComments } : {})
         })
       }
       const activeTabId = typeof data.activeTabId === 'string' ? data.activeTabId : null

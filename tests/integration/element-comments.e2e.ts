@@ -14,7 +14,10 @@ test('a person comments on a picked element and its agent hears, answers and res
   }
   const allText = (result: CallToolResult) => result.content.map(item => item.type === 'text' ? item.text : '').join('\n')
   const page = await pageAt(electronApp, fixtureUrl)
-  await page.evaluate(() => { document.body.innerHTML = '<button id="save" style="margin:80px;width:200px;height:60px">Save order</button>' })
+  const showButton = () => page.evaluate(() => {
+    document.body.innerHTML = '<button id="save" style="margin:80px;width:200px;height:60px">Save order</button>'
+  })
+  await showButton()
   await call('browser_show', { workspaceId: workspace.workspaceId, tabId })
   expect(await comments()).toEqual({ comments: [] })
 
@@ -51,6 +54,18 @@ test('a person comments on a picked element and its agent hears, answers and res
     messages: [{ from: 'person', text: 'Make this button green' }]
   }] })
   await expect(panel.getByText('Waits for the agent')).toBeVisible()
+  // Its number stands at the element while the panel is open, and a capture for the agent does not show it.
+  const marks = page.locator('[data-hronaut-comment-marks]')
+  await expect(marks).toBeAttached()
+  await showButton()
+  await page.waitForTimeout(400)
+  await page.screenshot({ path: testInfo.outputPath('element-comment-mark.png') })
+  const pictureForAgent = async () => {
+    const result = await call('browser_screenshot', { workspaceId: workspace.workspaceId, tabId, format: 'png' })
+    return result.content.flatMap(item => item.type === 'image' ? [item.data] : [])[0]!
+  }
+  const markedPagePicture = await pictureForAgent()
+  await expect(marks).toBeAttached()
   await appWindow.screenshot({ path: testInfo.outputPath('element-comments-waiting.png') })
   const commentId = heard.comments[0]!.id
   // It read the comment, so its next result does not repeat it.
@@ -73,6 +88,9 @@ test('a person comments on a picked element and its agent hears, answers and res
   await comments({ action: 'resolve', commentId, text: 'Done, it is dark green now.' })
   await expect(panel.locator('.element-comment-status')).toHaveText('Resolved')
   await appWindow.screenshot({ path: testInfo.outputPath('element-comments-resolved.png') })
+  // A resolved comment has no number on the page, which looks as it did to the agent.
+  await expect(marks).not.toBeAttached()
+  expect(await pictureForAgent() === markedPagePicture).toBe(true)
   expect(await comments()).toEqual({ comments: [] })
   expect((await comments({ includeResolved: true })).comments).toHaveLength(1)
 

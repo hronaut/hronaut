@@ -14,6 +14,7 @@ import IconInfo from '~icons/material-symbols/info-rounded'
 import IconWarning from '~icons/material-symbols/warning-rounded'
 import type { WalletPreparedImport } from '../../../../shared/types.js'
 import type { WalletsController } from './useWalletsController.js'
+import WalletActivity from './WalletActivity.vue'
 import WalletNetworkFields from './WalletNetworkFields.vue'
 import { confirmAction } from '../../confirm-action.js'
 import { splitConfirmation } from '../../../../shared/confirmation.js'
@@ -117,13 +118,13 @@ const onboardingSubmitLabel = computed(() => t(`wallets.onboardingActions.${mode
 const onboardingLocked = computed(() => preparingImport.value || preparedImport.value !== null)
 const selectedPolicies = computed(() => props.controller.policies.value.filter((policy) => policy.walletId === selectedWalletId.value))
 const selectedPermissions = computed(() => props.controller.permissions.value.filter((permission) => permission.walletId === selectedWalletId.value))
+const workspaceName = (workspaceId: string): string => props.workspaces.find((workspace) => workspace.id === workspaceId)?.name ?? workspaceId
 const preparedImportWorkspaceLabel = computed(() => {
   const details = preparedImport.value?.details
   if (!details) return ''
   if (details.availableInAllWorkspaces) return t('wallets.anyWorkspace')
   if (details.workspaceIds.length === 0) return t('wallets.noWorkspaceAccess')
-  const names = new Map(props.workspaces.map((workspace) => [workspace.id, workspace.name]))
-  return details.workspaceIds.map((workspaceId) => names.get(workspaceId) ?? workspaceId).join(', ')
+  return details.workspaceIds.map(workspaceName).join(', ')
 })
 const configuredRpcLabel = computed(() => selectedWallet.value?.chainFamily === 'solana'
   ? t('wallets.solanaRpcUrl')
@@ -648,7 +649,7 @@ async function addPolicy(): Promise<void> {
             <ul class="wallet-list"><li v-for="policy in selectedPolicies" :key="policy.id"><span><strong>{{ policy.name }}</strong><small>{{ policy.allowMainnetAgentAutomation ? t('wallets.policyBypassValue', { origins: policy.origins.join(', ') }) : t('wallets.policyValue', { mode: policy.mode, origins: policy.origins.join(', ') }) }}</small><small v-if="policy.contracts?.length" class="wallet-policy-contract">{{ t('wallets.policyContractValue', { contracts: policy.contracts.join(', ') }) }}</small><small v-else-if="policy.allowAnyTokenContract" class="wallet-policy-contract">{{ t('wallets.policyAnyTokenValue') }}</small><small v-if="policy.allowWebsiteSignIn" class="wallet-policy-sign-in">{{ policy.allowMainnetWebsiteSignIn ? t('wallets.policyMainnetSignInValue') : t('wallets.policySignInValue') }}</small><small v-if="policy.allowWebsiteSignIn && policy.allowWebsiteTypedData" class="wallet-policy-typed-data">{{ policy.allowMainnetWebsiteTypedData ? t('wallets.policyMainnetTypedDataValue') : t('wallets.policyTypedDataValue') }}</small></span><UiButton variant="danger" size="small" type="button" :disabled="controller.busy.value" @click="controller.removePolicy(policy.id)">{{ t('wallets.remove') }}</UiButton></li></ul>
           </div>
 
-            <div class="wallet-subsection"><h5>{{ t('wallets.websitePermissions') }}</h5><p v-if="selectedPermissions.length === 0">{{ t('wallets.noPermissions') }}</p><ul class="wallet-list"><li v-for="permission in selectedPermissions" :key="permission.id"><span><strong>{{ permission.origin }}</strong><small>{{ t('wallets.permissionValue', { workspace: permission.workspaceId, expires: localDateTime(permission.expiresAt) }) }}</small></span><UiButton variant="danger" size="small" type="button" :disabled="controller.busy.value" @click="controller.revokePermission(permission.id)">{{ t('wallets.revoke') }}</UiButton></li></ul></div>
+            <div class="wallet-subsection"><h5>{{ t('wallets.websitePermissions') }}</h5><p v-if="selectedPermissions.length === 0">{{ t('wallets.noPermissions') }}</p><ul class="wallet-list"><li v-for="permission in selectedPermissions" :key="permission.id"><span><strong>{{ permission.origin }}</strong><small>{{ t('wallets.permissionValue', { workspace: workspaceName(permission.workspaceId), expires: localDateTime(permission.expiresAt) }) }}</small></span><UiButton variant="danger" size="small" type="button" :disabled="controller.busy.value" @click="controller.revokePermission(permission.id)">{{ t('wallets.revoke') }}</UiButton></li></ul></div>
           </section>
         </section>
       </section>
@@ -696,12 +697,7 @@ async function addPolicy(): Promise<void> {
         </div>
       </section>
 
-      <section v-if="activeTab === 'activity'" class="wallet-card">
-        <div class="wallet-card-heading"><div class="wallet-section-heading"><h4>{{ t('wallets.requestsAudit') }}</h4><p>{{ t('wallets.requestsAuditCount', { requests: controller.requests.value.length, events: controller.audit.value.length }) }}</p></div><UiButton :disabled="controller.busy.value" @click="controller.refreshDetails">{{ t('wallets.refresh') }}</UiButton></div>
-        <h5>{{ t('wallets.recentAudit') }}</h5>
-        <div v-if="!controller.audit.value.length" class="wallet-empty-state"><strong>{{ t('wallets.noActivity') }}</strong><p>{{ t('wallets.activityDescription') }}</p></div>
-        <ul v-else class="wallet-list"><li v-for="entry in controller.audit.value.slice(-20).reverse()" :key="entry.sequence"><span><strong>{{ entry.type }}</strong><small>{{ t('wallets.auditValue', { time: localDateTime(entry.timestamp), sequence: entry.sequence }) }}</small></span></li></ul>
-      </section>
+      <WalletActivity v-if="activeTab === 'activity'" :controller="controller" />
     </UiTabs>
   </div>
 </template>

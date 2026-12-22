@@ -177,49 +177,16 @@ onBeforeUnmount(() => { disposed = true; revision += 1; if (poll) clearTimeout(p
       <UiButton v-if="state?.status === 'recording'" :disabled="busy" @click="manage('pause')">{{ t('video.pause') }}</UiButton>
       <UiButton v-if="state?.status === 'paused'" :disabled="busy" @click="manage('resume')">{{ t('video.resume') }}</UiButton>
       <UiButton v-if="state?.status === 'recording' || state?.status === 'paused'" :disabled="busy" @click="manage('stop')">{{ t('video.stop') }}</UiButton>
+      <template v-if="stopped">
+        <UiButton :disabled="busy || !state?.frameCount" @click="manage('render')">{{ t('video.preview') }}</UiButton>
+        <UiButton variant="primary" :disabled="busy || !state?.frameCount" @click="manage('export')">{{ t('video.export') }}</UiButton>
+      </template>
       <UiButton v-if="state && state.status !== 'idle'" :disabled="busy && !rendering" @click="manage('clear')">{{ rendering ? t('video.cancelRender') : t('video.clear') }}</UiButton>
     </div>
+    <p v-if="state?.exported">{{ t('video.saved') }} <code>{{ state.exported.path }}</code></p>
+    <video v-if="previewUrl" :src="previewUrl" controls playsinline :aria-label="t('video.preview')" />
     <template v-if="stopped">
       <p class="video-help">{{ t('video.workflow') }}</p>
-      <fieldset :disabled="busy">
-        <legend>{{ t('video.annotation') }}</legend>
-        <label>{{ t('video.kind') }}<select v-model="kind"><option v-for="option in VIDEO_ANNOTATION_KINDS" :key="option" :value="option">{{ t(`video.kinds.${option}`) }}</option></select></label>
-        <label v-if="textElement">{{ t('video.caption') }}<textarea v-model="caption" maxlength="240" rows="2" /></label>
-        <template v-if="kind === 'callout'">
-          <label>{{ t('video.cardTitle') }}<input v-model="title" maxlength="80" /></label>
-          <label>{{ t('video.step') }}<input v-model.number="step" type="number" min="1" max="99" /></label>
-        </template>
-        <div v-if="textElement" class="video-fields">
-          <label>{{ t('video.preset') }}<select v-model="preset"><option v-for="option in VIDEO_TEXT_PRESETS" :key="option" :value="option">{{ t(`video.presets.${option}`) }}</option></select></label>
-          <label>{{ t('video.placement') }}<select v-model="placement"><option v-for="option in VIDEO_PLACEMENTS" :key="option" :value="option">{{ t(`video.placements.${option}`) }}</option></select></label>
-          <label>{{ t('video.size') }}<select v-model="size"><option v-for="option in (['small', 'medium', 'large'] as const)" :key="option" :value="option">{{ t(`video.sizes.${option}`) }}</option></select></label>
-          <label>{{ t('video.theme') }}<select v-model="theme"><option value="dark">{{ t('video.themes.dark') }}</option><option value="light">{{ t('video.themes.light') }}</option></select></label>
-          <label>{{ t('video.width') }}<input v-model.number="cardWidth" type="number" min="15" max="90" /></label>
-          <label>{{ t('video.align') }}<select v-model="align"><option value="left">{{ t('video.alignments.left') }}</option><option value="center">{{ t('video.alignments.center') }}</option><option value="right">{{ t('video.alignments.right') }}</option></select></label>
-        </div>
-        <div class="video-fields">
-          <label>{{ t('video.from') }}<input v-model.number="start" type="number" min="0" step="0.1" /></label>
-          <label>{{ t('video.to') }}<input v-model.number="end" type="number" min="0" step="0.1" /></label>
-          <template v-if="!textElement || placement === 'custom'">
-            <label>{{ t('video.x') }}<input v-model.number="x" type="number" min="0" max="100" /></label>
-            <label>{{ t('video.y') }}<input v-model.number="y" type="number" min="0" max="100" /></label>
-          </template>
-          <template v-if="needsEnd">
-            <label>{{ t('video.endX') }}<input v-model.number="endX" type="number" min="0" max="100" /></label>
-            <label>{{ t('video.endY') }}<input v-model.number="endY" type="number" min="0" max="100" /></label>
-          </template>
-          <label>{{ t('video.color') }}<input v-model="color" type="color" /></label>
-          <label>{{ t('video.animation') }}<select v-model="animation"><option v-for="option in (['none', 'fade', 'draw'] as const)" :key="option" :value="option">{{ t(`video.animations.${option}`) }}</option></select></label>
-        </div>
-        <p v-if="textElement" class="video-help">{{ t('video.positionHelp') }}</p>
-        <UiButton @click="addAnnotation">{{ t('video.addAnnotation') }}</UiButton>
-      </fieldset>
-      <ol v-if="state?.annotations.length">
-        <li v-for="(annotation, index) in state.annotations" :key="index">
-          <span>{{ t(`video.kinds.${annotation.kind}`) }} · {{ seconds(annotation.startMs) }} · {{ seconds(annotation.endMs) }} · {{ annotation.text }}</span>
-          <UiButton :disabled="busy" :aria-label="t('video.removeAnnotation', { index: index + 1 })" @click="manage('edit', { annotations: state.annotations.filter((_, i) => i !== index) })">{{ t('video.remove') }}</UiButton>
-        </li>
-      </ol>
       <fieldset :disabled="busy">
         <legend>{{ t('video.clips') }}</legend>
         <p>{{ t('video.clipsHelp') }}</p>
@@ -231,15 +198,50 @@ onBeforeUnmount(() => { disposed = true; revision += 1; if (poll) clearTimeout(p
         <UiButton v-if="state?.clips.length" @click="manage('edit', { clips: [{ startMs: 0, endMs: state.durationMs }] })">{{ t('video.wholeRecording') }}</UiButton>
         <ol><li v-for="(clip, index) in state?.clips" :key="index">{{ seconds(clip.startMs) }} · {{ seconds(clip.endMs) }} {{ t('video.seconds') }}<UiButton v-if="state && state.clips.length > 1" @click="manage('edit', { clips: state.clips.filter((_, i) => i !== index) })">{{ t('video.remove') }}</UiButton></li></ol>
       </fieldset>
+      <details class="video-section">
+        <summary>{{ t('video.annotation') }}</summary>
+        <fieldset :disabled="busy">
+          <label>{{ t('video.kind') }}<select v-model="kind"><option v-for="option in VIDEO_ANNOTATION_KINDS" :key="option" :value="option">{{ t(`video.kinds.${option}`) }}</option></select></label>
+          <label v-if="textElement">{{ t('video.caption') }}<textarea v-model="caption" maxlength="240" rows="2" /></label>
+          <template v-if="kind === 'callout'">
+            <label>{{ t('video.cardTitle') }}<input v-model="title" maxlength="80" /></label>
+            <label>{{ t('video.step') }}<input v-model.number="step" type="number" min="1" max="99" /></label>
+          </template>
+          <div v-if="textElement" class="video-fields">
+            <label>{{ t('video.preset') }}<select v-model="preset"><option v-for="option in VIDEO_TEXT_PRESETS" :key="option" :value="option">{{ t(`video.presets.${option}`) }}</option></select></label>
+            <label>{{ t('video.placement') }}<select v-model="placement"><option v-for="option in VIDEO_PLACEMENTS" :key="option" :value="option">{{ t(`video.placements.${option}`) }}</option></select></label>
+            <label>{{ t('video.size') }}<select v-model="size"><option v-for="option in (['small', 'medium', 'large'] as const)" :key="option" :value="option">{{ t(`video.sizes.${option}`) }}</option></select></label>
+            <label>{{ t('video.theme') }}<select v-model="theme"><option value="dark">{{ t('video.themes.dark') }}</option><option value="light">{{ t('video.themes.light') }}</option></select></label>
+            <label>{{ t('video.width') }}<input v-model.number="cardWidth" type="number" min="15" max="90" /></label>
+            <label>{{ t('video.align') }}<select v-model="align"><option value="left">{{ t('video.alignments.left') }}</option><option value="center">{{ t('video.alignments.center') }}</option><option value="right">{{ t('video.alignments.right') }}</option></select></label>
+          </div>
+          <div class="video-fields">
+            <label>{{ t('video.from') }}<input v-model.number="start" type="number" min="0" step="0.1" /></label>
+            <label>{{ t('video.to') }}<input v-model.number="end" type="number" min="0" step="0.1" /></label>
+            <template v-if="!textElement || placement === 'custom'">
+              <label>{{ t('video.x') }}<input v-model.number="x" type="number" min="0" max="100" /></label>
+              <label>{{ t('video.y') }}<input v-model.number="y" type="number" min="0" max="100" /></label>
+            </template>
+            <template v-if="needsEnd">
+              <label>{{ t('video.endX') }}<input v-model.number="endX" type="number" min="0" max="100" /></label>
+              <label>{{ t('video.endY') }}<input v-model.number="endY" type="number" min="0" max="100" /></label>
+            </template>
+            <label>{{ t('video.color') }}<input v-model="color" type="color" /></label>
+            <label>{{ t('video.animation') }}<select v-model="animation"><option v-for="option in (['none', 'fade', 'draw'] as const)" :key="option" :value="option">{{ t(`video.animations.${option}`) }}</option></select></label>
+          </div>
+          <p v-if="textElement" class="video-help">{{ t('video.positionHelp') }}</p>
+          <UiButton @click="addAnnotation">{{ t('video.addAnnotation') }}</UiButton>
+        </fieldset>
+      </details>
+      <ol v-if="state?.annotations.length">
+        <li v-for="(annotation, index) in state.annotations" :key="index">
+          <span>{{ t(`video.kinds.${annotation.kind}`) }} · {{ seconds(annotation.startMs) }} · {{ seconds(annotation.endMs) }} · {{ annotation.text }}</span>
+          <UiButton :disabled="busy" :aria-label="t('video.removeAnnotation', { index: index + 1 })" @click="manage('edit', { annotations: state.annotations.filter((_, i) => i !== index) })">{{ t('video.remove') }}</UiButton>
+        </li>
+      </ol>
       <VideoAudioEditor v-if="state" :key="`audio-${tabId}-${state.recordingId ?? ''}`" :state="state" :busy="busy" @edit="manage('edit', $event)" @import="importAudio" @remove-asset="manage('remove-audio', { assetId: $event })" />
       <VideoMotionEditor v-if="state" :key="`motion-${tabId}-${state.recordingId ?? ''}`" :state="state" :busy="busy" @edit="manage('edit', $event)" />
-      <div class="video-actions">
-        <UiButton :disabled="busy || !state?.frameCount" @click="manage('render')">{{ t('video.preview') }}</UiButton>
-        <UiButton variant="primary" :disabled="busy || !state?.frameCount" @click="manage('export')">{{ t('video.export') }}</UiButton>
-      </div>
     </template>
-    <video v-if="previewUrl" :src="previewUrl" controls playsinline :aria-label="t('video.preview')" />
-    <p v-if="state?.exported">{{ t('video.saved') }} <code>{{ state.exported.path }}</code></p>
     <small>{{ t('video.limits') }}</small>
   </section>
 </template>

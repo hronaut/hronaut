@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { ref } from 'vue'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
@@ -9,6 +11,7 @@ import WalletsSettingsPanel from '../../src/renderer/src/features/wallets/Wallet
 import type { WalletsController } from '../../src/renderer/src/features/wallets/useWalletsController.js'
 import { createHronautI18n } from '../../src/renderer/src/i18n.js'
 import { localeMessages } from '../../src/shared/i18n.js'
+import type { WalletAuditSummary } from '../../src/shared/types.js'
 import { WalletKindSchema, type WalletDescriptor, type WalletPolicy } from '../../src/shared/wallet.js'
 
 afterEach(() => vi.useRealTimers())
@@ -1376,4 +1379,41 @@ describe('WalletsSettingsPanel', () => {
     await user.click(screen.getByRole('button', { name: 'Unlock with system secure storage' }))
     expect(wallets.unlock).toHaveBeenCalledWith('')
   })
+})
+
+describe('wallet activity', () => {
+  function auditEntry(sequence: number, type: string, payload: Record<string, unknown>): WalletAuditSummary {
+    return { sequence, timestamp: '2026-12-22T14:16:00.000Z', type, payload, previousHash: '', hash: '' }
+  }
+
+  it('says in words what happened, to which wallet and for which website', async () => {
+    const audit = ref([
+      auditEntry(1, 'request-created', { requestId: 'r1', walletId: 'w1', origin: 'https://shop.example' }),
+      auditEntry(2, 'request-failed', { requestId: 'r1', error: 'x' }),
+      auditEntry(3, 'something-newer', {})
+    ])
+    render(WalletsSettingsPanel, {
+      props: { controller: controller({ audit, wallets: ref([wallet('w1', 'Test wallet', [])]) }), workspaces: [] },
+      global
+    })
+    await userEvent.click(screen.getByRole('tab', { name: 'Activity' }))
+    const rows = screen.getAllByRole('listitem').map((row) => row.textContent)
+    expect(rows[0]).toContain('something-newer')
+    expect(rows[1]).toContain('Request failed')
+    expect(rows[1]).toContain('Test wallet · https://shop.example')
+    expect(rows[2]).toContain('Request received')
+  })
+
+  it('has words for every event main records', () => {
+    const recorded = listSourceFiles('src/main/wallet')
+      .flatMap((file) => [...readFileSync(file, 'utf8').matchAll(/audit\.append\('([a-z-]+)'/g)].map((match) => match[1]))
+    const words = localeMessages['en-US'].wallets.auditEvents as Record<string, string>
+    const missing = recorded.filter((type) => !words[type.replace(/-([a-z])/g, (_match, letter: string) => letter.toUpperCase())])
+    expect(recorded.length).toBeGreaterThan(10)
+    expect(missing).toEqual([])
+  })
+
+  function listSourceFiles(directory: string): string[] {
+    return readdirSync(directory, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.ts')).map((file) => join(directory, file))
+  }
 })

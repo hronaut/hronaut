@@ -243,7 +243,7 @@ const BROWSER_TOOL_BASE_CATALOG: Array<Omit<AdvertisedBrowserToolDefinition, 'ti
     + 'elements for you: each has the element\'s selector and its page\'s address. '
     + 'Do what an open comment asks, then resolve it with a short answer; reply when you need to ask or explain. The person may write again, which opens it.' },
   { name: 'browser_tabs', category: 'Session', description: 'List tabs and navigation state in the selected agent workspace. Optional search returns bounded compact title/address matches for live HTTP(S) tabs; omitted search preserves full state.' },
-  { name: 'browser_new_tab', category: 'Session', description: 'Open a tab in your workspace without taking the view; browser_show with its tabId makes it visible. It answers as soon as the tab exists, while its url may still be loading, so several tabs can open at once: call browser_wait with the tabId before you click, press keys or read the page, since a load that commits during an action rejects it.' },
+  { name: 'browser_new_tab', category: 'Session', description: 'Open a tab in your workspace without taking the view; browser_show with its tabId makes it visible. It answers while its url may still be loading (loadProblem says when it failed at once), so several tabs can open at once: call browser_wait with the tabId before you click, press keys or read the page, since a load that commits during an action rejects it.' },
   { name: 'browser_select_tab', category: 'Session', description: 'Select the active tab in the agent workspace without taking the view: Follow agents may show it once you work in it, unless the person is busy; browser_show makes it visible.' },
   { name: 'browser_close_tab', category: 'Session', description: 'Close a tab and keep the browser session alive.' },
   { name: 'browser_bookmarks', category: 'Session', description: 'List, save, rename, remove, or open local browser bookmarks. Saving an address that is already bookmarked leaves that bookmark unchanged.' },
@@ -285,7 +285,8 @@ const BROWSER_TOOL_BASE_CATALOG: Array<Omit<AdvertisedBrowserToolDefinition, 'ti
   {
     name: 'browser_navigate',
     category: 'Navigation',
-    description: 'Navigate to a URL or search phrase. Returns only the loaded tab (address, title, load state, page problem) and, unless read is none, '
+    description: 'Navigate to a URL or search phrase; an empty workspace gets a tab for it. Returns only the loaded tab '
+      + '(address, title, load state, page problem) and, unless read is none, '
       + 'a snapshot of the page as browser_snapshot captures it; browser_tabs lists the workspace.'
   },
   {

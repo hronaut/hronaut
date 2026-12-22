@@ -9,9 +9,13 @@ All notable changes to Hronaut are documented in this file.
 - Hronaut does less work while agents browse, most of all with many tabs open: an agent's call reads its own tab's state instead of building the state of every tab in the window, waking or navigating a tab no longer builds a state nothing reads, and a long command reports its progress at most ten times a second.
 - The ring around the avatar of a working agent now animates on the compositor, so it no longer keeps the window painting for as long as the agent works.
 - `browser_snapshot` gives refs to the parts of custom menus, lists and switches (menu items, options, switches, comboboxes, sliders, tree items), so an agent can click them, and says what kind of input a field is and whether a control is pressed, selected, expanded or collapsed.
+- `browser_navigate` opens a tab when the workspace has none, instead of failing, and `browser_new_tab` says at once when its address could not be loaded, such as a development server that is not running.
+- Comments for the agent come back with their tabs after a restart. While the comments panel is open, each comment's number stands at its element on the page, and `browser_element_comments` gives the same number.
+- A panel docked at the side opens narrower, at 30% of the window up to 460 pixels, so the website keeps most of the room. A width you set yourself stays.
 - A message shows when an agent answers or resolves your comment while the comments panel is closed.
 - The Downloads button has the color of its neighbors until something downloads, and the element picker says what a click does.
 - Settings search finds the password import under "import".
+- The video recorder keeps Preview and Export at the top, next to the saved file's path, and folds the annotation form until you need it.
 
 ### Fixed
 
@@ -21,6 +25,10 @@ All notable changes to Hronaut are documented in this file.
 - The agent's card shows its Take over button without scrolling in languages with longer text.
 - In Russian, a workspace has one name everywhere.
 - A person-needed webhook message that is tried again now uses the message format and signing secret set by then, rather than those from its first attempt.
+- Wallet activity says in words what happened, to which wallet and for which website, and website permissions name their workspace instead of showing its id.
+- The split view, area capture and element picker buttons stay readable while they are on and the pointer is over them.
+- The keyboard focus ring uses Hronaut's accent color everywhere, instead of the system's orange in some places.
+- Opening a panel in its own window no longer logs refused requests.
 - A tab with ordinary agent use no longer logs a false `MaxListenersExceededWarning`.
 
 ## [3.14.48] - 2026-12-22

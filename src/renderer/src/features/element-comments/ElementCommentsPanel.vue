@@ -65,6 +65,7 @@ async function reply(id: string, event: Event): Promise<void> {
     <div v-else class="element-comments-list" :aria-label="t('elementComments.listAria')" role="group">
       <article v-for="comment in comments" :key="comment.id" :class="{ resolved: comment.resolved }">
         <header>
+          <span class="element-comment-number">{{ comment.number }}</span>
           <strong :title="comment.element.selector">{{ elementName(comment.element) }}</strong>
           <span class="element-comment-status" :class="status(comment)">{{ t(`elementComments.${status(comment)}`) }}</span>
           <UiButton appearance="application" type="button" :aria-label="t('elementComments.remove')" :disabled="busy" @click="remove(comment.id)">

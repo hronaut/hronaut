@@ -296,6 +296,7 @@ export interface HronautPageStorageApi {
 export interface HronautElementCommentsApi {
   pickCommentTarget(tabId?: string): Promise<{ canceled: boolean }>
   dropCommentTarget(tabId?: string): Promise<void>
+  showCommentMarks(tabId: string | null): Promise<void>
   addElementComment(options: { tabId?: string; text: string }): Promise<void>
   replyToElementComment(options: { tabId?: string; id: string; text: string }): Promise<void>
   removeElementComment(options: { tabId?: string; id: string }): Promise<void>

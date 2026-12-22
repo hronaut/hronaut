@@ -7,7 +7,7 @@ import { CSS_PAGE_SIZE_PAGE_LIMIT, pdfPageCount } from '../pdf-pages.js'
 import { dismissAgentPointer } from '../agent-pointer/agent-pointer.js'
 import type { Browser } from '../browser.js'
 import { findTab, getTab } from '../browser-core.js'
-import { withRenderableTab } from '../renderable-tab/renderable-tab.js'
+import { captureTabPage } from '../element-comments/comment-marks.js'
 import { writeUniqueDownloadFile, type ExportFileWriter } from '../unique-download-file.js'
 
 /**
@@ -55,7 +55,7 @@ export async function savePdf(
   // later commit does not increment navigationGeneration a second time.
   webContents.on('did-navigate', onDocumentCommitted)
   try {
-    const data = await withRenderableTab(browser, tab, async () => {
+    const data = await captureTabPage(browser, tab, async () => {
       assertCurrent()
       // An agent's cursor is fixed to the viewport, so it would print on every page.
       await dismissAgentPointer(webContents)

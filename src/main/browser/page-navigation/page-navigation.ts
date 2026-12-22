@@ -96,6 +96,16 @@ async function wakeTabWithPage(browser: Browser, tab: BrowserTab): Promise<void>
   assertPageKept(tab)
 }
 
+/** Throws when an agent's workspace may not open the address or search: Home, or a site its navigation policy refuses. */
+export function assertAgentMayOpen(browser: Browser, workspaceId: string, url: string): void {
+  assertAddressAllowed(browser, workspaceId, normalizeAddress(url, browser.options.getSearchEngine?.()))
+}
+
+function assertAddressAllowed(browser: Browser, workspaceId: string, normalized: string): void {
+  if (isHronautHomeUrl(normalized)) throw new LocalizedError('appErrors.navigation.homeInAgentWorkspace')
+  assertWorkspaceNavigationAllowed(browser, workspaceId, normalized, 'direct')
+}
+
 /**
  * Loads an address or search in the tab. An agent workspace cannot open Home,
  * and its navigation policy is checked before the load starts. A load that a
@@ -119,11 +129,8 @@ export async function navigatePage(browser: Browser, url: string, tabId?: string
     await openAppLinkForPerson(browser, normalized, appScheme)
     return
   }
-  if (tab.mcpGroupId && isHronautHomeUrl(normalized)) {
-    throw new LocalizedError('appErrors.navigation.homeInAgentWorkspace')
-  }
   if (tab.mcpGroupId) {
-    assertWorkspaceNavigationAllowed(browser, tab.mcpGroupId, normalized, 'direct')
+    assertAddressAllowed(browser, tab.mcpGroupId, normalized)
     // A tab sent to another address starts a new task, so its workspace forgets which page opened which tab, as Chrome
     // does for a typed address. An address the person typed or chose makes a new or duplicated tab forget the tab it
     // goes back to when it closes too, which only the tab in view still has; a link dropped on it or the certificate

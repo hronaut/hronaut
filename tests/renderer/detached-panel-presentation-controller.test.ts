@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { resolveDetachedPanelId } from '../../src/renderer/src/detached-panel-window.js'
 import {
-  resolveDetachedPanelId,
   useDetachedPanelPresentationController
 } from '../../src/renderer/src/features/panels/useDetachedPanelPresentationController.js'
 
