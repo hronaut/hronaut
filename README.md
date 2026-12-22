@@ -45,13 +45,13 @@ Hronaut automates **web pages in its own browser**, not native desktop applicati
 
 A dedicated persistent browser profile can be enough for one project and one identity. Playwright MCP supports this through `--user-data-dir`; persistence does not require Hronaut. Its [profile documentation](https://github.com/microsoft/playwright-mcp#user-profile) also explains separate profiles for concurrent browser instances.
 
-Choose Hronaut when you want named profiles managed together in a desktop browser, visible pause and takeover, or deliberate workspace resumption across compatible MCP clients. Each new workspace has separate website storage; bookmarks, history, download records, and remembered permissions remain application-wide. See the [workspace contract](REFERENCE.md#mcp-tools) for the exact boundaries. Hronaut adds a desktop application to run and maintain; its terms are in [License](#license).
+Choose Hronaut when you want named profiles managed together in a desktop browser, visible pause and takeover, or deliberate workspace resumption across compatible MCP clients. Each new workspace has separate website storage; bookmarks, history, download records, and remembered permissions remain application-wide. See the [workspace contract](docs/reference/mcp-tools.md) for the exact boundaries. Hronaut adds a desktop application to run and maintain; its terms are in [License](#license).
 
 Each live MCP transport can hold a bounded exclusive write lease for the workspace it creates or resumes. A resume remains usable for read-only inspection when another transport already owns writes, but conflicting mutations return a typed `BUSY` result without dispatch. Pausing agents, rotating authentication, disconnecting, releasing ownership, or lease expiry revokes that transport's write authority; claim it again only after inspecting fresh state. This lease prevents concurrent writers inside one Hronaut process, not coordination across different Hronaut installations.
 
 Try the [short first-run checks for both paths](STARTER_WORKFLOWS.md#choose-and-check-your-browser-setup) before committing to a workflow. Hronaut's [client connection guide](#connect-an-mcp-client) and Playwright MCP's [client setup instructions](https://github.com/microsoft/playwright-mcp#getting-started) cover their respective connections.
 
-Move reviewed setup between machines with [portable workspace templates](REFERENCE.md#portable-workspace-templates), without copying browser sign-ins. The [Support, recovery, and exit path](docs/SUPPORT_RECOVERY.md) explains how to reconnect a client, replace or remove a workspace, recover local data, and get help.
+Move reviewed setup between machines with [portable workspace templates](docs/reference/tabs-and-workspaces.md#portable-workspace-templates), without copying browser sign-ins. The [Support, recovery, and exit path](docs/SUPPORT_RECOVERY.md) explains how to reconnect a client, replace or remove a workspace, recover local data, and get help.
 
 ### Keep personal and agent work separate
 

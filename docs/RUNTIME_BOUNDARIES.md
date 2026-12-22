@@ -4,7 +4,7 @@ The first staged extraction is complete around page metadata, Home delivery, and
 workspace archive/restore transitions. These boundaries are intentionally narrower
 than the entire browser runtime.
 
-- `main/index.ts` composes runtime services and registers trusted IPC through
+- `main/index.ts` composes runtime services. `main/app-ipc.ts` registers trusted IPC through
   per-feature `main/**/*-ipc.ts` modules, which keep each handler's sender check
   with the handler and read index state through a small host object. The checks
   themselves, which shell document sent a message and whether saved workspaces are
@@ -12,6 +12,8 @@ than the entire browser runtime.
   `main/home/home-dashboard.ts`, and index.ts supplies it through
   `platform/home-protocol.ts`; that protocol owns its assets, MIME types, CSP, and
   status response in Home's separate application session.
+  What a page asks the person in Hronaut's own dialogs is in `main/browser-questions.ts`, and what follows the main
+  window's events, such as the overlays above it, in `main/windows/main-window-events.ts`.
   Startup features are controllers built from the same kind of host:
   `main/windows/application-menu.ts`, `main/windows/window-state-persistence.ts`,
   `main/attention/tray-attention.ts`, `main/license/commercial-license-runtime.ts` and `main/updates/app-updates.ts`.

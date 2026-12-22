@@ -6,7 +6,7 @@ note when setup or safe replacement inputs are missing. Review the note and any
 attachments separately from the package before sharing; the package's replacement
 rules and artifact hashes do not cover them.
 
-Use this checklist alongside the [incident package review](../REFERENCE.md#human-reviewed-local-incident-package):
+Use this checklist alongside the [incident package review](reference/task-records.md#human-reviewed-local-incident-package):
 
 - **Application and setup:** identify the affected app/build separately from the
   Hronaut version. Give authorized recipients a runnable artifact or repository

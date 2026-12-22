@@ -579,10 +579,10 @@ describe('release quality gates', () => {
   })
 
   it('keeps the reference aligned with the implemented local-wallet trust model', async () => {
-    const reference = await readFile('REFERENCE.md', 'utf8')
+    const reference = await readFile('docs/reference/safety-and-permissions.md', 'utf8')
 
     expect(reference).toContain('## Local Web3 wallets')
-    expect(reference).toContain('[wallet security and usage reference](docs/WALLETS.md)')
+    expect(reference).toContain('[wallet security and usage reference](../WALLETS.md)')
     expect(reference).toContain('Mainnet defaults to explicit human approval')
     expect(reference).toContain('Bypass Approve')
     expect(reference).toContain('does not integrate WalletConnect, Reown, or external-wallet SDKs')
