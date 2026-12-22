@@ -4,7 +4,7 @@ Measures what a browser MCP server puts in front of a model, and how long its ca
 DevTools MCP and Hronaut do the same tasks on the same local pages.
 
 There is no model in the loop. Each task is a fixed sequence of the server's own tools, and a run counts only when the
-last answer proves that the task is done. So the numbers show the cost of the tools, not how often an agent succeeds.
+last answer proves that the task is done. Every run starts the server and its browser again. So the numbers show the cost of the tools, not how often an agent succeeds.
 
 | Task | Page |
 | --- | --- |

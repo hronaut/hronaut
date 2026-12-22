@@ -201,55 +201,72 @@ const packageVersion = async (name: string): Promise<string> => (
   JSON.parse(await readFile(join('node_modules', name, 'package.json'), 'utf8')) as { version: string }
 ).version
 
+type Used = { calls: number; sent: number; received: number; milliseconds: number }
+const unused = (): Used => ({ calls: 0, sent: 0, received: 0, milliseconds: 0 })
+
 const { origin, server } = await startSite()
 const runs = Number(options.runs)
 const results = []
 for (const browser of [playwright, devtools, hronaut('essentials'), hronaut('qa')]) {
-  const { client, stop } = await browser.connect()
-  try {
-    const { tools } = await client.listTools()
-    const definitions = JSON.stringify(tools.map(tool => ({ name: tool.name, description: tool.description, input_schema: tool.inputSchema })))
-    let used = { calls: 0, sent: 0, received: 0, milliseconds: 0 }
-    let scope: Record<string, unknown> = {}
-    const call: Call = async (name, input) => {
-      const sent = { ...scope, ...input }
-      const started = performance.now()
-      const result = await client.callTool({ name, arguments: sent }) as CallToolResult
-      used.milliseconds += performance.now() - started
-      const text = result.content.map(item => item.type === 'text' ? item.text : '').join('\n')
-      if (result.isError) throw new Error(`${browser.name} ${name}: ${text}`)
-      used.calls += 1; used.sent += tokens(JSON.stringify({ name, input: sent })); used.received += tokens(text)
-      return text
-    }
-    if (browser.begin) scope = await browser.begin(call)
-    const begin = used
-    const tasks: Record<string, unknown> = {}
-    for (const [id, run] of Object.entries(browser.tasks)) {
-      const measured: typeof used[] = []
-      // The first run warms the browser up and does not count.
-      for (let index = 0; index <= runs; index += 1) {
-        used = { calls: 0, sent: 0, received: 0, milliseconds: 0 }
-        const answer = await run(call, origin + pages[id]!.path)
-        if (!answer.includes(pages[id]!.proof)) throw new Error(`${browser.name} did not finish ${id}:\n${answer.slice(0, 1_500)}`)
-        if (index) measured.push(used)
+  const measured = Object.fromEntries(Object.keys(browser.tasks).map(id => [id, [] as Used[]]))
+  const sessions: Used[] = []
+  let about = {}
+  // Every run starts the server and its browser again, so no run reads console or network entries an earlier one left.
+  for (let run = 0; run < runs; run += 1) {
+    const { client, stop } = await browser.connect()
+    try {
+      let used = unused()
+      let scope: Record<string, unknown> = {}
+      const call: Call = async (name, input) => {
+        const sent = { ...scope, ...input }
+        const started = performance.now()
+        const result = await client.callTool({ name, arguments: sent }) as CallToolResult
+        used.milliseconds += performance.now() - started
+        const text = result.content.map(item => item.type === 'text' ? item.text : '').join('\n')
+        if (result.isError) throw new Error(`${browser.name} ${name}: ${text}`)
+        used.calls += 1; used.sent += tokens(JSON.stringify({ name, input: sent })); used.received += tokens(text)
+        return text
       }
-      tasks[id] = { calls: measured[0]!.calls, sentTokens: median(measured.map(run => run.sent)), receivedTokens: median(measured.map(run => run.received)),
-        milliseconds: Math.round(median(measured.map(run => run.milliseconds))), allMilliseconds: measured.map(run => Math.round(run.milliseconds)) }
+      if (browser.begin) scope = await browser.begin(call)
+      sessions.push(used)
+      used = unused()
+      // One page load warms the browser up and does not count.
+      await browser.tasks.read!(call, origin + pages.read!.path)
+      for (const [id, task] of Object.entries(browser.tasks)) {
+        used = unused()
+        const answer = await task(call, origin + pages[id]!.path)
+        if (!answer.includes(pages[id]!.proof)) throw new Error(`${browser.name} did not finish ${id}:\n${answer.slice(0, 1_500)}`)
+        measured[id]!.push(used)
+      }
+      const { tools } = await client.listTools()
+      const definitions = JSON.stringify(tools.map(tool => ({ name: tool.name, description: tool.description, input_schema: tool.inputSchema })))
+      about = {
+        tools: tools.length,
+        version: browser.package ? await packageVersion(browser.package) : client.getServerVersion()?.version,
+        definitionTokens: tokens(definitions) + tokens(client.getInstructions() ?? '')
+      }
+    } finally {
+      await stop()
     }
-    results.push({
-      browser: browser.name, setup: browser.setup, tools: tools.length,
-      version: browser.package ? await packageVersion(browser.package) : client.getServerVersion()?.version,
-      definitionTokens: tokens(definitions) + tokens(client.getInstructions() ?? ''),
-      session: { ...begin, milliseconds: Math.round(begin.milliseconds) }, tasks
-    })
-  } finally {
-    await stop()
   }
+  const middle = (all: Used[], key: keyof Used): number => Math.round(median(all.map(one => one[key])))
+  results.push({
+    browser: browser.name, setup: browser.setup, ...about as { tools: number; version: string; definitionTokens: number },
+    session: {
+      calls: middle(sessions, 'calls'), sent: middle(sessions, 'sent'),
+      received: middle(sessions, 'received'), milliseconds: middle(sessions, 'milliseconds')
+    },
+    tasks: Object.fromEntries(Object.entries(measured).map(([id, all]) => [id, {
+      calls: middle(all, 'calls'), sentTokens: middle(all, 'sent'), receivedTokens: middle(all, 'received'),
+      milliseconds: middle(all, 'milliseconds'), allMilliseconds: all.map(one => Math.round(one.milliseconds))
+    }]))
+  })
 }
 server.close()
 await writeFile(options.output, `${JSON.stringify({ measuredAt: new Date().toISOString().slice(0, 10), tokenizer: 'o200k_base', runs, results }, null, 2)}\n`)
 for (const result of results) {
-  console.log(`${result.browser} ${result.version}: ${result.tools} tools, ${result.definitionTokens} tokens of definitions, session ${JSON.stringify(result.session)}`)
+  console.log(`${result.browser} ${result.version}: ${result.tools} tools, ${result.definitionTokens} tokens of definitions,`,
+    `session ${JSON.stringify(result.session)}`)
   for (const [id, task] of Object.entries(result.tasks)) console.log(' ', id, JSON.stringify(task))
 }
 process.exit(0)
