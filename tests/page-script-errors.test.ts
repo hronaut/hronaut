@@ -60,4 +60,11 @@ describe('errors a page script throws', () => {
     for (const script of scripts) await page.executeJavaScript(script)
     expect(sent).toEqual(scripts)
   })
+
+  it('reads a script that opens with a long run of comment marks at once', async () => {
+    const { page } = fakePage()
+    const startedAt = performance.now()
+    await expect(page.executeJavaScript('/*' + '*//*'.repeat(5_000) + '*/ 7')).resolves.toBe(7)
+    expect(performance.now() - startedAt).toBeLessThan(1_000)
+  })
 })

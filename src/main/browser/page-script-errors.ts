@@ -6,7 +6,7 @@ type ScriptedPage = Pick<WebContents, 'executeJavaScript' | 'executeJavaScriptIn
 /** How every script `pageScript` and `pageFunctionExpression` build starts, so those need no check. */
 const PAGE_FUNCTION_START = '(() => { \'use strict\'; return '
 /** What a script may open with and still be an expression in brackets, though on its own it is a statement. */
-const STATEMENT_START = /^(?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*(?:\{|(?:async\s+)?function\b|class\b)/
+const STATEMENT_START = /^(?:\s|\/\/[^\n]*\n|\/\*[^*]*\*+(?:[^/*][^*]*\*+)*\/)*(?:\{|(?:async\s+)?function\b|class\b)/
 
 /** The script without the semicolons it ends with, when it is one expression; undefined when it is statements. */
 function expressionOf(script: string): string | undefined {
