@@ -96,7 +96,7 @@ export async function initializeBrowser(browser: Browser): Promise<void> {
       // A workspace tab comes back with its Back and Forward history and the scroll of its pages, as in Chrome.
       const workspacePolicy = tab.mcpGroupId && !isHronautHomeUrl(tab.url) ? browser.mcpTabGroups.get(tab.mcpGroupId)?.navigationPolicy : undefined
       const navigationHistory = workspacePolicy ? savedTabHistory(savedHistories.get(tab.id), tab.url, workspacePolicy) : undefined
-      await browser.createTab({
+      const restored = await browser.createTab({
         id: tab.id,
         label: tab.label,
         title: isHronautHomeUrl(tab.url) ? undefined : tab.title,
@@ -116,6 +116,7 @@ export async function initializeBrowser(browser: Browser): Promise<void> {
         suppressInitialHistory: true,
         active: false
       })
+      if (tab.elementComments) restored.elementComments = { comments: tab.elementComments }
     }
     const fallbackId = browser.tabs.keys().next().value as string | undefined
     if (fallbackId) {

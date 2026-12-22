@@ -5,7 +5,7 @@ import type { BrowserElementComment, BrowserTabState, HronautElementCommentsApi 
 
 type ElementCommentsBrowserApi = Pick<
   HronautElementCommentsApi,
-  'dropCommentTarget' | 'addElementComment' | 'replyToElementComment' | 'removeElementComment'
+  'dropCommentTarget' | 'showCommentMarks' | 'addElementComment' | 'replyToElementComment' | 'removeElementComment'
 >
 
 export interface ElementCommentsOptions {
@@ -99,6 +99,11 @@ export function useElementComments(options: ElementCommentsOptions) {
     if (!options.keepsSeparatePanelOpen()) panelOpen.value = false
   })
 
+  // The page carries the comments' numbers while they are read here.
+  const stopMarksWatcher = watch(() => panelOpen.value ? options.activeTab.value?.id ?? null : null, (tabId) => {
+    void options.browser.showCommentMarks(tabId).catch(options.reportFailure)
+  })
+
   // The comments an agent has answered, by tab and comment, so that only an answer new to the shell is announced.
   const answers = (): Map<string, { tab: BrowserTabState; comment: BrowserElementComment }> => new Map(options.tabs.value.flatMap(tab =>
     (tab.elementComments?.comments ?? []).filter(comment => comment.resolved || comment.messages.at(-1)?.from === 'agent')
@@ -119,6 +124,7 @@ export function useElementComments(options: ElementCommentsOptions) {
     open, toggle, togglePicker: options.togglePicker, send, discard, startReply, sendReply, remove,
     dispose: () => {
       stopTabWatcher()
+      stopMarksWatcher()
       stopAnswerWatcher()
     }
   }

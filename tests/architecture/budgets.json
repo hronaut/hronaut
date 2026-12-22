@@ -336,7 +336,7 @@
     "src/renderer/src/features/video/VideoRecorder.vue": 18,
     "src/renderer/src/features/wallets/WalletApprovalDialog.vue": 19,
     "src/renderer/src/features/wallets/WalletNetworkFields.vue": 4,
-    "src/renderer/src/features/wallets/WalletsSettingsPanel.vue": 47,
+    "src/renderer/src/features/wallets/WalletsSettingsPanel.vue": 44,
     "src/renderer/src/features/workspaces/HumanWaitingPanel.vue": 20,
     "src/renderer/src/features/workspaces/WorkspaceContinuityPanel.vue": 6,
     "src/renderer/src/features/workspaces/WorkspaceEditor.vue": 37,

@@ -17,6 +17,8 @@ export interface BrowserElementCommentMessage {
 /** One thread a person started on an element of a tab's page. The first message is the person's. */
 export interface BrowserElementComment {
   id: string
+  /** Its number among the tab's comments, which marks its element on the page and names it to the person and the agent. */
+  number: number
   /** The page the element was picked on. */
   url: string
   element: BrowserCommentedElement
@@ -24,7 +26,7 @@ export interface BrowserElementComment {
   resolved: boolean
 }
 
-/** Runtime only: a tab's comments, oldest first, and the element picked on the page now for the next one. */
+/** A tab's comments, oldest first, and the element picked on the page now for the next one. */
 export interface BrowserElementComments {
   target?: BrowserCommentedElement
   comments: BrowserElementComment[]

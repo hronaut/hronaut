@@ -46,7 +46,8 @@ export const ISOLATED_WORLDS = {
   pageSave: 1039,
   hangCheck: 1040,
   canvasCopy: 1041,
-  personTypedText: 1042
+  personTypedText: 1042,
+  commentMarks: 1043
 } as const satisfies Record<string, number>
 
 export type IsolatedWorldName = keyof typeof ISOLATED_WORLDS

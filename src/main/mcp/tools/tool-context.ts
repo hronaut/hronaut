@@ -19,7 +19,8 @@
  *    `normalizeArguments`, reads `readOnly` and `continuityInspection`, then checks the capability for dispatch, the
  *    caller's own workspace, the write lease when the call needs one, `publicObserverAllowed`, no pending human
  *    decision (HumanWaitingService.requireDispatch) and continuity; `continuityInspection` skips the last two.
- * 7. It resolves the tab by `tabTarget` (without selecting it when `preservesPresentation`), records the authority of
+ * 7. It resolves the tab by `tabTarget` (without selecting it when `preservesPresentation`; `openMissingTab` opens one
+ *    when the workspace has none), records the authority of
  *    a destructive action, checks that `postcondition` has an audit run and that `reconciliation` matches it, and
  *    passes the admitted call to `prepare`. A failure in steps 6 and 7 throws.
  * 8. A browser_* call runs through AuditReceiptService.execute: during an audit run, AuditReceiptRun saves a decision
@@ -236,6 +237,11 @@ export interface WorkspaceToolOptions<S extends ToolCallSettlement | undefined> 
    * Omitted: the named or selected tab, which must exist.
    */
   tabTarget?: 'none' | 'optional' | 'if-any'
+  /**
+   * Opens the tab the call acts on when it names none and its workspace has none, and resolves its id, for a tool that
+   * can start from an empty workspace. Omitted: such a call fails and says to open a tab first.
+   */
+  openMissingTab?: (input: Record<string, unknown>, workspaceId: string) => Promise<string>
   /**
    * Whether this call only inspects, so it stays available while the workspace waits on a human decision or a
    * continuity reconciliation. Only explicit inspection operations declare it; client-supplied annotations and

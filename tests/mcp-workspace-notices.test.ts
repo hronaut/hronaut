@@ -69,7 +69,7 @@ describe('workspace notices', () => {
   it('reports each message the person leaves on an element once, unless the agent read it already', () => {
     const notices = createWorkspaceNotices()
     const options = { workspaceId, resolvedTabId: 'own', omitUrlDetail: true, requireActiveCapabilityDispatch: allowAll }
-    const comment = { id: 'c1', url: 'https://shop.example/own?session=query-canary', resolved: false,
+    const comment = { id: 'c1', number: 1, url: 'https://shop.example/own?session=query-canary', resolved: false,
       element: { selector: '#pay', tag: 'button', role: 'button', name: 'Pay' }, messages: [{ from: 'person' as const, text: 'Make it green', at: 1 }] }
     const withComment = (value: typeof comment) => state([tab('own', { elementComments: { comments: [value] } })])
     const shown = notes(notices.withNotices(result(), withComment(comment), options))

@@ -50,6 +50,11 @@ function isDockedPosition(dock: PanelDock): dock is DockedPanelPosition {
   return dock !== 'window'
 }
 
+/** A side panel nobody has resized: enough for its controls, with most of the window left to the website. */
+function defaultSideSize(): number {
+  return Math.min(460, Math.max(360, Math.round(window.innerWidth * 0.3)))
+}
+
 export function usePanelDockLayout(options: PanelDockLayoutOptions) {
   let disposed = false
   const size = ref(480)
@@ -86,7 +91,7 @@ export function usePanelDockLayout(options: PanelDockLayoutOptions) {
     const dock = options.dock.value
     const horizontal = isHorizontalDock(dock)
     const preferredSize = horizontal
-      ? horizontalSize.value ?? Math.round(window.innerWidth * 0.4)
+      ? horizontalSize.value ?? defaultSideSize()
       : verticalSize.value ?? Math.round(window.innerHeight * 0.45)
     const maximum = maximumSize(dock, shellHeight)
     const minimum = minimumSize(dock, maximum)

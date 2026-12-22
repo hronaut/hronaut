@@ -130,7 +130,7 @@ export interface BrowserTab extends BrowserProfilingState, BrowserNetworkRecordi
   takeOver?: TakeOverMark
   /** Runtime only: the person's latest hand back, with its note for the agent. */
   handedBack?: { at: number; note: string; noteWithoutUrlDetail?: string }
-  /** Runtime only: the person's comments for the agent on elements of the tab's pages. */
+  /** The person's comments for the agent on elements of the tab's pages. */
   elementComments?: TabElementComments
   zoomIsolated: boolean
   /** Construction-time WebPreferences value; undefined is the browser default of 16. */

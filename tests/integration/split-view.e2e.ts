@@ -45,6 +45,15 @@ test('shows two live tabs, changes their layout, and exits split view', async ({
       ratio: 0.5
     }
   })
+  // The button of the open split keeps its own colors under the pointer; the hover color made its icon unreadable.
+  const colors = () => splitViewButton.evaluate((button) => [getComputedStyle(button).backgroundColor, getComputedStyle(button).color])
+  await expect(splitViewButton).toHaveClass(/active/)
+  await appWindow.getByRole('tab', { name: /^Split Alpha/ }).hover()
+  await appWindow.waitForTimeout(300)
+  const colorsAtRest = await colors()
+  await splitViewButton.hover()
+  await appWindow.waitForTimeout(300)
+  expect(await colors()).toEqual(colorsAtRest)
   const visibleViews = () => electronApp.evaluate(({ BrowserWindow, WebContentsView }) => {
     const mainWindow = BrowserWindow.getAllWindows()[0]
     return (mainWindow?.contentView.children ?? [])

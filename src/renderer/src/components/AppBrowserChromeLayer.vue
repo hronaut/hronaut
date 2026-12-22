@@ -38,7 +38,7 @@ import BrowserNavigationControls from './BrowserNavigationControls.vue'
 import BrowserPageActions from './BrowserPageActions.vue'
 import BrowserTabsBar from '../features/tabs/BrowserTabsBar.vue'
 import PanelResizeHandle from '../features/panels/PanelResizeHandle.vue'
-import { resolveDetachedPanelId } from '../features/panels/useDetachedPanelPresentationController.js'
+import { resolveDetachedPanelId } from '../detached-panel-window.js'
 import ShellTitleBarSurface from './ShellTitleBarSurface.vue'
 
 export interface AppBrowserChromeLayerActions {

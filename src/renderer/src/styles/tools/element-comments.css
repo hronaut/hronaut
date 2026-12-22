@@ -16,6 +16,11 @@
 .element-comments-list form { @apply grid [gap:8px]; }
 .element-comments-list textarea { @apply [width:100%] resize-y [padding:8px] [border:1px_solid_var(--border-strong)] [border-radius:var(--corner-1)] text-copy bg-surface [font:inherit] [font-size:var(--type-body-size)]; }
 .element-comments-list textarea:focus-visible { @apply outline-none [box-shadow:0_0_0_3px_var(--focus-ring)]; }
+.element-comment-number {
+  @apply inline-grid flex-none [min-width:20px] [height:20px] [padding:0_5px] place-items-center [border-radius:var(--corner-pill)];
+  @apply text-button-copy bg-accent [font-size:var(--type-small-size)] [font-weight:var(--weight-strong)];
+}
+.element-comments-list > article.resolved .element-comment-number { @apply text-muted bg-surface-muted; }
 .element-comment-status { @apply flex-none text-muted [font-size:var(--type-small-size)]; }
 .element-comment-status.answered { @apply text-accent-copy; }
 .element-comments-list button { @apply inline-flex [min-height:32px] items-center justify-center [gap:5px] [padding:0_10px] [border:1px_solid_var(--border-soft)] [border-radius:var(--corner-1)] text-copy bg-surface-raised [font-size:var(--type-small-size)] [font-weight:var(--weight-strong)] cursor-pointer; }

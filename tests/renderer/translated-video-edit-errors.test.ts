@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/vue'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/vue'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
 import VideoRecorder from '../../src/renderer/src/features/video/VideoRecorder.vue'
@@ -20,13 +20,19 @@ async function showRecorder() {
   await flushPromises()
   return manageVideo
 }
+/** The start or end time next to this button, whichever section comes first. */
+function timeField(button: string, label: string): HTMLElement {
+  let section = screen.getByRole('button', { name: button }).parentElement!
+  while (!within(section).queryByLabelText(label)) section = section.parentElement!
+  return within(section).getByLabelText(label)
+}
 const edits = (manageVideo: ReturnType<typeof vi.fn>) => manageVideo.mock.calls.filter(([options]) => (options as { action: string }).action === 'edit')
 
 it('says in German that an annotation must end after it starts, without the raw issue list', async () => {
   const manageVideo = await showRecorder()
   await fireEvent.update(screen.getByLabelText(de.caption), 'Klicken Sie auf Veröffentlichen')
-  await fireEvent.update(screen.getAllByLabelText(de.from)[0], '1.5')
-  await fireEvent.update(screen.getAllByLabelText(de.to)[0], '1')
+  await fireEvent.update(timeField(de.addAnnotation, de.from), '1.5')
+  await fireEvent.update(timeField(de.addAnnotation, de.to), '1')
   await fireEvent.click(screen.getByRole('button', { name: de.addAnnotation }))
   await flushPromises()
   expect(screen.getByRole('alert')).toHaveTextContent(de.errors.annotationEnd)
@@ -37,8 +43,8 @@ it('says in German that an annotation must end after it starts, without the raw 
 
 it('says the same for a kept range sent through the edit action', async () => {
   const manageVideo = await showRecorder()
-  await fireEvent.update(screen.getAllByLabelText(de.from)[1], '1')
-  await fireEvent.update(screen.getAllByLabelText(de.to)[1], '0.5')
+  await fireEvent.update(timeField(de.addClip, de.from), '1')
+  await fireEvent.update(timeField(de.addClip, de.to), '0.5')
   await fireEvent.click(screen.getByRole('button', { name: de.addClip }))
   await flushPromises()
   expect(screen.getByRole('alert')).toHaveTextContent(de.errors.clipEnd)

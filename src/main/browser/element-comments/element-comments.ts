@@ -8,10 +8,11 @@ import { publishChange } from '../browser-state/browser-state.js'
 import type { BrowserTab } from '../browser-tab.js'
 import type { Browser } from '../browser.js'
 import { selectElement } from '../element-picker/element-picker.js'
+import { drawCommentMarks } from './comment-marks.js'
 import { commentPage, currentCommentTarget } from './element-comments-state.js'
 
 // A person comments on elements of a tab's page; the agents of the tab's workspace read, answer and resolve the
-// comments over MCP. They live with the tab, in memory only.
+// comments over MCP. They live with the tab, and come back with it after a restart.
 
 function commentedElement(inspection: BrowserElementInspection): BrowserCommentedElement {
   const name = (inspection.accessibility.name || inspection.text || '').replace(/\s+/gu, ' ').trim()
@@ -65,6 +66,11 @@ export function dropCommentTarget(browser: Browser, tabId?: string): void {
   publishChange(browser, false)
 }
 
+function commentsChanged(browser: Browser, tab: BrowserTab): void {
+  publishChange(browser)
+  drawCommentMarks(browser, tab)
+}
+
 /** Comments on the picked element. */
 export function addElementComment(browser: Browser, text: string, tabId?: string): void {
   const tab = getTab(browser, tabId)
@@ -81,30 +87,33 @@ export function addElementComment(browser: Browser, text: string, tabId?: string
   }
   const { element, url } = target
   state.target = undefined
-  state.comments.push({ id: randomUUID(), url, element, messages: [{ from: 'person', text: message, at: Date.now() }], resolved: false })
-  publishChange(browser, false)
+  const number = Math.max(0, ...state.comments.map(comment => comment.number)) + 1
+  state.comments.push({ id: randomUUID(), number, url, element, messages: [{ from: 'person', text: message, at: Date.now() }], resolved: false })
+  commentsChanged(browser, tab)
 }
 
 /** The person answers on a comment, which opens it again when the agent had resolved it. */
 export function replyToAgent(browser: Browser, id: string, text: string, tabId?: string): void {
-  const comment = findComment(getTab(browser, tabId), id)
+  const tab = getTab(browser, tabId)
+  const comment = findComment(tab, id)
   addMessage(comment, 'person', messageText(text))
   comment.resolved = false
-  publishChange(browser, false)
+  commentsChanged(browser, tab)
 }
 
 export function removeElementComment(browser: Browser, id: string, tabId?: string): void {
   const tab = getTab(browser, tabId)
   if (!tab.elementComments) return
   tab.elementComments.comments = tab.elementComments.comments.filter(comment => comment.id !== id)
-  publishChange(browser, false)
+  commentsChanged(browser, tab)
 }
 
 /** An agent answers on a comment, resolves it, or both. */
 export function answerElementComment(browser: Browser, tabId: string, id: string, answer: { text?: string; resolve: boolean }): BrowserElementComment {
-  const comment = findComment(getTab(browser, tabId), id)
+  const tab = getTab(browser, tabId)
+  const comment = findComment(tab, id)
   if (answer.text !== undefined) addMessage(comment, 'agent', messageText(answer.text))
   if (answer.resolve) comment.resolved = true
-  publishChange(browser, false)
+  commentsChanged(browser, tab)
   return structuredClone(comment)
 }

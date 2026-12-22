@@ -1,4 +1,5 @@
 import type { BrowserPageProblem } from '../../../shared/types.js'
+import type { BrowserElementComment } from '../../../shared/types/element-comments.js'
 import type { Browser } from '../browser.js'
 import { orderedTabs } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
@@ -6,7 +7,7 @@ import type { NavigationHistorySnapshot } from '../navigation-history.js'
 import { pageOwnTitle } from '../tab-events/page-own-title.js'
 import { MAX_TABS, TAB_STATE_VERSION, type PersistedBrowserState, type PersistedTab } from '../tab-store.js'
 
-/** The tab fields the saved browser state keeps: what the tab shows, its pin, mute, locks, zoom, font, favicon and workspace. */
+/** The tab fields the saved browser state keeps: what the tab shows, its pin, mute, locks, zoom, font, favicon, workspace and comments. */
 export interface PersistedStateTab {
   id: string
   title: string
@@ -21,6 +22,7 @@ export interface PersistedStateTab {
   defaultFontSize?: number
   faviconDataUrl?: string
   mcpGroupId?: string
+  elementComments?: { comments: BrowserElementComment[] }
 }
 
 /** A workspace whose deletion has closed its tabs but not committed yet, as the saved session keeps it meanwhile. */
@@ -32,7 +34,7 @@ export interface WorkspaceBeingDeleted {
 }
 
 /**
- * What the saved session keeps of a tab: what it shows, its pin, mute, locks, zoom, font, favicon and workspace. A tab
+ * What the saved session keeps of a tab: what it shows, its pin, mute, locks, zoom, font, favicon, workspace and comments. A tab
  * titled for its failed load, Site unavailable, is kept by its page's title in its history, so it comes
  * back by its page, as in Chrome.
  */
@@ -49,7 +51,8 @@ export function persistedTab(tab: PersistedStateTab, history: () => NavigationHi
     ...(tab.zoomIsolated ? { zoomIsolated: true as const } : {}),
     ...(tab.defaultFontSize ? { defaultFontSize: tab.defaultFontSize } : {}),
     ...(tab.faviconDataUrl ? { faviconDataUrl: tab.faviconDataUrl } : {}),
-    ...(tab.mcpGroupId ? { mcpGroupId: tab.mcpGroupId } : {})
+    ...(tab.mcpGroupId ? { mcpGroupId: tab.mcpGroupId } : {}),
+    ...(tab.elementComments?.comments.length ? { elementComments: structuredClone(tab.elementComments.comments) } : {})
   }
 }
 

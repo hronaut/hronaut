@@ -16,7 +16,7 @@ import {
 } from '../tab-overview-previews/tab-overview-previews.js'
 import { visualCompareContext } from '../visual-compare/visual-capture.js'
 import { withDebugger } from '../debugger-lease/debugger-lease.js'
-import { withRenderableTab } from '../renderable-tab/renderable-tab.js'
+import { captureTabPage } from '../element-comments/comment-marks.js'
 import { dismissAgentPointer } from '../agent-pointer/agent-pointer.js'
 import { validateTarget } from '../input-targets/input-targets.js'
 import { screenshotPixelRatio } from './screenshot-scale.js'
@@ -81,7 +81,7 @@ export async function screenshot(browser: Browser, options: BrowserScreenshotOpt
   }
   // A screenshot of the viewport of a tab in the background, once its page has settled, is also its picture in Home.
   const shot: { background?: BackgroundTabFrame & { captured: NativeImage } } = {}
-  const result = await withRenderableTab(browser, tab, async (): Promise<Screenshot | { image: NativeImage }> => {
+  const result = await captureTabPage(browser, tab, async (): Promise<Screenshot | { image: NativeImage }> => {
     const webContents = tab.webContents
     await dismissAgentPointer(webContents)
     if (hasTarget || options.clip) {
@@ -204,7 +204,7 @@ async function annotatedScreenshot(browser: Browser, tab: BrowserTab, options: B
       throw new Error('The observation context changed during annotated screenshot capture. Take a fresh snapshot and capture again.')
     }
   }
-  const result = await withRenderableTab(browser, tab, async () => {
+  const result = await captureTabPage(browser, tab, async () => {
     const id = randomUUID()
     const contents = tab.webContents
     await dismissAgentPointer(contents)

@@ -38,7 +38,7 @@ describe('comments for the agent on page elements', () => {
     expect(elementCommentsState(tab)).toEqual({ target: element, comments: [] })
     addElementComment(browser, '  Make it green \n')
     expect(elementCommentsState(tab)).toEqual({ comments: [{
-      id: expect.any(String), url: picked.url, element, resolved: false, messages: [{ from: 'person', text: 'Make it green', at: expect.any(Number) }]
+      id: expect.any(String), number: 1, url: picked.url, element, resolved: false, messages: [{ from: 'person', text: 'Make it green', at: expect.any(Number) }]
     }] })
   })
 

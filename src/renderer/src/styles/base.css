@@ -10,6 +10,8 @@ body:has(.shell.vertical-tabs-shell:not(.detached-panel-window)) { background: v
 body:has(.shell.home-shell:not(.vertical-tabs-shell):not(.detached-panel-window)) { @apply [background:var(--shell-top)]; }
 button, input { @apply [font:inherit]; }
 button { @apply [color:inherit]; }
+/* Chromium's own focus ring takes the system's accent color, orange on some desktops; Hronaut's rings use its own. */
+:where(:focus-visible) { outline-color: var(--accent); }
 
 .startup-failure {
   @apply [width:min(560px,_calc(100%_-_40px))] [margin:clamp(40px,_12vh,_120px)_auto_0] [padding:28px] [border:1px_solid_var(--overlay-border)] [border-radius:var(--corner-4)] bg-surface [box-shadow:var(--overlay-ring),_var(--elevation-3)];

@@ -24,7 +24,7 @@
 }
 .new-workspace svg { @apply [width:17px] [height:17px] flex-none; }
 .new-workspace:focus-visible { @apply [outline:2px_solid_var(--accent)] [outline-offset:1px]; }
-.new-tab:hover, .new-workspace:hover, .icon-button:hover:not(:disabled), .panel-close:hover { @apply bg-hover; }
+.new-tab:hover, .new-workspace:hover, .icon-button:hover:not(:disabled, .active), .panel-close:hover { @apply bg-hover; }
 .browser-lock-button {
   @apply flex [height:29px] items-center [gap:6px] [margin:0_2px_5px_2px] [padding:0_10px] [border:1px_solid_var(--border-soft)] [border-radius:var(--corner-2)] text-muted bg-surface-muted [font-size:var(--type-small-size)] [font-weight:var(--weight-strong)] cursor-pointer;
 }

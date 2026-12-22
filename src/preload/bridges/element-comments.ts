@@ -6,6 +6,7 @@ import { invoke } from './ipc.js'
 export const elementCommentsApi: HronautElementCommentsApi = {
   pickCommentTarget: (tabId) => invoke(ELEMENT_COMMENTS_IPC.pick, tabId),
   dropCommentTarget: (tabId) => invoke(ELEMENT_COMMENTS_IPC.dropTarget, tabId),
+  showCommentMarks: (tabId) => invoke(ELEMENT_COMMENTS_IPC.showMarks, tabId),
   addElementComment: (options) => invoke(ELEMENT_COMMENTS_IPC.add, options),
   replyToElementComment: (options) => invoke(ELEMENT_COMMENTS_IPC.reply, options),
   removeElementComment: (options) => invoke(ELEMENT_COMMENTS_IPC.remove, options)

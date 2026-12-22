@@ -5,7 +5,7 @@ import { LocalizedError } from '../../localized-error.js'
 import type { Browser } from '../browser.js'
 import { findTab, getTab } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
-import { withRenderableTab } from '../renderable-tab/renderable-tab.js'
+import { captureTabPage } from '../element-comments/comment-marks.js'
 import { writeUniqueDownloadFile } from '../unique-download-file.js'
 import { dismissAgentPointer } from '../agent-pointer/agent-pointer.js'
 import { portableExportFilename } from '../../../shared/portable-filename.js'
@@ -90,7 +90,7 @@ export async function saveScreenshot(browser: Browser, options: ScreenshotExport
     // A navigation may already have started when the export is requested. Its
     // later commit does not increment navigationGeneration a second time.
     webContents.on('did-navigate', onDocumentCommitted)
-    const { image, capturedAt } = await withRenderableTab(browser, tab, async () => {
+    const { image, capturedAt } = await captureTabPage(browser, tab, async () => {
       assertCurrent()
       // The slot is taken only once this tab's turn to render has come, and
       // held through the write, so waiting behind another export holds none.

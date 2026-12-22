@@ -640,3 +640,16 @@ describe('agent step words', () => {
     }
   })
 })
+
+describe('useAgentPresence in the window of a detached panel', () => {
+  it('asks nothing, since main refuses every window but the main one', () => {
+    window.history.replaceState(null, '', '?hronautPanel=console')
+    try {
+      const get = vi.fn(() => new Promise<AgentPresenceSnapshot>(() => undefined))
+      useAgentPresence({ ...fakeApi(new Promise(() => undefined)).api, get }).dispose()
+      expect(get).not.toHaveBeenCalled()
+    } finally {
+      window.history.replaceState(null, '', window.location.pathname)
+    }
+  })
+})

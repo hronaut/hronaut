@@ -18,6 +18,7 @@ import { startWorkerDisplay } from './worker-display.js'
 import { activityDiagnostics, attachActivityDiagnostics } from './activity-failure-diagnostics.js'
 import { collectsNativeCrashStacks, readNativeCrashStacks, trackNativeCrashStacks, untrackNativeCrashStacks, type TeardownAbort } from './native-crash-stacks.js'
 import { readMainUncaughtExceptions, trackMainUncaughtExceptions, untrackMainUncaughtExceptions } from './main-uncaught-exceptions.js'
+import { installFinishedPages } from './finished-pages.js'
 import { mainProcessEnd, mainProcessExit, trackMainProcessEnd, type MainProcessEnd } from './main-process-end.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 
@@ -176,6 +177,7 @@ export async function launchHronaut(
   // Electron dumps stacks whenever the variable is set, even to nothing.
   if (environment.ELECTRON_ENABLE_STACK_DUMPING !== undefined) stackDumpingApps.set(app, teardownAbort)
   try {
+    await installFinishedPages(app)
     await app.evaluate(({ app }) => {
       const exits: { reason: string; exitCode: number; webContentsId: number; type: string; surface: string; occurredAt: number }[] = []
       const listener: (event: Electron.Event, contents: Electron.WebContents, details: Electron.RenderProcessGoneDetails) => void = (_event, contents, details) => {
