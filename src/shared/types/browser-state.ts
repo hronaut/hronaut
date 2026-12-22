@@ -86,6 +86,11 @@ export interface BrowserTabState {
   memoryAllocationRecording?: {
     startedAt: string
   }
+  /**
+   * How many profiling recordings of the tab ended without being stopped, because Developer Tools took the page. States
+   * merge changes, so a recording that ended soon after it began may never have been in one; this tells its panel.
+   */
+  profilingRecordingsCutOff?: number
   pageProblem?: BrowserPageProblem
   /**
    * Runtime only: the page's connection is not private because of a certificate that is not trusted: the tab refused

@@ -642,6 +642,22 @@ describe('diagnostics controller', () => {
     }
   })
 
+  it.each(['coverage', 'cpu', 'memory'] as const)('ends a %s recording that was cut off before any tab state showed it', async (domain) => {
+    const { activeTab, browser, controller } = createController()
+    const idle = { tabId: 'tab-1', url: tab().url, title: 'Example', action: 'get' as const, status: 'idle' as const }
+    browser.manageCodeCoverage.mockResolvedValue(idle)
+    browser.manageCpuProfile.mockResolvedValue(idle)
+    controller.coveragePanelOpen.value = controller.cpuProfilePanelOpen.value = controller.memoryPanelOpen.value = true
+    if (domain === 'coverage') controller.coverageResult.value = { ...idle, status: 'recording' }
+    if (domain === 'cpu') controller.cpuProfileResult.value = { ...idle, status: 'recording' }
+    if (domain === 'memory') controller.memoryReport.value = { ...memoryReport(), allocationStatus: 'recording' }
+    try {
+      activeTab.value = { ...tab(), profilingRecordingsCutOff: 1 }
+      await vi.waitFor(() => expect(domain === 'memory' ? controller.memoryReport.value?.allocationStatus
+        : (domain === 'cpu' ? controller.cpuProfileResult : controller.coverageResult).value?.status).toBe('idle'))
+    } finally { controller.dispose() }
+  })
+
   it('keeps a recorder stop authoritative while tab updates request a refresh', async () => {
     const pending = deferred<BrowserReproRecording>()
     const { activeTab, browser, controller } = createController()
