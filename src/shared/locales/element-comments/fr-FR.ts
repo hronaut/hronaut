@@ -18,6 +18,8 @@ export const frFRElementComments = {
   agent: 'Agent',
   waiting: 'En attente de l’agent',
   answered: 'L’agent a répondu',
+  agentResolved: 'L’agent a résolu votre commentaire',
+  showAnswer: 'Afficher',
   resolved: 'Résolu',
   reply: 'Répondre',
   replyLabel: 'Votre réponse',

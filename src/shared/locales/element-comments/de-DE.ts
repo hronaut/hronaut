@@ -18,6 +18,8 @@ export const deDEElementComments = {
   agent: 'Agent',
   waiting: 'Wartet auf den Agenten',
   answered: 'Agent hat geantwortet',
+  agentResolved: 'Agent hat den Kommentar erledigt',
+  showAnswer: 'Anzeigen',
   resolved: 'Erledigt',
   reply: 'Antworten',
   replyLabel: 'Ihre Antwort',

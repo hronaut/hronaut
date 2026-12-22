@@ -18,6 +18,8 @@ export const jaJPElementComments = {
   agent: 'エージェント',
   waiting: 'エージェント待ち',
   answered: 'エージェントが返信済み',
+  agentResolved: 'エージェントがコメントを解決しました',
+  showAnswer: '表示',
   resolved: '解決済み',
   reply: '返信',
   replyLabel: '返信内容',

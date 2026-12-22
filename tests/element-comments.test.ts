@@ -16,7 +16,7 @@ const picked = {
 }
 
 function fixture() {
-  const tab = { id: 'tab', documentGeneration: 1 } as Parameters<typeof elementCommentsState>[0]
+  const tab = { id: 'tab', documentGeneration: 1, url: 'https://shop.example/cart?step=2' } as Parameters<typeof elementCommentsState>[0]
   const browser = { activeTabId: 'tab', tabs: new Map([['tab', tab]]) } as unknown as Parameters<typeof addElementComment>[0]
   const comments = () => elementCommentsState(tab)?.comments ?? []
   const comment = async (text: string) => {
@@ -47,8 +47,19 @@ describe('comments for the agent on page elements', () => {
     await comment('First')
     await pickCommentTarget(browser)
     tab.documentGeneration = 2
+    tab.url = 'https://shop.example/done'
     expect(elementCommentsState(tab)?.target).toBeUndefined()
     expect(() => addElementComment(browser, 'Second')).toThrow(/Pick the element again/)
+    expect(comments()).toHaveLength(1)
+  })
+
+  it('keeps the picked element while its page reloads, as an agent\'s edit of the site makes it', async () => {
+    const { tab, browser, comments } = fixture()
+    await pickCommentTarget(browser)
+    tab.documentGeneration = 2
+    tab.url = 'https://shop.example/cart?step=2#top'
+    expect(elementCommentsState(tab)?.target).toBeDefined()
+    addElementComment(browser, 'Bigger')
     expect(comments()).toHaveLength(1)
   })
 

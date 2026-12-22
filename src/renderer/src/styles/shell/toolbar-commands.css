@@ -7,8 +7,8 @@
 }
 .zoom-button:hover:not(:disabled) { @apply text-copy bg-hover; }
 .zoom-button:disabled { @apply cursor-default [opacity:.35]; }
-.downloads-button { @apply relative text-accent-copy; }
-.downloads-button.active { @apply bg-accent-soft; }
+.downloads-button { @apply relative; }
+.downloads-button.active { @apply text-accent-copy bg-accent-soft; }
 .downloads-button.complete { @apply [color:var(--success)]; }
 .downloads-button .state-spinner { @apply [animation:spin_0.9s_linear_infinite]; }
 .downloads-badge {

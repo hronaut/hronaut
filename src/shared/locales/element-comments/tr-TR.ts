@@ -18,6 +18,8 @@ export const trTRElementComments = {
   agent: 'Ajan',
   waiting: 'Ajanı bekliyor',
   answered: 'Ajan yanıtladı',
+  agentResolved: 'Ajan yorumunuzu çözdü',
+  showAnswer: 'Göster',
   resolved: 'Çözüldü',
   reply: 'Yanıtla',
   replyLabel: 'Yanıtınız',

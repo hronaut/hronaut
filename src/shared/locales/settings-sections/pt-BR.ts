@@ -8,7 +8,7 @@ export const ptBRSettingsSections = {
     mcp: 'token autenticação porta remoto rede lan conjunto de ferramentas perfil de capacidades captcha url agentes segurança',
     privacy: 'espaço de trabalho perfil histórico limpar cookies armazenamento dados copiar mover transferir sites dns seguro doh dns via https criptografado cloudflare google quad9',
     permissions: 'câmera microfone localização notificações área de transferência arquivos permitir negar',
-    credentials: 'senha login entrar credenciais',
+    credentials: 'senha login entrar credenciais importar csv',
     wallets: 'cripto evm solana tron cofre senha longa carteira',
     updates: 'versão verificar notas da versão atualização',
     support: 'licença chave ativar assinatura avaliação comprar creem'

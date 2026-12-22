@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { nextTick, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import ElementCommentsPanel from '../../src/renderer/src/features/element-comments/ElementCommentsPanel.vue'
 import { useElementComments } from '../../src/renderer/src/features/element-comments/useElementComments.js'
@@ -22,12 +22,15 @@ function renderPanel(elementComments?: BrowserElementComments, separate = false)
   }
   const togglePicker = vi.fn(async () => undefined)
   const reportFailure = vi.fn()
+  const onAgentAnswered = vi.fn()
+  const otherTabs = ref<BrowserTabState[]>([])
+  const tabs = computed(() => [...(activeTab.value ? [activeTab.value] : []), ...otherTabs.value])
   const controller = useElementComments({
-    activeTab, browser, picking: ref(false), togglePicker, closeTransientPanels: vi.fn(), keepsSeparatePanelOpen: () => separate, reportFailure
+    activeTab, tabs, browser, onAgentAnswered, picking: ref(false), togglePicker, closeTransientPanels: vi.fn(), keepsSeparatePanelOpen: () => separate, reportFailure
   })
   controller.toggle()
   render(ElementCommentsPanel, { global: { plugins: [createHronautI18n('en-US')] }, props: { dock: 'right', controller, activeTab: activeTab.value } })
-  return { activeTab, browser, controller, togglePicker, reportFailure, user: userEvent.setup() }
+  return { activeTab, otherTabs, browser, controller, togglePicker, reportFailure, onAgentAnswered, user: userEvent.setup() }
 }
 
 describe('comments for the agent panel', () => {
@@ -79,5 +82,38 @@ describe('comments for the agent panel', () => {
     separate.activeTab.value = tab(undefined, 'tab-2')
     await nextTick()
     expect(separate.controller.panelOpen.value).toBe(true)
+  })
+
+  it('keeps what the person was writing on a tab while they look at another one', async () => {
+    const { activeTab, otherTabs, controller, user } = renderPanel({ target: element, comments: [] }, true)
+    await user.type(screen.getByRole('textbox', { name: 'Your comment' }), 'Make it green')
+    otherTabs.value = [tab({ target: element, comments: [] })]
+    activeTab.value = tab(undefined, 'tab-2')
+    await nextTick()
+    expect(controller.draft.value).toBe('')
+    activeTab.value = tab({ target: element, comments: [] })
+    await nextTick()
+    expect(controller.draft.value).toBe('Make it green')
+  })
+
+  it('says once that an agent answered or resolved a comment the person does not see', async () => {
+    const { activeTab, otherTabs, controller, onAgentAnswered } = renderPanel({ comments: [comment()] })
+    const answered = comment({ messages: [{ from: 'person', text: 'Make it green', at: 1 }, { from: 'agent', text: 'Which?', at: 2 }] })
+    activeTab.value = tab({ comments: [answered] })
+    await nextTick()
+    // The open panel shows it already.
+    expect(onAgentAnswered).not.toHaveBeenCalled()
+    controller.toggle()
+    activeTab.value = tab({ comments: [{ ...answered, resolved: true }] })
+    await nextTick()
+    activeTab.value = { ...tab({ comments: [{ ...answered, resolved: true }] }), title: 'Shop' }
+    await nextTick()
+    expect(onAgentAnswered).toHaveBeenCalledOnce()
+    expect(onAgentAnswered.mock.calls[0][1]).toMatchObject({ id: 'c1', resolved: true })
+    otherTabs.value = [tab({ comments: [comment({ id: 'c2' })] }, 'tab-2')]
+    await nextTick()
+    otherTabs.value = [tab({ comments: [{ ...answered, id: 'c2' }] }, 'tab-2')]
+    await nextTick()
+    expect(onAgentAnswered).toHaveBeenCalledTimes(2)
   })
 })

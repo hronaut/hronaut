@@ -26,7 +26,7 @@ export type AgentCardCloseReason = typeof AGENT_CARD_CLOSE_REASONS[number]
 
 /** Largest card main draws, in CSS pixels; the view caps its own box to the same size. */
 export const AGENT_CARD_MAX_WIDTH = 340
-export const AGENT_CARD_MAX_HEIGHT = 480
+export const AGENT_CARD_MAX_HEIGHT = 600
 /** Transparent room the card view keeps around the card for its shadow, in CSS pixels. */
 export const AGENT_CARD_SHADOW_ROOM = 12
 export const AGENT_CARD_GAP = 4

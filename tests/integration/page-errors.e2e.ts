@@ -54,6 +54,34 @@ test('an action names the errors its page raised', async ({
     // An action after which the page raised nothing has no note, and the earlier error is not repeated.
     const fine = await client.callTool({ name: 'browser_click', arguments: { tabId, selector: '#fine' } }) as CallToolResult
     expect(texts(fine)).not.toContain('The page raised')
+
+    // What Hronaut's own script throws reaches the agent, and never the page, whose error reporting would take it.
+    await client.callTool({ name: 'browser_evaluate', arguments: {
+      tabId, script: 'window.pageHeard = []; addEventListener("error", event => window.pageHeard.push(event.message)); 1'
+    } })
+    for (const [name, args, reason] of [
+      ['browser_click', { ref: 'e999' }, 'Element not found. Take a fresh browser_snapshot'],
+      ['browser_element_inspect', { ref: 'e999' }, 'Element not found. Take a fresh browser_snapshot'],
+      ['browser_evaluate', { script: 'missingName.value' }, 'missingName is not defined']
+    ] as const) {
+      const failed = await client.callTool({ name, arguments: { tabId, ...args } }) as CallToolResult
+      expect(failed.isError, name).toBe(true)
+      expect(texts(failed)).toContain(reason)
+      expect(texts(failed)).not.toContain('The page raised')
+    }
+    const heard = await client.callTool({ name: 'browser_evaluate', arguments: { tabId, script: 'JSON.stringify(window.pageHeard)' } }) as CallToolResult
+    expect(texts(heard)).toContain('[]')
+
+    // The connection keeps its verified state after a tool's own error.
+    const probe = async (): Promise<unknown> => {
+      const response = await fetch(`http://127.0.0.1:${mcpPort}/healthz`, { headers: { authorization: `Bearer ${mcpToken}` } })
+      return (await response.json() as { readiness: { checks: { probe: { state: string } } } }).readiness.checks.probe.state
+    }
+    await client.callTool({ name: 'browser_snapshot', arguments: { tabId } })
+    expect(await probe()).toBe('probe_verified')
+    const refused = await client.callTool({ name: 'browser_snapshot', arguments: { tabId, rootSelector: '#none' } }) as CallToolResult
+    expect(refused.isError).toBe(true)
+    expect(await probe()).toBe('probe_verified')
   } finally {
     await client.close().catch(() => undefined)
     await closeFixtureServer(fixture)

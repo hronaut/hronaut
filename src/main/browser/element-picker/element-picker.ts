@@ -73,7 +73,7 @@ export async function pickElement(browser: Browser, tabId?: string): Promise<Bro
 
 /** Lets the person pick an element on a website tab's page and captures a screenshot of it. */
 export async function captureElementScreenshot(browser: Browser, tabId?: string): Promise<{ canceled: boolean; data?: Buffer }> {
-  const report = await selectElement(browser, tabId)
+  const report = await selectElement(browser, tabId, 'capture')
   if (!report) return { canceled: true }
   const captured = await screenshot(browser, { tabId: report.tabId, selector: report.selector })
   return { canceled: false, data: captured.data }
@@ -83,9 +83,13 @@ export async function captureElementScreenshot(browser: Browser, tabId?: string)
  * Lets the person pick an element on a website tab's page, replacing a picker
  * already in progress there, and normalizes its inspection. It resolves null
  * when the person cancels, the page goes away, or a newer picker replaces
- * this one.
+ * this one. The page says what a click does: copies the element's context, captures it, or comments on it.
  */
-export async function selectElement(browser: Browser, tabId?: string): Promise<BrowserElementInspection | null> {
+export async function selectElement(
+  browser: Browser,
+  tabId?: string,
+  purpose: 'copy' | 'capture' | 'comment' = 'copy'
+): Promise<BrowserElementInspection | null> {
   const tab = getTab(browser, tabId)
   if (isHronautHomeUrl(tab.url)) throw new LocalizedError('appErrors.pageTools.pickOnHome')
   const webContents = tab.webContents
@@ -101,7 +105,7 @@ export async function selectElement(browser: Browser, tabId?: string): Promise<B
   try {
     if (browser.isHumanInteractionLocked(tab)) await syncHumanInteractionInputGuard(browser, tab)
     // It waits for the person's pick, which a print or website dialog only pauses.
-    void callThroughPageDialogs(() => webContents.executeJavaScript(elementPickerScript(), true))
+    void callThroughPageDialogs(() => webContents.executeJavaScript(elementPickerScript(purpose), true))
       .then((selected: BrowserElementPickerScriptResult) => {
         if (selected?.canceled || selected?.inspection) session.resolve(selected)
       })

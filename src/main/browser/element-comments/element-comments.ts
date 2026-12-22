@@ -8,6 +8,7 @@ import { publishChange } from '../browser-state/browser-state.js'
 import type { BrowserTab } from '../browser-tab.js'
 import type { Browser } from '../browser.js'
 import { selectElement } from '../element-picker/element-picker.js'
+import { commentPage, currentCommentTarget } from './element-comments-state.js'
 
 // A person comments on elements of a tab's page; the agents of the tab's workspace read, answer and resolve the
 // comments over MCP. They live with the tab, in memory only.
@@ -46,11 +47,11 @@ function addMessage(comment: BrowserElementComment, from: 'person' | 'agent', te
 export async function pickCommentTarget(browser: Browser, tabId?: string): Promise<{ canceled: boolean }> {
   const tab = getTab(browser, tabId)
   const { documentGeneration } = tab
-  const inspection = await selectElement(browser, tab.id)
+  const inspection = await selectElement(browser, tab.id, 'comment')
   if (!inspection || tab.documentGeneration !== documentGeneration) return { canceled: true }
   tab.elementComments = {
     comments: tab.elementComments?.comments ?? [],
-    target: { element: commentedElement(inspection), url: inspection.url, documentGeneration }
+    target: { element: commentedElement(inspection), url: inspection.url, documentGeneration, page: commentPage(tab.url) }
   }
   publishChange(browser, false)
   return { canceled: false }
@@ -68,7 +69,8 @@ export function dropCommentTarget(browser: Browser, tabId?: string): void {
 export function addElementComment(browser: Browser, text: string, tabId?: string): void {
   const tab = getTab(browser, tabId)
   const state = tab.elementComments
-  if (!state?.target || state.target.documentGeneration !== tab.documentGeneration) {
+  const target = currentCommentTarget(tab)
+  if (!state || !target) {
     throw new LocalizedError('appErrors.pageTools.commentTargetGone')
   }
   const message = messageText(text)
@@ -77,7 +79,7 @@ export function addElementComment(browser: Browser, text: string, tabId?: string
     if (settled < 0) throw new LocalizedError('appErrors.pageTools.tooManyComments', { count: state.comments.length })
     state.comments.splice(settled, 1)
   }
-  const { element, url } = state.target
+  const { element, url } = target
   state.target = undefined
   state.comments.push({ id: randomUUID(), url, element, messages: [{ from: 'person', text: message, at: Date.now() }], resolved: false })
   publishChange(browser, false)

@@ -18,6 +18,8 @@ export const ruRUElementComments = {
   agent: 'Агент',
   waiting: 'Ждёт агента',
   answered: 'Агент ответил',
+  agentResolved: 'Агент закрыл ваш комментарий',
+  showAnswer: 'Показать',
   resolved: 'Решено',
   reply: 'Ответить',
   replyLabel: 'Ваш ответ',

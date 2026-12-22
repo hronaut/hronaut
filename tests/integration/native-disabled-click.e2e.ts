@@ -67,8 +67,8 @@ for (const [mode, options] of Object.entries(modes)) {
         const page = await pageAt(electronApp, url)
         const snapshot = await ok('browser_snapshot', args)
         expect(snapshot).toContain('Disabled submit')
-        expect(snapshot).toContain('input "Selected checkbox" disabled checked')
-        expect(snapshot).toContain('input "Selected radio" disabled checked')
+        expect(snapshot).toContain('input "Selected checkbox" type=checkbox disabled checked')
+        expect(snapshot).toContain('input "Selected radio" type=radio disabled checked')
         expect(snapshot).not.toContain('private-')
         for (const label of ['Disabled submit', 'Disabled input', 'Disabled select', 'Disabled textarea', 'Inherited disabled', 'Second legend']) {
           expect(snapshot.split('\n').find(line => line.includes(JSON.stringify(label))), label).toMatch(/ disabled$/)

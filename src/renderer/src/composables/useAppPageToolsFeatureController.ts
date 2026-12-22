@@ -1,6 +1,6 @@
 import { computed, type Ref } from 'vue'
 import type { BrowserTabState } from '../../../shared/types.js'
-import { friendlyUiError, type AppToastTone } from './useAppToastController.js'
+import { friendlyUiError, type AppToastOptions, type AppToastTone } from './useAppToastController.js'
 import {
   useDiagnosticsController,
   type DiagnosticsControllerOptions
@@ -21,6 +21,7 @@ import {
 
 export interface AppPageToolsFeatureControllerOptions {
   activeTab: Readonly<Ref<BrowserTabState | undefined>>
+  tabs: Readonly<Ref<readonly BrowserTabState[]>>
   browser: PageCaptureControllerOptions['browser']
     & PageExportControllerOptions['browser']
     & DiagnosticsControllerOptions['browser']
@@ -35,7 +36,7 @@ export interface AppPageToolsFeatureControllerOptions {
   formatNumber: PageToolsPresentationControllerOptions['formatNumber']
   formatPercent: PageToolsPresentationControllerOptions['formatPercent']
   formatBytes: PageToolsPresentationControllerOptions['formatBytes']
-  showToast: (tone: AppToastTone, title: string, message: string) => void
+  showToast: (tone: AppToastTone, title: string, message: string, options?: AppToastOptions) => void
 }
 
 export function useAppPageToolsFeatureController(options: AppPageToolsFeatureControllerOptions) {
@@ -87,6 +88,7 @@ export function useAppPageToolsFeatureController(options: AppPageToolsFeatureCon
   })
   const elementCommentsController = useElementComments({
     activeTab: options.activeTab,
+    tabs: options.tabs,
     browser: options.browser,
     picking: computed(() => pageCaptureController.elementMode.value === 'comment' && pageCaptureController.elementState.value === 'picking'),
     togglePicker: () => pageCaptureController.toggleElementPicker('comment'),
@@ -96,6 +98,18 @@ export function useAppPageToolsFeatureController(options: AppPageToolsFeatureCon
       'error',
       options.translate('elementComments.failed'),
       friendlyUiError(error, options.translate('elementComments.failed'))
+    ),
+    onAgentAnswered: (tab, comment) => options.showToast(
+      'info',
+      options.translate(comment.resolved ? 'elementComments.agentResolved' : 'elementComments.answered'),
+      [comment.element.name || comment.element.selector, comment.messages.filter(message => message.from === 'agent').at(-1)?.text]
+        .filter(Boolean).join(': '),
+      {
+        duration: 8_000,
+        // Another tab's comments are opened from that tab, which the person has not asked to leave this one for.
+        ...(tab.id === options.activeTab.value?.id
+          ? { action: { label: options.translate('elementComments.showAnswer'), run: () => elementCommentsController.open() } } : {})
+      }
     )
   })
   const pageExportController = usePageExportController({

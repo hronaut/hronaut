@@ -1,4 +1,7 @@
 /* The panel of the person's comments for the agent on page elements. */
+.element-comments-panel > footer .debug-report-actions { @apply flex-none; }
+.element-comments-panel > footer button { @apply whitespace-nowrap; }
+.element-comments-panel > footer button svg { @apply flex-none [width:16px] [height:16px]; }
 .element-comments-list { @apply grid min-h-0 content-start overflow-y-auto [gap:10px] [padding:12px]; }
 .element-comments-list > article,
 .element-comment-new { @apply grid [gap:8px] [padding:10px_12px] [border:1px_solid_var(--border-soft)] [border-radius:var(--corner-2)] bg-surface; }

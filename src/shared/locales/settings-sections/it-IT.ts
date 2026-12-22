@@ -8,7 +8,7 @@ export const itITSettingsSections = {
     mcp: 'token autenticazione porta remoto rete lan set di strumenti profilo funzionalità captcha url agenti',
     privacy: 'area di lavoro profilo cronologia cancella cookie archiviazione dati copia sposta trasferisci siti web dns sicuro doh dns su https crittografato cloudflare google quad9',
     permissions: 'fotocamera microfono posizione notifiche appunti file consenti blocca autorizzazioni',
-    credentials: 'password accesso login credenziali',
+    credentials: 'password accesso login credenziali importa importare csv',
     wallets: 'crypto criptovalute evm solana tron cassaforte passphrase wallet',
     updates: 'versione controlla note di rilascio aggiornamenti',
     support: 'licenza chiave attiva abbonamento prova acquista creem supporto'

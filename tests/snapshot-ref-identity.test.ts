@@ -42,7 +42,7 @@ it('still reports surviving control label and state updates', () => {
   ;(document.querySelector('input') as HTMLInputElement).checked = true
   expect(snapshotDeltaChanges(before, capture()).filter(change => change.key.startsWith('control:'))).toEqual([
     { kind: 'updated', key: 'control:e1', before: '[e1] button "Save"', after: '[e1] button "Saved"' },
-    { kind: 'updated', key: 'control:e2', before: '[e2] input "Remember"', after: '[e2] input "Remember" checked' }
+    { kind: 'updated', key: 'control:e2', before: '[e2] input "Remember" type=checkbox', after: '[e2] input "Remember" type=checkbox checked' }
   ])
 })
 
@@ -99,4 +99,30 @@ it('names only the controls whose lines fit in the snapshot', () => {
   expect(result.targetNames.length).toBeGreaterThan(0)
   expect(result.targetNames.length).toBeLessThan(200)
   for (const [ref] of result.targetNames) expect(result.text).toContain(`[${ref}`)
+})
+
+it('gives the parts of custom menus, lists and switches refs an agent can act on, with their states', () => {
+  document.body.innerHTML = `<div role="combobox" aria-expanded="true" aria-label="Size">M</div>
+    <div role="option" aria-selected="true">Medium</div><div role="option" aria-disabled="true">Large</div>
+    <div role="menuitem">Rename</div><div role="menuitemcheckbox" aria-checked="true">Wrap lines</div>
+    <div role="switch" aria-checked="false">Alerts</div><button aria-pressed="true">Bold</button>
+    <button aria-expanded="false">More</button><div role="tab" aria-selected="false">Plans</div>
+    <details open><summary>Details</summary></details>`
+  expect(controls(capture())).toEqual([
+    '[e1] combobox "Size" expanded', '[e2] option "Medium" selected', '[e3] option "Large" aria-disabled',
+    '[e4] menuitem "Rename"', '[e5] menuitemcheckbox "Wrap lines" checked', '[e6] switch "Alerts"', '[e7] button "Bold" pressed',
+    '[e8] button "More" collapsed', '[e9] tab "Plans"', '[e10] summary "Details" expanded'
+  ])
+})
+
+it('says what kind of input a field is, and never what it holds', () => {
+  document.body.innerHTML = `<input type="radio" aria-label="Card" checked><input type="password" aria-label="Password" value="hunter2">
+    <input type="date" aria-label="Day" value="2026-01-02"><input type="email" aria-label="Email" value="me@shop.example">
+    <div role="textbox" contenteditable="" aria-label="Note">secret note</div>`
+  const text = capture()
+  expect(controls(text)).toEqual([
+    '[e1] input "Card" type=radio checked', '[e2] input "Password" type=password', '[e3] input "Day" type=date', '[e4] input "Email"',
+    '[e5] textbox "Note"'
+  ])
+  for (const held of ['hunter2', '2026-01-02', 'me@shop.example', 'secret note']) expect(text).not.toContain(held)
 })

@@ -55,7 +55,9 @@ export function snapshotInPage(
   }
   const select = (selector: string): Element[] => root === document ? [...document.querySelectorAll(selector)]
     : [...((root as Element).matches(selector) ? [root as Element] : []), ...root.querySelectorAll(selector)]
-  const interactive = 'a,button,input,textarea,select,summary,[role="button"],[role="link"],[role="checkbox"],[role="radio"],[role="tab"],[contenteditable="true"]'
+  const interactive = 'a,button,input,textarea,select,summary,[contenteditable]:not([contenteditable="false" i]),'
+    + ['button', 'link', 'checkbox', 'radio', 'tab', 'switch', 'combobox', 'textbox', 'searchbox', 'slider', 'spinbutton', 'option', 'treeitem',
+      'menuitem', 'menuitemcheckbox', 'menuitemradio'].map(role => `[role="${role}"]`).join(',')
   const safeUrl = (value: string): string => {
     try {
       const url = new URL(value, location.href)
@@ -139,6 +141,21 @@ export function snapshotInPage(
     if (labels.trim()) return labels
     return element.getAttribute('title') || element.getAttribute('placeholder') || ''
   }
+  // What an agent needs to know before acting on a control and its tag and role leave out: the kind of an input that is
+  // not typed into as text, and the states the page or the browser gives it. Never what a field holds.
+  const controlState = (element: Element): string => {
+    const is = (name: string): boolean => element.getAttribute(name) === 'true'
+    const role = element.getAttribute('role')
+    const type = !role && element.matches('input') ? String((element as HTMLInputElement).type) : ''
+    const kind = type && !/^(?:text|search|email|tel|url|submit|button|reset|image|hidden)$/.test(type)
+      ? ' type=' + type : ''
+    const expanded = element.matches('details > summary')
+      ? String((element.parentElement as HTMLDetailsElement).open) : element.getAttribute('aria-expanded')
+    return kind + (element.matches(':disabled') ? ' disabled' : is('aria-disabled') ? ' aria-disabled' : '')
+      + ((element as HTMLInputElement).checked || is('aria-checked') ? ' checked' : '')
+      + (is('aria-pressed') ? ' pressed' : '') + (is('aria-selected') ? ' selected' : '')
+      + (expanded === 'true' ? ' expanded' : expanded === 'false' ? ' collapsed' : '')
+  }
   const omitted = { headings: false, controls: false, bodyText: false, characters: false }
   const add = (line: string): void => {
     if (lines.join('\n').length + (lines.length ? 1 : 0) + line.length > maxChars) omitted.characters = true
@@ -206,7 +223,7 @@ export function snapshotInPage(
       || (inShadow && element.matches('input,textarea,select') ? '' : snapshotText.safeText(element) || (inShadow ? shownText(element) : ''))
     if (String(label).replace(/\s+/g, ' ').trim().length > 300) omitted.controls = true
     const href = element instanceof HTMLAnchorElement ? ' href=' + JSON.stringify(safeUrl(element.href)) : ''
-    const state = (element.matches(':disabled') ? ' disabled' : '') + ((element as HTMLInputElement).checked ? ' checked' : '')
+    const state = controlState(element)
     const shown = lines.length
     add('[' + ref + '] ' + role + ' ' + JSON.stringify(String(label).replace(/\s+/g, ' ').trim().slice(0, 300)) + href + state)
     if (lines.length > shown) {

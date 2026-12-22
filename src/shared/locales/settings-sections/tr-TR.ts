@@ -8,7 +8,7 @@ export const trTRSettingsSections = {
     mcp: 'belirteç token kimlik doğrulama bağlantı noktası port uzak ağ lan araç seti yetenek profil captcha url ajanlar',
     privacy: 'çalışma alanı profil geçmiş temizle çerezler depolama veri kopyala taşı aktar web siteleri güvenli dns doh https üzerinden dns şifreli cloudflare google quad9',
     permissions: 'kamera mikrofon konum bildirimler pano dosyalar izin ver reddet',
-    credentials: 'şifre parola giriş oturum açma kimlik bilgileri',
+    credentials: 'şifre parola giriş oturum açma kimlik bilgileri içe aktar csv',
     wallets: 'kripto cüzdan evm solana tron kasa parola',
     updates: 'sürüm güncelleme denetle sürüm notları',
     support: 'lisans anahtar etkinleştir abonelik deneme satın al creem'

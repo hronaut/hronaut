@@ -450,10 +450,11 @@ export function createBrowserMcpServer(
         const published = settlement?.publish?.(result)
         const publication = published instanceof Promise ? await published : published
         if (publication) {
-          recordReadinessProbe(publication.isError ? 'failed' : 'verified')
+          if (!publication.isError) recordReadinessProbe('verified')
           return publication // No await after the tool's final publication check.
         }
-        recordReadinessProbe(result.isError ? 'failed' : 'verified')
+        // A tool's own error, such as a snapshot of a workspace without tabs, says nothing about the connection.
+        if (!result.isError) recordReadinessProbe('verified')
         return result
       } catch (error) {
         if (error instanceof McpCapabilityAuthorizationError && humanWaiting

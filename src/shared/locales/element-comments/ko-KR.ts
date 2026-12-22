@@ -18,6 +18,8 @@ export const koKRElementComments = {
   agent: '에이전트',
   waiting: '에이전트 대기 중',
   answered: '에이전트가 답함',
+  agentResolved: '에이전트가 댓글을 해결했습니다',
+  showAnswer: '보기',
   resolved: '해결됨',
   reply: '답글',
   replyLabel: '내 답글',

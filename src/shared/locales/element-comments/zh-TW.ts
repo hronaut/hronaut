@@ -18,6 +18,8 @@ export const zhTWElementComments = {
   agent: '代理程式',
   waiting: '等待代理程式',
   answered: '代理程式已回覆',
+  agentResolved: '代理程式已解決您的留言',
+  showAnswer: '顯示',
   resolved: '已解決',
   reply: '回覆',
   replyLabel: '你的回覆',

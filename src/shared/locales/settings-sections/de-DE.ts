@@ -8,7 +8,7 @@ export const deDESettingsSections = {
     mcp: 'token authentifizierung port remote netzwerk lan toolset werkzeuge berechtigungsprofil captcha url agenten',
     privacy: 'arbeitsbereich profil verlauf löschen cookies speicher daten kopieren verschieben übertragen websites sicheres dns doh dns über https verschlüsselt cloudflare google quad9',
     permissions: 'kamera mikrofon standort benachrichtigungen zwischenablage dateien erlauben ablehnen',
-    credentials: 'passwort kennwort anmeldung zugangsdaten',
+    credentials: 'passwort kennwort anmeldung zugangsdaten importieren import csv',
     wallets: 'krypto evm solana tron tresor passphrase',
     updates: 'version prüfen versionshinweise aktualisierung',
     support: 'lizenz schlüssel aktivieren abonnement testphase kaufen creem'

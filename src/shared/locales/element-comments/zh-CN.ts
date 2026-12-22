@@ -18,6 +18,8 @@ export const zhCNElementComments = {
   agent: '智能体',
   waiting: '等待智能体',
   answered: '智能体已回复',
+  agentResolved: '智能体已解决您的评论',
+  showAnswer: '显示',
   resolved: '已解决',
   reply: '回复',
   replyLabel: '您的回复',

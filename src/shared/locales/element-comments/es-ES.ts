@@ -18,6 +18,8 @@ export const esESElementComments = {
   agent: 'Agente',
   waiting: 'Espera al agente',
   answered: 'El agente respondió',
+  agentResolved: 'El agente resolvió tu comentario',
+  showAnswer: 'Mostrar',
   resolved: 'Resuelto',
   reply: 'Responder',
   replyLabel: 'Tu respuesta',

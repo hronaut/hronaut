@@ -1,7 +1,7 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import { isHronautHomeUrl } from '../../../../shared/home-url.js'
 import { commentWaitsForAgent } from '../../../../shared/element-comments.js'
-import type { BrowserTabState, HronautElementCommentsApi } from '../../../../shared/types.js'
+import type { BrowserElementComment, BrowserTabState, HronautElementCommentsApi } from '../../../../shared/types.js'
 
 type ElementCommentsBrowserApi = Pick<
   HronautElementCommentsApi,
@@ -10,6 +10,7 @@ type ElementCommentsBrowserApi = Pick<
 
 export interface ElementCommentsOptions {
   activeTab: Readonly<Ref<BrowserTabState | undefined>>
+  tabs: Readonly<Ref<readonly BrowserTabState[]>>
   browser: ElementCommentsBrowserApi
   /** Whether the person picks the element for a comment now. */
   picking: Readonly<Ref<boolean>>
@@ -18,6 +19,8 @@ export interface ElementCommentsOptions {
   closeTransientPanels: () => void
   keepsSeparatePanelOpen: () => boolean
   reportFailure: (error: unknown) => void
+  /** An agent answered or resolved a comment the person does not see now. */
+  onAgentAnswered: (tab: BrowserTabState, comment: BrowserElementComment) => void
 }
 
 /** The panel of the person's comments for the agent on elements of the tab's page, which the tab's state lists. */
@@ -83,18 +86,41 @@ export function useElementComments(options: ElementCommentsOptions) {
     if (await change(tabId => options.browser.removeElementComment({ tabId, id })) && replyingTo.value === id) startReply(null)
   }
 
-  // Comments stay with their tab through its navigations, so only another tab closes the panel.
-  const stopTabWatcher = watch(() => options.activeTab.value?.id, () => {
-    draft.value = ''
+  // Comments stay with their tab through its navigations, so only another tab closes the panel. What the person was
+  // writing waits for them on the tab they wrote it for.
+  const drafts = new Map<string, string>()
+  const stopTabWatcher = watch(() => options.activeTab.value?.id, (tabId, previousTabId) => {
+    if (previousTabId) {
+      if (draft.value.trim()) drafts.set(previousTabId, draft.value)
+      else drafts.delete(previousTabId)
+    }
+    draft.value = (tabId && drafts.get(tabId)) || ''
     startReply(null)
     if (!options.keepsSeparatePanelOpen()) panelOpen.value = false
+  })
+
+  // The comments an agent has answered, by tab and comment, so that only an answer new to the shell is announced.
+  const answers = (): Map<string, { tab: BrowserTabState; comment: BrowserElementComment }> => new Map(options.tabs.value.flatMap(tab =>
+    (tab.elementComments?.comments ?? []).filter(comment => comment.resolved || comment.messages.at(-1)?.from === 'agent')
+      .map(comment => [`${tab.id} ${comment.id} ${comment.resolved} ${comment.messages.at(-1)?.at}`, { tab, comment }] as const)))
+  let knownAnswers = answers()
+  const stopAnswerWatcher = watch(options.tabs, () => {
+    const current = answers()
+    for (const [key, { tab, comment }] of current) {
+      if (!knownAnswers.has(key) && !(panelOpen.value && options.activeTab.value?.id === tab.id)) options.onAgentAnswered(tab, comment)
+    }
+    knownAnswers = current
+    for (const tabId of drafts.keys()) if (!options.tabs.value.some(tab => tab.id === tabId)) drafts.delete(tabId)
   })
 
   return {
     panelOpen, picking: options.picking, draft, replyingTo, replyDraft, busy, target, comments, openCount,
     waitsForAgent: commentWaitsForAgent,
     open, toggle, togglePicker: options.togglePicker, send, discard, startReply, sendReply, remove,
-    dispose: stopTabWatcher
+    dispose: () => {
+      stopTabWatcher()
+      stopAnswerWatcher()
+    }
   }
 }
 
