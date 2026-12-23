@@ -1,6 +1,6 @@
 import type { WalletDescriptor, WalletMessageWarning, WalletRequestSummary } from '../../shared/wallet.js'
 import { WALLET_MESSAGE_DISPLAY_MAX_LENGTH } from '../../shared/wallet.js'
-import type { WalletMessageSigningInput } from './accounts.js'
+import type { WalletMessageSigningInput } from './signer-protocol.js'
 import type { WalletApprovalRecord } from './approvals.js'
 import { simulationRevertFromStored, storedSimulationRevert } from './evm-revert.js'
 import type { WalletNormalizedTransaction, WalletTransactionSimulation } from './adapters/types.js'

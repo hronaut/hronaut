@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import type { WalletChainFamily, WalletDescriptor, WalletRequester } from '../../shared/wallet.js'
 import { EVM_FILTER_RPC_METHODS, EVM_READ_RPC_METHODS } from '../../shared/wallet.js'
-import type { WalletMessageSigningInput } from './accounts.js'
+import type { WalletMessageSigningInput } from './signer-protocol.js'
 import {
   callBundleError,
   callBundleStatus,

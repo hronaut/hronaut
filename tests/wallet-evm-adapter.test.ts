@@ -11,6 +11,7 @@ import {
   type Hex
 } from 'viem'
 import { EvmWalletAdapter } from '../src/main/wallet/adapters/evm.js'
+import { signWalletTransaction } from '../src/main/wallet/signer/accounts.js'
 import type { WalletDescriptor } from '../src/shared/wallet.js'
 
 const TOKEN_ABI = parseAbi([
@@ -433,14 +434,14 @@ describe('EvmWalletAdapter', () => {
       gas: '21000', gasPrice: '1000000000', chainId: '31337'
     })
     const material = Buffer.from(mnemonic)
-    const signed = await adapter.sign(wallet(), { format: 'mnemonic', material }, transaction)
+    const signed = await signWalletTransaction(wallet(), { format: 'mnemonic', material }, transaction)
 
     expect(parseTransaction(signed as Hex)).toMatchObject({ chainId: 31337, nonce: 0, to: '0x0000000000000000000000000000000000000002' })
     expect(material.every((value) => value === 0)).toBe(true)
     const wrong = Buffer.from(mnemonic)
-    await expect(adapter.sign(wallet({ publicAddress: '0x0000000000000000000000000000000000000001' }), {
+    await expect(signWalletTransaction(wallet({ publicAddress: '0x0000000000000000000000000000000000000001' }), {
       format: 'mnemonic', material: wrong
-    }, transaction)).rejects.toThrow('signer does not match')
+    }, transaction)).rejects.toThrow('Wallet signing account mismatch')
     expect(wrong.every((value) => value === 0)).toBe(true)
   })
 

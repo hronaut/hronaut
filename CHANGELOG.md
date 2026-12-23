@@ -7,6 +7,7 @@ All notable changes to Hronaut are documented in this file.
 ### Changed
 
 - Connecting an agent takes about a third of the time and a sixth of the memory it did: the tool definitions are built once and shared by every agent session.
+- Wallet keys are opened and used for signing in a separate process that does nothing else, so the process that runs the browser no longer holds them. If the signing process ends, the wallets lock until you unlock them.
 
 ### Fixed
 

@@ -21,34 +21,27 @@ import {
   type WalletUpdateInput,
   type WalletWatchOnlyInput
 } from '../../shared/wallet.js'
-import { generateWalletRecovery, deriveWalletAccount, validateWatchOnlyWalletAddress } from './accounts.js'
 import { WalletApprovalStore } from './approvals.js'
 import { WalletAuditStore, type WalletAuditEntry } from './audit.js'
 import { emptyWalletAuthorityState, encodeWalletAuthorityState, WalletAuthorityPersistence } from './authority-state.js'
-import {
-  PassphraseWalletKeyWrapper,
-  SafeStorageWalletKeyWrapper,
-  resolveWalletVaultProtection,
-  type WalletSafeStorage,
-  type WalletVaultProtection
-} from './key-provider.js'
+import type { WalletNormalizedTransaction } from './adapters/types.js'
+import { resolveWalletVaultProtection, type WalletSafeStorage, type WalletVaultProtection } from './key-provider.js'
 import { WalletPermissionStore } from './permissions.js'
 import { isMainnetAgentAutomationPolicy, isMainnetWebsiteSignInPolicy, isWalletNetworkEligibleForAutomation } from './policy.js'
 import { WalletPolicyStore } from './policy-store.js'
 import { WalletPolicyUsageStore } from './policy-usage.js'
-import { readWalletVaultProtectionMode, WalletVault, type WalletSecret } from './vault.js'
+import { WalletSignerClient, type WalletSignerProcess } from './signer-client.js'
+import type { WalletMessageSigningInput } from './signer-protocol.js'
+import { readWalletVaultOutline } from './vault-file.js'
+import { validateWatchOnlyWalletAddress } from './watch-only-address.js'
 import { WalletWatchOnlyStore } from './watch-only-store.js'
 import { LocalizedError } from '../localized-error.js'
 
-const PASSPHRASE_PARAMETERS = { memoryKiB: 64 * 1024, passes: 3, parallelism: 1 } as const
 const IMPORT_CONFIRMATION_TTL_MS = 5 * 60_000
 
 interface PendingImport {
-  token: string
-  format: WalletSecretFormat
   chainFamily: WalletDescriptor['chainFamily']
   publicAddress: string
-  material: Buffer
   expiresAt: number
 }
 
@@ -79,6 +72,10 @@ export interface WalletServiceOptions {
   directory: string
   platform: NodeJS.Platform
   safeStorage: WalletSafeStorage
+  /** Starts the process that holds the wallets' keys. */
+  startSigner: () => WalletSignerProcess
+  /** That process ended on its own, which locked the wallets. */
+  onSignerStopped?: () => void
   now?: () => Date
   onChanged?: (wallets: WalletDescriptor[]) => void
   onStatusChanged?: (status: WalletServiceStatus) => void
@@ -102,7 +99,8 @@ export class WalletService {
   readonly policyUsage: WalletPolicyUsageStore
   readonly watchOnly: WalletWatchOnlyStore
   private readonly vaultPath: string
-  private vault: WalletVault | undefined
+  private signer: WalletSignerClient | undefined
+  private opening: Promise<void> | undefined
   private protection: WalletVaultProtection | undefined
   private statusValue: WalletServiceStatus = {
     managedWallets: 'disabled', backend: 'uninitialized', watchOnlyAvailable: true, reason: WALLET_DISABLED_REASONS.notInitialized
@@ -117,8 +115,8 @@ export class WalletService {
     this.approvals = new WalletApprovalStore(join(options.directory, 'requests.json'))
     this.audit = new WalletAuditStore(join(options.directory, 'audit.jsonl'))
     this.authority = new WalletAuthorityPersistence(() => {
-      if (!this.vault) throw new LocalizedError('appErrors.wallet.vaultUnavailable')
-      return this.vault
+      if (!this.signer) throw new LocalizedError('appErrors.wallet.vaultUnavailable')
+      return this.signer
     })
     this.permissions = new WalletPermissionStore(this.authority)
     this.policies = new WalletPolicyStore(this.authority)
@@ -134,8 +132,9 @@ export class WalletService {
     const failedStore = storeResults.find((result) => result.status === 'rejected')
     if (failedStore?.status === 'rejected') throw failedStore.reason
 
-    const vaultExists = existsSync(this.vaultPath)
-    const persistedProtection = vaultExists ? await readWalletVaultProtectionMode(this.vaultPath) : undefined
+    const outline = existsSync(this.vaultPath) ? await readWalletVaultOutline(this.vaultPath) : undefined
+    const persistedProtection = outline?.mode
+    const wallets = outline?.wallets ?? []
     const detectedProtection = await resolveWalletVaultProtection(
       this.options.platform,
       this.options.safeStorage,
@@ -143,8 +142,7 @@ export class WalletService {
     )
     if (persistedProtection === 'passphrase') {
       this.protection = { mode: 'passphrase-required', backend: 'unknown' }
-      this.vault = new WalletVault(this.vaultPath, new PassphraseWalletKeyWrapper(PASSPHRASE_PARAMETERS))
-      await this.vault.load()
+      this.signer = this.signerFor('passphrase', wallets)
       this.statusValue = { managedWallets: 'locked', backend: 'passphrase', watchOnlyAvailable: true }
     } else if (persistedProtection === 'safe-storage' && detectedProtection.mode !== 'safe-storage') {
       this.protection = detectedProtection
@@ -154,14 +152,13 @@ export class WalletService {
       }
     } else if (detectedProtection.mode === 'safe-storage') {
       this.protection = detectedProtection
-      this.vault = new WalletVault(this.vaultPath, new SafeStorageWalletKeyWrapper(this.options.safeStorage))
-      if (vaultExists) await this.vault.load()
-      else await this.vault.initialize(undefined, encodeWalletAuthorityState(emptyWalletAuthorityState()))
-      await this.loadAuthorityStores()
+      this.signer = this.signerFor('safe-storage', wallets)
+      // Without a wallet there is no key to hold and no permission to read, so the signer starts with the first one.
+      if (wallets.length || this.watchOnly.list().length) await this.openVault()
       this.statusValue = { managedWallets: 'ready', backend: detectedProtection.backend, watchOnlyAvailable: true }
     } else if (detectedProtection.mode === 'passphrase-required') {
       this.protection = detectedProtection
-      this.vault = new WalletVault(this.vaultPath, new PassphraseWalletKeyWrapper(PASSPHRASE_PARAMETERS))
+      this.signer = this.signerFor('passphrase', [])
       this.statusValue = { managedWallets: 'passphrase-setup-required', backend: detectedProtection.backend, watchOnlyAvailable: true }
     } else {
       this.protection = detectedProtection
@@ -178,17 +175,16 @@ export class WalletService {
   }
 
   list(): WalletDescriptor[] {
-    return [...(this.vault?.list() ?? []), ...this.watchOnly.list()]
+    return [...(this.signer?.list() ?? []), ...this.watchOnly.list()]
       .map(cloneWallet)
       .sort((left, right) => left.name.localeCompare(right.name) || left.id.localeCompare(right.id))
   }
 
   async setupPassphrase(passphrase: string): Promise<WalletServiceStatus> {
-    if (this.statusValue.managedWallets !== 'passphrase-setup-required' || !this.vault) throw new LocalizedError('appErrors.wallet.passphraseSetupUnavailable')
+    if (this.statusValue.managedWallets !== 'passphrase-setup-required' || !this.signer) throw new LocalizedError('appErrors.wallet.passphraseSetupUnavailable')
     const bytes = this.passphraseBytes(passphrase)
     try {
-      await this.vault.initialize(bytes, encodeWalletAuthorityState(emptyWalletAuthorityState()))
-      await this.loadAuthorityStores()
+      await this.openVault(bytes)
       this.statusValue = { managedWallets: 'ready', backend: this.statusValue.backend, watchOnlyAvailable: true }
       await this.audit.append('vault-configured', { protection: 'argon2id-passphrase' }, this.now().toISOString())
       this.publish()
@@ -199,19 +195,12 @@ export class WalletService {
   }
 
   async unlock(passphrase: string): Promise<WalletServiceStatus> {
-    if (this.statusValue.managedWallets !== 'locked' || !this.vault) throw new LocalizedError('appErrors.wallet.vaultNotLocked')
+    if (this.statusValue.managedWallets !== 'locked' || !this.signer) throw new LocalizedError('appErrors.wallet.vaultNotLocked')
     const bytes = this.protection?.mode === 'passphrase-required'
       ? this.passphraseBytes(passphrase)
       : undefined
     try {
-      await this.vault.unlock(bytes)
-      try {
-        await this.loadAuthorityStores()
-      } catch (error) {
-        this.clearAuthorityStores()
-        this.vault.lock()
-        throw error
-      }
+      await this.openVault(bytes)
       this.statusValue = { managedWallets: 'ready', backend: this.statusValue.backend, watchOnlyAvailable: true }
       this.publish()
       return this.status()
@@ -222,10 +211,10 @@ export class WalletService {
 
   lock(): void {
     this.vaultEpoch += 1
-    this.vault?.lock()
+    this.signer?.lock()
     this.signingAuthorizations = new WeakMap()
     this.clearAuthorityStores()
-    if (this.vault && this.statusValue.managedWallets === 'ready' && existsSync(this.vaultPath)) {
+    if (this.signer && this.statusValue.managedWallets === 'ready' && existsSync(this.vaultPath)) {
       this.statusValue = { managedWallets: 'locked', backend: this.statusValue.backend, watchOnlyAvailable: true }
     }
     this.clearPendingImports()
@@ -235,51 +224,44 @@ export class WalletService {
   async generate(input: WalletCreateInput): Promise<WalletGeneratedResult> {
     const validated = WalletCreateInputSchema.parse(input)
     assertWalletNetworkForChainFamily(validated.chainFamily, validated.network)
-    const vault = this.readyVault()
-    const generated = await generateWalletRecovery(validated.chainFamily)
+    const signer = await this.readySigner()
     const now = this.now().toISOString()
-    const wallet: WalletDescriptor = {
+    const { wallet, recoveryMaterial } = await signer.generate({
       id: randomUUID(), name: validated.name, kind: validated.dedicatedAgent ? 'agent' : 'managed',
-      chainFamily: validated.chainFamily, publicAddress: generated.publicAddress, network: validated.network,
+      chainFamily: validated.chainFamily, network: validated.network,
       capabilities: ['read', 'sign', 'send'], workspaceIds: uniqueWorkspaceIds(validated.workspaceIds), policyIds: [],
       ...(validated.availableInAllWorkspaces ? { availableInAllWorkspaces: true } : {}),
       recoveryConfirmed: false, createdAt: now, updatedAt: now
-    }
-    try {
-      await vault.add(wallet, generated.secret)
-      await this.audit.append('wallet-created', {
-        walletId: wallet.id, kind: wallet.kind, chainFamily: wallet.chainFamily, publicAddress: wallet.publicAddress
-      }, now)
-      this.publish()
-      return { wallet: cloneWallet(wallet), recoveryMaterial: generated.secret.material.toString('utf8') }
-    } finally {
-      generated.secret.material.fill(0)
-    }
+    })
+    await this.audit.append('wallet-created', {
+      walletId: wallet.id, kind: wallet.kind, chainFamily: wallet.chainFamily, publicAddress: wallet.publicAddress
+    }, now)
+    this.publish()
+    return { wallet, recoveryMaterial }
   }
 
   async confirmRecovery(walletId: string): Promise<WalletDescriptor> {
-    const vault = this.readyVault()
+    const signer = await this.readySigner()
     const now = this.now().toISOString()
-    const wallet = await vault.updateDescriptor(walletId, (descriptor) => ({ ...descriptor, recoveryConfirmed: true, updatedAt: now }))
+    const wallet = await signer.updateDescriptor(walletId, (descriptor) => ({ ...descriptor, recoveryConfirmed: true, updatedAt: now }))
     await this.audit.append('wallet-recovery-confirmed', { walletId }, now)
     this.publish()
     return wallet
   }
 
   async prepareImport(chainFamily: WalletDescriptor['chainFamily'], format: WalletSecretFormat, recoveryMaterial: string): Promise<WalletPreparedImport> {
-    this.readyVault()
+    const signer = await this.readySigner()
     if (!recoveryMaterial || recoveryMaterial.length > 65_536) throw new LocalizedError('appErrors.wallet.recoveryMaterialInvalid')
     const material = Buffer.from(recoveryMaterial, 'utf8')
+    const token = randomUUID()
     try {
-      const derived = await deriveWalletAccount(chainFamily, { format, material })
-      derived.privateKey.fill(0)
-      const token = randomUUID()
+      const { publicAddress } = await signer.prepareImport({ token, chainFamily, format, material })
       const expiresAt = this.now().getTime() + IMPORT_CONFIRMATION_TTL_MS
-      this.imports.set(token, { token, format, chainFamily, publicAddress: derived.publicAddress, material: Buffer.from(material), expiresAt })
+      this.imports.set(token, { chainFamily, publicAddress, expiresAt })
       const expiryTimer = setTimeout(() => this.removePendingImport(token), IMPORT_CONFIRMATION_TTL_MS)
       expiryTimer.unref()
       this.importExpiryTimers.set(token, expiryTimer)
-      return { token, chainFamily, publicAddress: derived.publicAddress, expiresAt: new Date(expiresAt).toISOString() }
+      return { token, chainFamily, publicAddress, expiresAt: new Date(expiresAt).toISOString() }
     } catch {
       throw new LocalizedError('appErrors.wallet.recoveryMaterialMismatch')
     } finally {
@@ -289,7 +271,7 @@ export class WalletService {
   }
 
   async confirmImport(token: string, details: WalletImportDetails): Promise<WalletDescriptor> {
-    const vault = this.readyVault()
+    const signer = await this.readySigner()
     this.expireImports()
     const pending = this.imports.get(token)
     if (!pending) throw new LocalizedError('appErrors.wallet.importExpired')
@@ -303,18 +285,13 @@ export class WalletService {
       ...(input.availableInAllWorkspaces ? { availableInAllWorkspaces: true } : {}),
       recoveryConfirmed: true, createdAt: now, updatedAt: now
     }
-    const claimed = this.takePendingImport(token)
-    if (!claimed) throw new LocalizedError('appErrors.wallet.importExpired')
-    try {
-      await vault.add(wallet, { format: claimed.format, material: claimed.material })
-      await this.audit.append('wallet-imported', {
-        walletId: wallet.id, kind: wallet.kind, chainFamily: wallet.chainFamily, publicAddress: wallet.publicAddress
-      }, now)
-      this.publish()
-      return cloneWallet(wallet)
-    } finally {
-      claimed.material.fill(0)
-    }
+    this.takePendingImport(token)
+    await signer.addImport(token, wallet)
+    await this.audit.append('wallet-imported', {
+      walletId: wallet.id, kind: wallet.kind, chainFamily: wallet.chainFamily, publicAddress: wallet.publicAddress
+    }, now)
+    this.publish()
+    return cloneWallet(wallet)
   }
 
   cancelImport(token: string): boolean {
@@ -325,6 +302,8 @@ export class WalletService {
     const validated = WalletWatchOnlyInputSchema.parse(input)
     assertWalletNetworkForChainFamily(validated.chainFamily, validated.network)
     if (!validateWatchOnlyWalletAddress(validated.chainFamily, validated.publicAddress)) throw new LocalizedError('appErrors.wallet.watchOnlyAddressInvalid')
+    // Which sites may read the account is kept in the vault, while one is ready.
+    if (this.statusValue.managedWallets === 'ready') await this.readySigner()
     const now = this.now().toISOString()
     const wallet = await this.watchOnly.add({
       id: randomUUID(), name: validated.name, kind: 'watch-only', chainFamily: validated.chainFamily,
@@ -405,7 +384,7 @@ export class WalletService {
     }
     const updated = current.kind === 'watch-only'
       ? await this.watchOnly.update(walletId, updater)
-      : await this.readyVault().updateDescriptor(walletId, updater)
+      : await (await this.readySigner()).updateDescriptor(walletId, updater)
     await this.audit.append('wallet-updated', { walletId, name, workspaceIds, availableInAllWorkspaces }, now)
     if (rpcChanged) {
       await this.audit.append('wallet-rpc-updated', {
@@ -430,7 +409,7 @@ export class WalletService {
     await Promise.all(policyIds.map((policyId) => this.policyUsage.remove(policyId)))
     const removed = wallet.kind === 'watch-only'
       ? await this.watchOnly.remove(walletId)
-      : await this.readyVault().remove(walletId)
+      : await (await this.readySigner()).remove(walletId)
     if (removed) {
       await this.audit.append('wallet-removed', { walletId, chainFamily: wallet.chainFamily, publicAddress: wallet.publicAddress }, this.now().toISOString())
       this.publish()
@@ -521,7 +500,7 @@ export class WalletService {
           updatedAt: now
         })
         if (current.kind === 'watch-only') await this.watchOnly.update(wallet.id, updater)
-        else await this.readyVault().updateDescriptor(wallet.id, updater)
+        else await (await this.readySigner()).updateDescriptor(wallet.id, updater)
       }
     } catch (descriptorError) {
       try {
@@ -557,7 +536,7 @@ export class WalletService {
           updatedAt: now
         })
         if (wallet.kind === 'watch-only') await this.watchOnly.update(wallet.id, updater)
-        else await this.readyVault().updateDescriptor(wallet.id, updater)
+        else await (await this.readySigner()).updateDescriptor(wallet.id, updater)
         descriptorUpdated = true
       }
       removed = await this.policies.remove(policyId)
@@ -580,7 +559,7 @@ export class WalletService {
         })
         try {
           if (wallet.kind === 'watch-only') await this.watchOnly.update(wallet.id, updater)
-          else await this.readyVault().updateDescriptor(wallet.id, updater)
+          else await (await this.readySigner()).updateDescriptor(wallet.id, updater)
         } catch (error) {
           rollbackErrors.push(error)
         }
@@ -634,36 +613,14 @@ export class WalletService {
     return token
   }
 
-  async withSecret<T>(
-    walletId: string,
-    authorization: WalletSigningAuthorization,
-    operation: (wallet: WalletDescriptor, secret: WalletSecret) => Promise<T>
-  ): Promise<T> {
-    const authority = this.signingAuthorizations.get(authorization)
-    if (authority) this.signingAuthorizations.delete(authorization)
-    if (!authority || authority.walletId !== walletId || authority.expiresAt <= this.now().getTime()) {
-      throw new Error('Wallet signing authorization is invalid or expired')
-    }
-    const approval = this.approvals.get(authority.requestId)
-    if (
-      !approval
-      || (approval.status !== 'approved' && approval.status !== 'signing')
-      || approval.approvalHash !== authority.approvalHash
-      || approval.request.walletId !== walletId
-    ) throw new Error('Wallet signing authorization is no longer valid')
-    const wallet = this.requireWallet(walletId)
-    if (wallet.kind === 'watch-only') throw new Error('Watch-only wallets cannot sign')
-    if (!wallet.recoveryConfirmed) throw new Error('Wallet recovery material must be confirmed before signing')
-    const secret = await this.readyVault().secret(walletId)
-    try {
-      const result = await operation(wallet, secret)
-      if (authority.vaultEpoch !== this.vaultEpoch || this.statusValue.managedWallets !== 'ready') {
-        throw new Error('Wallet signing was cancelled because the vault was locked')
-      }
-      return result
-    } finally {
-      secret.material.fill(0)
-    }
+  signMessage(walletId: string, authorization: WalletSigningAuthorization, input: WalletMessageSigningInput): Promise<string> {
+    return this.signAuthorized(walletId, authorization, (signer) => signer.signMessage({ walletId, input }))
+  }
+
+  signTransaction(
+    walletId: string, authorization: WalletSigningAuthorization, transaction: WalletNormalizedTransaction
+  ): Promise<string> {
+    return this.signAuthorized(walletId, authorization, (signer) => signer.signTransaction({ walletId, transaction }))
   }
 
   cancelForNavigation(tabId: string, generation: number): void {
@@ -680,13 +637,68 @@ export class WalletService {
 
   dispose(): void {
     this.lock()
-    this.clearPendingImports()
+    this.signer?.dispose()
+  }
+
+  /** Has the signer sign once what the person or a policy approved, unless the vault is locked before it answers. */
+  private async signAuthorized(
+    walletId: string,
+    authorization: WalletSigningAuthorization,
+    sign: (signer: WalletSignerClient) => Promise<string>
+  ): Promise<string> {
+    const authority = this.signingAuthorizations.get(authorization)
+    if (authority) this.signingAuthorizations.delete(authorization)
+    if (!authority || authority.walletId !== walletId || authority.expiresAt <= this.now().getTime()) {
+      throw new Error('Wallet signing authorization is invalid or expired')
+    }
+    const approval = this.approvals.get(authority.requestId)
+    if (
+      !approval
+      || (approval.status !== 'approved' && approval.status !== 'signing')
+      || approval.approvalHash !== authority.approvalHash
+      || approval.request.walletId !== walletId
+    ) throw new Error('Wallet signing authorization is no longer valid')
+    const wallet = this.requireWallet(walletId)
+    if (wallet.kind === 'watch-only') throw new Error('Watch-only wallets cannot sign')
+    if (!wallet.recoveryConfirmed) throw new Error('Wallet recovery material must be confirmed before signing')
+    const signature = await sign(await this.readySigner())
+    if (authority.vaultEpoch !== this.vaultEpoch || this.statusValue.managedWallets !== 'ready') {
+      throw new Error('Wallet signing was cancelled because the vault was locked')
+    }
+    return signature
+  }
+
+  private signerFor(mode: 'passphrase' | 'safe-storage', wallets: readonly WalletDescriptor[]): WalletSignerClient {
+    return new WalletSignerClient({
+      path: this.vaultPath, mode, wallets, safeStorage: this.options.safeStorage, start: this.options.startSigner,
+      onStopped: () => {
+        this.options.warn?.('The wallet signer stopped, so wallets are locked')
+        this.lock()
+        this.options.onSignerStopped?.()
+      }
+    })
+  }
+
+  /** Has the signer open the vault, or create it when there is none, and reads what it keeps for main. */
+  private async openVault(passphrase?: Uint8Array): Promise<void> {
+    const signer = this.signer!
+    const epoch = this.vaultEpoch
+    if (existsSync(this.vaultPath)) await signer.unlock(passphrase)
+    else await signer.initialize(encodeWalletAuthorityState(emptyWalletAuthorityState()), passphrase)
+    try {
+      await this.loadAuthorityStores()
+      if (epoch !== this.vaultEpoch) throw new Error('Wallet vault unlock was cancelled')
+    } catch (error) {
+      this.clearAuthorityStores()
+      signer.lock()
+      throw error
+    }
   }
 
   private async loadAuthorityStores(): Promise<void> {
-    const vault = this.vault
-    if (!vault || vault.isLocked()) throw new Error('Wallet vault is unavailable or locked')
-    const managedIds = new Set(vault.list().map((wallet) => wallet.id))
+    const signer = this.signer
+    if (!signer || signer.isLocked()) throw new Error('Wallet vault is unavailable or locked')
+    const managedIds = new Set(signer.list().map((wallet) => wallet.id))
     if (this.watchOnly.list().some((wallet) => managedIds.has(wallet.id))) {
       throw new Error('Wallet identity authentication failed')
     }
@@ -701,9 +713,14 @@ export class WalletService {
     this.authority.clear()
   }
 
-  private readyVault(): WalletVault {
-    if (!this.vault || this.statusValue.managedWallets !== 'ready') throw new LocalizedError('appErrors.wallet.vaultLocked')
-    return this.vault
+  /** The signer with its vault open, which a profile without wallets first opens here. */
+  private async readySigner(): Promise<WalletSignerClient> {
+    if (!this.signer || this.statusValue.managedWallets !== 'ready') throw new LocalizedError('appErrors.wallet.vaultLocked')
+    if (this.signer.isLocked()) {
+      this.opening ??= this.openVault().finally(() => { this.opening = undefined })
+      await this.opening
+    }
+    return this.signer
   }
 
   private requireWallet(walletId: string): WalletDescriptor {
@@ -732,9 +749,9 @@ export class WalletService {
   }
 
   private removePendingImport(token: string): boolean {
-    const pending = this.takePendingImport(token)
-    pending?.material.fill(0)
-    return Boolean(pending)
+    if (!this.takePendingImport(token)) return false
+    this.signer?.discardImport(token)
+    return true
   }
 
   private takePendingImport(token: string): PendingImport | undefined {

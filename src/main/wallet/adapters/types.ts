@@ -3,7 +3,6 @@ import type { WalletDescriptor, WalletSimulationRevert } from '../../../shared/w
 import { formatTokenUnits, isUnlimitedTokenAmount } from '../transaction-display.js'
 
 export { formatTokenUnits }
-import type { WalletSecret } from '../vault.js'
 
 export interface WalletNormalizedTransaction {
   chainFamily: WalletDescriptor['chainFamily']
@@ -57,12 +56,12 @@ export function tokenAllowance(spender: string, raw: bigint, decimals: number): 
   }
 }
 
+/** What main does on a chain with a wallet's public side. Signing is the signer process's, in wallet/signer/. */
 export interface WalletChainAdapter {
   readonly family: WalletDescriptor['chainFamily']
   validateAddress(address: string): boolean
   normalizeTransaction(wallet: WalletDescriptor, payload: unknown): Promise<WalletNormalizedTransaction>
   simulate(wallet: WalletDescriptor, transaction: WalletNormalizedTransaction): Promise<WalletTransactionSimulation>
-  sign(wallet: WalletDescriptor, secret: WalletSecret, transaction: WalletNormalizedTransaction): Promise<string>
   broadcast(wallet: WalletDescriptor, signedTransaction: string): Promise<string>
   /** `nonce` is the transaction's own nonce, which lets an EVM adapter see that another transaction replaced it. */
   confirmation(wallet: WalletDescriptor, transactionHash: string, nonce?: string): Promise<WalletConfirmation>

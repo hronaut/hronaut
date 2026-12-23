@@ -8,7 +8,6 @@ import {
   type WalletCapability,
   type WalletRequester
 } from '../../shared/wallet.js'
-import type { WalletVault } from './vault.js'
 
 const NormalizedOriginSchema = z.url().refine((value) => {
   const url = new URL(value)
@@ -81,20 +80,26 @@ export function encodeWalletAuthorityState(state: WalletAuthorityState): Buffer 
   return Buffer.from(JSON.stringify(WalletAuthorityStateSchema.parse(state)), 'utf8')
 }
 
+/** The unlocked vault that keeps the state encrypted, in the signer process. */
+export interface WalletAuthorityVault {
+  readAuthorityState(): Uint8Array | Promise<Uint8Array>
+  replaceEncryptedAuthorityState(next: Uint8Array): Promise<void>
+}
+
 export class WalletAuthorityPersistence {
   private state: WalletAuthorityState | undefined
   private mutationQueue: Promise<void> = Promise.resolve()
 
   constructor(
-    private readonly vaultProvider: () => WalletVault
+    private readonly vaultProvider: () => WalletAuthorityVault
   ) {}
 
   async load(): Promise<WalletAuthorityState> {
     const vault = this.vaultProvider()
-    const bytes = vault.readAuthorityState()
+    const bytes = await vault.readAuthorityState()
     let value: unknown
     try {
-      value = JSON.parse(bytes.toString('utf8')) as unknown
+      value = JSON.parse(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('utf8')) as unknown
     } catch {
       throw new Error('Wallet authority authentication failed')
     } finally {

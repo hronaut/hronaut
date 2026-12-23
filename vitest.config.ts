@@ -30,11 +30,26 @@ function nodeWorkers(): Plugin {
   }
 }
 
+/** Gives electron-vite's `?modulePath` import the module's own path, which a test that starts no process never uses. */
+function modulePaths(): Plugin {
+  const prefix = '\0module-path:'
+  return {
+    name: 'hronaut-module-paths',
+    enforce: 'pre',
+    async resolveId(source, importer) {
+      if (!source.endsWith('?modulePath')) return null
+      const resolved = await this.resolve(source.slice(0, -'?modulePath'.length), importer, { skipSelf: true })
+      return resolved ? `${prefix}${resolved.id}` : null
+    },
+    load: (id) => id.startsWith(prefix) ? `export default ${JSON.stringify(id.slice(prefix.length))}\n` : null
+  }
+}
+
 export default defineConfig({
   test: {
     projects: [
       {
-        plugins: [nodeWorkers()],
+        plugins: [nodeWorkers(), modulePaths()],
         test: {
           name: 'node',
           environment: 'node',

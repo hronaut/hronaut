@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { IpcMain, IpcMainInvokeEvent } from 'electron'
 import type { TypedIpcMain } from '../src/main/typed-ipc.js'
 import { checkedIpc } from './helpers/checked-ipc.js'
@@ -26,7 +26,8 @@ const { CredentialStore } = await import('../src/main/credentials/credential-sto
 const { emulate } = await import('../src/main/browser/emulation/emulation.js')
 const { DEFAULT_EMULATION } = await import('../src/main/browser/emulation-state.js')
 const { registerWalletIpc } = await import('../src/main/wallet/ipc.js')
-const { PassphraseWalletKeyWrapper, SafeStorageWalletKeyWrapper } = await import('../src/main/wallet/key-provider.js')
+const { WalletSignerClient } = await import('../src/main/wallet/signer-client.js')
+const { startInProcessSigner } = await import('./helpers/in-process-signer.js')
 const { WalletService } = await import('../src/main/wallet/service.js')
 const { WALLET_RECOVERY_CANCELLED_MESSAGE, generateWalletWithRecoveryConfirmation } = await import('../src/main/wallet/onboarding.js')
 const { approve: approveWalletRequest } = await import('../src/main/wallet/broker/human-approvals.js')
@@ -100,8 +101,20 @@ const confirmedEmulation = Browser.prototype as unknown as { requireEmulationCon
 
 /** A wallet service before startup; nothing here is read from or written to disk. */
 const walletService = () => new WalletService({
-  directory: '/nonexistent/hronaut-wallets', platform: 'linux', safeStorage: {} as never, now: () => new Date('2026-10-19T12:00:00.000Z')
+  directory: '/nonexistent/hronaut-wallets', platform: 'linux', safeStorage: {} as never, startSigner: () => ({}) as never, now: () => new Date('2026-10-19T12:00:00.000Z')
 })
+/** Main's side of a signer that answers over its protocol, so its failures arrive as they do from the real process. */
+const signerClient = (path: string, mode: 'passphrase' | 'safe-storage', safeStorage = {}) => new WalletSignerClient({
+  path, mode, wallets: [], safeStorage: safeStorage as never, start: () => startInProcessSigner(), onStopped: () => undefined
+})
+/** Opens a vault whose key secure storage no longer gives. */
+const unlockWithoutKeyring = async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'hronaut-wallet-errors-'))
+  onTestFinished(() => rm(directory, { recursive: true, force: true }))
+  const path = join(directory, 'vault.json')
+  await signerClient(path, 'safe-storage', { encryptStringAsync: async (key: string) => Buffer.from(key) }).initialize(Buffer.from('{}'))
+  return signerClient(path, 'safe-storage', { decryptStringAsync: async () => { throw new Error('The keyring is locked') } }).unlock()
+}
 const walletPolicy: Omit<WalletPolicy, 'expiresAt'> = {
   id: 'policy-1', name: 'Test automation', mode: 'always-ask', walletId: 'wallet-1', workspaceId: 'workspace-1', networkIds: ['1'],
   origins: [], destinations: [], methods: [], maximumOperationCount: 1, requireSuccessfulSimulation: true, allowMessageSigning: false
@@ -165,12 +178,10 @@ describe('main-process failures people see in password fill, wallets and emulati
     ['locking wallets before the broker starts', () => invokeRegistered((handle) => registerWalletIpc({ handle } as never, walletIpcHost as never), 'wallets:lock'),
       'Wallet broker is unavailable',
       'Служба гаманців недоступна.'],
-    ['a wallet vault secure storage cannot unlock', () => new SafeStorageWalletKeyWrapper({
-      decryptStringAsync: async () => { throw new Error('The keyring is locked') }
-    } as never).unwrap({ mode: 'safe-storage', wrappedKey: 'AAAA' }),
+    ['a wallet vault secure storage cannot unlock', unlockWithoutKeyring,
     'Wallet vault unlock failed',
     'Не вдалося розблокувати сховище гаманців.'],
-    ['unlocking a wallet vault with an empty passphrase', () => new PassphraseWalletKeyWrapper({} as never).unwrap({ mode: 'passphrase' } as never),
+    ['unlocking a wallet vault with an empty passphrase', () => signerClient('/nonexistent/vault.json', 'passphrase').initialize(Buffer.from('{}')),
       'Wallet vault passphrase is required',
       'Потрібна парольна фраза сховища.'],
     ['setting up a passphrase the vault does not need', () => walletService().setupPassphrase(''),
@@ -313,9 +324,7 @@ describe('wallet messages a person now reads in the interface language', () => {
   })
 
   it('still disables managed wallets as a secure storage failure when the vault cannot be unlocked at startup', async () => {
-    const error = await failure(() => new SafeStorageWalletKeyWrapper({
-      decryptStringAsync: async () => { throw new Error('The keyring is locked') }
-    } as never).unwrap({ mode: 'safe-storage', wrappedKey: 'AAAA' }))
+    const error = await failure(unlockWithoutKeyring)
     expect(walletStartupFailureStatus(error)).toMatchObject({ managedWallets: 'disabled', backend: 'secure-storage-failure' })
     expect(sanitizedError(error).message).toBe('Wallet vault unlock failed')
   })

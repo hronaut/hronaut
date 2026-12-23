@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { Algorithm, Version, hashRaw } from '@node-rs/argon2'
 import { xchacha20poly1305 } from '@noble/ciphers/chacha.js'
-import type { WalletChainFamily } from '../../shared/wallet.js'
+import type { WalletChainFamily } from '../../../shared/wallet.js'
+import type { EncryptedWalletSecret, WalletArgon2Parameters } from '../vault-file.js'
 
 const DATA_KEY_BYTES = 32
 const NONCE_BYTES = 24
@@ -15,18 +16,6 @@ export interface WalletSecretMetadata {
   schemaVersion: number
   walletId: string
   chainFamily: WalletChainFamily
-}
-
-export interface EncryptedWalletSecret {
-  algorithm: 'xchacha20-poly1305'
-  nonce: string
-  ciphertext: string
-}
-
-export interface WalletArgon2Parameters {
-  memoryKiB: number
-  passes: number
-  parallelism: number
 }
 
 export const DEFAULT_WALLET_ARGON2_PARAMETERS: Readonly<WalletArgon2Parameters> = Object.freeze({

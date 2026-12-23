@@ -14,7 +14,7 @@ import type {
   WalletServiceStatus,
   WalletUpdateInput
 } from '../../shared/wallet.js'
-import type { WalletMessageSigningInput } from './accounts.js'
+import type { WalletMessageSigningInput } from './signer-protocol.js'
 import type { WalletApprovalRecord } from './approvals.js'
 import { EvmWalletAdapter } from './adapters/evm.js'
 import { EvmCallBundleStore } from './evm-call-bundles.js'

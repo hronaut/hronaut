@@ -14,10 +14,14 @@ import { EvmCallBundleStore } from '../src/main/wallet/evm-call-bundles.js'
 import { MAX_EVM_FILTERS_PER_PAGE } from '../src/main/wallet/evm-filters.js'
 import { WalletService } from '../src/main/wallet/service.js'
 import type { WalletSafeStorage } from '../src/main/wallet/key-provider.js'
+import { signWalletTransaction } from '../src/main/wallet/signer/accounts.js'
 import type { WalletChainFamily, WalletDescriptor, WalletPolicy, WalletRequestSummary } from '../src/shared/wallet.js'
+import { startInProcessSigner } from './helpers/in-process-signer.js'
 
 const directories: string[] = []
 const brokers: BaseWalletBroker[] = []
+/** What the signer signs a chain's transactions with while a test fakes that chain; without one it signs for real. */
+const fakeSigns = new Map<WalletChainFamily, typeof signWalletTransaction>()
 
 class WalletBroker extends BaseWalletBroker {
   private readonly pendingListeners: Set<(requests: WalletRequestSummary[]) => void>
@@ -51,6 +55,7 @@ class WalletBroker extends BaseWalletBroker {
 }
 
 afterEach(async () => {
+  fakeSigns.clear()
   await Promise.all(brokers.splice(0).map((broker) => broker.shutdown()))
   await Promise.all(directories.splice(0).map((path) => rm(path, { recursive: true, force: true })))
 })
@@ -65,10 +70,14 @@ function safeStorage(): WalletSafeStorage {
   }
 }
 
+const startSigner = () => startInProcessSigner((wallet, ...signing) => (
+  (fakeSigns.get(wallet.chainFamily) ?? signWalletTransaction)(wallet, ...signing)
+))
+
 async function setup(environment: 'local' | 'testnet' | 'mainnet' = 'testnet', dedicatedAgent = false, now?: () => Date) {
   const directory = await mkdtemp(join(tmpdir(), 'hronaut-wallet-broker-test-'))
   directories.push(directory)
-  const service = new WalletService({ directory, platform: 'linux', safeStorage: safeStorage(), now })
+  const service = new WalletService({ directory, platform: 'linux', safeStorage: safeStorage(), startSigner, now })
   await service.initialize()
   const generated = await service.generate({
     name: 'Wallet', chainFamily: 'evm',
@@ -118,6 +127,7 @@ function adapter(family: WalletChainFamily = 'evm'): WalletChainAdapter & {
     expect(secret.material.length).toBeGreaterThan(0)
     return 'signed-transaction'
   })
+  fakeSigns.set(family, sign)
   const broadcast = vi.fn(async () => '0xtransaction')
   return {
     family,

@@ -7,6 +7,7 @@ import { WalletBroker } from '../src/main/wallet/broker.js'
 import type { WalletBrokerContext } from '../src/main/wallet/broker/broker-types.js'
 import { WalletService } from '../src/main/wallet/service.js'
 import type { WalletSafeStorage } from '../src/main/wallet/key-provider.js'
+import { startInProcessSigner } from './helpers/in-process-signer.js'
 import type { WalletDescriptor } from '../src/shared/wallet.js'
 
 const directories: string[] = []
@@ -44,7 +45,7 @@ async function connectedWallet() {
   onTestFinished(() => { vi.useRealTimers() })
   const directory = await mkdtemp(join(tmpdir(), 'hronaut-wallet-approval-message-'))
   directories.push(directory)
-  const service = new WalletService({ directory, platform: 'linux', safeStorage: safeStorage(), now })
+  const service = new WalletService({ directory, platform: 'linux', safeStorage: safeStorage(), startSigner: startInProcessSigner, now })
   await service.initialize()
   const generated = await service.generate({
     name: 'Wallet', chainFamily: 'evm',
@@ -269,7 +270,7 @@ describe('Sign-In with Solana text in the trusted approval', { timeout: 30_000 }
     onTestFinished(() => { vi.useRealTimers() })
     const directory = await mkdtemp(join(tmpdir(), 'hronaut-wallet-approval-solana-'))
     directories.push(directory)
-    const service = new WalletService({ directory, platform: 'linux', safeStorage: safeStorage(), now })
+    const service = new WalletService({ directory, platform: 'linux', safeStorage: safeStorage(), startSigner: startInProcessSigner, now })
     await service.initialize()
     const generated = await service.generate({
       name: 'Solana wallet', chainFamily: 'solana',

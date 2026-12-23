@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { TronWeb, utils } from 'tronweb'
 import { encodeAbiParameters, type Hex } from 'viem'
 import { TronWalletAdapter } from '../src/main/wallet/adapters/tron.js'
+import { signWalletTransaction } from '../src/main/wallet/signer/accounts.js'
 import type { WalletDescriptor } from '../src/shared/wallet.js'
 
 const mnemonic = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
@@ -251,7 +252,7 @@ describe('TronWalletAdapter', () => {
     raw.raw_data.contract[0]!.parameter.value.amount = 25_000_000
     const material = Buffer.from(mnemonic)
 
-    await expect(adapter.sign(wallet(), { format: 'mnemonic', material }, normalized))
+    await expect(signWalletTransaction(wallet(), { format: 'mnemonic', material }, normalized))
       .rejects.toThrow('integrity check failed')
     expect(material.every((value) => value === 0)).toBe(true)
   })
@@ -304,7 +305,7 @@ describe('TronWalletAdapter', () => {
     await expect(adapter.balance(wallet())).resolves.toBe('2.5')
 
     const material = Buffer.from(mnemonic)
-    const signed = await adapter.sign(wallet(), { format: 'mnemonic', material }, normalized)
+    const signed = await signWalletTransaction(wallet(), { format: 'mnemonic', material }, normalized)
     expect(material.every((value) => value === 0)).toBe(true)
     expect(JSON.parse(Buffer.from(signed, 'base64').toString())).toHaveProperty('signature.0')
     await expect(adapter.broadcast(wallet(), signed)).resolves.toBe(normalized.raw.txID)

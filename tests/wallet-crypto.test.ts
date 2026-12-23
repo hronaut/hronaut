@@ -6,7 +6,7 @@ import {
   encryptWalletSecret,
   rotateWalletSecret,
   type WalletSecretMetadata
-} from '../src/main/wallet/crypto.js'
+} from '../src/main/wallet/signer/crypto.js'
 
 const metadata: WalletSecretMetadata = {
   schemaVersion: 1,
