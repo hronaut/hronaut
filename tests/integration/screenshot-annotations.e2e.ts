@@ -18,7 +18,7 @@ for (const displayScale of [1, 2]) test.describe(`annotated viewport at native s
   test('labels selected refs at zoom, DPR, scroll and output scale without changing page state', async ({ capabilities, electronApp, appWindow }, testInfo) => {
     const { client, tabId, fixtureUrl } = capabilities
     const call = async (name: string, args: Record<string, unknown> = {}) => {
-      const result = await client.callTool({ name, arguments: { tabId, ...args } }) as CallToolResult
+      const result = await client.callTool({ name, arguments: name === 'browser_workspaces' ? args : { tabId, ...args } }) as CallToolResult
       expect(result.isError, text(result)).not.toBe(true)
       return result
     }
