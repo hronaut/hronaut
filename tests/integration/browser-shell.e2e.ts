@@ -6349,6 +6349,8 @@ test('reorders pinned and regular tabs by dragging and saves the new order', asy
     await window.hronaut.setTabPinned(gamma.id, true)
     await window.hronaut.setTabPinned(alpha.id, true)
   })`)
+  // The strip draws the pins with the next state main sends it; a drag begun before would lose its tab midway.
+  await expect(appWindow.locator('.tab.pinned')).toHaveCount(2)
   await alphaTab.dragTo(gammaTab, { targetPosition: { x: 3, y: 18 } })
   await expect.poll(() => appWindow.evaluate(`window.hronaut.getState().then((state) => state.tabs.filter((tab) => !tab.url.startsWith('hronaut://')).map(({ title, pinned }) => ({ title, pinned })))`)).toEqual([
     { title: 'Drag alpha', pinned: true },
