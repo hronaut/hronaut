@@ -4,6 +4,10 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- `browser_click` answers with an error that names a field it does not have, such as a misspelled one, instead of clicking without it.
+
 ## [3.14.50] - 2026-12-23
 
 ### Changed

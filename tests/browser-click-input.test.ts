@@ -16,12 +16,13 @@ it.each([
 ])('rejects unsupported right-click shape %j before dispatch', change => {
   expect(schema.safeParse({ ...valid, ...change }).success).toBe(false)
 })
-it('preserves legacy omitted-button parsing and distinguishes button-bound authority', () => {
-  const legacy = { tabId: 'fixture-tab', selector: '#target', native: true }
-  const source = { ...legacy, oldIgnoredField: true }
-  expect(schema.parse(source)).toEqual(legacy)
-  expect(source.oldIgnoredField).toBe(true)
-  const calls = [legacy, { ...legacy, button: 'left' }, valid].map(input => schema.parse(input))
+it.each(['left', 'right', undefined])('names a field browser_click does not have instead of dropping it, with button %s', button => {
+  const parsed = schema.safeParse({ ...valid, button, dobuleClick: true })
+  expect(parsed.error?.issues).toMatchObject([{ code: 'unrecognized_keys', keys: ['dobuleClick'] }])
+})
+it('distinguishes button-bound authority', () => {
+  const plain = { tabId: 'fixture-tab', selector: '#target', native: true }
+  const calls = [plain, { ...plain, button: 'left' }, valid].map(input => schema.parse(input))
   expect(new Set(calls.map(browserActionPayloadFingerprint)).size).toBe(3)
   expect(new Set(calls.map(input => humanWaitingArtifactHash('browser_click', input))).size).toBe(3)
 })
