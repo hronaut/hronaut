@@ -18,7 +18,7 @@ test('inspects opted-in rendered fonts with bounded scope and preserves page and
   const url = `http://127.0.0.1:${address.port}/`
   const { client, tabId } = capabilities
   const call = async (name: string, args: Record<string, unknown> = {}) => {
-    const result = await client.callTool({ name, arguments: { tabId, ...args } }) as CallToolResult
+    const result = await client.callTool({ name, arguments: name === 'browser_workspaces' ? args : { tabId, ...args } }) as CallToolResult
     expect(result.isError, text(result)).not.toBe(true)
     return JSON.parse(text(result))
   }

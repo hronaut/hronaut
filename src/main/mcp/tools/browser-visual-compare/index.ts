@@ -13,7 +13,7 @@ const inputSchema = {
   action: z.enum(['get', 'set-baseline', 'compare', 'clear']).default('get'),
   threshold: z.number().int().min(0).max(255).optional(),
   settleMs: z.number().int().min(0).max(2_000).optional(),
-  clip: z.object({
+  clip: z.strictObject({
     x: z.number().finite().min(0), y: z.number().finite().min(0),
     width: z.number().finite().positive(), height: z.number().finite().positive()
   }).optional()

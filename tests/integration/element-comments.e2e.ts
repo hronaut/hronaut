@@ -18,7 +18,7 @@ test('a person comments on a picked element and its agent hears, answers and res
     document.body.innerHTML = '<button id="save" style="margin:80px;width:200px;height:60px">Save order</button>'
   })
   await showButton()
-  await call('browser_show', { workspaceId: workspace.workspaceId, tabId })
+  await call('browser_show', { workspaceId: workspace.workspaceId })
   expect(await comments()).toEqual({ comments: [] })
 
   await openPageTool('Comments for the agent: Point at an element and say what to change')

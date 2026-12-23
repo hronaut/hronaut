@@ -1,4 +1,3 @@
-import { z } from 'zod'
 import { type NativeKeySequenceInput, nativeKeySequenceFields, playKeySequence } from '../../../browser/agent-keys/key-sequence.js'
 import { textResult, toolDescription } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
@@ -32,6 +31,6 @@ export function registerBrowserKeySequence(context: McpToolContext): void {
       }
       return textResult(await playKeySequence(manager, { tabId, events }, validateNativeInput, call.settlement.recordProgress, call.signal))
     }, 'never'),
-    { settlement: () => keyHoldSettlement(), preservesPresentation: () => true, inputSchema: shape => z.object(shape).strict() }
+    { settlement: () => keyHoldSettlement(), preservesPresentation: () => true }
   )
 }

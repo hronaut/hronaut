@@ -15,7 +15,7 @@ const inputSchema = {
   fullPage: z.boolean().optional(),
   ref: z.string().optional(),
   selector: z.string().optional(),
-  clip: z.object({
+  clip: z.strictObject({
     x: z.number().int().min(0).max(7680),
     y: z.number().int().min(0).max(7680),
     width: z.number().int().min(1).max(7680),

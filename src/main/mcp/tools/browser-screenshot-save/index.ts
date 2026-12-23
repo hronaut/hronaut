@@ -39,6 +39,6 @@ export function registerBrowserScreenshotSave(context: McpToolContext): void {
         ...(cssStatePreview ? { cssStatePreview, note: 'Captured while a forced CSS state was applied; this is not natural page state.' } : {})
       })
     }),
-    { settlement: screenshotExportSettlement, inputSchema: shape => z.object(shape).strict() }
+    { settlement: screenshotExportSettlement }
   )
 }

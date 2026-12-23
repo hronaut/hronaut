@@ -6,7 +6,7 @@ import { fillForm } from '../../../browser/agent-page-actions/form-input-and-scr
 
 const inputSchema = {
   tabId: tabIdSchema.optional(),
-  fields: z.array(z.object({
+  fields: z.array(z.strictObject({
     ref: z.string().optional(),
     selector: z.string().optional(),
     value: z.union([z.string(), z.boolean()])

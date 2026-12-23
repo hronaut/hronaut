@@ -144,6 +144,7 @@ import type { BookmarkOperations, HistoryOperations, SiteDataOperations } from '
 import type { WalletAgentOperations, WalletAgentSessionRegistry, WalletAgentToolTarget } from './wallet-agent-sessions.js'
 import type { McpClientActivity } from './http-server.js'
 import { createWorkspaceToolRegistrar, requiresWorkspaceWriteLease } from './workspace-tool-call.js'
+import { plainToolSchema } from './workspace-tool-schema.js'
 import { createWorkspaceNotices } from './workspace-notices.js'
 import { listMcpTabGroups, requireMcpTabGroup } from '../browser/mcp-tab-groups/mcp-tab-groups.js'
 import { suspendWorkspaceContinuity } from '../browser/workspace-continuity/workspace-continuity.js'
@@ -406,8 +407,11 @@ export function createBrowserMcpServer(options: BrowserMcpServerOptions): { serv
     else registered.disable()
     return registered
   }
-  const registerTool = ((name: string, config: unknown, handler: unknown, options?: ToolOptions<ToolCallSettlement | undefined>) =>
-    registerToolWithSettlement(name, config, handler, options)) as McpToolContext['registerTool']
+  const registerTool = ((
+    name: string, config: { inputSchema: Record<string, z.ZodType> }, handler: unknown, options?: ToolOptions<ToolCallSettlement | undefined>
+  ) => registerToolWithSettlement(
+    name, { ...config, inputSchema: plainToolSchema(config.inputSchema) }, handler, options
+  )) as McpToolContext['registerTool']
   const activeWorkspaceIds = new Set<string>()
   const savedWorkspaceIds = new Set<string>()
   const workspaceAuthorizationError = (): Error => new Error(

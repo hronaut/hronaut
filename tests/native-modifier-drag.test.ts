@@ -151,10 +151,11 @@ describe('browser_drag modifier input', () => {
     expect(schema.safeParse({ ...shifted, ...change }).success).toBe(false)
   })
 
-  it('accepts keys on element and coordinate drags and parses a plain drag as before', () => {
+  it('accepts keys on element and coordinate drags, and names a field the tool does not have', () => {
     expect(schema.safeParse({ sourceRef: 'e1', targetRef: 'e2', modifiers: ['Alt'] }).success).toBe(true)
     const plain = { sourceSelector: '#a', targetSelector: '#b' }
-    expect(schema.parse({ ...plain, oldIgnoredField: true })).toEqual(plain)
+    expect(schema.parse(plain)).toEqual(plain)
+    expect(schema.safeParse({ ...plain, misspelled: true }).error?.issues).toMatchObject([{ keys: ['misspelled'] }])
   })
 
   it('sorts the keys so the same keys bind the same review and capability, and keeps them distinct from a plain drag', () => {

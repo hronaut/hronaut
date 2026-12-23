@@ -20,12 +20,11 @@ const MODIFIER_ORDER = ['Shift', 'Alt', 'ControlOrMeta']
 
 /**
  * Rejects a key named twice and sorts the keys into one order, so review and
- * capability hashes ignore how a call lists them. Calls without modifiers
- * parse exactly as before. Refinement acts on Zod's parsed copy, not caller
+ * capability hashes ignore how a call lists them. Refinement acts on Zod's parsed copy, not caller
  * data.
  */
 export function browserDragSchema(shape: Record<string, z.ZodType>): z.ZodObject<Record<string, z.ZodType>> {
-  return z.object(shape).superRefine((input, context) => {
+  return z.strictObject(shape).superRefine((input, context) => {
     if (!Array.isArray(input.modifiers)) return
     const modifiers: unknown[] = input.modifiers
     if (new Set(modifiers).size !== modifiers.length) {

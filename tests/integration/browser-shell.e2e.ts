@@ -8291,7 +8291,7 @@ test('preserves human focus across agent presentation, input, and active tab cha
 
     const shown = await client.callTool({
       name: 'browser_show',
-      arguments: { tabId }
+      arguments: {}
     }) as CallToolResult
     expect(shown.isError, mcpResultText(shown)).not.toBe(true)
     expect(mcpResultText(shown)).toContain('without taking keyboard or mouse focus')
@@ -8312,7 +8312,7 @@ test('preserves human focus across agent presentation, input, and active tab cha
 
     const shownWhileLocked = await client.callTool({
       name: 'browser_show',
-      arguments: { tabId }
+      arguments: {}
     }) as CallToolResult
     expect(shownWhileLocked.isError, mcpResultText(shownWhileLocked)).not.toBe(true)
     expect(mcpResultText(shownWhileLocked)).toContain('without taking keyboard or mouse focus')

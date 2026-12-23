@@ -36,7 +36,7 @@ const inputSchema = {
     .describe('IANA time-zone ID such as America/New_York. Empty string restores the system time zone.'),
   javaScriptDisabled: z.boolean().optional()
     .describe('Disable page JavaScript in this tab. Reload to test startup without scripts; set false or reset to restore execution.'),
-  viewport: z.object({
+  viewport: z.strictObject({
     width: z.number().int().min(200).max(3840),
     height: z.number().int().min(200).max(3840),
     deviceScaleFactor: z.number().min(0.5).max(5).default(1),
@@ -48,7 +48,7 @@ const inputSchema = {
     .describe('Generic responsive viewport preset. Cannot be combined with viewport.'),
   viewportOrientation: z.enum(['portrait', 'landscape']).optional()
     .describe('Portrait by default. Requires viewportPreset.'),
-  geolocation: z.object({
+  geolocation: z.strictObject({
     latitude: z.number().min(-90).max(90),
     longitude: z.number().min(-180).max(180),
     accuracy: z.number().min(0).max(100_000).default(100)
@@ -60,7 +60,7 @@ const inputSchema = {
     .describe('Emulate the operating-system text-size preference from 0.85 to 2 (1 is 100%). Only pages that opt in with <meta name="text-scale" content="scale"> or use env(preferred-text-scale) respond; others are unchanged. Null restores the browser preference. This is not page zoom.'),
   smallViewportHeightDifference: z.number().int().min(0).max(MAX_SMALL_VIEWPORT_HEIGHT_DIFFERENCE).nullable().optional()
     .describe('Emulate mobile browser controls of this many integer CSS pixels (0 to 1000) so 100lvh is that much taller than 100svh, like a phone browser showing its address bar. With a mobile viewport the small viewport shrinks; in a desktop-size tab the large viewport grows. Top-level frame only; dvh changes and address-bar animation are not emulated. Must be smaller than an emulated viewport height. Null or reset restores the browser value.'),
-  renderingDebug: z.object({
+  renderingDebug: z.strictObject({
     paintFlashing: z.boolean().optional()
       .describe('Flash repainted regions. This can produce rapid flashing and should be used with photosensitivity caution.'),
     layoutShiftRegions: z.boolean().optional()

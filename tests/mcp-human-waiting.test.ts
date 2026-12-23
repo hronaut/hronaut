@@ -74,7 +74,8 @@ it('exposes tabless waiting only to its owner and blocks dispatch without allowi
   expect(resumed.isError, text(resumed)).not.toBe(true)
   const request = await call('browser_human_waiting', { workspaceId, action: 'request', runId: otherWorkspaceId, decision: 'review-page' })
   expect(request.isError, text(request)).not.toBe(true)
-  const record = JSON.parse(text(request)) as { id: string; revision: string }
+  const { id, revision } = JSON.parse(text(request)) as { id: string; revision: string }
+  const record = { id, revision }
   const listed = await call('browser_human_waiting', { workspaceId })
   expect(JSON.parse(text(listed))).toMatchObject([{ id: record.id, state: 'WAITING_FOR_HUMAN', priorOutcome: 'OUTCOME_UNKNOWN' }])
   expect((await call('browser_human_waiting', { workspaceId: otherWorkspaceId })).isError).toBe(true)

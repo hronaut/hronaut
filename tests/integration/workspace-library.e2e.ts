@@ -270,7 +270,10 @@ test('agents cannot delete protected active or archived workspaces or remove the
     const id = (JSON.parse(text(created)) as { id: string }).id
     await call('browser_new_tab', { workspaceId: id, url: 'about:blank' })
     await appWindow.evaluate(id => (window as unknown as { hronaut: HronautApi }).hronaut.updateTabGroup(id, { deletionProtected: true }), id)
-    await call('browser_workspaces', { action: 'update', workspaceId: id, name: 'Still protected', deletionProtected: false })
+    const unprotected = await call('browser_workspaces', { action: 'update', workspaceId: id, name: 'Still protected', deletionProtected: false })
+    expect(unprotected.isError).toBe(true)
+    expect(text(unprotected)).toContain('deletionProtected')
+    expect((await call('browser_workspaces', { action: 'update', workspaceId: id, name: 'Still protected' })).isError).not.toBe(true)
     const closed = await call('browser_workspaces', { action: 'close', workspaceId: id })
     expect(closed.isError).toBe(true)
     expect(text(closed)).toContain('protected from deletion')
