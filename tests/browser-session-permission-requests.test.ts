@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { translate } from '../src/shared/i18n.js'
 import { SUPPORTED_LOCALES, type SupportedLocale } from '../src/shared/locale.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 vi.mock('electron', () => ({ app: { getPath: () => '' }, session: { fromPartition: vi.fn() } }))
 // The browsing data summary counts the open tabs, of which there are none here.
@@ -337,8 +338,8 @@ describe('saved decisions Hronaut never uses', () => {
     expect(harness.sent).toEqual([['permissions:changed', shownDecisions]])
 
     const handlers = new Map<string, (...args: unknown[]) => unknown>()
-    const handle = (channel: string, listener: (...args: unknown[]) => unknown): void => { handlers.set(channel, listener) }
-    registerPermissionsIpc({ handle } as never, {
+    const ipc = checkedIpc((channel, listener) => { handlers.set(channel, listener) })
+    registerPermissionsIpc(ipc, {
       assertTrustedSender: () => undefined,
       sitePermissionStore: () => harness.store,
       publishSitePermissions: harness.publishSitePermissions
@@ -347,7 +348,7 @@ describe('saved decisions Hronaut never uses', () => {
 
     registerBrowsingDataIpc({
       assertTrustedSender: () => undefined,
-      handleBrowserIpc: handle as never,
+      handleBrowserIpc: ipc.handle,
       tabs: () => ({}) as never,
       historyStore: () => ({ list: () => [] }) as never,
       bookmarkStore: () => ({ list: () => [] }),
