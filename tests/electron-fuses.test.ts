@@ -29,10 +29,10 @@ describe('Electron Fuses in packaged builds', () => {
   })
 
   it('keeps main free of what those fuses turn off', async () => {
-    // With runAsNode off, process.fork and ELECTRON_RUN_AS_NODE stop working in the packaged app.
+    // With runAsNode off, process.fork and ELECTRON_RUN_AS_NODE stop working in the packaged app. Electron's utilityProcess.fork does not need it.
     for (const file of await sourceFiles('src/main')) {
       const source = await readFile(file, 'utf8')
-      expect(source, file).not.toMatch(/ELECTRON_RUN_AS_NODE|\bfork\(|NODE_OPTIONS/u)
+      expect(source, file).not.toMatch(/ELECTRON_RUN_AS_NODE|(?<!\butilityProcess\.)\bfork\(|NODE_OPTIONS/u)
     }
   })
 
