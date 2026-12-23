@@ -286,7 +286,6 @@ export const ruRUAppErrors: AppErrorMessages = {
     collectionNameTaken: 'Коллекция закладок с таким названием уже существует.',
     collectionName: 'Название коллекции должно содержать от 1 до 80 символов.',
     storageUnavailable: 'Хранилище закладок недоступно.',
-    historyUnavailable: 'История посещений недоступна.',
     exportFailed: 'Не удалось сохранить файл закладок.',
     importTooLarge: 'Этот файл слишком большой для файла закладок.',
     importUnreadable: 'Не удалось прочитать этот файл.',
@@ -341,9 +340,7 @@ export const ruRUAppErrors: AppErrorMessages = {
     dimensionsLimit: 'Не удалось создать просмотр всей страницы в пределах ограничения размеров изображения.'
   },
   settings: {
-    capabilityProfilesUnavailable: 'Хранилище профилей полномочий MCP недоступно.',
     parentProfileMissing: 'Родительский профиль полномочий MCP не найден.',
-    startupIntegrationUnavailable: 'Запуск вместе с системой недоступен.',
     autostartPath: 'Путь к исполняемому файлу Hronaut не подходит для автозапуска на рабочем столе.',
     launchPackagedOnly: 'Запуск при входе в систему доступен только в установленных сборках Hronaut.',
     launchUnsupported: 'Запуск при входе в систему не поддерживается в этой операционной системе.',

@@ -18,7 +18,7 @@ function accelerators(on: NodeJS.Platform): Array<{ label: string; accelerator: 
   Object.defineProperty(process, 'platform', { value: on })
   createApplicationMenu({
     text: (key) => key, showWindow: vi.fn(), mainWindow: () => null, checkForUpdates: vi.fn(), requestQuit: vi.fn(),
-    runNativeBrowserAction: vi.fn(), runShortcut: vi.fn(), runPageNextPane: vi.fn(), tabs: () => null
+    runNativeBrowserAction: vi.fn(), runShortcut: vi.fn(), runPageNextPane: vi.fn(), tabs: () => null as never
   }).installApplicationMenu()
   const found: Array<{ label: string; accelerator: string }> = []
   const walk = (items: Item[]) => {

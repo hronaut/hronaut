@@ -8,8 +8,8 @@ interface WindowStatePersistenceHost {
   fullScreen?(): boolean
   /** The maximized and full screen state to save in place of the window's while it stays hidden, waiting to be shown with it. */
   stateUntilShown?(): Pick<SavedWindowState, 'maximized' | 'fullScreen'> | null | undefined
-  /** The window's state file, once it is open. */
-  store(): Pick<WindowStateStore, 'save'> | null
+  /** The window's state file. */
+  store: Pick<WindowStateStore, 'save'>
   /** The bounds last seen while the window was open, saved when the window has already gone. */
   lastState(): SavedWindowState | null
   setLastState(state: SavedWindowState | null): void
@@ -41,13 +41,12 @@ export function createWindowStatePersistence(host: WindowStatePersistenceHost): 
   }
 
   function scheduleSave(): void {
-    if (!host.store()) return
     host.setLastState(currentState() ?? host.lastState())
     if (timer) clearTimeout(timer)
     timer = setTimeout(() => {
       timer = null
       const state = currentState() ?? host.lastState()
-      if (state) void host.store()?.save(state).catch((error) => console.error(`${host.logPrefix} Failed to persist state:`, error))
+      if (state) void host.store.save(state).catch((error) => console.error(`${host.logPrefix} Failed to persist state:`, error))
     }, 300)
   }
 
@@ -57,7 +56,7 @@ export function createWindowStatePersistence(host: WindowStatePersistenceHost): 
       timer = null
     }
     const state = currentState() ?? host.lastState()
-    if (state) await host.store()?.save(state)
+    if (state) await host.store.save(state)
   }
 
   return { currentState, scheduleSave, flush }

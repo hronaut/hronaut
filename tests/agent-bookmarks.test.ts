@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BookmarkStore } from '../src/main/bookmarks-history/bookmark-store.js'
 import { createBookmarksAndHistory } from '../src/main/bookmarks-history/bookmarks-and-history.js'
+import { HistoryStore } from '../src/main/bookmarks-history/history-store.js'
+import { SiteIconStore } from '../src/main/bookmarks-history/site-icon-store.js'
 
 vi.mock('electron', () => ({ app: { getPath: () => tmpdir() } }))
 
@@ -20,10 +22,10 @@ async function agentBookmarks() {
   await store.load()
   const sendToShellWindows = vi.fn()
   const runtime = createBookmarksAndHistory({
-    state: { bookmarks: store, history: null, siteIcons: null },
+    state: { bookmarks: store, history: new HistoryStore(join(directory, 'history.json')), siteIcons: new SiteIconStore(join(directory, 'site-icons.json')) },
     sendToShellWindows,
     mcpServer: () => null,
-    tabs: () => null,
+    tabs: () => null as never,
     offerUndo: vi.fn()
   })
   return { store, operations: runtime.agentBookmarks, sendToShellWindows }

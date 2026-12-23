@@ -139,9 +139,8 @@ describe('spell check', () => {
       effectiveDownloadDirectory: () => '',
       showDialog: async () => ({ response: 0 }),
       workspaces: () => [],
-      state: { persistentSession: null, sitePermissionStore: null },
+      state: { persistentSession: {}, sitePermissionStore: { effectiveDecisionFor: () => undefined } } as never,
       sendToShellWindows: () => undefined,
-      partition: 'persist:test',
       settings: () => ({ allowWebsiteFileSaving: false, sitePermissionsBlockedByDefault: [] }),
       trackSpellCheck: (session) => runtime.spellCheck.track(session)
     })

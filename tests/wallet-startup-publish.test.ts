@@ -28,8 +28,8 @@ function runtime() {
   const wallets = createWalletRuntime({
     state,
     sendToMainWindow,
-    commercialLicenseStore: () => null,
-    tabs: () => null,
+    commercialLicenseStore: () => null as never,
+    tabs: () => null as never,
     workspaceStartupFailure: () => undefined,
     mainWindowRefs: { window: null },
     showDialog: vi.fn(),

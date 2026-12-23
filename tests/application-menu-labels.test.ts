@@ -21,7 +21,7 @@ function menu(on: NodeJS.Platform): Item[] {
   Object.defineProperty(process, 'platform', { value: on })
   createApplicationMenu({
     text: (key) => key, showWindow: vi.fn(), mainWindow: () => null, checkForUpdates: vi.fn(), requestQuit: vi.fn(),
-    runNativeBrowserAction: vi.fn(), runShortcut: vi.fn(), runPageNextPane: vi.fn(), tabs: () => null
+    runNativeBrowserAction: vi.fn(), runShortcut: vi.fn(), runPageNextPane: vi.fn(), tabs: () => null as never
   }).installApplicationMenu()
   return installed.template
 }

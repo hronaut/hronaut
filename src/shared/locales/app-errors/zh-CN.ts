@@ -286,7 +286,6 @@ export const zhCNAppErrors: AppErrorMessages = {
     collectionNameTaken: '已存在同名的书签集合',
     collectionName: '集合名称必须包含 1 到 80 个字符',
     storageUnavailable: '书签存储不可用',
-    historyUnavailable: '访问历史记录不可用',
     exportFailed: '无法保存书签文件。',
     importTooLarge: '此文件太大，不可能是书签文件。',
     importUnreadable: '无法读取此文件。',
@@ -341,9 +340,7 @@ export const zhCNAppErrors: AppErrorMessages = {
     dimensionsLimit: '无法在图片尺寸限制内截取整页预览。'
   },
   settings: {
-    capabilityProfilesUnavailable: 'MCP 能力配置存储不可用',
     parentProfileMissing: '找不到父级 MCP 能力配置',
-    startupIntegrationUnavailable: '启动集成不可用',
     autostartPath: 'Hronaut 可执行文件路径不适用于桌面自动启动',
     launchPackagedOnly: '登录时启动仅适用于打包版的 Hronaut',
     launchUnsupported: '此操作系统不支持登录时启动',

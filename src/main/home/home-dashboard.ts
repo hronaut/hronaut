@@ -9,16 +9,15 @@ import type { ConnectedAgent } from '../../shared/agent-status.js'
 import type { HomeDashboard } from '../../shared/home.js'
 import type { AppSettings, McpControlState, ThemeName } from '../../shared/types.js'
 import { reloadHome } from '../browser/home-tabs/home-tabs.js'
+import type { WorkspaceStartupState } from '../workspace-startup.js'
 
 interface HomeDashboardHost {
   /** The MCP listener, whose server, endpoint and startup error Home shows; the server is null while it is not running. */
   mcpRuntime: Pick<McpRuntimeState, 'server' | 'url' | 'startupError'>
-  /** Why saved workspaces could not start, if they could not; Home is not reloaded then. */
-  workspaceStartupFailure(): Error | undefined
-  /** The saved workspaces' initialization while it runs; Home is not reloaded meanwhile. */
-  tabsInitializationPromise(): Promise<void> | null
-  /** The tab runtime, which reloads a visible Home; null until the window opens. */
-  tabs(): Browser | null
+  /** The saved workspaces' start; Home is not reloaded while they initialize or after they failed. */
+  workspaceStartup: Pick<WorkspaceStartupState, 'initialization' | 'failure'>
+  /** The tab runtime, which reloads a visible Home. */
+  tabs(): Browser
   /** Each connected agent once, with its strongest state; agent presence owns it. */
   connectedAgents(presence?: AgentPresenceSnapshot['workspaces']): ConnectedAgent[]
   /** The MCP status the shell shows, with the port the listener failed on and the free one to offer. */
@@ -43,9 +42,8 @@ export function createHomeDashboard(host: HomeDashboardHost): {
 
   function refreshHomeAfterCommittedChange(scope: 'mcp' | 'settings'): void {
     homePresentationRevision += 1
-    if (host.workspaceStartupFailure() || host.tabsInitializationPromise()) return
-    const browser = host.tabs()
-    if (browser) void reloadHome(browser).catch((error) => {
+    if (host.workspaceStartup.failure || host.workspaceStartup.initialization) return
+    void reloadHome(host.tabs()).catch((error) => {
       console.error(`[${scope}] Could not refresh Hronaut Home after a committed state change:`, error)
     })
   }

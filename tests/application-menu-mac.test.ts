@@ -18,7 +18,7 @@ function menuOn(on: NodeJS.Platform) {
   createApplicationMenu({
     text: (key) => key, showWindow, mainWindow: () => ({ id: 1, webContents: { send, isDestroyed: () => false } }) as never,
     checkForUpdates: vi.fn(), requestQuit: vi.fn(), runNativeBrowserAction: vi.fn(), runShortcut: vi.fn(), runPageNextPane: vi.fn(),
-    tabs: () => null
+    tabs: () => null as never
   }).installApplicationMenu()
   const named = (item: Item): string => item.type === 'separator' ? '-' : item.role ? `${item.role}:${item.label}` : item.label ?? ''
   return { send, showWindow, template: installed.template, named }

@@ -35,7 +35,7 @@ interface TabsIpcHost {
   handleBrowserIpc: TypedIpcMain['handle']
   /** Checks the sender, then reads once saved workspaces are initialized, dropping the read if its sender navigates away. */
   runWorkspaceRead<T>(event: IpcMainInvokeEvent, assertSender: (event: IpcMainInvokeEvent) => void, read: () => T): Promise<T>
-  tabs(): Browser | null
+  tabs(): Browser
   mcpServer(): Pick<McpHttpServer, 'setTabAgentPaused'> | null
   takeOvers(): Pick<TakeOverOffers, 'paused'>
 }
@@ -87,34 +87,34 @@ function newTabOptions(value: unknown): NewTabOptions {
 /** Dependencies stay lazy because handlers are registered before the window loads. */
 export function registerTabsIpc(host: TabsIpcHost): void {
   host.handleBrowserIpc(TABS_IPC.getState, async (event) => {
-    return host.runWorkspaceRead(event, host.assertTrustedSender, () => browserState(host.tabs()!))
+    return host.runWorkspaceRead(event, host.assertTrustedSender, () => browserState(host.tabs()))
   })
-  host.handleBrowserIpc(TABS_IPC.openHome, (event) => { host.assertTrustedSender(event); return openHome(host.tabs()!) })
-  host.handleBrowserIpc(TABS_IPC.openHomeTabs, (event) => { host.assertTrustedSender(event); return openHomeTabs(host.tabs()!) })
-  host.handleBrowserIpc(TABS_IPC.newTab, (event, options) => { host.assertTrustedSender(event); return newTab(host.tabs()!, newTabOptions(options)) })
+  host.handleBrowserIpc(TABS_IPC.openHome, (event) => { host.assertTrustedSender(event); return openHome(host.tabs()) })
+  host.handleBrowserIpc(TABS_IPC.openHomeTabs, (event) => { host.assertTrustedSender(event); return openHomeTabs(host.tabs()) })
+  host.handleBrowserIpc(TABS_IPC.newTab, (event, options) => { host.assertTrustedSender(event); return newTab(host.tabs(), newTabOptions(options)) })
   host.handleBrowserIpc(TABS_IPC.reopenClosedTab, (event, closedTabId: unknown) => {
     host.assertTrustedSender(event)
     if (closedTabId !== undefined && typeof closedTabId !== 'string') throw new TypeError('Invalid closed tab ID')
-    return reopenClosedTab(host.tabs()!, closedTabId)
+    return reopenClosedTab(host.tabs(), closedTabId)
   })
   host.handleBrowserIpc(TABS_IPC.selectTab, (event, tabId: unknown) => {
     host.assertTrustedSender(event)
     if (typeof tabId !== 'string') throw new TypeError('Invalid tab ID')
-    return selectTabForPerson(host.tabs()!, tabId)
+    return selectTabForPerson(host.tabs(), tabId)
   })
   host.handleBrowserIpc(TABS_IPC.closeTab, (event, tabId: unknown) => {
     host.assertTrustedSender(event)
     if (typeof tabId !== 'string') throw new TypeError('Invalid tab ID')
-    return closeTabsForPerson(host.tabs()!, [tabId])
+    return closeTabsForPerson(host.tabs(), [tabId])
   })
   host.handleBrowserIpc(TABS_IPC.closeTabs, (event, tabIds: unknown) => {
     host.assertTrustedSender(event)
-    return closeTabsForPerson(host.tabs()!, selectedTabIds(tabIds))
+    return closeTabsForPerson(host.tabs(), selectedTabIds(tabIds))
   })
   host.handleBrowserIpc(TABS_IPC.openSplitView, (event, tabId: unknown) => {
     host.assertTrustedSender(event)
     if (typeof tabId !== 'string') throw new TypeError('Invalid split-view tab ID')
-    return openSplitViewAndWait(host.tabs()!, tabId)
+    return openSplitViewAndWait(host.tabs(), tabId)
   })
   host.handleBrowserIpc(TABS_IPC.updateSplitView, (event, updates: unknown) => {
     host.assertTrustedSender(event)
@@ -127,7 +127,7 @@ export function registerTabsIpc(host: TabsIpcHost): void {
       throw new TypeError('Invalid split-view ratio')
     }
     if (candidate.swap !== undefined && typeof candidate.swap !== 'boolean') throw new TypeError('Invalid split-view swap flag')
-    return updateSplitView(host.tabs()!, {
+    return updateSplitView(host.tabs(), {
       ...(candidate.orientation === 'vertical' || candidate.orientation === 'horizontal' ? { orientation: candidate.orientation } : {}),
       ...(typeof candidate.ratio === 'number' ? { ratio: candidate.ratio } : {}),
       ...(candidate.swap === true ? { swap: true } : {})
@@ -135,22 +135,22 @@ export function registerTabsIpc(host: TabsIpcHost): void {
   })
   host.handleBrowserIpc(TABS_IPC.closeSplitView, (event) => {
     host.assertTrustedSender(event)
-    return closeSplitView(host.tabs()!)
+    return closeSplitView(host.tabs())
   })
   host.handleBrowserIpc(TABS_IPC.setTabLabel, (event, tabId: unknown, label: unknown) => {
     host.assertMainShellSender(event)
     if (typeof tabId !== 'string' || typeof label !== 'string') throw new TypeError('Invalid tab label')
-    return saveTabLabel(host.tabs()!, tabId, label)
+    return saveTabLabel(host.tabs(), tabId, label)
   })
   host.handleBrowserIpc(TABS_IPC.setTabPinned, (event, tabId: unknown, pinned: unknown) => {
     host.assertTrustedSender(event)
     if (typeof tabId !== 'string' || typeof pinned !== 'boolean') throw new TypeError('Invalid pinned tab state')
-    return setTabPinned(host.tabs()!, tabId, pinned)
+    return setTabPinned(host.tabs(), tabId, pinned)
   })
   host.handleBrowserIpc(TABS_IPC.setTabSleeping, (event, tabId: unknown, sleeping: unknown) => {
     host.assertTrustedSender(event)
     if (typeof tabId !== 'string' || typeof sleeping !== 'boolean') throw new TypeError('Invalid tab sleeping state')
-    return setTabSleeping(host.tabs()!, tabId, sleeping)
+    return setTabSleeping(host.tabs(), tabId, sleeping)
   })
   host.handleBrowserIpc(TABS_IPC.setTabAgentPaused, (event, tabId: unknown, paused: unknown, options: unknown) => {
     host.assertTrustedSender(event)
@@ -164,11 +164,11 @@ export function registerTabsIpc(host: TabsIpcHost): void {
   host.handleBrowserIpc(TABS_IPC.setTabPageLifecycle, (event, tabId: unknown, state: unknown) => {
     host.assertTrustedSender(event)
     if (typeof tabId !== 'string' || (state !== 'active' && state !== 'frozen')) throw new TypeError('Invalid tab page lifecycle state')
-    return setTabPageLifecycle(host.tabs()!, tabId, state)
+    return setTabPageLifecycle(host.tabs(), tabId, state)
   })
   host.handleBrowserIpc(TABS_IPC.sleepInactiveTabs, (event) => {
     host.assertTrustedSender(event)
-    return sleepInactiveTabs(host.tabs()!)
+    return sleepInactiveTabs(host.tabs())
   })
   host.handleBrowserIpc(TABS_IPC.reorderTab, (event, tabId: unknown, targetTabId: unknown, placement: unknown) => {
     host.assertTrustedSender(event)
@@ -177,45 +177,45 @@ export function registerTabsIpc(host: TabsIpcHost): void {
       || typeof targetTabId !== 'string'
       || (placement !== 'before' && placement !== 'after')
     ) throw new TypeError('Invalid tab reorder request')
-    return reorderTab(host.tabs()!, tabId, targetTabId, placement)
+    return reorderTab(host.tabs(), tabId, targetTabId, placement)
   })
   host.handleBrowserIpc(TABS_IPC.reorderTabs, (event, tabIds: unknown, targetTabId: unknown, placement: unknown) => {
     host.assertTrustedSender(event)
     if (typeof targetTabId !== 'string' || (placement !== 'before' && placement !== 'after')) throw new TypeError('Invalid tab reorder request')
-    return reorderTabs(host.tabs()!, selectedTabIds(tabIds), targetTabId, placement)
+    return reorderTabs(host.tabs(), selectedTabIds(tabIds), targetTabId, placement)
   })
   host.handleBrowserIpc(TABS_IPC.dropLink, (event, text: unknown, target: unknown) => {
     host.assertTrustedSender(event)
     if (typeof text !== 'string') throw new TypeError('Invalid dropped link')
-    return openDroppedLink(host.tabs()!, text, droppedLinkTarget(target))
+    return openDroppedLink(host.tabs(), text, droppedLinkTarget(target))
   })
   host.handleBrowserIpc(TABS_IPC.focusActivePage, (event) => {
     host.assertTrustedSender(event)
-    focusActivePage(host.tabs()!, event.sender)
+    focusActivePage(host.tabs(), event.sender)
   })
   host.handleBrowserIpc(TABS_IPC.showTabContextMenu, (event, tabId: unknown, selected: unknown) => {
     host.assertTrustedSender(event)
     if (typeof tabId !== 'string') throw new TypeError('Invalid tab ID')
-    showTabContextMenu(host.tabs()!, tabId, undefined, selected === undefined ? undefined : selectedTabIds(selected))
+    showTabContextMenu(host.tabs(), tabId, undefined, selected === undefined ? undefined : selectedTabIds(selected))
   })
   host.handleBrowserIpc(TABS_IPC.setTabMuted, (event, tabId: unknown, muted: unknown) => {
     host.assertTrustedSender(event)
     if (typeof tabId !== 'string' || typeof muted !== 'boolean') throw new TypeError('Invalid tab audio state')
-    return setTabMuted(host.tabs()!, tabId, muted)
+    return setTabMuted(host.tabs(), tabId, muted)
   })
   host.handleBrowserIpc(TABS_IPC.setAllTabsMuted, (event, muted: unknown) => {
     host.assertTrustedSender(event)
     if (typeof muted !== 'boolean') throw new TypeError('Invalid global tab audio state')
-    return setAllTabsMuted(host.tabs()!, muted)
+    return setAllTabsMuted(host.tabs(), muted)
   })
   host.handleBrowserIpc(TABS_IPC.setTabHumanInteractionLocked, (event, tabId: unknown, locked: unknown) => {
     host.assertTrustedSender(event)
     if (typeof tabId !== 'string' || typeof locked !== 'boolean') throw new TypeError('Invalid tab interaction lock')
-    return setTabHumanInteractionLocked(host.tabs()!, tabId, locked)
+    return setTabHumanInteractionLocked(host.tabs(), tabId, locked)
   })
   host.handleBrowserIpc(TABS_IPC.setAllHumanInteractionLocked, (event, locked: unknown) => {
     host.assertTrustedSender(event)
     if (typeof locked !== 'boolean') throw new TypeError('Invalid global interaction lock')
-    return setAllHumanInteractionLocked(host.tabs()!, locked)
+    return setAllHumanInteractionLocked(host.tabs(), locked)
   })
 }

@@ -108,6 +108,11 @@ checks the first eight.
 - Every `BrowserState` carries a `revision` that grows with each reading. The
   renderer keeps the highest it has seen, so an action's reply and an event may
   arrive in either order; do not add rules about which comes first.
+- Startup runs in stages (`src/main/index.ts`, `src/main/startup/`): the
+  settings, the profile, the runtime, the saved workspaces, serving agents. A
+  service gets its dependencies complete: open a new store in the profile stage,
+  and do not hand out a record with a null field that a later step fills.
+  `createRuntime` stays synchronous, so nothing runs between its parts.
 - A feature keeps the tab state it owns in one typed field of the tab, as
   `tab.emulation` does, with its type declared beside the feature, not as
   loose fields on the tab.

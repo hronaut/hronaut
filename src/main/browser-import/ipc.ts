@@ -10,7 +10,7 @@ import type { Cookie } from 'electron'
 import { BROWSER_IMPORT_IPC } from '../../shared/ipc/browser-import.js'
 
 interface Options {
-  /** Where the handlers register; index.ts passes the one that gives Hronaut's pages errors in the interface language. */
+  /** Where the handlers register; createRuntime passes the one that gives Hronaut's pages errors in the interface language. */
   ipcMain: Pick<TypedIpcMain, 'handle'>
   assertSender(event: IpcMainInvokeEvent): void
   destination(id: string): ImportDestination

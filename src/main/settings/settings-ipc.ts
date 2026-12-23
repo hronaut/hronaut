@@ -58,7 +58,7 @@ interface SettingsIpcHost {
   applySpellCheck(enabled: boolean): void
   /** Has every browser session check spelling in these languages, or the automatic one for none. */
   applySpellCheckLanguages(languages: readonly string[]): void
-  startupLaunchManager(): Pick<StartupLaunchManager, 'setEnabled'> | null
+  startupLaunchManager(): Pick<StartupLaunchManager, 'setEnabled'>
   defaultDownloadDirectory(): string
   effectiveDownloadDirectory(): string
   /** Asks for a download folder in a native dialog on the main window; throws while that window is unavailable. */
@@ -66,13 +66,13 @@ interface SettingsIpcHost {
   applyDownloadSettings(updates: Partial<AppSettings>): Promise<AppSettings>
   /** Opens a folder in the system file manager; resolves to an error message, or an empty string on success. */
   openPath(path: string): Promise<string>
-  tabs(): Browser | null
+  tabs(): Browser
   mcpServer(): Pick<McpHttpServer, 'setAuthenticationToken' | 'setToolSet'> | null
-  mcpTokenConfiguration(): Pick<McpTokenConfiguration, 'token'> | null
+  mcpTokenConfiguration(): Pick<McpTokenConfiguration, 'token'>
   refreshHomeAfterCommittedChange(scope: 'mcp'): void
   setMcpPort(port: number): Promise<AppSettings>
   resetMcpSettings(): Promise<AppSettings>
-  mcpCapabilityProfiles(): SettingsIpcCapabilityProfiles | null
+  mcpCapabilityProfiles(): SettingsIpcCapabilityProfiles
 }
 
 function capabilityProfileInput(value: unknown): McpCapabilityProfileCreateInput {
@@ -119,15 +119,9 @@ function capabilityProfileInput(value: unknown): McpCapabilityProfileCreateInput
 export function registerSettingsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host: SettingsIpcHost): void {
   /** Counts Follow agent activity requests, so a failed save restores the setting only for the newest. */
   let followAgentActivityIntent = 0
-  /** Turns Follow agent activity on or off in the browser, once it is up. */
+  /** Turns Follow agent activity on or off in the browser. */
   const followAgentActivity = (enabled: boolean): void => {
-    const browser = host.tabs()
-    if (browser) setFollowAgentActivity(browser, enabled)
-  }
-  const requireCapabilityProfiles = (): SettingsIpcCapabilityProfiles => {
-    const profiles = host.mcpCapabilityProfiles()
-    if (!profiles) throw new LocalizedError('appErrors.settings.capabilityProfilesUnavailable')
-    return profiles
+    setFollowAgentActivity(host.tabs(), enabled)
   }
   ipcMain.handle(SETTINGS_IPC.get, (event) => { host.assertTrustedSender(event); return { ...host.settings() } })
   ipcMain.handle(SETTINGS_IPC.getRendererState, (event) => {
@@ -155,9 +149,6 @@ export function registerSettingsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host:
   // Reset to default in Settings → General: language and spell check, startup and tray, and how agent activity shows.
   ipcMain.handle(SETTINGS_IPC.resetGeneral, async (event) => {
     host.assertTrustedSender(event)
-    if (host.isPackaged() && !host.startupLaunchManager()) {
-      throw new LocalizedError('appErrors.settings.startupIntegrationUnavailable')
-    }
     const startupLaunch = host.isPackaged() ? host.startupLaunchManager() : null
     await host.updateSettings({
       hideInTray: DEFAULT_SETTINGS.hideInTray,
@@ -255,8 +246,7 @@ export function registerSettingsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host:
     host.assertTrustedSender(event)
     if (typeof enabled !== 'boolean') throw new TypeError('Memory Saver state must be a boolean')
     await host.updateSettings({ memorySaverEnabled: enabled })
-    const browser = host.tabs()
-    if (browser) setMemorySaverSettings(browser, host.settings().memorySaverEnabled, host.settings().memorySaverTimeoutMinutes)
+    setMemorySaverSettings(host.tabs(), host.settings().memorySaverEnabled, host.settings().memorySaverTimeoutMinutes)
     host.publishSettings()
     return { ...host.settings() }
   })
@@ -264,8 +254,7 @@ export function registerSettingsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host:
     host.assertTrustedSender(event)
     if (!isMemorySaverTimeoutMinutes(timeoutMinutes)) throw new TypeError('Unsupported Memory Saver timeout')
     await host.updateSettings({ memorySaverTimeoutMinutes: timeoutMinutes })
-    const browser = host.tabs()
-    if (browser) setMemorySaverSettings(browser, host.settings().memorySaverEnabled, host.settings().memorySaverTimeoutMinutes)
+    setMemorySaverSettings(host.tabs(), host.settings().memorySaverEnabled, host.settings().memorySaverTimeoutMinutes)
     host.publishSettings()
     return { ...host.settings() }
   })
@@ -277,8 +266,7 @@ export function registerSettingsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host:
       memorySaverTimeoutMinutes: DEFAULT_MEMORY_SAVER_TIMEOUT_MINUTES,
       graphicsAcceleration: DEFAULT_SETTINGS.graphicsAcceleration
     })
-    const browser = host.tabs()
-    if (browser) setMemorySaverSettings(browser, host.settings().memorySaverEnabled, host.settings().memorySaverTimeoutMinutes)
+    setMemorySaverSettings(host.tabs(), host.settings().memorySaverEnabled, host.settings().memorySaverTimeoutMinutes)
     host.publishSettings()
     return { ...host.settings() }
   })
@@ -292,10 +280,9 @@ export function registerSettingsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host:
   ipcMain.handle(SETTINGS_IPC.setLaunchAtStartup, async (event, enabled: unknown) => {
     host.assertTrustedSender(event)
     if (typeof enabled !== 'boolean') throw new TypeError('Launch-at-startup preference must be a boolean')
-    if (!host.startupLaunchManager()) throw new LocalizedError('appErrors.settings.startupIntegrationUnavailable')
     await host.updateSettings(
       { launchAtStartup: enabled },
-      (next) => host.startupLaunchManager()!.setEnabled(next.launchAtStartup)
+      (next) => host.startupLaunchManager().setEnabled(next.launchAtStartup)
     )
     host.publishSettings()
     return { ...host.settings() }
@@ -378,8 +365,7 @@ export function registerSettingsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host:
     host.assertTrustedSender(event)
     if (!isSitePermissionsBlockedByDefault(permissions)) throw new TypeError('Invalid default site permissions')
     await host.updateSettings({ sitePermissionsBlockedByDefault: readSitePermissionsBlockedByDefault(permissions) })
-    const browser = host.tabs()
-    if (browser) applySiteMutingToTabs(browser)
+    applySiteMutingToTabs(host.tabs())
     host.publishSettings()
     return { ...host.settings() }
   })
@@ -387,7 +373,7 @@ export function registerSettingsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host:
     host.assertTrustedSender(event)
     if (typeof enabled !== 'boolean') throw new TypeError('Remote MCP access must be a boolean')
     const next = await host.updateSettings({ mcpRemoteAccess: enabled })
-    host.mcpServer()?.setAuthenticationToken(next.mcpAuthentication ? host.mcpTokenConfiguration()?.token : undefined)
+    host.mcpServer()?.setAuthenticationToken(next.mcpAuthentication ? host.mcpTokenConfiguration().token : undefined)
     host.publishSettings()
     host.refreshHomeAfterCommittedChange('mcp')
     return next
@@ -396,7 +382,7 @@ export function registerSettingsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host:
     host.assertTrustedSender(event)
     if (typeof enabled !== 'boolean') throw new TypeError('MCP authentication must be a boolean')
     const next = await host.updateSettings({ mcpAuthentication: enabled })
-    host.mcpServer()?.setAuthenticationToken(next.mcpAuthentication ? host.mcpTokenConfiguration()?.token : undefined)
+    host.mcpServer()?.setAuthenticationToken(next.mcpAuthentication ? host.mcpTokenConfiguration().token : undefined)
     host.publishSettings()
     host.refreshHomeAfterCommittedChange('mcp')
     console.warn(enabled
@@ -425,12 +411,12 @@ export function registerSettingsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host:
   })
   ipcMain.handle(SETTINGS_IPC.listMcpCapabilityProfiles, (event) => {
     host.assertTrustedSender(event)
-    return requireCapabilityProfiles().list()
+    return host.mcpCapabilityProfiles().list()
   })
   ipcMain.handle(SETTINGS_IPC.createMcpCapabilityProfile, async (event, value: unknown) => {
     host.assertTrustedSender(event)
     const input = capabilityProfileInput(value)
-    const profiles = requireCapabilityProfiles()
+    const profiles = host.mcpCapabilityProfiles()
     const normalized = mcpCapabilityProfileInputFromPreset(input)
     if (!input.parentProfileId) return profiles.create(normalized)
     const parent = profiles.list().find(profile => profile.id === input.parentProfileId)
@@ -446,19 +432,19 @@ export function registerSettingsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host:
     if (typeof id !== 'string') throw new TypeError('MCP capability profile ID is invalid')
     const input = capabilityProfileInput(value)
     if (input.parentProfileId !== undefined) throw new TypeError('An existing MCP capability profile cannot be reparented')
-    const result = await requireCapabilityProfiles().update(id, mcpCapabilityProfileInputFromPreset(input))
+    const result = await host.mcpCapabilityProfiles().update(id, mcpCapabilityProfileInputFromPreset(input))
     return result
   })
   ipcMain.handle(SETTINGS_IPC.rotateMcpCapabilityProfile, async (event, id: unknown) => {
     host.assertTrustedSender(event)
     if (typeof id !== 'string') throw new TypeError('MCP capability profile ID is invalid')
-    const result = await requireCapabilityProfiles().rotate(id)
+    const result = await host.mcpCapabilityProfiles().rotate(id)
     return result
   })
   ipcMain.handle(SETTINGS_IPC.revokeMcpCapabilityProfile, async (event, id: unknown) => {
     host.assertTrustedSender(event)
     if (typeof id !== 'string') throw new TypeError('MCP capability profile ID is invalid')
-    const profile = await requireCapabilityProfiles().revoke(id)
+    const profile = await host.mcpCapabilityProfiles().revoke(id)
     return profile
   })
   ipcMain.handle(SETTINGS_IPC.setCheckForUpdatesOnStartup, async (event, enabled: unknown) => {

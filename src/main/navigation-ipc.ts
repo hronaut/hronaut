@@ -36,7 +36,7 @@ interface NavigationIpcHost {
   assertTrustedSender(event: IpcMainInvokeEvent): void
   /** Registers a handler that is refused while saved workspaces are still initializing or failed to start. */
   handleBrowserIpc: TypedIpcMain['handle']
-  tabs(): Browser | null
+  tabs(): Browser
   /** The paper a PDF saved from Hronaut's controls uses when they name none: the standard paper of the person's region. */
   defaultPdfPageSize(): BrowserPdfPageSize
 }
@@ -45,27 +45,27 @@ interface NavigationIpcHost {
 export function registerNavigationIpc(host: NavigationIpcHost): void {
   host.handleBrowserIpc(NAVIGATION_IPC.toggleDevTools, (event, tabId: unknown) => {
     host.assertTrustedSender(event)
-    return toggleDevTools(host.tabs()!, optionalTabId(tabId))
+    return toggleDevTools(host.tabs(), optionalTabId(tabId))
   })
   host.handleBrowserIpc(NAVIGATION_IPC.showDevToolsConsole, (event, tabId: unknown) => {
     host.assertTrustedSender(event)
-    return showDevToolsConsole(host.tabs()!, optionalTabId(tabId))
+    return showDevToolsConsole(host.tabs(), optionalTabId(tabId))
   })
   host.handleBrowserIpc(NAVIGATION_IPC.navigate, (event, options: unknown) => {
     host.assertTrustedSender(event)
     if (typeof options !== 'object' || options === null) throw new TypeError('Invalid navigation options')
     const { url, tabId } = options as Record<string, unknown>
     if (typeof url !== 'string') throw new TypeError('Invalid navigation options')
-    return navigate(host.tabs()!, url, optionalTabId(tabId), { byPerson: true, typed: true })
+    return navigate(host.tabs(), url, optionalTabId(tabId), { byPerson: true, typed: true })
   })
-  host.handleBrowserIpc(NAVIGATION_IPC.back, (event, tabId) => { host.assertTrustedSender(event); return back(host.tabs()!, optionalTabId(tabId), { byPerson: true }) })
-  host.handleBrowserIpc(NAVIGATION_IPC.forward, (event, tabId) => { host.assertTrustedSender(event); return forward(host.tabs()!, optionalTabId(tabId), { byPerson: true }) })
+  host.handleBrowserIpc(NAVIGATION_IPC.back, (event, tabId) => { host.assertTrustedSender(event); return back(host.tabs(), optionalTabId(tabId), { byPerson: true }) })
+  host.handleBrowserIpc(NAVIGATION_IPC.forward, (event, tabId) => { host.assertTrustedSender(event); return forward(host.tabs(), optionalTabId(tabId), { byPerson: true }) })
   host.handleBrowserIpc(NAVIGATION_IPC.showHistoryMenu, (event, options: unknown) => {
     host.assertTrustedSender(event)
     if (typeof options !== 'object' || options === null) throw new TypeError('Invalid history list options')
     const { tabId, direction, anchor } = options as Record<string, unknown>
     if (typeof tabId !== 'string' || (direction !== 'back' && direction !== 'forward')) throw new TypeError('Invalid history list options')
-    return showHistoryMenu(host.tabs()!, tabId, direction, validAnchor(anchor))
+    return showHistoryMenu(host.tabs(), tabId, direction, validAnchor(anchor))
   })
   host.handleBrowserIpc(NAVIGATION_IPC.openNavigationInNewTab, (event, options: unknown) => {
     host.assertTrustedSender(event)
@@ -74,16 +74,16 @@ export function registerNavigationIpc(host: NavigationIpcHost): void {
     if (typeof tabId !== 'string' || (target !== 'back' && target !== 'forward' && target !== 'reload') || typeof active !== 'boolean') {
       throw new TypeError('Invalid new tab options')
     }
-    return openNavigationInNewTab(host.tabs()!, tabId, target, active)
+    return openNavigationInNewTab(host.tabs(), tabId, target, active)
   })
-  host.handleBrowserIpc(NAVIGATION_IPC.reload, (event, tabId) => { host.assertTrustedSender(event); return reload(host.tabs()!, optionalTabId(tabId), { byPerson: true }) })
+  host.handleBrowserIpc(NAVIGATION_IPC.reload, (event, tabId) => { host.assertTrustedSender(event); return reload(host.tabs(), optionalTabId(tabId), { byPerson: true }) })
   host.handleBrowserIpc(NAVIGATION_IPC.proceedPastCertificateError, (event, tabId: unknown) => {
     host.assertTrustedSender(event)
     if (typeof tabId !== 'string') throw new TypeError('Invalid tab')
-    return proceedPastTabCertificateError(host.tabs()!, tabId)
+    return proceedPastTabCertificateError(host.tabs(), tabId)
   })
-  host.handleBrowserIpc(NAVIGATION_IPC.reloadIgnoringCache, (event, tabId) => { host.assertTrustedSender(event); return reloadIgnoringCache(host.tabs()!, optionalTabId(tabId), { byPerson: true }) })
-  host.handleBrowserIpc(NAVIGATION_IPC.stop, (event, tabId) => { host.assertTrustedSender(event); return stop(host.tabs()!, optionalTabId(tabId)) })
+  host.handleBrowserIpc(NAVIGATION_IPC.reloadIgnoringCache, (event, tabId) => { host.assertTrustedSender(event); return reloadIgnoringCache(host.tabs(), optionalTabId(tabId), { byPerson: true }) })
+  host.handleBrowserIpc(NAVIGATION_IPC.stop, (event, tabId) => { host.assertTrustedSender(event); return stop(host.tabs(), optionalTabId(tabId)) })
   host.handleBrowserIpc(NAVIGATION_IPC.findInPage, (event, options: unknown) => {
     host.assertTrustedSender(event)
     if (typeof options !== 'object' || options === null) throw new TypeError('Invalid find options')
@@ -96,7 +96,7 @@ export function registerNavigationIpc(host: NavigationIpcHost): void {
       || (caseSensitive !== undefined && typeof caseSensitive !== 'boolean')
       || (fromSelectionStart !== undefined && typeof fromSelectionStart !== 'boolean')
     ) throw new TypeError('Invalid find options')
-    return findInPage(host.tabs()!, query, { tabId, forward, findNext, caseSensitive, fromSelectionStart })
+    return findInPage(host.tabs(), query, { tabId, forward, findNext, caseSensitive, fromSelectionStart })
   })
   host.handleBrowserIpc(NAVIGATION_IPC.stopFindInPage, (event, tabId: unknown, options: unknown = {}) => {
     host.assertTrustedSender(event)
@@ -107,17 +107,17 @@ export function registerNavigationIpc(host: NavigationIpcHost): void {
       (activateMatch !== undefined && typeof activateMatch !== 'boolean')
       || (clearSelection !== undefined && typeof clearSelection !== 'boolean')
     ) throw new TypeError('Invalid stop find options')
-    stopFindInPage(host.tabs()!, tabId, { activateMatch, clearSelection })
+    stopFindInPage(host.tabs(), tabId, { activateMatch, clearSelection })
   })
   host.handleBrowserIpc(NAVIGATION_IPC.forwardFindKey, (event, tabId: unknown, key: unknown) => {
     host.assertTrustedSender(event)
     if (typeof tabId !== 'string') throw new TypeError('Invalid find tab')
-    forwardFindKeyToPage(host.tabs()!, tabId, findPageKey(key))
+    forwardFindKeyToPage(host.tabs(), tabId, findPageKey(key))
   })
   host.handleBrowserIpc(NAVIGATION_IPC.findSelectionText, (event, tabId: unknown) => {
     host.assertTrustedSender(event)
     if (typeof tabId !== 'string') throw new TypeError('Invalid find tab')
-    return findSelectionText(host.tabs()!, tabId)
+    return findSelectionText(host.tabs(), tabId)
   })
   host.handleBrowserIpc(NAVIGATION_IPC.setZoom, (event, options: unknown) => {
     host.assertTrustedSender(event)
@@ -128,7 +128,7 @@ export function registerNavigationIpc(host: NavigationIpcHost): void {
       || (action !== 'in' && action !== 'out' && action !== 'reset' && action !== 'set')
       || (percent !== undefined && typeof percent !== 'number')
     ) throw new TypeError('Invalid page zoom options')
-    return setZoom(host.tabs()!, { tabId, action, percent })
+    return setZoom(host.tabs(), { tabId, action, percent })
   })
   host.handleBrowserIpc(NAVIGATION_IPC.savePdf, (event, options: unknown) => {
     host.assertTrustedSender(event)
@@ -142,7 +142,7 @@ export function registerNavigationIpc(host: NavigationIpcHost): void {
       || (outline !== undefined && typeof outline !== 'boolean')
       || (preferCSSPageSize !== undefined && typeof preferCSSPageSize !== 'boolean')
     ) throw new TypeError('Invalid PDF options')
-    const browser = host.tabs()!
+    const browser = host.tabs()
     const pdf = { tabId, filename, landscape, pageSize: pageSize ?? host.defaultPdfPageSize(), outline, preferCSSPageSize }
     return savePdf(browser, pdf, undefined, undefined, personExportFile(browser, event.sender))
   })

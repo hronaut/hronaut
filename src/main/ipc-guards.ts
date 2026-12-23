@@ -2,7 +2,7 @@ import { app, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import type { IpcHandler, TypedIpcMain } from './typed-ipc.js'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { Browser } from './browser/browser.js'
+import type { WorkspaceStartupState } from './workspace-startup.js'
 import type { WorkspaceStartupReads } from './workspace-startup-reads.js'
 import type { MainWindowRefs } from './windows/main-window.js'
 import type { PanelWindowRefs } from './windows/panel-window.js'
@@ -33,14 +33,8 @@ export function trustedUrlMatches(actual: string | undefined, expected: string):
 interface IpcGuardsHost {
   /** Registers invoke handlers; the browser IPC helper wraps each one in the readiness check. */
   ipcMain: Pick<TypedIpcMain, 'handle'>
-  /** Why saved workspaces could not start, if they could not; every check then rejects with it. */
-  workspaceStartupFailure(): Error | undefined
-  /** The saved workspaces' initialization while it runs; reads wait for it and changes are refused meanwhile. */
-  tabsInitializationPromise(): Promise<void> | null
-  /** The tab runtime; null until the window opens and after shutdown. */
-  tabs(): Browser | null
-  /** The tab runtime whose saved workspaces finished initializing; a replaced runtime no longer matches it. */
-  initializedTabs(): Browser | null
+  /** How far the saved workspaces got: every check rejects once they failed, and reads wait while they initialize. */
+  workspaceStartup: WorkspaceStartupState
   /** The main window, whose shell document the main and trusted checks admit; read on every check. */
   mainWindowRefs: Pick<MainWindowRefs, 'window'>
   /** The detached panel window and the document it loaded, which the panel and trusted checks admit. */
@@ -82,7 +76,7 @@ export function createIpcGuards(host: IpcGuardsHost): {
   }
 
   function assertTrustedShellSender(event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent): void {
-    if (host.workspaceStartupFailure()) throw host.workspaceStartupFailure()
+    if (host.workspaceStartup.failure) throw host.workspaceStartup.failure
     if (!isShellWindowSender(event)) throw new Error('Rejected IPC from an untrusted renderer')
   }
 
@@ -93,12 +87,12 @@ export function createIpcGuards(host: IpcGuardsHost): {
   }
 
   function assertMainShellSender(event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent): void {
-    if (host.workspaceStartupFailure()) throw host.workspaceStartupFailure()
+    if (host.workspaceStartup.failure) throw host.workspaceStartup.failure
     if (!isMainShellSender(event)) throw new Error('Rejected IPC from a non-primary renderer')
   }
 
   function assertPanelShellSender(event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent): void {
-    if (host.workspaceStartupFailure()) throw host.workspaceStartupFailure()
+    if (host.workspaceStartup.failure) throw host.workspaceStartup.failure
     const actual = event.senderFrame?.url
     if (!host.panelWindowRefs.window || !host.panelWindowRefs.url || event.sender !== host.panelWindowRefs.window.webContents || !trustedUrlMatches(actual, host.panelWindowRefs.url)) {
       throw new Error('Rejected IPC from a non-panel renderer')
@@ -117,9 +111,9 @@ export function createIpcGuards(host: IpcGuardsHost): {
   // Readiness is separate from sender trust. Never admit browser mutations into
   // the partially initialized model, including while metadata IO is pending.
   function assertWorkspaceInitialized(): void {
-    if (host.workspaceStartupFailure()) throw host.workspaceStartupFailure()
-    if (host.tabsInitializationPromise()) throw new LocalizedError('appErrors.startup.initializing')
-    if (!host.tabs() || host.initializedTabs() !== host.tabs()) throw new LocalizedError('appErrors.startup.unavailable')
+    if (host.workspaceStartup.failure) throw host.workspaceStartup.failure
+    if (host.workspaceStartup.initialization) throw new LocalizedError('appErrors.startup.initializing')
+    if (!host.workspaceStartup.initialized) throw new LocalizedError('appErrors.startup.unavailable')
   }
 
   function assertInitializedMainShellSender(event: Electron.IpcMainInvokeEvent): void {
@@ -133,11 +127,7 @@ export function createIpcGuards(host: IpcGuardsHost): {
   }
 
   function runWorkspaceRead<T>(event: Electron.IpcMainInvokeEvent, assertSender: (event: Electron.IpcMainInvokeEvent) => void, read: () => T): Promise<T> {
-    const manager = host.tabs()
-    return host.workspaceStartupReads.run(event, host.tabsInitializationPromise(), () => assertSender(event), () => {
-      assertWorkspaceInitialized()
-      if (host.tabs() !== manager) throw new LocalizedError('appErrors.startup.readUnavailable')
-    }, read)
+    return host.workspaceStartupReads.run(event, host.workspaceStartup.initialization, () => assertSender(event), assertWorkspaceInitialized, read)
   }
 
   /**
@@ -150,7 +140,7 @@ export function createIpcGuards(host: IpcGuardsHost): {
 
   function handleBrowserIpc<Args extends unknown[], Result>(channel: InvokeChannel<Args, Result>, listener: NoInfer<IpcHandler<Result>>): void {
     host.ipcMain.handle(channel, (event, ...args) => {
-      if (host.workspaceStartupFailure()) throw host.workspaceStartupFailure()
+      if (host.workspaceStartup.failure) throw host.workspaceStartup.failure
       if (!admittedDuringRestore.includes(channel)) assertWorkspaceInitialized()
       return listener(event, ...args)
     })

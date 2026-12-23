@@ -14,13 +14,12 @@ import type { EventSender } from '../../shared/ipc/channel.js'
 const COMMERCIAL_LICENSE_API_BASE = process.env.HRONAUT_LICENSE_API_BASE || COMMERCIAL_LICENSE_API_BASE_URL
 
 /**
- * The license store and the timer that publishes its state again, created once by index.ts and opened by startup. The
- * wallet broker, the MCP server, before-quit and shutdown read the fields when they run, so they always see the open
- * store and the pending timer.
+ * The license store and the timer that publishes its state again, created once its file is read. The
+ * wallet broker, the MCP server, before-quit and shutdown read it too.
  */
 export interface CommercialLicenseRuntimeState {
-  /** The encrypted license store, once open. */
-  store: CommercialLicenseStore | null
+  /** The encrypted license store. */
+  store: CommercialLicenseStore
   /** The timer that publishes the state again when it next changes by itself; before-quit clears it. */
   stateTimer: ReturnType<typeof setTimeout> | undefined
 }
@@ -33,17 +32,26 @@ interface CommercialLicenseRuntimeHost {
   /** Whether the app is quitting, when the state stops refreshing itself; read on every publish. */
   quit: AppQuitState
   sendToShellWindows: EventSender
-  /** The license store and its state timer; index.ts creates the record, and other features read it too. */
+  /** The license store and its state timer; other features read it too. */
   state: CommercialLicenseRuntimeState
 }
 
+/** Reads the license file. The license itself stays encrypted until the operating system's secure storage answers. */
+export async function openCommercialLicense(): Promise<CommercialLicenseRuntimeState> {
+  const store = new CommercialLicenseStore(join(app.getPath('userData'), 'commercial-license.json'), {
+    encrypt: (value) => safeStorage.encryptStringAsync(value),
+    decrypt: (value) => safeStorage.decryptStringAsync(value)
+  })
+  await store.load()
+  return { store, stateTimer: undefined }
+}
+
 /**
- * The commercial license on this device: opening its encrypted store, its state for the shell, activating,
+ * The commercial license on this device: its state for the shell, activating,
  * refreshing and removing it through the license service, and admitting agents' automation under it. Mutations run
  * one at a time, and a refresh that a mutation overtook leaves the state alone.
  */
 export function createCommercialLicenseRuntime(host: CommercialLicenseRuntimeHost): {
-  configureCommercialLicenseStore(): Promise<void>
   currentCommercialLicenseState(): CommercialLicenseState
   activateCommercialLicense(value: unknown): Promise<CommercialLicenseState>
   refreshCommercialLicense(): Promise<CommercialLicenseState>
@@ -53,29 +61,12 @@ export function createCommercialLicenseRuntime(host: CommercialLicenseRuntimeHos
   startBackgroundLicenseRefresh(): void
   publishCommercialLicenseState(): CommercialLicenseState
 } {
-  let commercialLicenseClient: CommercialLicenseClient | null = null
+  const commercialLicenseClient = new CommercialLicenseClient(COMMERCIAL_LICENSE_API_BASE)
   let commercialLicenseMessage: string | undefined
   const commercialLicenseOperations = new CommercialLicenseOperationCoordinator()
 
-  async function configureCommercialLicenseStore(): Promise<void> {
-    commercialLicenseClient = new CommercialLicenseClient(COMMERCIAL_LICENSE_API_BASE)
-    host.state.store = new CommercialLicenseStore(join(app.getPath('userData'), 'commercial-license.json'), {
-      encrypt: (value) => safeStorage.encryptStringAsync(value),
-      decrypt: (value) => safeStorage.decryptStringAsync(value)
-    })
-    await host.state.store!.load()
-  }
-
   function currentCommercialLicenseState(): CommercialLicenseState {
-    if (!host.state.store) {
-      return {
-        status: 'not-activated',
-        active: false,
-        secureStorageAvailable: false,
-        message: host.credentialStorageStatus().reason || host.text('native.errors.secureStorage')
-      }
-    }
-    return host.state.store!.summary(host.credentialStorageStatus().available, commercialLicenseMessage)
+    return host.state.store.summary(host.credentialStorageStatus().available, commercialLicenseMessage)
   }
 
   /**
@@ -112,11 +103,11 @@ export function createCommercialLicenseRuntime(host: CommercialLicenseRuntimeHos
     if (typeof value !== 'string') throw new TypeError('Commercial license key must be a string')
     const licenseKey = value.trim().toUpperCase()
     if (!/^[A-Z0-9][A-Z0-9-]{15,127}$/.test(licenseKey)) throw new LocalizedError('native.errors.invalidLicenseKey', undefined, { message: 'Enter the complete commercial license key from your Creem receipt' })
-    if (!host.credentialStorageStatus().available || !host.state.store || !commercialLicenseClient) throw new LocalizedError('appErrors.settings.licenseStorageUnavailable')
+    if (!host.credentialStorageStatus().available) throw new LocalizedError('appErrors.settings.licenseStorageUnavailable')
     try {
-      const result = await commercialLicenseClient.activate(licenseKey, host.state.store!.installationName())
+      const result = await commercialLicenseClient.activate(licenseKey, host.state.store.installationName())
       if (!result.valid || result.status !== 'active') throw new CommercialLicenseError('license_inactive')
-      await host.state.store!.saveActivation(licenseKey, result)
+      await host.state.store.saveActivation(licenseKey, result)
       commercialLicenseMessage = 'Commercial license activated for this device.'
       return publishCommercialLicenseState()
     } catch (error) {
@@ -133,13 +124,12 @@ export function createCommercialLicenseRuntime(host: CommercialLicenseRuntimeHos
 
   function refreshCommercialLicense(): Promise<CommercialLicenseState> {
     return commercialLicenseOperations.refresh(async (isCurrent) => {
-      if (!host.state.store || !commercialLicenseClient) return currentCommercialLicenseState()
-      const credentials = await host.state.store!.credentials()
+      const credentials = await host.state.store.credentials()
       if (!credentials || !isCurrent()) return currentCommercialLicenseState()
       try {
         const result = await commercialLicenseClient.validate(credentials.licenseKey, credentials.instanceId)
         if (!isCurrent()) return currentCommercialLicenseState()
-        await host.state.store!.saveValidation(result)
+        await host.state.store.saveValidation(result)
         if (!isCurrent()) return currentCommercialLicenseState()
         commercialLicenseMessage = result.valid && result.status === 'active'
           ? 'Commercial license is active.'
@@ -149,7 +139,7 @@ export function createCommercialLicenseRuntime(host: CommercialLicenseRuntimeHos
         if (!isCurrent()) return currentCommercialLicenseState()
         const reason = error instanceof CommercialLicenseError ? error.reason : 'service_unavailable'
         if (reason === 'commercial_inactive' || reason === 'license_inactive' || reason === 'license_not_found') {
-          await host.state.store!.markInactive()
+          await host.state.store.markInactive()
           if (!isCurrent()) return currentCommercialLicenseState()
         }
         commercialLicenseMessage = reason === 'service_unavailable' || reason === 'provider_unavailable'
@@ -161,8 +151,7 @@ export function createCommercialLicenseRuntime(host: CommercialLicenseRuntimeHos
   }
 
   async function deactivateCommercialLicenseNow(): Promise<CommercialLicenseState> {
-    if (!host.state.store || !commercialLicenseClient) return currentCommercialLicenseState()
-    const credentials = await host.state.store!.credentials()
+    const credentials = await host.state.store.credentials()
     if (!credentials) return currentCommercialLicenseState()
     try {
       await commercialLicenseClient.deactivate(credentials.licenseKey, credentials.instanceId)
@@ -174,7 +163,7 @@ export function createCommercialLicenseRuntime(host: CommercialLicenseRuntimeHos
         throw new Error(commercialLicenseMessage)
       }
     }
-    await host.state.store!.clear()
+    await host.state.store.clear()
     commercialLicenseMessage = 'Commercial license removed from this device.'
     return publishCommercialLicenseState()
   }
@@ -185,7 +174,6 @@ export function createCommercialLicenseRuntime(host: CommercialLicenseRuntimeHos
 
   /** Admits an agent's automation under the license, which can change its state, so the state is published after. */
   async function authorizeAutomation(): Promise<void> {
-    if (!host.state.store) throw new Error('License storage is unavailable')
     try {
       await host.state.store.authorizeAutomation()
     } finally {
@@ -195,7 +183,6 @@ export function createCommercialLicenseRuntime(host: CommercialLicenseRuntimeHos
 
   /** Refuses automation that the license does not allow, without changing its state. */
   function assertAutomationAccess(): void {
-    if (!host.state.store) throw new Error('License storage is unavailable')
     host.state.store.assertAutomationAccess()
   }
 
@@ -206,7 +193,7 @@ export function createCommercialLicenseRuntime(host: CommercialLicenseRuntimeHos
   function startBackgroundLicenseRefresh(): void {
     const refreshLicense = (): void => {
       publishCommercialLicenseState()
-      if (!host.state.store?.hasActivation() || !host.credentialStorageStatus().available) return
+      if (!host.state.store.hasActivation() || !host.credentialStorageStatus().available) return
       void refreshCommercialLicense().catch((error: unknown) => {
         console.error('[license] Background refresh failed:', error)
       })
@@ -217,7 +204,6 @@ export function createCommercialLicenseRuntime(host: CommercialLicenseRuntimeHos
   }
 
   return {
-    configureCommercialLicenseStore,
     currentCommercialLicenseState,
     activateCommercialLicense,
     refreshCommercialLicense,

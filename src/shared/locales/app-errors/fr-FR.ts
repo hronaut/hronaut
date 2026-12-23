@@ -286,7 +286,6 @@ export const frFRAppErrors: AppErrorMessages = {
     collectionNameTaken: 'Une collection de favoris portant ce nom existe déjà.',
     collectionName: 'Le nom de la collection doit contenir entre 1 et 80 caractères.',
     storageUnavailable: 'Le stockage des favoris est indisponible.',
-    historyUnavailable: 'L’historique des visites est indisponible.',
     exportFailed: 'Impossible d’enregistrer le fichier de favoris.',
     importTooLarge: 'Ce fichier est trop volumineux pour être un fichier de favoris.',
     importUnreadable: 'Impossible de lire ce fichier.',
@@ -341,9 +340,7 @@ export const frFRAppErrors: AppErrorMessages = {
     dimensionsLimit: 'L’aperçu de la page entière n’a pas pu être capturé dans la limite de dimensions d’image.'
   },
   settings: {
-    capabilityProfilesUnavailable: 'Le stockage des profils de capacités MCP est indisponible.',
     parentProfileMissing: 'Le profil de capacités MCP parent est introuvable.',
-    startupIntegrationUnavailable: 'Le lancement avec le système est indisponible.',
     autostartPath: 'Le chemin de l’exécutable Hronaut n’est pas valide pour le démarrage automatique du bureau.',
     launchPackagedOnly: 'Le lancement à la connexion n’est disponible que dans les versions installées de Hronaut.',
     launchUnsupported: 'Le lancement à la connexion n’est pas pris en charge sur ce système d’exploitation.',

@@ -7,12 +7,13 @@ const { createMainWindowSnapshot } = await import('../src/main/windows/main-wind
 
 const tabs = { name: 'tab runtime' }
 
-/** A snapshot with the tab runtime the test gives it, and a main window that records what its page is sent. */
-function snapshotWith(tabRuntime: { tabs: unknown; initialization: Promise<void> | null }, pageDestroyed = false) {
+/** A snapshot while saved workspaces are restored as the test says, and a main window that records what its page is sent. */
+function snapshotWith(initialization: Promise<void> | null = null, pageDestroyed = false) {
   const sent: unknown[][] = []
   const window = { webContents: { isDestroyed: () => pageDestroyed, send: (...message: unknown[]) => { sent.push(message) } } }
   const snapshot = createMainWindowSnapshot({
-    tabRuntime: tabRuntime as never,
+    tabs: () => tabs as never,
+    workspaceStartup: { initialization },
     settings: () => ({ theme: 'dark' }) as never,
     currentRendererSettingsState: () => ({ interfaceScale: 1 }) as never,
     updateState: () => ({ status: 'idle' }) as never,
@@ -26,7 +27,7 @@ function snapshotWith(tabRuntime: { tabs: unknown; initialization: Promise<void>
 
 describe('the main window snapshot', () => {
   it('sends a loaded page the tabs\' state, updates, MCP, bookmarks and history', () => {
-    const { snapshot, sent, window } = snapshotWith({ tabs, initialization: null })
+    const { snapshot, sent, window } = snapshotWith()
     snapshot.sendPageLoadedSnapshot(window)
     expect(sent).toEqual([
       ['browser:state-changed', { of: 'tab runtime' }],
@@ -38,22 +39,21 @@ describe('the main window snapshot', () => {
   })
 
   it('leaves the state out of a page loaded while saved workspaces are restored', () => {
-    const { snapshot, sent, window } = snapshotWith({ tabs, initialization: new Promise<void>(() => undefined) })
+    const { snapshot, sent, window } = snapshotWith(new Promise<void>(() => undefined))
     snapshot.sendPageLoadedSnapshot(window)
     expect(sent.map(([channel]) => channel)).toEqual(['updates:changed', 'mcp:changed', 'bookmarks:changed', 'visit-history:changed'])
   })
 
-  it('sends a loaded page nothing before the tabs exist, without a window or once its page is gone', () => {
-    const before = snapshotWith({ tabs: null, initialization: null })
-    before.snapshot.sendPageLoadedSnapshot(before.window)
-    before.snapshot.sendPageLoadedSnapshot(null)
-    const gone = snapshotWith({ tabs, initialization: null }, true)
+  it('sends a loaded page nothing without a window or once its page is gone', () => {
+    const closed = snapshotWith()
+    closed.snapshot.sendPageLoadedSnapshot(null)
+    const gone = snapshotWith(null, true)
     gone.snapshot.sendPageLoadedSnapshot(gone.window)
-    expect([...before.sent, ...gone.sent]).toEqual([])
+    expect([...closed.sent, ...gone.sent]).toEqual([])
   })
 
   it('sends the state, settings, updates, MCP, saved sign-ins, bookmarks and history once saved workspaces are restored', () => {
-    const { snapshot, sent, window } = snapshotWith({ tabs, initialization: null })
+    const { snapshot, sent, window } = snapshotWith()
     snapshot.sendWorkspacesRestoredSnapshot(window)
     expect(sent).toEqual([
       ['browser:state-changed', { of: 'tab runtime' }],
@@ -68,16 +68,14 @@ describe('the main window snapshot', () => {
   })
 
   it('sends nothing once the restore ends if the shell\'s page is gone', () => {
-    const { snapshot, sent, window } = snapshotWith({ tabs: null, initialization: null }, true)
+    const { snapshot, sent, window } = snapshotWith(null, true)
     snapshot.sendWorkspacesRestoredSnapshot(window)
     expect(sent).toEqual([])
   })
 
-  it('ends the startup once the restore ends if the window or the tabs went away, as quitting during it does', () => {
-    const closed = snapshotWith({ tabs, initialization: null })
+  it('ends the startup once the restore ends if the window went away, as quitting during it does', () => {
+    const closed = snapshotWith()
     expect(() => closed.snapshot.sendWorkspacesRestoredSnapshot(null)).toThrow('The main window closed while saved workspaces were restored')
-    const released = snapshotWith({ tabs: null, initialization: null })
-    expect(() => released.snapshot.sendWorkspacesRestoredSnapshot(released.window)).toThrow('The tabs were released while saved workspaces were restored')
-    expect([...closed.sent, ...released.sent]).toEqual([])
+    expect(closed.sent).toEqual([])
   })
 })

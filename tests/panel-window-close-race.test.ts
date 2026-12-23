@@ -90,9 +90,9 @@ const { registerPanelWindowIpc } = await import('../src/main/panel-window-ipc.js
 
 /**
  * The main process's panel window handlers, wired as index.ts wires them, where the first open of a launch waits for
- * its saved bounds until the test releases them. The tab runtime has no tabs unless a test gives it some.
+ * its saved bounds until the test releases them, while saved workspaces are restored as `initialization` says.
  */
-function panelWindowHandlers(tabRuntime: { tabs: unknown; initialization: Promise<void> | null } = { tabs: null, initialization: null }) {
+function panelWindowHandlers(initialization: Promise<void> | null = null) {
   created.length = 0
   let releaseSavedBounds!: () => void
   const refs = {
@@ -100,8 +100,7 @@ function panelWindowHandlers(tabRuntime: { tabs: unknown; initialization: Promis
     url: null,
     panel: null,
     redocking: false,
-    lastState: null,
-    stateStore: { load: () => new Promise<null>((resolve) => { releaseSavedBounds = () => resolve(null) }) }
+    lastState: null
   } as never as import('../src/main/windows/panel-window.js').PanelWindowRefs
   const sentToMainWindow: string[] = []
   const mainWindow = {
@@ -119,14 +118,16 @@ function panelWindowHandlers(tabRuntime: { tabs: unknown; initialization: Promis
     settings: () => ({ theme: 'light', interfaceScale: 1 }) as never,
     resolvedTheme: () => 'light' as never,
     themeBackground: { light: '#fff', dark: '#000' } as never,
-    tabRuntime: tabRuntime as never,
+    tabs: () => ({ downloadController: { listDownloads: () => [] } }) as never,
+    workspaceStartup: { initialization },
+    stateStore: { load: () => new Promise<null>((resolve) => { releaseSavedBounds = () => resolve(null) }) },
     currentRendererSettingsState: () => ({}) as never,
     updateState: () => ({}) as never,
     currentMcpControlState: () => ({}) as never,
     credentialStore: () => null,
-    sitePermissionStore: () => null,
-    bookmarkStore: () => null,
-    historyStore: () => null,
+    sitePermissionStore: () => ({ list: () => [] }),
+    bookmarkStore: () => ({ list: () => [] }),
+    historyStore: () => ({ list: () => [] }),
     currentPanelWindowState: () => null,
     schedulePanelWindowStateSave: () => undefined,
     flushPanelWindowState: async () => undefined
@@ -263,23 +264,8 @@ describe('detached panel window', () => {
     expect(panels.sentToMainWindow).toEqual([])
   })
 
-  it('sends no browser state to a panel window that loads before the tabs exist', async () => {
-    const panels = panelWindowHandlers()
-    const opening = panels.open('console')
-    panels.releaseSavedBounds()
-    await opening
-
-    panels.loadingWindow().finishPageLoad()
-
-    // There is no state yet, and the shell could not read the tabs of an undefined one.
-    const sent = panels.loadingWindow().sent
-    expect(sent.map(([channel]) => channel)).not.toContain('browser:state-changed')
-    expect(sent).toContainEqual(['panel-window:show-panel', 'console'])
-  })
-
   it('sends no browser state to a panel window that loads while saved workspaces are restored', async () => {
-    const tabs = { downloadController: { listDownloads: () => [] } }
-    const panels = panelWindowHandlers({ tabs, initialization: new Promise<void>(() => undefined) })
+    const panels = panelWindowHandlers(new Promise<void>(() => undefined))
     const opening = panels.open('console')
     panels.releaseSavedBounds()
     await opening
@@ -293,8 +279,7 @@ describe('detached panel window', () => {
   })
 
   it('sends the browser state to a panel window that loads once saved workspaces are restored', async () => {
-    const tabs = { downloadController: { listDownloads: () => [] } }
-    const panels = panelWindowHandlers({ tabs, initialization: null })
+    const panels = panelWindowHandlers()
     const opening = panels.open('console')
     panels.releaseSavedBounds()
     await opening

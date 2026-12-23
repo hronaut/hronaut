@@ -286,7 +286,6 @@ export const ptBRAppErrors: AppErrorMessages = {
     collectionNameTaken: 'Já existe uma coleção de favoritos com este nome',
     collectionName: 'O nome da coleção deve ter de 1 a 80 caracteres',
     storageUnavailable: 'O armazenamento de favoritos está indisponível',
-    historyUnavailable: 'O histórico de visitas está indisponível',
     exportFailed: 'Não foi possível salvar o arquivo de favoritos.',
     importTooLarge: 'Este arquivo é grande demais para ser um arquivo de favoritos.',
     importUnreadable: 'Não foi possível ler este arquivo.',
@@ -341,9 +340,7 @@ export const ptBRAppErrors: AppErrorMessages = {
     dimensionsLimit: 'Não foi possível capturar a visualização da página inteira dentro do limite de dimensões de imagem.'
   },
   settings: {
-    capabilityProfilesUnavailable: 'O armazenamento de perfis de capacidades MCP está indisponível',
     parentProfileMissing: 'Perfil de capacidades MCP pai não encontrado',
-    startupIntegrationUnavailable: 'A integração com a inicialização do sistema está indisponível',
     autostartPath: 'O caminho do executável do Hronaut não é válido para a inicialização automática da área de trabalho',
     launchPackagedOnly: 'Iniciar ao fazer login está disponível nas versões empacotadas do Hronaut',
     launchUnsupported: 'Iniciar ao fazer login não é compatível com este sistema operacional',

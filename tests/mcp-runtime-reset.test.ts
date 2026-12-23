@@ -4,6 +4,9 @@ import { DEFAULT_MCP_PORT } from '../src/shared/mcp-port.js'
 import { DEFAULT_MCP_TOOL_SET } from '../src/shared/mcp-tool-sets.js'
 import type { AppSettings } from '../src/shared/types.js'
 
+// A new port is told to the tabs, which this test has none of.
+vi.mock('../src/main/browser/browser-state/browser-state.js', () => ({ setMcpUrl: () => undefined }))
+
 const TOKEN = 'reset-test-token'
 
 function fakeServer() {
@@ -58,7 +61,7 @@ function runtime({ listenerHost, port, savedRemoteAccess = listenerHost === '0.0
     publishMcpControlState: vi.fn(),
     refreshHomeAfterCommittedChange: vi.fn(),
     assertWorkspaceInitialized: vi.fn(),
-    tabs: () => null,
+    tabs: () => ({}),
     text: (key: string) => key,
     showDialog: vi.fn()
   }

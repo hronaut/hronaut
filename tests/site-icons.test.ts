@@ -2,8 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, rmdir, writeFile } from 'node:fs/promises
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { BookmarkStore } from '../src/main/bookmarks-history/bookmark-store.js'
-import { createBookmarksAndHistory, type BookmarksAndHistoryState } from '../src/main/bookmarks-history/bookmarks-and-history.js'
+import { createBookmarksAndHistory, openBookmarksAndHistory } from '../src/main/bookmarks-history/bookmarks-and-history.js'
 import { MAX_SITE_ICON_PAGES, MAX_UNLISTED_SITE_ICONS, SiteIconStore } from '../src/main/bookmarks-history/site-icon-store.js'
 import { HISTORY_IPC } from '../src/shared/ipc/history.js'
 import { SiteIconIndex, siteIconOrigin, withSiteIconChanges, type SiteIconChanges, type SiteIcons } from '../src/shared/site-icons.js'
@@ -12,6 +11,8 @@ import type { UndoableAction } from '../src/main/undo-offers.js'
 
 const paths = vi.hoisted(() => ({ userData: '' }))
 vi.mock('electron', () => ({ app: { getPath: () => paths.userData } }))
+// There are no tabs here whose history could go.
+vi.mock('../src/main/browser/tab-history-pages/forget-history-pages.js', () => ({ forgetHistoryPages: () => undefined }))
 
 const temporaryDirectories: string[] = []
 const closing: (() => Promise<void>)[] = []
@@ -56,23 +57,21 @@ async function openStore(path: string): Promise<SiteIconStore> {
 /** The bookmarks and history at runtime, opened as the window opens them, from this profile folder. */
 async function openRuntime(folder: string) {
   paths.userData = folder
-  const state: BookmarksAndHistoryState = { bookmarks: null, history: null, siteIcons: null }
+  const state = await openBookmarksAndHistory()
   const sendToShellWindows = vi.fn()
   const offerUndo = vi.fn<(action: UndoableAction) => void>()
-  const runtime = createBookmarksAndHistory({ state, sendToShellWindows, mcpServer: () => null, tabs: () => null, offerUndo })
-  await runtime.openBookmarks()
-  await runtime.openVisitHistory()
+  const runtime = createBookmarksAndHistory({ state, sendToShellWindows, mcpServer: () => null, tabs: () => null as never, offerUndo })
   closing.push(async () => {
     runtime.dispose()
-    state.history?.dispose()
-    state.siteIcons?.dispose()
-    await Promise.all([state.history?.flush(), state.siteIcons?.flush(), state.bookmarks?.flush()])
+    state.history.dispose()
+    state.siteIcons.dispose()
+    await Promise.all([state.history.flush(), state.siteIcons.flush(), state.bookmarks.flush()])
   })
   /** The icons the windows were told of, each change put in turn into an empty list. */
   const sent = (): SiteIcons => sendToShellWindows.mock.calls
     .filter(([channel]) => channel === HISTORY_IPC.siteIconsChanged)
     .reduce<SiteIcons>((icons, [, changes]) => withSiteIconChanges(icons, changes as SiteIconChanges), { pages: {}, icons: {} })
-  const kept = () => pageIcons(state.siteIcons!.snapshot())
+  const kept = () => pageIcons(state.siteIcons.snapshot())
   return { runtime, state, offerUndo, sent, kept }
 }
 
@@ -244,19 +243,19 @@ describe('the icons the history and bookmarks keep', () => {
 
     runtime.pageHistoryCallbacks.onSiteIcon({ url: 'https://news.example/today', icon: icon('news') })
     runtime.pageHistoryCallbacks.onPageVisited({ url: 'https://news.example/today', title: 'News', samePage: false })
-    await state.history!.record({ url: 'https://docs.example/guide', title: 'Guide' })
+    await state.history.record({ url: 'https://docs.example/guide', title: 'Guide' })
     runtime.pageHistoryCallbacks.onSiteIcon({ url: 'https://docs.example/guide', icon: icon('docs') })
     runtime.pageHistoryCallbacks.onSiteIcon({ url: 'https://private.example/', icon: icon('private') })
 
     const expected = { 'https://news.example/today': 'news', 'https://docs.example/guide': 'docs' }
     await vi.waitFor(() => expect(pageIcons(sent())).toEqual(expected))
     expect(kept()).toEqual(expected)
-    await state.siteIcons!.flush()
+    await state.siteIcons.flush()
     expect(await readFile(join(paths.userData, 'site-icons.json'), 'utf8')).not.toContain(icon('private').split(',')[1])
 
     // An icon that waits for its visit stays waiting while the history changes otherwise.
     runtime.pageHistoryCallbacks.onSiteIcon({ url: 'https://later.example/', icon: icon('later') })
-    await runtime.agentHistory.remove(state.history!.list().find((entry) => entry.url === 'https://docs.example/guide')!.id)
+    await runtime.agentHistory.remove(state.history.list().find((entry) => entry.url === 'https://docs.example/guide')!.id)
     runtime.pageHistoryCallbacks.onPageVisited({ url: 'https://later.example/', title: 'Later', samePage: false })
     await vi.waitFor(() => expect(kept()).toEqual({ 'https://news.example/today': 'news', 'https://later.example/': 'later' }))
   })
@@ -264,16 +263,16 @@ describe('the icons the history and bookmarks keep', () => {
   it('lets go of a page\'s icon, at once on disk, when the history and bookmarks no longer hold the page', async () => {
     const folder = await directory()
     const { runtime, state, offerUndo, sent, kept } = await openRuntime(folder)
-    const saved = await state.bookmarks!.add({ url: 'https://docs.example/start#intro', title: 'Start' })
+    const saved = await state.bookmarks.add({ url: 'https://docs.example/start#intro', title: 'Start' })
     for (const page of ['https://news.example/today', 'https://news.example/sports', 'https://docs.example/start', 'https://docs.example/guide']) {
-      await state.history!.record({ url: page, title: page })
+      await state.history.record({ url: page, title: page })
       runtime.pageHistoryCallbacks.onSiteIcon({ url: page, icon: icon(page) })
     }
     await vi.waitFor(() => expect(Object.keys(sent().pages)).toHaveLength(4))
     const onDisk = () => readFile(join(folder, 'site-icons.json'), 'utf8')
 
     // As Settings clears a website's history.
-    await state.history!.clearOrigin('https://news.example')
+    await state.history.clearOrigin('https://news.example')
     runtime.publishVisitHistory()
     expect(Object.keys(kept())).toEqual(['https://docs.example/start', 'https://docs.example/guide'])
     await vi.waitFor(async () => expect(await onDisk()).not.toContain(icon('https://news.example/today').split(',')[1]))
@@ -284,7 +283,7 @@ describe('the icons the history and bookmarks keep', () => {
     await vi.waitFor(() => expect(Object.keys(sent().pages)).toEqual(['https://docs.example/start']))
 
     // Removing the bookmark lets go of it, and Undo brings it back.
-    const removed = (await state.bookmarks!.removeRestorably(saved.id))!
+    const removed = (await state.bookmarks.removeRestorably(saved.id))!
     runtime.publishBookmarks()
     runtime.undoHooks.bookmarkRemoved(removed)
     expect(kept()).toEqual({})
@@ -323,7 +322,7 @@ describe('the icons the history and bookmarks keep', () => {
     expect(second.kept()).toEqual({ 'https://kept.example/': 'https://kept.example/' })
     // A page that grew too old is no removal, so it leaves the file with the next timed save.
     expect(saves).not.toHaveBeenCalled()
-    await second.state.siteIcons!.flush()
+    await second.state.siteIcons.flush()
     expect(await readFile(join(folder, 'site-icons.json'), 'utf8')).not.toContain(icon('https://old.example/').split(',')[1])
 
     // One more page leaves the oldest out, also with the next timed save rather than a rewrite for each visit.
@@ -342,44 +341,24 @@ describe('the icons the history and bookmarks keep', () => {
     const saves = vi.spyOn(SiteIconStore.prototype as unknown as { saveNow(): void }, 'saveNow')
 
     vi.setSystemTime(Date.now() + 91 * 24 * 60 * 60 * 1000)
-    await state.history!.pruneExpired()
+    await state.history.pruneExpired()
     expect(kept()).toEqual({})
     expect(saves).not.toHaveBeenCalled()
   })
 
-  it('wait for both the history and the bookmarks before letting any icon go', async () => {
+  it('keeps the icon of a page only the bookmarks hold after a restart', async () => {
     const folder = await directory()
     const first = await openRuntime(folder)
-    await first.state.bookmarks!.add({ url: 'https://docs.example/start', title: 'Start' })
+    await first.state.bookmarks.add({ url: 'https://docs.example/start', title: 'Start' })
     first.runtime.publishBookmarks()
     first.runtime.pageHistoryCallbacks.onSiteIcon({ url: 'https://docs.example/start', icon: icon('docs') })
     await vi.waitFor(() => expect(first.kept()).toEqual({ 'https://docs.example/start': 'docs' }))
     for (const close of closing.splice(0)) await close()
 
-    paths.userData = folder
-    const state: BookmarksAndHistoryState = { bookmarks: null, history: null, siteIcons: null }
-    const runtime = createBookmarksAndHistory({ state, sendToShellWindows: vi.fn(), mcpServer: () => null, tabs: () => null, offerUndo: vi.fn() })
-    closing.push(async () => {
-      runtime.dispose()
-      state.history?.dispose()
-      state.siteIcons?.dispose()
-      await Promise.all([state.history?.flush(), state.siteIcons?.flush()])
-    })
-    // The bookmarks file is still being read while the history is open.
-    const load = BookmarkStore.prototype.load
-    let readBookmarks!: () => void
-    const bookmarksRead = new Promise<void>((resolve) => { readBookmarks = resolve })
-    vi.spyOn(BookmarkStore.prototype, 'load').mockImplementationOnce(async function (this: BookmarkStore) {
-      await bookmarksRead
-      return load.call(this)
-    })
-    const bookmarksOpen = runtime.openBookmarks()
-    await runtime.openVisitHistory()
-    // The history holds no page of the bookmarks, which are not read yet.
-    runtime.publishVisitHistory()
-    expect(pageIcons(state.siteIcons!.snapshot())).toEqual({ 'https://docs.example/start': 'docs' })
-    readBookmarks()
-    await bookmarksOpen
-    expect(pageIcons(state.siteIcons!.snapshot())).toEqual({ 'https://docs.example/start': 'docs' })
+    // The history holds no page of the bookmarks.
+    const second = await openRuntime(folder)
+    expect(second.kept()).toEqual({ 'https://docs.example/start': 'docs' })
+    second.runtime.publishVisitHistory()
+    expect(second.kept()).toEqual({ 'https://docs.example/start': 'docs' })
   })
 })

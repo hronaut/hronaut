@@ -286,7 +286,6 @@ export const jaJPAppErrors: AppErrorMessages = {
     collectionNameTaken: 'この名前のブックマーク コレクションはすでに存在します',
     collectionName: 'コレクション名は 1～80 文字にしてください',
     storageUnavailable: 'ブックマークのストレージを利用できません',
-    historyUnavailable: 'アクセス履歴を利用できません',
     exportFailed: 'ブックマーク ファイルを保存できませんでした。',
     importTooLarge: 'このファイルはブックマーク ファイルとしては大きすぎます。',
     importUnreadable: 'このファイルを読み取れませんでした。',
@@ -341,9 +340,7 @@ export const jaJPAppErrors: AppErrorMessages = {
     dimensionsLimit: '画像の寸法の上限内でページ全体のプレビューを取得できませんでした。'
   },
   settings: {
-    capabilityProfilesUnavailable: 'MCP 機能プロファイルのストレージを利用できません',
     parentProfileMissing: '親の MCP 機能プロファイルが見つかりません',
-    startupIntegrationUnavailable: '起動時の連携機能を利用できません',
     autostartPath: 'Hronaut の実行ファイルのパスは、デスクトップの自動起動に使用できません',
     launchPackagedOnly: 'ログイン時の起動は、パッケージ版の Hronaut ビルドで利用できます',
     launchUnsupported: 'ログイン時の起動は、このオペレーティング システムではサポートされていません',

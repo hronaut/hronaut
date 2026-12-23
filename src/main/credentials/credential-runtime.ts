@@ -11,7 +11,7 @@ import { CREDENTIALS_IPC } from '../../shared/ipc/credentials.js'
 import type { EventSender } from '../../shared/ipc/channel.js'
 
 /**
- * Saved passwords' storage, created once by index.ts. Startup opens the store when secure storage allows it; the
+ * Saved passwords' storage, created once by createRuntime. Startup opens the store when secure storage allows it; the
  * license runtime, the credentials IPC, browsing data, the panel snapshot and shutdown read the fields when they
  * run, so they always see what startup found.
  */
@@ -29,7 +29,7 @@ interface CredentialRuntimeHost {
   showDialog(options: Omit<TrustedDialogOptions, 'window'>): Promise<{ response: number }>
   /** The main window, without which no password is offered for saving; read on every use because it can close. */
   mainWindow(): Pick<BrowserWindow, 'isDestroyed'> | null
-  /** Secure storage's status and the password store; index.ts creates the record, and other features read it too. */
+  /** Secure storage's status and the password store; createRuntime creates the record, and other features read it too. */
   state: CredentialRuntimeState
   sendToShellWindows: EventSender
   /** Tells the shell that a browser action failed, such as saving a password a page submitted. */

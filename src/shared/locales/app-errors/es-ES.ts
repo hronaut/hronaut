@@ -286,7 +286,6 @@ export const esESAppErrors: AppErrorMessages = {
     collectionNameTaken: 'Ya existe una colección de marcadores con este nombre.',
     collectionName: 'El nombre de la colección debe tener entre 1 y 80 caracteres.',
     storageUnavailable: 'El almacenamiento de marcadores no está disponible.',
-    historyUnavailable: 'El historial de visitas no está disponible.',
     exportFailed: 'No se pudo guardar el archivo de marcadores.',
     importTooLarge: 'Este archivo es demasiado grande para ser un archivo de marcadores.',
     importUnreadable: 'No se pudo leer este archivo.',
@@ -341,9 +340,7 @@ export const esESAppErrors: AppErrorMessages = {
     dimensionsLimit: 'No se pudo capturar la vista de página completa dentro del límite de dimensiones de imagen.'
   },
   settings: {
-    capabilityProfilesUnavailable: 'El almacenamiento de perfiles de capacidades MCP no está disponible.',
     parentProfileMissing: 'No se encontró el perfil de capacidades MCP padre.',
-    startupIntegrationUnavailable: 'El inicio con el sistema no está disponible.',
     autostartPath: 'La ruta del ejecutable de Hronaut no es válida para el inicio automático del escritorio.',
     launchPackagedOnly: 'El inicio al acceder solo está disponible en las compilaciones instaladas de Hronaut.',
     launchUnsupported: 'El inicio al acceder no es compatible con este sistema operativo.',

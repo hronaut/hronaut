@@ -11,6 +11,11 @@ vi.mock('../src/main/browser/quit-flush/quit-flush.js', () => ({
 vi.mock('../src/main/browser/browser-lifecycle/destroy-browser.js', () => ({ destroyBrowser: (browser: { destroy: () => void }) => browser.destroy() }))
 vi.mock('../src/main/browser/tab-labels/tab-labels.js', () => ({ stopTabLabelEdits: () => undefined }))
 
+const idleStore = { flush: async () => undefined, dispose: () => undefined }
+const idleBrowser = {
+  save: async () => undefined, saveProfiles: async () => undefined, drain: async () => undefined, destroy: () => undefined
+} as unknown as Browser
+
 // The browsing history saves its visits once a second. Quitting saved the visits of that last second only after the
 // MCP listener, agents' receipts, Undo, workspace operations and wallets had stopped, which can last until the exit is
 // forced, so they could be lost.
@@ -27,15 +32,16 @@ it('saves the visits of the last second as soon as shutdown starts, and those re
     dispose: vi.fn(() => { calls.push('site icons timers stopped') })
   }
   const shutdown = createRuntimeShutdown({
-    tabRuntime: { tabs: null },
+    browser: idleBrowser,
+    workspaceStartup: { initialized: true },
     mcpRuntime: { server: { stop: () => new Promise<void>((resolve) => { stopServer = () => { calls.push('MCP stopped'); resolve() } }) } as never },
     walletRuntime: { service: null, broker: null } as never,
-    bookmarksAndHistory: { bookmarks: null, history, siteIcons } as never,
-    agentServices: { auditReceipts: null } as never,
+    bookmarksAndHistory: { bookmarks: idleStore, history, siteIcons } as never,
+    agentServices: { auditReceipts: { stopAll: async () => undefined } } as never,
     undoOffers: { close: async () => undefined },
     credentialRuntime: { store: null } as never,
-    browserSessionState: { sitePermissionStore: null } as never,
-    commercialLicenseRuntime: { store: null } as never,
+    browserSessionState: { sitePermissionStore: idleStore } as never,
+    commercialLicenseRuntime: { store: idleStore } as never,
     settingsState: { mutationQueue: Promise.resolve() } as never,
     flushWindowState: async () => undefined,
     flushPanelWindowState: async () => undefined,
@@ -61,16 +67,18 @@ it('saves the tabs and the windows\' places before it waits for workspace operat
     drain: () => new Promise<void>((resolve) => { operationsEnd = () => { calls.push('operations ended'); resolve() } }),
     destroy: () => { calls.push('browser closed') }
   } as unknown as Browser
+  const workspaceStartup = { initialized: true }
   const shutdown = createRuntimeShutdown({
-    tabRuntime: { tabs: browser },
+    browser,
+    workspaceStartup,
     mcpRuntime: { server: null },
     walletRuntime: { service: null, broker: null } as never,
-    bookmarksAndHistory: { bookmarks: null, history: null, siteIcons: null } as never,
-    agentServices: { auditReceipts: null } as never,
+    bookmarksAndHistory: { bookmarks: idleStore, history: idleStore, siteIcons: idleStore } as never,
+    agentServices: { auditReceipts: { stopAll: async () => undefined } } as never,
     undoOffers: { close: async () => undefined },
     credentialRuntime: { store: null } as never,
-    browserSessionState: { sitePermissionStore: null } as never,
-    commercialLicenseRuntime: { store: null } as never,
+    browserSessionState: { sitePermissionStore: idleStore } as never,
+    commercialLicenseRuntime: { store: idleStore } as never,
     settingsState: { mutationQueue: Promise.resolve() } as never,
     flushWindowState: async () => { calls.push('window saved') },
     flushPanelWindowState: async () => { calls.push('panel saved') },
@@ -82,6 +90,7 @@ it('saves the tabs and the windows\' places before it waits for workspace operat
   operationsEnd()
   await done
   expect(calls.slice(3)).toEqual(['operations ended', 'tabs saved', 'profiles saved', 'window saved', 'panel saved', 'browser closed'])
+  expect(workspaceStartup.initialized).toBe(false)
 })
 
 // A clear of the history or a bookmark removal that ends as Hronaut quits lets go of its pages' icons once its file is
@@ -113,15 +122,16 @@ it.each(['bookmarks', 'history'] as const)('saves the pages\' icons after the bo
   const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
   try {
     const done = createRuntimeShutdown({
-      tabRuntime: { tabs: null },
+      browser: idleBrowser,
+      workspaceStartup: { initialized: true },
       mcpRuntime: { server: null },
       walletRuntime: { service: null, broker: null } as never,
       bookmarksAndHistory: { bookmarks, history, siteIcons } as never,
-      agentServices: { auditReceipts: null } as never,
+      agentServices: { auditReceipts: { stopAll: async () => undefined } } as never,
       undoOffers: { close: async () => undefined },
       credentialRuntime: { store: null } as never,
-      browserSessionState: { sitePermissionStore: null } as never,
-      commercialLicenseRuntime: { store: null } as never,
+      browserSessionState: { sitePermissionStore: idleStore } as never,
+      commercialLicenseRuntime: { store: idleStore } as never,
       settingsState: { mutationQueue: Promise.resolve() } as never,
       flushWindowState: async () => undefined,
       flushPanelWindowState: async () => undefined,

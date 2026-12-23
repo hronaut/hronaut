@@ -28,7 +28,7 @@ function windowWithGesture(platform: NodeJS.Platform, typing: boolean | Error, f
     }
   }
   createMainWindow({
-    refs: { window: window as never, chromeMode: 'overlay', controlsScrim: null, material: null, stateStore: null, lastState: null, showRequested: false },
+    refs: { window: window as never, chromeMode: 'overlay', controlsScrim: null, material: null, lastState: null, showRequested: false },
     settings: () => ({ theme: 'dark', tabPosition: 'top', interfaceScale: 1, useSystemTitleBar: false }),
     resolvedTheme: () => 'dark',
     themeBackground: {} as never,

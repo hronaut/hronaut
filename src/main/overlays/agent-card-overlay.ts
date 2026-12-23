@@ -15,7 +15,7 @@ import {
 import type { ShellTooltipRect } from '../../shared/shell-tooltip.js'
 
 /**
- * What keeps Follow from switching tabs to agent activity, created once by index.ts: the shell's request and an open
+ * What keeps Follow from switching tabs to agent activity, created once by createRuntime: the shell's request and an open
  * agent card. The shell IPC and the card's openChanged port each set their own flag and read both when they run, and
  * the tab runtime follows only while neither is set.
  */

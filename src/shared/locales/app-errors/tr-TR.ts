@@ -286,7 +286,6 @@ export const trTRAppErrors: AppErrorMessages = {
     collectionNameTaken: 'Bu ada sahip bir yer işareti koleksiyonu zaten var',
     collectionName: 'Koleksiyon adı 1 ile 80 karakter arasında olmalıdır',
     storageUnavailable: 'Yer işareti depolama alanı kullanılamıyor',
-    historyUnavailable: 'Ziyaret geçmişi kullanılamıyor',
     exportFailed: 'Yer işaretleri dosyası kaydedilemedi.',
     importTooLarge: 'Bu dosya, yer işaretleri dosyası olamayacak kadar büyük.',
     importUnreadable: 'Bu dosya okunamadı.',
@@ -341,9 +340,7 @@ export const trTRAppErrors: AppErrorMessages = {
     dimensionsLimit: 'Tam sayfa önizlemesi görüntü boyutları sınırı içinde yakalanamadı.'
   },
   settings: {
-    capabilityProfilesUnavailable: 'MCP yetenek profili depolama alanı kullanılamıyor',
     parentProfileMissing: 'Üst MCP yetenek profili bulunamadı',
-    startupIntegrationUnavailable: 'Başlangıç entegrasyonu kullanılamıyor',
     autostartPath: 'Hronaut yürütülebilir dosya yolu masaüstü otomatik başlatma için geçerli değil',
     launchPackagedOnly: 'Oturum açıldığında başlatma, paketlenmiş Hronaut derlemelerinde kullanılabilir',
     launchUnsupported: 'Oturum açıldığında başlatma bu işletim sisteminde desteklenmiyor',

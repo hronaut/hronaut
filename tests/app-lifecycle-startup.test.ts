@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { registerAppLifecycle } from '../src/main/app-lifecycle.js'
+import { registerAppLifecycle, type AppRuntime } from '../src/main/app-lifecycle.js'
 
 /** An app that is ready at once, and the lifecycle registered on it with `startRuntime` and the quit state given. */
-function lifecycle(startRuntime: () => Promise<void>, quitting = false) {
+function lifecycle(startRuntime: () => Promise<void>, quitting = false, runtime: AppRuntime | null = null) {
   let ready!: () => void
   const whenReady = new Promise<void>((resolve) => { ready = resolve })
   const app = { on: vi.fn(), whenReady: () => whenReady, quit: vi.fn(), exit: vi.fn() }
@@ -14,16 +14,9 @@ function lifecycle(startRuntime: () => Promise<void>, quitting = false) {
     quit,
     settings: () => ({}) as never,
     showWindow: vi.fn(),
-    commercialLicenseStateTimer: () => undefined,
-    mainWindowRefs: { lastState: null },
-    currentWindowState: () => null,
-    panelWindowRefs: { lastState: null },
-    currentPanelWindowState: () => null,
     startRuntime,
     startupFailed,
-    tabs: () => null,
-    mcpRuntime: { server: null },
-    releaseRuntimeResources: async () => undefined
+    runtime: () => runtime
   })
   return { app, quit, startupFailed, ready }
 }
@@ -79,5 +72,38 @@ describe('a helper process that ends', () => {
     gone(lifecycle(async () => undefined, true).app)({}, { type: 'GPU', reason: 'killed', exitCode: 15 })
     expect(logged).not.toHaveBeenCalled()
     logged.mockRestore()
+  })
+})
+
+describe('quitting', () => {
+  type Listener = (event: { preventDefault(): void }) => void
+  const emit = (app: { on: ReturnType<typeof vi.fn> }, name: string) => {
+    const event = { preventDefault: vi.fn() }
+    ;(app.on.mock.calls.find(([registered]) => registered === name)![1] as Listener)(event)
+    return event
+  }
+
+  it('releases the running app once, then exits', async () => {
+    let released!: () => void
+    const runtime = { showWindow: vi.fn(), beforeQuit: vi.fn(), release: vi.fn(() => new Promise<void>((resolve) => { released = resolve })) }
+    const { app, quit } = lifecycle(async () => undefined, false, runtime)
+    emit(app, 'before-quit')
+    expect(quit.quitting).toBe(true)
+    expect(runtime.beforeQuit).toHaveBeenCalledOnce()
+
+    expect(emit(app, 'will-quit').preventDefault).toHaveBeenCalledOnce()
+    expect(emit(app, 'will-quit').preventDefault).toHaveBeenCalledOnce()
+    expect(runtime.release).toHaveBeenCalledOnce()
+    expect(app.exit).not.toHaveBeenCalled()
+    released()
+    await vi.waitFor(() => expect(app.exit).toHaveBeenCalledExactlyOnceWith(0))
+  })
+
+  it('leaves the quit to Electron while startup has created nothing to release', () => {
+    const { app, quit } = lifecycle(async () => undefined)
+    emit(app, 'before-quit')
+    expect(quit.quitting).toBe(true)
+    expect(emit(app, 'will-quit').preventDefault).not.toHaveBeenCalled()
+    expect(app.exit).not.toHaveBeenCalled()
   })
 })

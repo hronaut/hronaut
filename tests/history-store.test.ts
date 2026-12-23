@@ -150,7 +150,8 @@ describe('HistoryStore', () => {
     directories.push(directory)
     const path = join(directory, 'history.json')
     const onExpired = vi.fn()
-    const store = new HistoryStore(path, Date.now, onExpired)
+    const store = new HistoryStore(path, Date.now)
+    store.followExpiry(onExpired)
     try {
       await store.record({ url: 'https://retained.example/', title: 'Retained visit' })
 
@@ -177,7 +178,8 @@ describe('HistoryStore', () => {
     const errorReported = new Promise<void>((resolve) => {
       reportError.mockImplementation(() => resolve())
     })
-    const store = new HistoryStore(path, Date.now, onExpired)
+    const store = new HistoryStore(path, Date.now)
+    store.followExpiry(onExpired)
     try {
       await store.record({ url: 'https://retained.example/', title: 'Retained visit' })
       await store.flush()
@@ -214,7 +216,8 @@ describe('HistoryStore', () => {
     directories.push(directory)
     const path = join(directory, 'history.json')
     const onExpired = vi.fn()
-    const store = new HistoryStore(path, Date.now, onExpired)
+    const store = new HistoryStore(path, Date.now)
+    store.followExpiry(onExpired)
     try {
       await store.record({ url: 'https://retained.example/', title: 'Retained visit' })
       await store.flush()

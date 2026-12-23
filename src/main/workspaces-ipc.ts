@@ -44,7 +44,7 @@ interface WorkspacesIpcHost {
   assertTrustedSender(event: IpcMainInvokeEvent): void
   /** Registers a handler that is refused while saved workspaces are still initializing or failed to start. */
   handleBrowserIpc: TypedIpcMain['handle']
-  tabs(): Browser | null
+  tabs(): Browser
   /** Decisions agents wait on in a workspace; null until the MCP services start. */
   humanWaiting(): Pick<HumanWaitingService, 'list' | 'change'> | null
   /** The attention request the shell shows now; read on every check because a newer request replaces it. */
@@ -71,10 +71,10 @@ export function registerWorkspacesIpc(host: WorkspacesIpcHost): void {
   host.handleBrowserIpc(WORKSPACES_IPC.rename, async (event, groupId: unknown, name: unknown) => {
     host.assertTrustedSender(event)
     if (typeof groupId !== 'string' || typeof name !== 'string') throw new TypeError('Invalid workspace rename request')
-    await whenWorkspaceIdle(host.tabs()!, groupId)
+    await whenWorkspaceIdle(host.tabs(), groupId)
     host.assertTrustedSender(event)
-    renameMcpTabGroup(host.tabs()!, groupId, name)
-    return browserState(host.tabs()!)
+    renameMcpTabGroup(host.tabs(), groupId, name)
+    return browserState(host.tabs())
   })
   host.handleBrowserIpc(WORKSPACES_IPC.update, async (event, groupId: unknown, updates: unknown) => {
     host.assertTrustedSender(event)
@@ -88,9 +88,9 @@ export function registerWorkspacesIpc(host: WorkspacesIpcHost): void {
     if (candidate.name !== undefined && typeof candidate.name !== 'string') throw new TypeError('Invalid workspace name')
     if (candidate.description !== undefined && typeof candidate.description !== 'string') throw new TypeError('Invalid workspace description')
     if (candidate.color !== undefined && !isBrowserTabGroupColor(candidate.color)) throw new TypeError('Invalid workspace color')
-    await whenWorkspaceIdle(host.tabs()!, groupId)
+    await whenWorkspaceIdle(host.tabs(), groupId)
     host.assertTrustedSender(event)
-    updateMcpTabGroup(host.tabs()!, groupId, {
+    updateMcpTabGroup(host.tabs(), groupId, {
       ...(typeof candidate.hiddenFromSidebar === 'boolean' ? { hiddenFromSidebar: candidate.hiddenFromSidebar } : {}),
       ...(typeof candidate.deletionProtected === 'boolean' ? { deletionProtected: candidate.deletionProtected } : {}),
       ...(typeof candidate.agentAccess === 'boolean' ? { agentAccess: candidate.agentAccess } : {}),
@@ -98,12 +98,12 @@ export function registerWorkspacesIpc(host: WorkspacesIpcHost): void {
       ...(typeof candidate.description === 'string' ? { description: candidate.description } : {}),
       ...(isBrowserTabGroupColor(candidate.color) ? { color: candidate.color } : {})
     } satisfies BrowserTabGroupUpdate)
-    return browserState(host.tabs()!)
+    return browserState(host.tabs())
   })
   host.handleBrowserIpc(WORKSPACES_IPC.reviewContinuity, (event, workspaceId: unknown) => {
     host.assertTrustedSender(event)
     if (typeof workspaceId !== 'string') throw new TypeError('Invalid workspace ID')
-    return inspectWorkspaceContinuity(host.tabs()!, workspaceId)
+    return inspectWorkspaceContinuity(host.tabs(), workspaceId)
   })
   host.handleBrowserIpc(WORKSPACES_IPC.listHumanWaiting, (event, workspaceId: unknown) => {
     const authorize = (): void => { host.assertTrustedSender(event) }
@@ -133,12 +133,12 @@ export function registerWorkspacesIpc(host: WorkspacesIpcHost): void {
     }
     let checkpointId: string | null | undefined
     const validateFresh = async (): Promise<void> => {
-      const report = await inspectWorkspaceContinuity(host.tabs()!, workspaceId)
+      const report = await inspectWorkspaceContinuity(host.tabs(), workspaceId)
       authorize()
       if (report.suspended || report.status === 'BLOCKED' || !report.checkpointId
         || (checkpointId !== undefined && checkpointId !== report.checkpointId)
         || (report.priorOutcome === 'OUTCOME_UNKNOWN' && !report.priorOutcomeAcknowledged)) {
-        suspendWorkspaceContinuity(host.tabs()!, workspaceId)
+        suspendWorkspaceContinuity(host.tabs(), workspaceId)
         throw new LocalizedError('appErrors.continuity.reviewBeforeResolving')
       }
       checkpointId = report.checkpointId
@@ -158,27 +158,27 @@ export function registerWorkspacesIpc(host: WorkspacesIpcHost): void {
   host.handleBrowserIpc(WORKSPACES_IPC.checkpointContinuity, async (event, workspaceId: unknown, markerSelector: unknown) => {
     host.assertTrustedSender(event)
     if (typeof workspaceId !== 'string' || (markerSelector !== undefined && typeof markerSelector !== 'string')) throw new TypeError('Invalid continuity checkpoint')
-    await armWorkspaceContinuity(host.tabs()!, workspaceId, markerSelector)
-    return inspectWorkspaceContinuity(host.tabs()!, workspaceId)
+    await armWorkspaceContinuity(host.tabs(), workspaceId, markerSelector)
+    return inspectWorkspaceContinuity(host.tabs(), workspaceId)
   })
   host.handleBrowserIpc(WORKSPACES_IPC.reconcileContinuity, async (event, workspaceId: unknown, reviewId: unknown, acknowledge: unknown) => {
     host.assertTrustedSender(event)
     if (typeof workspaceId !== 'string' || typeof reviewId !== 'string' || typeof acknowledge !== 'boolean') throw new TypeError('Invalid continuity review')
-    await reconcileWorkspaceContinuity(host.tabs()!, workspaceId, reviewId, acknowledge)
-    return inspectWorkspaceContinuity(host.tabs()!, workspaceId)
+    await reconcileWorkspaceContinuity(host.tabs(), workspaceId, reviewId, acknowledge)
+    return inspectWorkspaceContinuity(host.tabs(), workspaceId)
   })
   host.handleBrowserIpc(WORKSPACES_IPC.updateNavigationPolicy, async (event, groupId: unknown, policy: unknown) => {
     host.assertTrustedSender(event)
     if (typeof groupId !== 'string') throw new TypeError('Invalid workspace ID')
     const normalized = normalizeWorkspaceNavigationPolicy(policy)
-    await whenWorkspaceIdle(host.tabs()!, groupId)
+    await whenWorkspaceIdle(host.tabs(), groupId)
     host.assertTrustedSender(event)
-    return updateWorkspaceNavigationPolicy(host.tabs()!, groupId, normalized)
+    return updateWorkspaceNavigationPolicy(host.tabs(), groupId, normalized)
   })
   host.handleBrowserIpc(WORKSPACES_IPC.listNavigationAudit, (event, groupId: unknown) => {
     host.assertTrustedSender(event)
     if (typeof groupId !== 'string') throw new TypeError('Invalid workspace ID')
-    return listWorkspaceNavigationAudit(host.tabs()!, groupId)
+    return listWorkspaceNavigationAudit(host.tabs(), groupId)
   })
   host.handleBrowserIpc(WORKSPACES_IPC.openTemplateFile, async (event) => {
     host.assertTrustedSender(event)
@@ -217,8 +217,8 @@ export function registerWorkspacesIpc(host: WorkspacesIpcHost): void {
   host.handleBrowserIpc(WORKSPACES_IPC.importTemplate, async (event, value: unknown) => {
     host.assertTrustedSender(event)
     if (typeof value !== 'string') throw new TypeError(WORKSPACE_TEMPLATE_ERRORS.invalidTemplate)
-    const result = await importWorkspaceTemplate(host.tabs()!, value)
-    return { ...result, state: browserState(host.tabs()!) }
+    const result = await importWorkspaceTemplate(host.tabs(), value)
+    return { ...result, state: browserState(host.tabs()) }
   })
   host.handleBrowserIpc(WORKSPACES_IPC.create, async (event, value: unknown) => {
     host.assertTrustedSender(event)
@@ -238,7 +238,7 @@ export function registerWorkspacesIpc(host: WorkspacesIpcHost): void {
     const navigationPolicy = candidate.navigationPolicy === undefined
       ? undefined
       : normalizeWorkspaceNavigationPolicy(candidate.navigationPolicy)
-    return createWorkspace(host.tabs()!, {
+    return createWorkspace(host.tabs(), {
       name: candidate.name,
       ...(typeof candidate.description === 'string' ? { description: candidate.description } : {}),
       ...(isBrowserTabGroupColor(candidate.color) ? { color: candidate.color } : {}),
@@ -254,7 +254,7 @@ export function registerWorkspacesIpc(host: WorkspacesIpcHost): void {
   host.handleBrowserIpc(WORKSPACES_IPC.listStorageOrigins, (event, workspaceId: unknown) => {
     host.assertTrustedSender(event)
     if (typeof workspaceId !== 'string') throw new TypeError('Invalid workspace ID')
-    return listWorkspaceStorageOrigins(host.tabs()!, workspaceId)
+    return listWorkspaceStorageOrigins(host.tabs(), workspaceId)
   })
   host.handleBrowserIpc(WORKSPACES_IPC.transferStorage, (event, value: unknown) => {
     host.assertTrustedSender(event)
@@ -263,7 +263,7 @@ export function registerWorkspacesIpc(host: WorkspacesIpcHost): void {
     if (typeof candidate.sourceWorkspaceId !== 'string' || typeof candidate.targetWorkspaceId !== 'string') throw new TypeError('Source and destination workspaces are required')
     if (candidate.mode !== 'copy' && candidate.mode !== 'move') throw new TypeError('Invalid workspace transfer mode')
     if (candidate.origins !== undefined && (!Array.isArray(candidate.origins) || candidate.origins.some((origin) => typeof origin !== 'string'))) throw new TypeError('Invalid workspace storage origins')
-    return transferWorkspaceStorage(host.tabs()!, {
+    return transferWorkspaceStorage(host.tabs(), {
       sourceWorkspaceId: candidate.sourceWorkspaceId,
       targetWorkspaceId: candidate.targetWorkspaceId,
       mode: candidate.mode,
@@ -275,35 +275,35 @@ export function registerWorkspacesIpc(host: WorkspacesIpcHost): void {
     if (typeof workspaceId !== 'string') throw new TypeError('Invalid workspace ID')
     if (options !== undefined && (!options || typeof options !== 'object' || Array.isArray(options))) throw new TypeError('Invalid workspace close options')
     const undoable = (options as { undoable?: unknown } | undefined)?.undoable === true
-    return undoable ? closeWorkspaceForPerson(host.tabs()!, workspaceId) : closeWorkspace(host.tabs()!, workspaceId)
+    return undoable ? closeWorkspaceForPerson(host.tabs(), workspaceId) : closeWorkspace(host.tabs(), workspaceId)
   })
   host.handleBrowserIpc(WORKSPACES_IPC.saveAndClose, async (event, groupId: unknown) => {
     host.assertTrustedSender(event)
     if (typeof groupId !== 'string') throw new TypeError('Invalid workspace ID')
-    await saveAndCloseTabGroup(host.tabs()!, groupId)
-    return browserState(host.tabs()!)
+    await saveAndCloseTabGroup(host.tabs(), groupId)
+    return browserState(host.tabs())
   })
   host.handleBrowserIpc(WORKSPACES_IPC.restoreSaved, async (event, savedGroupId: unknown) => {
     host.assertTrustedSender(event)
     if (typeof savedGroupId !== 'string') throw new TypeError('Invalid archived workspace ID')
-    await restoreSavedTabGroup(host.tabs()!, savedGroupId)
-    return browserState(host.tabs()!)
+    await restoreSavedTabGroup(host.tabs(), savedGroupId)
+    return browserState(host.tabs())
   })
   host.handleBrowserIpc(WORKSPACES_IPC.deleteSaved, async (event, savedGroupId: unknown) => {
     host.assertTrustedSender(event)
     if (typeof savedGroupId !== 'string') throw new TypeError('Invalid archived workspace ID')
-    await deleteSavedTabGroup(host.tabs()!, savedGroupId)
-    return browserState(host.tabs()!)
+    await deleteSavedTabGroup(host.tabs(), savedGroupId)
+    return browserState(host.tabs())
   })
   host.handleBrowserIpc(WORKSPACES_IPC.showContextMenu, (event, workspaceId: unknown) => {
     host.assertTrustedSender(event)
     if (typeof workspaceId !== 'string') throw new TypeError('Invalid workspace ID')
-    showWorkspaceContextMenu(host.tabs()!, workspaceId)
+    showWorkspaceContextMenu(host.tabs(), workspaceId)
   })
   host.handleBrowserIpc(WORKSPACES_IPC.setFolded, (event, workspaceIds: unknown) => {
     host.assertTrustedSender(event)
     if (!Array.isArray(workspaceIds) || workspaceIds.length > MAX_FOLDED_WORKSPACES
       || !workspaceIds.every((id) => typeof id === 'string' && id.length <= 200)) throw new TypeError('Invalid folded workspaces')
-    setFoldedWorkspaces(host.tabs()!, workspaceIds as string[])
+    setFoldedWorkspaces(host.tabs(), workspaceIds as string[])
   })
 }

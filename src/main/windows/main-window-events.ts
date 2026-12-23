@@ -1,8 +1,8 @@
 import type { BrowserWindow } from 'electron'
 import type { AppQuitState } from '../app-lifecycle.js'
+import type { Browser } from '../browser/browser.js'
 import type { createQuitRequest } from '../quit-with-downloads.js'
 import type { SettingsState } from '../settings/settings-runtime.js'
-import type { TabRuntimeState } from '../tab-runtime-startup.js'
 import type { UndoOffers } from '../undo-offers.js'
 import type { createAddressSuggestionOverlay } from './address-suggestion-overlay.js'
 import type { createMainWindow, MainWindowRefs } from './main-window.js'
@@ -13,7 +13,7 @@ import type { createWindowStatePersistence } from './window-state-persistence.js
 interface MainWindowEventsHost {
   mainWindowRefs: MainWindowRefs
   panelWindowRefs: PanelWindowRefs
-  tabRuntime: TabRuntimeState
+  tabs(): Browser
   settingsState: SettingsState
   appQuitState: AppQuitState
   undoOffers: UndoOffers
@@ -27,7 +27,7 @@ interface MainWindowEventsHost {
 /** Keeps what is drawn over the shell, the split divider and the saved window state in step with the main window. */
 export function followMainWindow(window: BrowserWindow, host: MainWindowEventsHost): void {
   const {
-    mainWindowRefs, panelWindowRefs, tabRuntime, settingsState, appQuitState, undoOffers, addressSuggestionOverlay,
+    mainWindowRefs, panelWindowRefs, tabs, settingsState, appQuitState, undoOffers, addressSuggestionOverlay,
     clearWindowControlsScrim, scheduleWindowStateSave, requestQuit
   } = host
   const {
@@ -35,9 +35,9 @@ export function followMainWindow(window: BrowserWindow, host: MainWindowEventsHo
     toastOverlay, toastOverlayView, tooltipView
   } = host.shellOverlays
 
-  window.on('blur', () => tabRuntime.tabs?.splitDivider.cancel())
+  window.on('blur', () => tabs().splitDivider.cancel())
   window.webContents.on('render-process-gone', () => {
-    tabRuntime.tabs?.splitDivider.cancel()
+    tabs().splitDivider.cancel()
     clearWindowControlsScrim()
     shellTooltips.hide()
     agentCards.shellReset()
@@ -68,9 +68,9 @@ export function followMainWindow(window: BrowserWindow, host: MainWindowEventsHo
     // The card belongs under an avatar that may have moved, in a window that is in front.
     window.on(change as 'blur', () => agentCards.dismiss())
   }
-  window.on('resize', () => tabRuntime.tabs?.layout())
+  window.on('resize', () => tabs().layout())
   // A capture while the window is minimized hands the page back to layout, which hides it there. Restoring shows it again.
-  window.on('restore', () => tabRuntime.tabs?.layout())
+  window.on('restore', () => tabs().layout())
   // The toast stays at the bottom of the page area, which moves with the window's size.
   for (const change of ['resize', 'maximize', 'unmaximize', 'restore', 'show', 'enter-full-screen', 'leave-full-screen'] as const) {
     window.on(change as 'resize', () => toastOverlay.relayout())

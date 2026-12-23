@@ -47,9 +47,8 @@ async function request(
       return { response: answer === 'allow' ? 1 : 0, checkboxChecked: false }
     },
     workspaces: () => workspaceName === undefined ? [] : [{ id: WORKSPACE, name: workspaceName }],
-    state: { persistentSession: null, sitePermissionStore: null },
+    state: { persistentSession: {}, sitePermissionStore: { effectiveDecisionFor: () => undefined } } as never,
     sendToShellWindows: () => undefined,
-    partition: 'persist:test',
     settings: () => ({ allowWebsiteFileSaving: false, sitePermissionsBlockedByDefault: [] }),
     trackSpellCheck: () => undefined
   })

@@ -11,7 +11,7 @@ import { sendTo } from '../typed-ipc.js'
 
 interface ShellWindowsHost {
   /**
-   * The main window; index.ts creates the record, and every helper reads the window when it runs. A show asked for
+   * The main window; createRuntime creates the record, and every helper reads the window when it runs. A show asked for
    * before it opens is recorded there for startup, and so is the state a window that starts hidden keeps.
    */
   mainWindowRefs: Pick<MainWindowRefs, 'window' | 'showRequested' | 'stateUntilShown'>

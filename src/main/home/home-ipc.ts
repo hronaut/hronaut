@@ -23,7 +23,7 @@ interface HomeIpcHost {
   /** Why saved workspaces could not start, if they could not; read on every check. */
   workspaceStartupFailure(): Error | undefined
   /** The tab manager Home reads and changes workspaces through; it also covers what `homeWorkspaceState` reads. */
-  tabs(): Parameters<typeof runHomeWorkspaceAction>[0] | null
+  tabs(): Parameters<typeof runHomeWorkspaceAction>[0]
   mainWindow(): Pick<BrowserWindow, 'webContents'> | null
   copyTextToClipboard(text: string): Promise<void>
   reportClipboardFailure(error: unknown): void
@@ -32,7 +32,7 @@ interface HomeIpcHost {
   /** The current settings; read on every use because each committed update replaces the object. */
   settings(): AppSettings
   /** The token MCP clients send while authentication is on; undefined before the MCP runtime has loaded it. */
-  mcpTokenConfiguration(): Pick<McpTokenConfiguration, 'token' | 'source'> | undefined
+  mcpTokenConfiguration(): Pick<McpTokenConfiguration, 'token' | 'source'>
   /** Whether the listener takes this bearer credential instead of the token, as an active capability profile's. */
   mcpCredentialAccepted(bearer: string): boolean
   openExternal(url: string): Promise<void>
@@ -124,7 +124,7 @@ export function registerHomeIpc(host: HomeIpcHost): void {
    */
   function claudeCodeSetupAllowed(): boolean {
     if (!host.settings().mcpAuthentication) return true
-    return host.mcpTokenConfiguration()?.source === 'profile'
+    return host.mcpTokenConfiguration().source === 'profile'
   }
 
   function assertClaudeCodeSetupAllowed(): void {
@@ -133,36 +133,36 @@ export function registerHomeIpc(host: HomeIpcHost): void {
 
   host.handleBrowserIpc(HOME_IPC.workspaces, (event) => {
     assertHomePageSender(event)
-    return homeWorkspaceState(host.tabs()!)
+    return homeWorkspaceState(host.tabs())
   })
   host.handleBrowserIpc(HOME_IPC.workspaceAction, async (event, input: unknown) => {
     assertHomePageSender(event)
-    return runHomeWorkspaceAction(host.tabs()!, input, (request) => {
+    return runHomeWorkspaceAction(host.tabs(), input, (request) => {
       const mainWindow = host.mainWindow()
       if (mainWindow) sendTo(mainWindow.webContents, SHELL_IPC.homeWorkspaceEditorRequested, request)
     }, () => assertHomePageSender(event))
   })
   host.handleBrowserIpc(HOME_IPC.tabs, (event) => {
     assertHomePageSender(event)
-    return homeTabsState(host.tabs()!)
+    return homeTabsState(host.tabs())
   })
   host.handleBrowserIpc(HOME_IPC.tabPreviews, (event, value: unknown) => {
     assertHomePageSender(event)
-    const browser = host.tabs()!
+    const browser = host.tabs()
     // Home's own tab has no preview; the frames are of website tabs only.
     const tabIds = validateTabOverviewPreviewIds(value).filter(tabId => !isHronautHomeUrl(browser.tabs.get(tabId)?.url))
     return getTabOverviewPreviews(browser, tabIds)
   })
   host.handleBrowserIpc(HOME_IPC.tabPagePreview, async (event, tabId: unknown) => {
     assertHomePageSender(event)
-    const browser = host.tabs()!
+    const browser = host.tabs()
     const [valid] = validateTabOverviewPreviewIds([tabId])
     if (isHronautHomeUrl(browser.tabs.get(valid!)?.url)) throw new TypeError('Invalid tab ID')
     return getTabOverviewPagePreview(browser, valid!)
   })
   host.handleBrowserIpc(HOME_IPC.tabAction, async (event, action: unknown) => {
     assertHomePageSender(event)
-    return runHomeTabAction(host.tabs()!, action)
+    return runHomeTabAction(host.tabs(), action)
   })
   host.handleBrowserIpc(HOME_IPC.copyText, async (event, value: unknown) => {
     assertHomePageSender(event)

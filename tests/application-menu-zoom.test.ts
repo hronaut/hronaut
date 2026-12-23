@@ -22,7 +22,7 @@ function menu(on: NodeJS.Platform) {
   const mainWindow = { id: 1, webContents: { isFocused: () => shellFocused.value } }
   createApplicationMenu({
     text: (key) => key, showWindow, mainWindow: () => mainWindow as never, checkForUpdates: vi.fn(), requestQuit: vi.fn(),
-    runNativeBrowserAction, runShortcut, runPageNextPane: vi.fn(), tabs: () => null
+    runNativeBrowserAction, runShortcut, runPageNextPane: vi.fn(), tabs: () => null as never
   }).installApplicationMenu()
   const view = installed.template.find((candidate) => candidate.label === 'native.menu.view')!.submenu!
   const item = (label: string) => view.find((candidate) => candidate.label === label)!

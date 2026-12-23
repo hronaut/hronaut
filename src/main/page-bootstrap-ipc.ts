@@ -6,7 +6,7 @@ import { PAGE_IPC } from '../shared/ipc/page.js'
 
 interface PageBootstrapIpcHost {
   ipcMain: Pick<TypedIpcMain, 'on'>
-  tabs(): Browser | null
+  tabs(): Browser
 }
 
 /**
@@ -19,7 +19,7 @@ interface PageBootstrapIpcHost {
 export function registerPageBootstrapIpc(host: PageBootstrapIpcHost): void {
   host.ipcMain.on(PAGE_IPC.bootstrap, event => {
     const tabs = host.tabs()
-    event.returnValue = (tabs && event.senderFrame && event.senderFrame === event.sender.mainFrame
+    event.returnValue = (event.senderFrame && event.senderFrame === event.sender.mainFrame
       ? {
           reactInspection: reactInspectionBootstrap(tabs, event.sender),
           fixedDate: tabs.fixedDateController.bootstrap(event.sender, event.senderFrame.origin)

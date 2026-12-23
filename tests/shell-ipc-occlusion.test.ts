@@ -10,7 +10,7 @@ vi.mock('../src/main/browser/trusted-chrome-occlusion/trusted-chrome-occlusion.j
 
 type Listener = (event: IpcMainEvent, ...args: unknown[]) => void
 
-function shellIpc(tabs: { setBrowserContentOccluded: ReturnType<typeof vi.fn> } | null) {
+function shellIpc(tabs: { setBrowserContentOccluded: ReturnType<typeof vi.fn> }) {
   const listeners = new Map<string, Listener>()
   const ipcMain = { on: (channel: string, listener: Listener) => { listeners.set(channel, listener) }, handle: vi.fn() }
   const host = {
@@ -21,33 +21,15 @@ function shellIpc(tabs: { setBrowserContentOccluded: ReturnType<typeof vi.fn> } 
     sidebarOverlay: () => ({ occlusionChanged: vi.fn() })
   }
   registerShellIpc(ipcMain as never, host as never)
-  let destroyed = false
-  const sender = { isDestroyed: () => destroyed, send: vi.fn() }
+  const sender = { isDestroyed: () => false, send: vi.fn() }
   return {
     sender,
-    destroySender: () => { destroyed = true },
     occlude: (occluded: boolean, request: unknown) => listeners.get('browser:content-occluded')!({ sender } as unknown as IpcMainEvent, occluded, request)
   }
 }
 
 describe('covering the pages with trusted chrome', () => {
-  it('reports at once, for the same request, that no page is on screen while there is no tab runtime', () => {
-    // The shell's question over the pages, such as a permission dialog, takes answers only after this report.
-    const { sender, occlude } = shellIpc(null)
-    occlude(true, 4)
-    expect(sender.send).toHaveBeenCalledExactlyOnceWith('browser:occlusion-pages-hidden', 4)
-    occlude(false, 4)
-    expect(sender.send).toHaveBeenCalledOnce()
-  })
-
-  it('sends no report to a shell that has closed', () => {
-    const { sender, destroySender, occlude } = shellIpc(null)
-    destroySender()
-    occlude(true, 1)
-    expect(sender.send).not.toHaveBeenCalled()
-  })
-
-  it('leaves the report to the tab runtime when there is one, with the request it answers', () => {
+  it('leaves the report to the tab runtime, with the request it answers', () => {
     const tabs = { setBrowserContentOccluded: vi.fn() }
     const { sender, occlude } = shellIpc(tabs)
     occlude(true, 2)

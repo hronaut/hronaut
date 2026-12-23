@@ -286,7 +286,6 @@ export const deDEAppErrors: AppErrorMessages = {
     collectionNameTaken: 'Eine Lesezeichensammlung mit diesem Namen existiert bereits.',
     collectionName: 'Der Sammlungsname muss 1 bis 80 Zeichen enthalten.',
     storageUnavailable: 'Der Lesezeichenspeicher ist nicht verfügbar.',
-    historyUnavailable: 'Der Besuchsverlauf ist nicht verfügbar.',
     exportFailed: 'Die Lesezeichendatei konnte nicht gespeichert werden.',
     importTooLarge: 'Diese Datei ist zu groß für eine Lesezeichendatei.',
     importUnreadable: 'Diese Datei konnte nicht gelesen werden.',
@@ -341,9 +340,7 @@ export const deDEAppErrors: AppErrorMessages = {
     dimensionsLimit: 'Die Ansicht der ganzen Seite konnte nicht innerhalb der Abmessungsbeschränkung für Bilder erstellt werden.'
   },
   settings: {
-    capabilityProfilesUnavailable: 'Der Speicher für MCP-Berechtigungsprofile ist nicht verfügbar.',
     parentProfileMissing: 'Das übergeordnete MCP-Berechtigungsprofil wurde nicht gefunden.',
-    startupIntegrationUnavailable: 'Der Start mit dem System ist nicht verfügbar.',
     autostartPath: 'Der Pfad der Hronaut-Programmdatei ist für den Desktop-Autostart nicht gültig.',
     launchPackagedOnly: 'Der Start bei der Anmeldung ist nur in installierten Hronaut-Builds verfügbar.',
     launchUnsupported: 'Der Start bei der Anmeldung wird auf diesem Betriebssystem nicht unterstützt.',

@@ -73,13 +73,12 @@ function panelWindow() {
     url: null,
     panel: null,
     redocking: false,
-    lastState: null,
-    stateStore: { load: async () => ({ bounds: { x: 100, y: 100, width: 640, height: 720 }, displayId: 1, maximized: true, fullScreen: true }) }
+    lastState: null
   } as never as import('../src/main/windows/panel-window.js').PanelWindowRefs
   // The panel window's state is saved as Hronaut saves it, keeping the state it opens with until it is shown.
   const persistence = createWindowStatePersistence({
     window: () => refs.window,
-    store: () => null,
+    store: { save: async () => undefined },
     stateUntilShown: () => refs.stateUntilShown,
     lastState: () => refs.lastState,
     setLastState: (state) => { refs.lastState = state },
@@ -100,14 +99,16 @@ function panelWindow() {
     settings: () => ({ theme: 'light', interfaceScale: 1 }) as never,
     resolvedTheme: () => 'light' as never,
     themeBackground: { light: '#fff', dark: '#000' } as never,
-    tabRuntime: { tabs: null, initialization: null } as never,
+    tabs: () => ({ downloadController: { listDownloads: () => [] } }) as never,
+    workspaceStartup: { initialization: null },
+    stateStore: { load: async () => ({ bounds: { x: 100, y: 100, width: 640, height: 720 }, displayId: 1, maximized: true, fullScreen: true }) },
     currentRendererSettingsState: () => ({}) as never,
     updateState: () => ({}) as never,
     currentMcpControlState: () => ({}) as never,
     credentialStore: () => null,
-    sitePermissionStore: () => null,
-    bookmarkStore: () => null,
-    historyStore: () => null,
+    sitePermissionStore: () => ({ list: () => [] }),
+    bookmarkStore: () => ({ list: () => [] }),
+    historyStore: () => ({ list: () => [] }),
     currentPanelWindowState: persistence.currentState,
     schedulePanelWindowStateSave: () => undefined,
     flushPanelWindowState: async () => undefined

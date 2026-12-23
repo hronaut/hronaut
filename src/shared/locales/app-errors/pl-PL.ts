@@ -286,7 +286,6 @@ export const plPLAppErrors: AppErrorMessages = {
     collectionNameTaken: 'Kolekcja zakładek o tej nazwie już istnieje.',
     collectionName: 'Nazwa kolekcji musi mieć od 1 do 80 znaków.',
     storageUnavailable: 'Magazyn zakładek jest niedostępny.',
-    historyUnavailable: 'Historia odwiedzin jest niedostępna.',
     exportFailed: 'Nie udało się zapisać pliku zakładek.',
     importTooLarge: 'Ten plik jest zbyt duży, aby był plikiem zakładek.',
     importUnreadable: 'Nie udało się odczytać tego pliku.',
@@ -341,9 +340,7 @@ export const plPLAppErrors: AppErrorMessages = {
     dimensionsLimit: 'Nie udało się przechwycić podglądu całej strony w limicie wymiarów obrazu.'
   },
   settings: {
-    capabilityProfilesUnavailable: 'Pamięć profili uprawnień MCP jest niedostępna.',
     parentProfileMissing: 'Nie znaleziono nadrzędnego profilu uprawnień MCP.',
-    startupIntegrationUnavailable: 'Uruchamianie razem z systemem jest niedostępne.',
     autostartPath: 'Ścieżka pliku wykonywalnego Hronaut nie nadaje się do autostartu pulpitu.',
     launchPackagedOnly: 'Uruchamianie po zalogowaniu jest dostępne tylko w zainstalowanych kompilacjach Hronaut.',
     launchUnsupported: 'Uruchamianie po zalogowaniu nie jest obsługiwane w tym systemie operacyjnym.',

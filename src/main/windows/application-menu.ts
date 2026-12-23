@@ -69,7 +69,7 @@ interface ApplicationMenuHost {
   runShortcut(action: BrowserShortcutAction): void
   /** Goes to the pane after the page in focus, for an F6 the page left alone. */
   runPageNextPane(): void
-  tabs(): Browser | null
+  tabs(): Browser
 }
 
 /**
@@ -81,12 +81,6 @@ export function createApplicationMenu(host: ApplicationMenuHost): {
   /** Shows the window and asks its shell to open what a Help menu item or Settings opens. */
   requestHelp(action: HelpMenuAction): void
 } {
-  /** Runs an action on the browser once it is up, and gives back what the action returns for its failure report. */
-  function withBrowser<T>(action: (browser: Browser) => T): T | undefined {
-    const browser = host.tabs()
-    return browser ? action(browser) : undefined
-  }
-
   function requestHelp(action: HelpMenuAction): void {
     host.showWindow()
     if (host.mainWindow() && !host.mainWindow()!.webContents.isDestroyed()) sendTo(host.mainWindow()!.webContents, SHELL_IPC.helpRequested, action)
@@ -96,7 +90,7 @@ export function createApplicationMenu(host: ApplicationMenuHost): {
     host.showWindow()
     host.runNativeBrowserAction(
       'open GitHub repository',
-      () => withBrowser((browser) => newTab(browser, { url: 'https://github.com/hronaut/hronaut', active: true }))
+      () => newTab(host.tabs(), { url: 'https://github.com/hronaut/hronaut', active: true })
     )
   }
 
@@ -104,11 +98,11 @@ export function createApplicationMenu(host: ApplicationMenuHost): {
   // shown tab, and only from the main window: typed in a panel in its own window, they would change a page out of view.
   function goInHistory(direction: 'back' | 'forward', window: BaseWindow | undefined, byKey: boolean): void {
     if (!byKey) {
-      host.runNativeBrowserAction(`go ${direction}`, () => withBrowser((browser) => direction === 'back'
-        ? back(browser, undefined, { byPerson: true })
-        : forward(browser, undefined, { byPerson: true })))
+      host.runNativeBrowserAction(`go ${direction}`, () => direction === 'back'
+        ? back(host.tabs(), undefined, { byPerson: true })
+        : forward(host.tabs(), undefined, { byPerson: true }))
     } else if (window !== undefined && window.id === host.mainWindow()?.id) {
-      host.runNativeBrowserAction(`go ${direction}`, () => withBrowser((browser) => historyGesture(browser, direction)))
+      host.runNativeBrowserAction(`go ${direction}`, () => historyGesture(host.tabs(), direction))
     }
   }
 
@@ -199,7 +193,7 @@ export function createApplicationMenu(host: ApplicationMenuHost): {
   // Actual Size and the Edit menu's Find Next and Find Previous show their main keys, and Find, the address bar,
   // Bookmarks and History have no menu. On macOS only the keys with Cmd and those that move the tab are Chrome's there.
   function websiteKeptKeys(): MenuItemConstructorOptions[] {
-    const stopLoading = (): void => host.runNativeBrowserAction('stop loading the page', () => withBrowser(stopFocusedPageLoading))
+    const stopLoading = (): void => host.runNativeBrowserAction('stop loading the page', () => stopFocusedPageLoading(host.tabs()))
     const item = (
       label: string,
       accelerator: string,
@@ -425,21 +419,21 @@ export function createApplicationMenu(host: ApplicationMenuHost): {
               label: host.text('native.menu.reload'),
               // Chrome's keys, which a website may keep, as a web editor opens recent folders with Ctrl+R.
               accelerator: 'CmdOrCtrl+R',
-              click: websiteKeptKeyClick(() => host.runNativeBrowserAction('reload', () => withBrowser((browser) => (
-                reload(browser, undefined, { byPerson: true })
-              ))), { shown: true })
+              click: websiteKeptKeyClick(() => host.runNativeBrowserAction('reload', () => (
+                reload(host.tabs(), undefined, { byPerson: true })
+              )), { shown: true })
             },
             {
               label: host.text('native.menu.reloadWithoutCache'),
               accelerator: 'CmdOrCtrl+Shift+R',
-              click: websiteKeptKeyClick(() => host.runNativeBrowserAction('reload without cache', () => withBrowser((browser) => (
-                reloadIgnoringCache(browser, undefined, { byPerson: true })
-              ))), { shown: true })
+              click: websiteKeptKeyClick(() => host.runNativeBrowserAction('reload without cache', () => (
+                reloadIgnoringCache(host.tabs(), undefined, { byPerson: true })
+              )), { shown: true })
             },
             ...websiteKeptKeys(),
             {
               label: host.text('native.menu.developerTools'),
-              click: () => host.runNativeBrowserAction('toggle Developer Tools', () => withBrowser(toggleDevTools))
+              click: () => host.runNativeBrowserAction('toggle Developer Tools', () => toggleDevTools(host.tabs()))
             },
             {
               label: host.text('native.menu.viewSource'),
@@ -453,7 +447,7 @@ export function createApplicationMenu(host: ApplicationMenuHost): {
                 if (byKey && !sourcePress()) return
                 // Chosen from the menu, the main window may be hidden behind a panel in its own window or in the tray.
                 if (!byKey) host.showWindow()
-                host.runNativeBrowserAction('view page source', () => withBrowser(viewShownPageSource))
+                host.runNativeBrowserAction('view page source', () => viewShownPageSource(host.tabs()))
               }
             },
             {
@@ -478,7 +472,7 @@ export function createApplicationMenu(host: ApplicationMenuHost): {
                 if (byKey && !savePress()) return
                 // Chosen from the menu, the main window may be hidden behind a panel in its own window or in the tray.
                 if (!byKey) host.showWindow()
-                host.runNativeBrowserAction('save the page', () => withBrowser(saveShownPage))
+                host.runNativeBrowserAction('save the page', () => saveShownPage(host.tabs()))
               }
             },
             {
@@ -494,7 +488,7 @@ export function createApplicationMenu(host: ApplicationMenuHost): {
                 // Chosen from the menu, the main window may be hidden behind a panel in its own window or in the tray, as
                 // for Save Page As, and the print dialog would then be for a page out of view.
                 if (!byKey) host.showWindow()
-                host.runNativeBrowserAction('print the page', () => withBrowser(printShownPage))
+                host.runNativeBrowserAction('print the page', () => printShownPage(host.tabs()))
               }
             },
             { type: 'separator' },
