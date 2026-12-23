@@ -2,6 +2,10 @@ import { LocalizedError } from '../../localized-error.js'
 import type { Browser } from '../browser.js'
 import type { BrowserTab } from '../browser-tab.js'
 import { isHronautHomeUrl } from '../url.js'
+import { perBrowser } from '../per-browser.js'
+
+/** The pages whose print dialog is open, by their web contents. */
+export const pagePrintsOf = perBrowser(() => new Set<number>())
 
 /**
  * Opens the system's print dialog for the tab's page, as Chrome's Print does: the person picks a printer there, or
@@ -22,7 +26,7 @@ export function printPage(browser: Browser, tab: BrowserTab): Promise<void> {
     || browser.screenshotAreaSessions.has(webContents.id)
     || browser.elementPickerSessions.has(webContents.id)
   ) return Promise.resolve()
-  const printing = (browser.pagePrinting ??= new Set())
+  const printing = pagePrintsOf(browser)
   const id = webContents.id
   if (printing.has(id)) return Promise.resolve()
   if (browser.options.agentWorkingOnTab?.(tab.id, tab.mcpGroupId) === true) return Promise.reject(new LocalizedError('appErrors.page.printAgentWorking'))

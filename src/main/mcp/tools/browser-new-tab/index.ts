@@ -17,20 +17,22 @@ function pageProblemNote(problem: BrowserPageProblem | undefined): { loadProblem
   return { loadProblem: `The tab opened, but its page did not load${code}. Correct the address with browser_navigate, or start its server and load it again.` }
 }
 
+const inputSchema = {
+  url: z.string().optional(),
+  label: z.string().max(MAX_TAB_LABEL_INPUT_LENGTH).refine(value => { try { normalizeTabLabel(value); return true } catch { return false } }, 'Invalid tab label').optional().describe('Your label for the tab, at most 100 characters; not a verified page identity.'),
+  active: z.boolean().optional().describe('Select the tab within your workspace, without taking the view.'),
+  zoomIsolated: z.boolean().optional().describe('Own page zoom from 100% instead of the zoom shared by same-origin tabs. Set only at creation.'),
+  defaultFontSize: z.number().int().min(DEFAULT_FONT_SIZE_LIMITS.min).max(DEFAULT_FONT_SIZE_LIMITS.max).optional()
+    .describe(`Browser default font size in CSS px for accessibility checks, normally ${DEFAULT_FONT_SIZE_LIMITS.browserDefault}: changes default-sized text and em/rem media queries, unlike zoom. Set only at creation.`)
+}
+
 export function registerBrowserNewTab(context: McpToolContext): void {
   const { manager, onTabActivity, registerWorkspaceTool, tool, workspaceAuthorizationError } = context
   registerWorkspaceTool(
     'browser_new_tab',
     {
       description: toolDescription('browser_new_tab'),
-      inputSchema: {
-        url: z.string().optional(),
-        label: z.string().max(MAX_TAB_LABEL_INPUT_LENGTH).refine(value => { try { normalizeTabLabel(value); return true } catch { return false } }, 'Invalid tab label').optional().describe('Your label for the tab, at most 100 characters; not a verified page identity.'),
-        active: z.boolean().optional().describe('Select the tab within your workspace, without taking the view.'),
-        zoomIsolated: z.boolean().optional().describe('Own page zoom from 100% instead of the zoom shared by same-origin tabs. Set only at creation.'),
-        defaultFontSize: z.number().int().min(DEFAULT_FONT_SIZE_LIMITS.min).max(DEFAULT_FONT_SIZE_LIMITS.max).optional()
-          .describe(`Browser default font size in CSS px for accessibility checks, normally ${DEFAULT_FONT_SIZE_LIMITS.browserDefault}: changes default-sized text and em/rem media queries, unlike zoom. Set only at creation.`)
-      }
+      inputSchema
     },
     tool(async ({ workspaceId, url, active, label, zoomIsolated, defaultFontSize }: { workspaceId?: string; url?: string; active?: boolean; label?: string; zoomIsolated?: boolean; defaultFontSize?: number }, call: WorkspaceToolCall<LabeledCreationSettlement | undefined>) => {
       const construction = { ...(zoomIsolated ? { zoomIsolated: true } : {}), ...(defaultFontSize === undefined ? {} : { defaultFontSize }) }

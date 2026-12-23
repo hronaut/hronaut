@@ -11,35 +11,37 @@ import { shadowSnapshot } from '../../../browser/shadow-snapshot/shadow-snapshot
 
 type SnapshotSettlement = FrameObservationSettlement | PageObservationSettlement
 
+const inputSchema = {
+  action: z.enum(['capture', 'set-baseline', 'delta', 'clear-baseline', 'assess-quality']).default('capture'),
+  tabId: tabIdSchema.optional(),
+  maxChars: z.number().int().min(1_000).max(100_000).optional()
+    .describe('Size limit for capture or set-baseline.'),
+  frameSelector: z.string().trim().min(1).max(512).optional().describe('Unique same-origin iframe directly in the page; capture only.'),
+  rootSelector: z.string().trim().min(1).max(512).optional()
+    .describe('Unique component to capture or use as the baseline; there is no whole-page fallback. delta reuses it.'),
+  shadowHostSelector: z.string().trim().min(1).max(512).optional()
+    .describe('Unique element with an open shadow root; capture only. Returns its text, nested open roots and slotted content, without refs. Not with the other options.'),
+  baselineId: uuidArgumentSchema.optional()
+    .describe('Baseline handle; required by delta.'),
+  maxOutputChars: z.number().int().min(1_000).max(50_000).optional()
+    .describe('Size limit for delta.'),
+  advanceBaseline: z.boolean().optional()
+    .describe('Make the new state the baseline after a complete delta; default true.'),
+  expectedOrigin: z.string().trim().min(1).max(2_048).optional()
+    .describe('Origin or URL the page must match; assess-quality only.'),
+  expectedText: z.string().trim().min(1).max(256).optional()
+    .describe('Text the page must show; checked by assess-quality, never returned.'),
+  expectedSelector: z.string().trim().min(1).max(512).optional()
+    .describe('Selector that must be visible; checked by assess-quality, never returned.')
+}
+
 export function registerBrowserSnapshot(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_snapshot',
     {
       description: toolDescription('browser_snapshot'),
-      inputSchema: {
-        action: z.enum(['capture', 'set-baseline', 'delta', 'clear-baseline', 'assess-quality']).default('capture'),
-        tabId: tabIdSchema.optional(),
-        maxChars: z.number().int().min(1_000).max(100_000).optional()
-          .describe('Size limit for capture or set-baseline.'),
-        frameSelector: z.string().trim().min(1).max(512).optional().describe('Unique same-origin iframe directly in the page; capture only.'),
-        rootSelector: z.string().trim().min(1).max(512).optional()
-          .describe('Unique component to capture or use as the baseline; there is no whole-page fallback. delta reuses it.'),
-        shadowHostSelector: z.string().trim().min(1).max(512).optional()
-          .describe('Unique element with an open shadow root; capture only. Returns its text, nested open roots and slotted content, without refs. Not with the other options.'),
-        baselineId: uuidArgumentSchema.optional()
-          .describe('Baseline handle; required by delta.'),
-        maxOutputChars: z.number().int().min(1_000).max(50_000).optional()
-          .describe('Size limit for delta.'),
-        advanceBaseline: z.boolean().optional()
-          .describe('Make the new state the baseline after a complete delta; default true.'),
-        expectedOrigin: z.string().trim().min(1).max(2_048).optional()
-          .describe('Origin or URL the page must match; assess-quality only.'),
-        expectedText: z.string().trim().min(1).max(256).optional()
-          .describe('Text the page must show; checked by assess-quality, never returned.'),
-        expectedSelector: z.string().trim().min(1).max(512).optional()
-          .describe('Selector that must be visible; checked by assess-quality, never returned.')
-      }
+      inputSchema
     },
     tabTool('browser_snapshot', async ({ action, tabId, maxChars, baselineId, maxOutputChars, advanceBaseline, expectedOrigin, expectedText, expectedSelector, rootSelector, frameSelector, shadowHostSelector }: {
       action: 'capture' | 'set-baseline' | 'delta' | 'clear-baseline' | 'assess-quality'

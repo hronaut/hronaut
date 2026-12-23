@@ -23,6 +23,19 @@ export function publicOutcomeTargetFingerprint(key: Buffer, value: string): stri
     .digest('hex')
 }
 
+const inputSchema = {
+  tabId: tabIdSchema,
+  writerWorkspaceId: workspaceIdSchema
+    .describe('Distinct standard workspace containing the writer-context read-back.'),
+  writerTabId: tabIdSchema.describe('Exact writer-context tab.'),
+  targetUrl: z.string().trim().min(1).max(2_048)
+    .describe('Exact credential-free HTTP(S) target loaded in both tabs. Only a connection-keyed opaque fingerprint is returned.'),
+  expectedText: z.string().trim().min(1).max(256).optional()
+    .describe('Private required text checked independently in both contexts and never returned.'),
+  expectedSelector: z.string().trim().min(1).max(512).optional()
+    .describe('Private required visible selector checked independently in both contexts and never returned.')
+}
+
 export function registerBrowserPublicOutcome(context: McpToolContext): void {
   const {
     manager,
@@ -37,18 +50,7 @@ export function registerBrowserPublicOutcome(context: McpToolContext): void {
     'browser_public_outcome',
     {
       description: toolDescription('browser_public_outcome'),
-      inputSchema: {
-        tabId: tabIdSchema,
-        writerWorkspaceId: workspaceIdSchema
-          .describe('Distinct standard workspace containing the writer-context read-back.'),
-        writerTabId: tabIdSchema.describe('Exact writer-context tab.'),
-        targetUrl: z.string().trim().min(1).max(2_048)
-          .describe('Exact credential-free HTTP(S) target loaded in both tabs. Only a connection-keyed opaque fingerprint is returned.'),
-        expectedText: z.string().trim().min(1).max(256).optional()
-          .describe('Private required text checked independently in both contexts and never returned.'),
-        expectedSelector: z.string().trim().min(1).max(512).optional()
-          .describe('Private required visible selector checked independently in both contexts and never returned.')
-      }
+      inputSchema
     },
     tabTool('browser_public_outcome', async (input: {
       workspaceId: string

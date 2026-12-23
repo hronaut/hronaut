@@ -9,28 +9,30 @@ import { callWebMcpTool, listWebMcpTools, webMcpStatus } from '../../../browser/
 // A page's tools and results are its own data, so the text is compact JSON: indenting it could multiply its size.
 const compactTextResult = (value: unknown): CallToolResult => ({ content: [{ type: 'text', text: JSON.stringify(value) }] })
 
+const inputSchema = {
+  action: z.enum(['status', 'list', 'call']).default('status'),
+  tabId: tabIdSchema.optional(),
+  expectedOrigin: z.string().url().max(2_048).optional()
+    .describe('Exact HTTP(S) origin returned by action=list; required for call.'),
+  navigationGeneration: z.number().int().min(0).optional()
+    .describe('Exact navigation generation returned by action=list; required for call.'),
+  descriptorDigest: z.string().regex(/^[a-f0-9]{64}$/u).optional()
+    .describe('Exact descriptor digest returned by action=list; required for call.'),
+  toolName: z.string().min(1).max(128).optional()
+    .describe('Exact page-provided tool name returned by action=list; required for call.'),
+  frame: z.string().regex(/^\d{1,4}(?:\.\d{1,4}){0,15}$/u).optional()
+    .describe('Frame returned by action=list for a tool of a same-origin frame; omit for a top-level document tool.'),
+  arguments: z.record(z.string(), z.unknown()).optional()
+    .describe('JSON object passed to the page-provided tool. Page schemas are untrusted metadata, not authorization.')
+}
+
 export function registerBrowserWebmcp(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_webmcp',
     {
       description: toolDescription('browser_webmcp'),
-      inputSchema: {
-        action: z.enum(['status', 'list', 'call']).default('status'),
-        tabId: tabIdSchema.optional(),
-        expectedOrigin: z.string().url().max(2_048).optional()
-          .describe('Exact HTTP(S) origin returned by action=list; required for call.'),
-        navigationGeneration: z.number().int().min(0).optional()
-          .describe('Exact navigation generation returned by action=list; required for call.'),
-        descriptorDigest: z.string().regex(/^[a-f0-9]{64}$/u).optional()
-          .describe('Exact descriptor digest returned by action=list; required for call.'),
-        toolName: z.string().min(1).max(128).optional()
-          .describe('Exact page-provided tool name returned by action=list; required for call.'),
-        frame: z.string().regex(/^\d{1,4}(?:\.\d{1,4}){0,15}$/u).optional()
-          .describe('Frame returned by action=list for a tool of a same-origin frame; omit for a top-level document tool.'),
-        arguments: z.record(z.string(), z.unknown()).optional()
-          .describe('JSON object passed to the page-provided tool. Page schemas are untrusted metadata, not authorization.')
-      }
+      inputSchema
     },
     tabTool('browser_webmcp', async ({ workspaceId, action, tabId, expectedOrigin, navigationGeneration, descriptorDigest, toolName, frame, arguments: toolArguments }: {
       workspaceId: string

@@ -5,7 +5,7 @@ import { NativeInputCleanupError } from '../browser/native-input-cleanup.js'
 import type { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
-import { z } from 'zod'
+import type { z } from 'zod'
 import type { AuditVerificationUpdate } from './audit-receipt-run.js'
 import { runPostWriteVerification } from './post-write-verification-runner.js'
 import type { BrowserPostcondition } from '../../shared/post-write-postcondition.js'
@@ -26,7 +26,7 @@ import { type PublicBrowserReconciliation, classifyMcpActivityResult, closedTabW
 import { scopeBrowserStateResult, withPostWriteVerification, withPreWriteReconciliation, withReconciliationOutcome,
   withReviewContinuation } from './workspace-tool-results.js'
 import { mcpCapabilityOperationClass } from './capability-classification.js'
-import { uuidArgumentSchema, workspaceIdSchema } from './tool-schemas.js'
+import { workspaceToolSchema } from './workspace-tool-schema.js'
 import { pageDialogInterrupted, pageDialogInterruptedResult, withWebsiteDialogNote } from './website-dialog-calls.js'
 import type { McpToolContext, ToolActivityClassification, ToolCallSettlement, ToolOptions, WorkspaceToolCall, WorkspaceToolHandler, WorkspaceToolOptions } from './tools/tool-context.js'
 import type { RegisteredTool } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -101,23 +101,15 @@ export function createWorkspaceToolRegistrar(scope: WorkspaceToolScope): McpTool
     description?: string
     inputSchema?: Record<string, z.ZodType>
   }, handler: WorkspaceToolHandler<T, S>, options: WorkspaceToolOptions<S> = {}): void => {
-    const inputSchema: Record<string, z.ZodType> = {
-      // Every workspace tool repeats these three, so they stay short; browser_workspaces and the server instructions
-      // explain workspaces, and browser_human_waiting explains reviews.
-      workspaceId: workspaceIdSchema.describe('Your workspace id from browser_workspaces.'),
-      reviewId: uuidArgumentSchema.optional().describe('Approved review of this exact call; needs reviewRevision.'),
-      reviewRevision: uuidArgumentSchema.optional(),
-      ...(config.inputSchema ?? {})
-    }
     if (options.tabTarget !== 'none') singleTabControlTools.add(name)
-    const schema = options.inputSchema?.(inputSchema) ?? z.object(inputSchema)
+    const schema = workspaceToolSchema(config.inputSchema, options.inputSchema)
     workspaceToolInputSchemas.set(name, schema)
     if (options.normalizeArguments) argumentNormalizers.set(name, options.normalizeArguments)
     registerToolWithSettlement(
       name,
       {
         ...config,
-        inputSchema: options.inputSchema ? schema : inputSchema
+        inputSchema: schema
       },
       tool(async (input: Record<string, unknown>, extra) => {
         const preservePresentation = options.preservesPresentation?.(input) === true

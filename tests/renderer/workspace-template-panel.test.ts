@@ -4,7 +4,7 @@ import WorkspaceTemplatePanel from '../../src/renderer/src/features/workspaces/W
 import { createHronautI18n } from '../../src/renderer/src/i18n.js'
 import type { BrowserState } from '../../src/shared/types.js'
 
-const state: BrowserState = { tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false, mcpUrl: '', profilePath: '', mcpTabGroups: [], savedTabGroups: [] }
+const state: BrowserState = { revision: 1, tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false, mcpUrl: '', profilePath: '', mcpTabGroups: [], savedTabGroups: [] }
 const manifest = JSON.stringify({ format: 'hronaut-workspace-template', version: 1, sourcePlatform: 'linux', workspaces: [{ name: 'Demo', color: 'blue', startPages: [] }] })
 const wrappers: (() => void)[] = []
 afterEach(() => { wrappers.splice(0).forEach(unmount => unmount()) })

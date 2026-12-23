@@ -84,6 +84,7 @@ const railTabs = computed(() => new Map((model.value?.rail.tabs ?? []).map((tab)
 const browserState = computed((): BrowserState => {
   const rail = model.value?.rail
   return {
+    revision: 0,
     tabs: rail?.tabs.map(tabState) ?? [],
     closedTabs: [],
     activeTabId: rail?.activeTabId ?? null,

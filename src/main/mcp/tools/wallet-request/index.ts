@@ -4,21 +4,23 @@ import { textResult, toolDescription } from '../../tool-results.js'
 import { tabIdSchema, walletIdSchema, walletSessionIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 
+const inputSchema = {
+  tabId: tabIdSchema.optional(),
+  walletSessionId: walletSessionIdSchema,
+  walletId: walletIdSchema,
+  action: z.enum(['sign-transaction', 'sign-and-send', 'sign-message']),
+  transaction: WalletPublicRequestPayloadSchema.optional().describe('Required for transaction actions. Secret-bearing fields are rejected.'),
+  message: z.string().min(1).max(1_398_104).optional().describe('Required for sign-message. UTF-8 text by default, or canonical base64 when messageEncoding=base64.'),
+  messageEncoding: z.enum(['utf8', 'base64']).default('utf8')
+}
+
 export function registerWalletRequest(context: McpToolContext): void {
   const { registerWorkspaceTool, requireWallets, tabTool, walletTarget } = context
   registerWorkspaceTool(
     'wallet_request',
     {
       description: toolDescription('wallet_request'),
-      inputSchema: {
-        tabId: tabIdSchema.optional(),
-        walletSessionId: walletSessionIdSchema,
-        walletId: walletIdSchema,
-        action: z.enum(['sign-transaction', 'sign-and-send', 'sign-message']),
-        transaction: WalletPublicRequestPayloadSchema.optional().describe('Required for transaction actions. Secret-bearing fields are rejected.'),
-        message: z.string().min(1).max(1_398_104).optional().describe('Required for sign-message. UTF-8 text by default, or canonical base64 when messageEncoding=base64.'),
-        messageEncoding: z.enum(['utf8', 'base64']).default('utf8')
-      }
+      inputSchema
     },
     tabTool('wallet_request', async ({ workspaceId, tabId, walletSessionId, walletId, action, transaction, message, messageEncoding }: {
       workspaceId: string

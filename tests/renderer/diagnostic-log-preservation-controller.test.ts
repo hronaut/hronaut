@@ -27,6 +27,7 @@ function tab(preserveDiagnosticLogs = false): BrowserTabState {
 function state(preserveDiagnosticLogs: boolean): BrowserState {
   const activeTab = tab(preserveDiagnosticLogs)
   return {
+    revision: 1,
     tabs: [activeTab],
     closedTabs: [],
     activeTabId: activeTab.id,

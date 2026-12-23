@@ -5,8 +5,8 @@ import {
   type BrowserReconciliationCondition,
   type BrowserReconciliationEvidence
 } from '../../../shared/browser-reconciliation.js'
-import { readBrowserPostcondition, type PostconditionReadResult } from '../../mcp/post-write-browser-read.js'
-import { compareWorkspaceContinuity, type WorkspaceContinuityResult } from '../../mcp/workspace-continuity.js'
+import { readBrowserPostcondition, type PostconditionReadResult } from '../post-write-browser-read.js'
+import { compareWorkspaceContinuity, type WorkspaceContinuityResult } from './compare-workspace-continuity.js'
 import { LocalizedError } from '../../localized-error.js'
 import { ISOLATED_WORLDS } from '../isolated-worlds.js'
 import type { Browser } from '../browser.js'
@@ -14,6 +14,7 @@ import { getTab } from '../browser-core.js'
 import { persistedState } from '../browser-state/persisted-state.js'
 import { requireMcpTabGroup, updateMcpTabGroup } from '../mcp-tab-groups/mcp-tab-groups.js'
 import { getMcpGroupState, tabBelongsToMcpGroup } from '../workspace-scope/workspace-scope.js'
+import { continuityOf } from './continuity-state.js'
 
 const CONTINUITY_MARKER_WORLD_ID = ISOLATED_WORLDS.continuityMarker
 const POSTCONDITION_WORLD_ID = ISOLATED_WORLDS.postcondition
@@ -26,9 +27,9 @@ const RECONCILIATION_WORLD_ID = ISOLATED_WORLDS.reconciliation
 export function beginWorkspaceContinuityAction(browser: Browser, workspaceId: string, readOnly: boolean): () => void {
   // A completed write can disappear from the pending map before an older
   // marker read returns. Retain its invalidation across that async interval.
-  if (!readOnly) browser.continuityRevision += 1
-  const pending = browser.continuityActions.get(workspaceId) ?? { reads: 0, writes: 0 }
-  browser.continuityActions.set(workspaceId, pending)
+  if (!readOnly) continuityOf(browser).revision += 1
+  const pending = continuityOf(browser).actions.get(workspaceId) ?? { reads: 0, writes: 0 }
+  continuityOf(browser).actions.set(workspaceId, pending)
   const field = readOnly ? 'reads' : 'writes'
   pending[field] += 1
   let finished = false
@@ -36,7 +37,7 @@ export function beginWorkspaceContinuityAction(browser: Browser, workspaceId: st
     if (finished) return
     finished = true
     pending[field] -= 1
-    if (!pending.reads && !pending.writes && browser.continuityActions.get(workspaceId) === pending) browser.continuityActions.delete(workspaceId)
+    if (!pending.reads && !pending.writes && continuityOf(browser).actions.get(workspaceId) === pending) continuityOf(browser).actions.delete(workspaceId)
   }
 }
 
@@ -45,7 +46,7 @@ function workspaceContinuitySnapshot(browser: Browser, workspaceId: string) {
   const state = getMcpGroupState(browser, workspaceId)
   const tab = state.tabs.find(candidate => candidate.id === state.activeTabId) ?? null
   return {
-    evidence: browser.continuityEvidence.capture({ workspaceId, tab, policy: requireMcpTabGroup(browser, workspaceId).navigationPolicy }),
+    evidence: continuityOf(browser).evidence.capture({ workspaceId, tab, policy: requireMcpTabGroup(browser, workspaceId).navigationPolicy }),
     pageSettled: !!tab && !tab.loading && !tab.sleeping
   }
 }
@@ -56,7 +57,7 @@ function workspaceContinuitySnapshot(browser: Browser, workspaceId: string) {
  * while the marker was read.
  */
 async function currentWorkspaceContinuity(browser: Browser, workspaceId: string, selector: string | undefined) {
-  const revision = browser.continuityRevision
+  const revision = continuityOf(browser).revision
   const before = workspaceContinuitySnapshot(browser, workspaceId)
   if (selector === undefined || !before.evidence || !before.pageSettled) return before
   const tab = getTab(browser, before.evidence.tabId)
@@ -64,12 +65,12 @@ async function currentWorkspaceContinuity(browser: Browser, workspaceId: string,
     CONTINUITY_MARKER_WORLD_ID, [{ code: continuityMarkerScript(selector) }], false
   ))
   const after = workspaceContinuitySnapshot(browser, workspaceId)
-  if (revision !== browser.continuityRevision || compareWorkspaceContinuity({ checkpoint: before.evidence, current: after.evidence, pageSettled: after.pageSettled, priorOutcome: 'NONE' }).status !== 'PASS') {
+  if (revision !== continuityOf(browser).revision || compareWorkspaceContinuity({ checkpoint: before.evidence, current: after.evidence, pageSettled: after.pageSettled, priorOutcome: 'NONE' }).status !== 'PASS') {
     return { evidence: null, pageSettled: after.pageSettled }
   }
   const state = getMcpGroupState(browser, workspaceId)
   return {
-    evidence: browser.continuityEvidence.capture({
+    evidence: continuityOf(browser).evidence.capture({
       workspaceId, tab: state.tabs.find(candidate => candidate.id === state.activeTabId) ?? null,
       policy: requireMcpTabGroup(browser, workspaceId).navigationPolicy, marker: { requested: true, value: marker }
     }),
@@ -82,9 +83,9 @@ async function currentWorkspaceContinuity(browser: Browser, workspaceId: string,
  * downloads in the history kept for the next start.
  */
 export function retireWorkspaceContinuity(browser: Browser, workspaceId: string): void {
-  browser.workspaceContinuity.retire(workspaceId)
-  browser.continuityMarkers.delete(workspaceId)
-  browser.workspaceObservationGenerations.delete(workspaceId)
+  continuityOf(browser).checkpoints.retire(workspaceId)
+  continuityOf(browser).markers.delete(workspaceId)
+  continuityOf(browser).observationGenerations.delete(workspaceId)
   browser.downloadController.forgetWorkspace(workspaceId)
 }
 
@@ -102,7 +103,7 @@ export function postWriteContextFingerprint(browser: Browser, workspaceId: strin
   let origin: string
   try { origin = new URL(tab.url).origin } catch { throw new Error('Post-write verification target is unavailable') }
   if (origin !== condition.expectedOrigin) throw new Error('Post-write verification origin does not match the target tab')
-  return browser.continuityEvidence.postWriteFingerprint(snapshot.evidence, condition)
+  return continuityOf(browser).evidence.postWriteFingerprint(snapshot.evidence, condition)
 }
 
 /**
@@ -114,13 +115,13 @@ export async function readPostWritePostcondition(browser: Browser, workspaceId: 
   const before = workspaceContinuitySnapshot(browser, workspaceId)
   if (!before.evidence || !before.pageSettled) return 'unavailable'
   if (before.evidence.tabId !== tabId || !tabBelongsToMcpGroup(browser, workspaceId, tabId)) return 'context-changed'
-  if (browser.continuityActions.get(workspaceId)?.writes) return 'unavailable'
-  const revision = browser.continuityRevision
+  if (continuityOf(browser).actions.get(workspaceId)?.writes) return 'unavailable'
+  const revision = continuityOf(browser).revision
   const tab = getTab(browser, tabId)
   const validate = (): void => {
     validateCurrent()
     const after = workspaceContinuitySnapshot(browser, workspaceId)
-    if (revision !== browser.continuityRevision || browser.continuityActions.get(workspaceId)?.writes
+    if (revision !== continuityOf(browser).revision || continuityOf(browser).actions.get(workspaceId)?.writes
       || compareWorkspaceContinuity({ checkpoint: before.evidence, current: after.evidence, pageSettled: after.pageSettled, priorOutcome: 'NONE' }).status !== 'PASS') {
       throw new Error('Browser verification context changed')
     }
@@ -141,13 +142,13 @@ export async function readBrowserReconciliation(browser: Browser, workspaceId: s
   const before = workspaceContinuitySnapshot(browser, workspaceId)
   if (!before.evidence || !before.pageSettled) return 'unavailable'
   if (before.evidence.tabId !== tabId || !tabBelongsToMcpGroup(browser, workspaceId, tabId)) return 'context-changed'
-  if (browser.continuityActions.get(workspaceId)?.writes) return 'unavailable'
-  const revision = browser.continuityRevision
+  if (continuityOf(browser).actions.get(workspaceId)?.writes) return 'unavailable'
+  const revision = continuityOf(browser).revision
   const tab = getTab(browser, tabId)
   const validate = (): void => {
     validateCurrent()
     const after = workspaceContinuitySnapshot(browser, workspaceId)
-    if (revision !== browser.continuityRevision || browser.continuityActions.get(workspaceId)?.writes
+    if (revision !== continuityOf(browser).revision || continuityOf(browser).actions.get(workspaceId)?.writes
       || compareWorkspaceContinuity({ checkpoint: before.evidence, current: after.evidence, pageSettled: after.pageSettled, priorOutcome: 'NONE' }).status !== 'PASS') {
       throw new Error('Browser reconciliation context changed')
     }
@@ -171,21 +172,23 @@ export async function readBrowserReconciliation(browser: Browser, workspaceId: s
  * with an unknown outcome.
  */
 export async function armWorkspaceContinuity(browser: Browser, workspaceId: string, markerSelector?: string, validateCurrent: () => void = () => undefined): Promise<string> {
-  if (browser.continuityActions.has(workspaceId)) throw new LocalizedError('appErrors.continuity.checkpointPending')
+  if (continuityOf(browser).actions.has(workspaceId)) throw new LocalizedError('appErrors.continuity.checkpointPending')
   if (markerSelector !== undefined) validateContinuityMarkerSelector(markerSelector)
-  const revision = browser.continuityRevision
+  const revision = continuityOf(browser).revision
   const { evidence, pageSettled } = await currentWorkspaceContinuity(browser, workspaceId, markerSelector)
-  if (browser.continuityActions.has(workspaceId) || revision !== browser.continuityRevision) throw new LocalizedError('appErrors.continuity.controlChanged')
+  if (continuityOf(browser).actions.has(workspaceId) || revision !== continuityOf(browser).revision) {
+    throw new LocalizedError('appErrors.continuity.controlChanged')
+  }
   if (!evidence || !pageSettled) throw new LocalizedError('appErrors.continuity.pageUnsettled')
   validateCurrent()
-  const checkpointId = browser.workspaceContinuity.arm(evidence)
-  browser.continuityRevision += 1
-  if (markerSelector === undefined) browser.continuityMarkers.delete(workspaceId)
-  else browser.continuityMarkers.set(workspaceId, markerSelector)
+  const checkpointId = continuityOf(browser).checkpoints.arm(evidence)
+  continuityOf(browser).revision += 1
+  if (markerSelector === undefined) continuityOf(browser).markers.delete(workspaceId)
+  else continuityOf(browser).markers.set(workspaceId, markerSelector)
   try {
     await browser.store.save(() => persistedState(browser))
   } catch {
-    browser.workspaceContinuity.suspend(workspaceId, 'OUTCOME_UNKNOWN')
+    continuityOf(browser).checkpoints.suspend(workspaceId, 'OUTCOME_UNKNOWN')
     throw new LocalizedError('appErrors.continuity.saveFailed')
   }
   return checkpointId
@@ -198,11 +201,11 @@ export async function armWorkspaceContinuity(browser: Browser, workspaceId: stri
  * stays and the workspace's agent access is revoked.
  */
 export async function requireWorkspaceContinuityReview(browser: Browser, workspaceId: string): Promise<boolean> {
-  browser.continuityRevision += 1
+  continuityOf(browser).revision += 1
   requireMcpTabGroup(browser, workspaceId)
   advanceWorkspaceObservationGeneration(browser, workspaceId)
-  if (browser.workspaceContinuity.guardedWorkspaceIds().includes(workspaceId)) browser.workspaceContinuity.suspend(workspaceId, 'OUTCOME_UNKNOWN')
-  else browser.workspaceContinuity.restoreStale(workspaceId)
+  if (continuityOf(browser).checkpoints.guardedWorkspaceIds().includes(workspaceId)) continuityOf(browser).checkpoints.suspend(workspaceId, 'OUTCOME_UNKNOWN')
+  else continuityOf(browser).checkpoints.restoreStale(workspaceId)
   try {
     await browser.store.save(() => persistedState(browser))
     return true
@@ -221,11 +224,11 @@ export async function requireWorkspaceContinuityReview(browser: Browser, workspa
  * workspace has a checkpoint.
  */
 export function suspendWorkspaceContinuity(browser: Browser, workspaceId: string, outcome: WorkspaceContinuityResult['priorOutcome'] = 'NONE'): boolean {
-  browser.continuityRevision += 1
+  continuityOf(browser).revision += 1
   advanceWorkspaceObservationGeneration(browser, workspaceId)
-  const pending = browser.continuityActions.get(workspaceId)
-  browser.workspaceContinuity.suspend(workspaceId, pending?.writes ? 'OUTCOME_UNKNOWN' : outcome !== 'NONE' ? outcome : pending?.reads ? 'STALE_OBSERVATION' : 'NONE')
-  return browser.workspaceContinuity.guardedWorkspaceIds().includes(workspaceId)
+  const pending = continuityOf(browser).actions.get(workspaceId)
+  continuityOf(browser).checkpoints.suspend(workspaceId, pending?.writes ? 'OUTCOME_UNKNOWN' : outcome !== 'NONE' ? outcome : pending?.reads ? 'STALE_OBSERVATION' : 'NONE')
+  return continuityOf(browser).checkpoints.guardedWorkspaceIds().includes(workspaceId)
 }
 
 /**
@@ -235,7 +238,7 @@ export function suspendWorkspaceContinuity(browser: Browser, workspaceId: string
 function advanceWorkspaceObservationGeneration(browser: Browser, workspaceId: string): void {
   browser.pwaLifecycleRecorder.interruptWorkspace(workspaceId, 'workspace-control-changed')
   const observationGeneration = workspaceObservationGeneration(browser, workspaceId) + 1
-  browser.workspaceObservationGenerations.set(workspaceId, observationGeneration)
+  continuityOf(browser).observationGenerations.set(workspaceId, observationGeneration)
   for (const tab of browser.tabs.values()) {
     if (tab.mcpGroupId !== workspaceId) continue
     tab.observationGeneration = observationGeneration
@@ -257,7 +260,7 @@ function advanceWorkspaceObservationGeneration(browser: Browser, workspaceId: st
 
 /** The workspace's current observation generation; 0 before control first changes. */
 export function workspaceObservationGeneration(browser: Browser, workspaceId: string): number {
-  return browser.workspaceObservationGenerations.get(workspaceId) ?? 0
+  return continuityOf(browser).observationGenerations.get(workspaceId) ?? 0
 }
 
 /**
@@ -267,9 +270,9 @@ export function workspaceObservationGeneration(browser: Browser, workspaceId: st
 export async function inspectWorkspaceContinuity(browser: Browser, workspaceId: string) {
   // An archive has no live page to review. Preserve its guard and report
   // unavailable evidence until it is opened and inspected afresh.
-  if (browser.savedTabGroups.has(workspaceId)) return browser.workspaceContinuity.inspect(workspaceId, null, false)
-  const { evidence, pageSettled } = await currentWorkspaceContinuity(browser, workspaceId, browser.continuityMarkers.get(workspaceId))
-  return browser.workspaceContinuity.inspect(workspaceId, evidence, pageSettled)
+  if (browser.savedTabGroups.has(workspaceId)) return continuityOf(browser).checkpoints.inspect(workspaceId, null, false)
+  const { evidence, pageSettled } = await currentWorkspaceContinuity(browser, workspaceId, continuityOf(browser).markers.get(workspaceId))
+  return continuityOf(browser).checkpoints.inspect(workspaceId, evidence, pageSettled)
 }
 
 /**
@@ -277,14 +280,14 @@ export async function inspectWorkspaceContinuity(browser: Browser, workspaceId: 
  * workspace action is pending and the page still matches what the review saw.
  */
 export async function reconcileWorkspaceContinuity(browser: Browser, workspaceId: string, reviewId: string, acknowledgeUnknownOutcome: boolean, validateCurrent: () => void = () => undefined): Promise<void> {
-  if (browser.continuityActions.has(workspaceId)) throw new LocalizedError('appErrors.continuity.reconcilePending')
-  const { evidence, pageSettled } = await currentWorkspaceContinuity(browser, workspaceId, browser.continuityMarkers.get(workspaceId))
-  if (browser.continuityActions.has(workspaceId)) throw new LocalizedError('appErrors.continuity.reconcilePending')
+  if (continuityOf(browser).actions.has(workspaceId)) throw new LocalizedError('appErrors.continuity.reconcilePending')
+  const { evidence, pageSettled } = await currentWorkspaceContinuity(browser, workspaceId, continuityOf(browser).markers.get(workspaceId))
+  if (continuityOf(browser).actions.has(workspaceId)) throw new LocalizedError('appErrors.continuity.reconcilePending')
   validateCurrent()
-  browser.workspaceContinuity.reconcile(workspaceId, reviewId, evidence, pageSettled, acknowledgeUnknownOutcome)
+  continuityOf(browser).checkpoints.reconcile(workspaceId, reviewId, evidence, pageSettled, acknowledgeUnknownOutcome)
 }
 
 /** Throws while the workspace's checkpoint must be reviewed before the agent acts. */
 export function requireWorkspaceContinuityDispatch(browser: Browser, workspaceId: string): void {
-  browser.workspaceContinuity.requireDispatch(workspaceId)
+  continuityOf(browser).checkpoints.requireDispatch(workspaceId)
 }

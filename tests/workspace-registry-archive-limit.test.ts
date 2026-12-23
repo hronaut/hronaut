@@ -142,8 +142,6 @@ describe('workspace archive limit', () => {
       savedTabGroups: registry.archived,
       closedTabs: [],
       detachedClosedTabs: new Set(),
-      tabLabelLifecycleHolds: 0,
-      pendingTabLabels: new Set(),
       workspaceRegistry: registry
     }
 

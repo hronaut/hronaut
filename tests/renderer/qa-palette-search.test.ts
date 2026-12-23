@@ -88,6 +88,7 @@ function archive(id: string, name: string): BrowserSavedTabGroupState {
 
 function state(): BrowserState {
   return {
+    revision: 1,
     tabs: [
       tab('current', { title: 'Acme orders', url: 'https://acme.test/orders', mcpGroupId: 'shop', active: true }),
       tab('docs', { title: 'Acme docs', url: 'https://acme.test/docs?token=secret#auth', mcpGroupId: 'shop' }),

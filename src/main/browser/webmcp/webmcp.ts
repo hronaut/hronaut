@@ -13,6 +13,9 @@ import type { BrowserTab } from '../browser-tab.js'
 import { snapshotDetails } from '../page-snapshots/page-snapshots.js'
 import { webMcpCallFromPage, webMcpListingFromPage, webMcpStatusFromPage } from './webmcp-page-answers.js'
 import { listWebMcpCdpTools, observeWebMcpCalls, type WebMcpCallObserver, type WebMcpCdpTool } from './webmcp-cdp.js'
+import { perBrowser } from '../per-browser.js'
+
+const descriptorCaches = perBrowser(() => new Map<string, string>())
 
 /** Whether the tab's top-level document exposes WebMCP, with the origin and navigation generation it was read from. */
 export type WebMcpStatus = {
@@ -95,11 +98,11 @@ export async function listWebMcpTools(browser: Browser, tabId?: string): Promise
   }
   const descriptorDigest = webMcpDescriptorDigest(result.descriptorJson)
   const key = webMcpDescriptorKey(tab.id, origin, generation, descriptorDigest)
-  browser.webMcpDescriptorCache.set(key, result.descriptorJson)
-  while (browser.webMcpDescriptorCache.size > 128) {
-    const oldest = browser.webMcpDescriptorCache.keys().next().value as string | undefined
+  descriptorCaches(browser).set(key, result.descriptorJson)
+  while (descriptorCaches(browser).size > 128) {
+    const oldest = descriptorCaches(browser).keys().next().value as string | undefined
     if (!oldest) break
-    browser.webMcpDescriptorCache.delete(oldest)
+    descriptorCaches(browser).delete(oldest)
   }
   // Which tools are forms and where scripts registered the others, from Chromium's WebMCP domain when it answers.
   const cdpTools = await listWebMcpCdpTools(browser, tab)
@@ -144,7 +147,7 @@ export async function callWebMcpTool(browser: Browser, input: WebMcpToolCall): P
   }
   const argumentsJson = JSON.stringify(input.arguments)
   if (argumentsJson.length > WEBMCP_LIMITS.maxArgumentsChars) throw new TypeError('WebMCP arguments exceed the 64,000 character limit')
-  const descriptorJson = browser.webMcpDescriptorCache.get(webMcpDescriptorKey(
+  const descriptorJson = descriptorCaches(browser).get(webMcpDescriptorKey(
     tab.id, origin, input.navigationGeneration, input.descriptorDigest
   ))
   if (!descriptorJson) {

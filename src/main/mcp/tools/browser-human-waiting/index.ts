@@ -9,6 +9,18 @@ import { requireWorkspaceContinuityReview } from '../../../browser/workspace-con
 import { listMcpTabGroups } from '../../../browser/mcp-tab-groups/mcp-tab-groups.js'
 import { getMcpGroupState } from '../../../browser/workspace-scope/workspace-scope.js'
 
+const inputSchema = {
+  workspaceId: workspaceIdSchema,
+  action: z.enum(['request', 'list', 'cancel']).default('list'),
+  runId: uuidArgumentSchema.optional(),
+  decision: z.enum(['review-page', 'approve-action', 'provide-input', 'resolve-unknown']).optional(),
+  owner: z.string().trim().min(1).max(128).default('local-operator'),
+  fallbackOwner: z.string().trim().min(1).max(128).default('local-operator'),
+  timeoutMs: z.number().int().min(1).max(86_400_000).default(900_000),
+  id: uuidArgumentSchema.optional(), revision: uuidArgumentSchema.optional(),
+  review: consequentialReviewSchema.optional()
+}
+
 export function registerBrowserHumanWaiting(context: McpToolContext): void {
   const {
     activeWorkspaceIds,
@@ -30,17 +42,7 @@ export function registerBrowserHumanWaiting(context: McpToolContext): void {
     'browser_human_waiting',
     {
       description: toolDescription('browser_human_waiting'),
-      inputSchema: {
-        workspaceId: workspaceIdSchema,
-        action: z.enum(['request', 'list', 'cancel']).default('list'),
-        runId: uuidArgumentSchema.optional(),
-        decision: z.enum(['review-page', 'approve-action', 'provide-input', 'resolve-unknown']).optional(),
-        owner: z.string().trim().min(1).max(128).default('local-operator'),
-        fallbackOwner: z.string().trim().min(1).max(128).default('local-operator'),
-        timeoutMs: z.number().int().min(1).max(86_400_000).default(900_000),
-        id: uuidArgumentSchema.optional(), revision: uuidArgumentSchema.optional(),
-        review: consequentialReviewSchema.optional()
-      }
+      inputSchema
     },
     tool(async (input: {
       workspaceId: string

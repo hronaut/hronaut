@@ -6,6 +6,16 @@ import type { Browser } from '../browser.js'
 import type { BrowserTab } from '../browser-tab.js'
 import { contentAreaBounds, shownPageFullscreenTab } from '../window-layout/content-area.js'
 import { tabViewBounds } from '../emulation/tab-view-bounds.js'
+import { perBrowser } from '../per-browser.js'
+
+interface FullscreenState {
+  /** Whether the person has the window in full screen apart from any page's, which ends with the page. */
+  byPerson: boolean
+  /** Whether Hronaut put the window in full screen for a page, so it leaves it once no page holds full screen. */
+  windowForPage: boolean
+}
+
+export const fullscreenOf = perBrowser((): FullscreenState => ({ byPerson: false, windowForPage: false }))
 
 // Leaves the document's full screen from a world the page's own scripts cannot replace.
 const EXIT_FULLSCREEN_SCRIPT = pageScript(exitFullscreenInPage)
@@ -38,7 +48,7 @@ function mayHaveWindowFullScreen(browser: Browser, tab: BrowserTab): boolean {
  */
 function takeWindowFullScreen(browser: Browser): void {
   if (browser.window.isFullScreen()) return
-  browser.pageWindowFullScreen = true
+  fullscreenOf(browser).windowForPage = true
   browser.window.setFullScreen(true)
 }
 
@@ -47,8 +57,8 @@ function takeWindowFullScreen(browser: Browser): void {
  * window may still be entering it with an animation, and the change then waits for the animation.
  */
 function endPageWindowFullScreen(browser: Browser): void {
-  if (browser.destroyed || browser.window.isDestroyed() || !browser.pageWindowFullScreen || pageFullscreenHolder(browser)) return
-  browser.pageWindowFullScreen = false
+  if (browser.destroyed || browser.window.isDestroyed() || !fullscreenOf(browser).windowForPage || pageFullscreenHolder(browser)) return
+  fullscreenOf(browser).windowForPage = false
   browser.window.setFullScreen(false)
 }
 
@@ -139,17 +149,17 @@ export function attachPageFullscreenEvents(
  * once the window shows again, which lays nothing out, so it is asked then.
  */
 export function watchWindowFullScreen(browser: Browser): void {
-  browser.personFullScreen = browser.window.isFullScreen()
+  fullscreenOf(browser).byPerson = browser.window.isFullScreen()
   const follow = (): void => {
     setImmediate(() => {
       if (browser.destroyed || browser.window.isDestroyed()) return
       const holder = pageFullscreenHolder(browser)
       if (!browser.window.isFullScreen()) {
-        browser.personFullScreen = false
-        browser.pageWindowFullScreen = false
+        fullscreenOf(browser).byPerson = false
+        fullscreenOf(browser).windowForPage = false
         if (holder) requestPageFullscreenExit(browser, holder)
       } else if (!holder) {
-        browser.personFullScreen = true
+        fullscreenOf(browser).byPerson = true
       }
     })
   }
@@ -185,8 +195,8 @@ export function exitHiddenPageFullscreen(browser: Browser): void {
 
 /** The window's full screen to save: the person's own, not a page's, which ends with the page. */
 export function windowFullScreenToSave(browser: Browser): boolean {
-  if (browser.destroyed || browser.window.isDestroyed()) return browser.personFullScreen
-  return pageFullscreenHolder(browser) ? browser.personFullScreen : browser.window.isFullScreen()
+  if (browser.destroyed || browser.window.isDestroyed()) return fullscreenOf(browser).byPerson
+  return pageFullscreenHolder(browser) ? fullscreenOf(browser).byPerson : browser.window.isFullScreen()
 }
 
 /** Whether the window shows a page in full screen, such as a video: nothing of the shell's is drawn over it, and Follow agents does not switch away from it. */

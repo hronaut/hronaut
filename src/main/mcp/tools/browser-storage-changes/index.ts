@@ -6,19 +6,21 @@ import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { type StorageComparisonSettlement, storageComparisonSettlement } from './storage-comparison-settlement.js'
 import { storageChanges } from '../../../browser/site-storage/storage-changes.js'
 
+const inputSchema = {
+  tabId: tabIdSchema.optional(),
+  action: z.enum(['get', 'baseline', 'compare', 'clear']).default('get')
+    .describe('Set a baseline before the interaction, compare afterward, inspect the latest report, or clear it.'),
+  includeValues: z.boolean().default(false)
+    .describe('Include bounded before/after values when necessary. HttpOnly cookie values remain protected.')
+}
+
 export function registerBrowserStorageChanges(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_storage_changes',
     {
       description: toolDescription('browser_storage_changes'),
-      inputSchema: {
-        tabId: tabIdSchema.optional(),
-        action: z.enum(['get', 'baseline', 'compare', 'clear']).default('get')
-          .describe('Set a baseline before the interaction, compare afterward, inspect the latest report, or clear it.'),
-        includeValues: z.boolean().default(false)
-          .describe('Include bounded before/after values when necessary. HttpOnly cookie values remain protected.')
-      }
+      inputSchema
     },
     tabTool('browser_storage_changes', async ({ tabId, action, includeValues }: {
       tabId?: string

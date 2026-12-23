@@ -20,6 +20,7 @@ import { buildMcpReadinessDiagnostic, type McpReadinessDiagnostic } from './read
 import type { McpCapabilityProfileStore } from './capability-profile-store.js'
 import { McpActionTracker } from './action-tracker.js'
 import type { McpToolActivity, McpToolMetric } from './activity-history.js'
+import { sameSecret } from './same-secret.js'
 import { WorkspaceWriteLeaseRegistry } from './workspace-write-leases.js'
 import { AgentPresenceRegistry, sanitizeAgentName, sanitizeAgentVersion, type AgentCall } from './agent-presence.js'
 import { ClientConnections } from './client-connections.js'
@@ -391,38 +392,38 @@ export class McpHttpServer {
               await this.walletSessions.clearOwner(sessionId)
             }
           })
-          const mcp = createBrowserMcpServer(
-            this.manager,
-            this.options.showWindowInactive,
-            this.options.getUserAttention,
-            async (input) => {
+          const mcp = createBrowserMcpServer({
+            manager: this.manager,
+            version: this.options.version,
+            toolSet: this.toolSet,
+            client,
+            capability: requestAuthorization.kind === 'capability-profile' && this.options.capabilityProfiles
+              ? { store: this.options.capabilityProfiles, grant: requestAuthorization.grant }
+              : undefined,
+            bookmarks: this.options.bookmarks,
+            history: this.options.history,
+            siteData: this.options.siteData,
+            wallets: this.options.wallets,
+            walletSessions: this.walletSessions,
+            workspaceLeases: this.workspaceLeases,
+            actionTracker: this.actionTracker,
+            auditReceipts: this.options.auditReceipts,
+            humanWaiting: this.options.humanWaiting,
+            taskRuns: this.options.taskRuns,
+            userAttentionLifecycle: this.options.userAttentionLifecycle,
+            showWindowInactive: this.options.showWindowInactive,
+            getUserAttention: this.options.getUserAttention,
+            requestUserAttention: async (input) => {
               const attention = await this.options.requestUserAttention({ ...input, agentName: client.name })
               this.recordAgentAttention(client, input, attention)
               return attention
             },
-            this.options.bookmarks,
-            this.options.history,
-            this.options.siteData,
-            this.options.version,
-            this.toolSet,
-            client,
-            requestAuthorization.kind === 'capability-profile' && this.options.capabilityProfiles
-              ? { store: this.options.capabilityProfiles, grant: requestAuthorization.grant }
-              : undefined,
-            this.options.wallets,
-            this.walletSessions,
-            (activity, workspaceId) => this.trackTabActivity(activity, client, workspaceId),
-            this.options.auditReceipts,
-            () => this.paused,
-            this.actionTracker,
-            this.options.authorizeAutomation,
-            this.options.humanWaiting,
-            this.options.taskRuns,
-            this.workspaceLeases,
-            this.options.assertAutomationAccess,
-            this.options.userAttentionLifecycle,
-            (call, workspaceId) => this.trackAgentCall(call, client, workspaceId)
-          )
+            getPaused: () => this.paused,
+            authorizeAutomation: this.options.authorizeAutomation,
+            assertAutomationAccess: this.options.assertAutomationAccess,
+            onTabActivity: (activity, workspaceId) => this.trackTabActivity(activity, client, workspaceId),
+            onAgentCall: (call, workspaceId) => this.trackAgentCall(call, client, workspaceId)
+          })
           session.server = mcp.server
           session.transport = transport
           transportSession = session as McpTransportSession
@@ -577,7 +578,7 @@ export class McpHttpServer {
     if (this.token === undefined) return { kind: 'full-access', generation: this.fullAccessAuthorityGeneration }
     const bearer = authorization?.match(/^Bearer +(\S+)$/i)?.[1]
     if (!bearer) return null
-    if (bearer === this.token) return { kind: 'full-access', generation: this.fullAccessAuthorityGeneration }
+    if (sameSecret(bearer, this.token)) return { kind: 'full-access', generation: this.fullAccessAuthorityGeneration }
     const grant = this.options.capabilityProfiles?.authenticate(bearer)
     return grant ? { kind: 'capability-profile', grant } : null
   }

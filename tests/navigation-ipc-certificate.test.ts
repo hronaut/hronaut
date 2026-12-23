@@ -15,27 +15,25 @@ function proceedHandler() {
   const handlers = new Map<string, (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown>()
   const state = { tabs: [] }
   const proceedPastCertificateError = vi.fn(async () => state)
-  const beforeStateReply = vi.fn()
   const assertTrustedSender = vi.fn((event: IpcMainInvokeEvent) => {
     if ((event as unknown as { untrusted?: boolean }).untrusted) throw new Error('Untrusted sender')
   })
   registerNavigationIpc({
     assertTrustedSender,
     handleBrowserIpc: (channel, listener) => { handlers.set(channel, listener as never) },
-    tabs: () => ({ proceedPastCertificateError, statePublication: { beforeReply: beforeStateReply } }) as never,
+    tabs: () => ({ proceedPastCertificateError }) as never,
     defaultPdfPageSize: () => 'A4'
   })
   const handler = handlers.get('browser:proceed-past-certificate')!
   const proceed = (event: object, ...args: unknown[]) => handler(event as IpcMainInvokeEvent, ...args)
-  return { proceed, proceedPastCertificateError, beforeStateReply, assertTrustedSender, state }
+  return { proceed, proceedPastCertificateError, assertTrustedSender, state }
 }
 
 describe('opening a page anyway after its certificate was refused', () => {
   it('is asked for only by Hronaut’s own window, for a tab, and answers with the state', async () => {
-    const { proceed, proceedPastCertificateError, beforeStateReply, state } = proceedHandler()
+    const { proceed, proceedPastCertificateError, state } = proceedHandler()
     await expect(proceed({}, 'tab-1')).resolves.toBe(state)
     expect(proceedPastCertificateError).toHaveBeenCalledExactlyOnceWith('tab-1')
-    expect(beforeStateReply).toHaveBeenCalledOnce()
     expect(() => proceed({ untrusted: true }, 'tab-1')).toThrow('Untrusted sender')
     for (const tabId of [undefined, 1, { id: 'tab-1' }]) expect(() => proceed({}, tabId), JSON.stringify(tabId)).toThrow('Invalid tab')
     expect(proceedPastCertificateError).toHaveBeenCalledOnce()

@@ -5,19 +5,21 @@ import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { hover } from '../../../browser/agent-page-actions/hover-and-drag.js'
 
+const inputSchema = {
+  tabId: tabIdSchema.optional(),
+  ref: z.string().optional(),
+  selector: z.string().optional(),
+  x: z.number().finite().nonnegative().optional(),
+  y: z.number().finite().nonnegative().optional()
+}
+
 export function registerBrowserHover(context: McpToolContext): void {
   const { client, manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_hover',
     {
       description: toolDescription('browser_hover'),
-      inputSchema: {
-        tabId: tabIdSchema.optional(),
-        ref: z.string().optional(),
-        selector: z.string().optional(),
-        x: z.number().finite().nonnegative().optional(),
-        y: z.number().finite().nonnegative().optional()
-      }
+      inputSchema
     },
     tabTool('browser_hover', async (input: {
       tabId?: string

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('electron', () => ({ session: {}, WebContentsView: class {}, nativeImage: {}, shell: {}, app: { getPath: () => '/tmp' }, Menu: {} }))
 import type { MenuItemConstructorOptions } from 'electron'
 import { Browser } from '../src/main/browser/browser.js'
+import { workspaceClosingOf } from '../src/main/browser/workspace-archive/workspace-archive.js'
 import { workspaceContextMenuItems } from '../src/main/browser/context-menus/workspace-context-menu.js'
 import { copyWorkspaceAgentKey, workspaceAgentKeyText } from '../src/main/browser/workspace-agent-key/workspace-agent-key.js'
 import { workspaceResumeKeySchema } from '../src/main/mcp/tool-schemas.js'
@@ -24,7 +25,6 @@ function fixture() {
     mcpTabGroups: new Map(groups.map((group) => [group.id, group])),
     savedTabGroups: new Map(),
     tabs: new Map(),
-    closingWorkspace: null,
     allHumanInteractionLocked: false,
     options: { getLocale: () => 'en-US', copyText, onActionFailed },
     window: { webContents: { send: vi.fn() } }
@@ -64,7 +64,7 @@ describe('copying a workspace key for an agent', () => {
 
   it('refuses a workspace the person just closed, which waits to be deleted', async () => {
     const { browser, copyText } = fixture()
-    Object.assign(browser, { closingWorkspace: { id: ACTIVE } })
+    workspaceClosingOf(browser).closing = { id: ACTIVE, kept: false }
     await expect(copyWorkspaceAgentKey(browser, ACTIVE)).rejects.toThrow('Agent access is off')
     expect(copyText).not.toHaveBeenCalled()
   })

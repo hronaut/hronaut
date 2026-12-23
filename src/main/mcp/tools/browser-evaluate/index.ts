@@ -20,18 +20,20 @@ function evaluationSettlement() {
   }
 }
 
+const inputSchema = {
+  script: z.string().min(1),
+  tabId: tabIdSchema.optional(),
+  dialogAction: z.enum(['accept', 'dismiss']).optional(),
+  timeoutMs: z.number().int().min(1).max(300_000).default(30_000)
+}
+
 export function registerBrowserEvaluate(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_evaluate',
     {
       description: toolDescription('browser_evaluate'),
-      inputSchema: {
-        script: z.string().min(1),
-        tabId: tabIdSchema.optional(),
-        dialogAction: z.enum(['accept', 'dismiss']).optional(),
-        timeoutMs: z.number().int().min(1).max(300_000).default(30_000)
-      }
+      inputSchema
     },
     tabTool('browser_evaluate', async ({ script, tabId, dialogAction, timeoutMs }: {
       script: string

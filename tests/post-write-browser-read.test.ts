@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { readBrowserPostcondition } from '../src/main/mcp/post-write-browser-read.js'
+import { readBrowserPostcondition } from '../src/main/browser/post-write-browser-read.js'
 
 const condition = { expectedOrigin: 'https://example.invalid', accountSelector: '#account', expectedAccount: 'fixture', stateSelector: '#state', expectedText: 'saved' }
 afterEach(() => vi.useRealTimers())

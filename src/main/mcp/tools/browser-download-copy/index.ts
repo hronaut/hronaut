@@ -4,20 +4,22 @@ import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { type DownloadCopySettlement, downloadCopySettlement } from './download-copy-settlement.js'
 import { copyDownload } from '../../../browser/download-copy/download-copy.js'
 
+const inputSchema = {
+  downloadId: z.string().min(1).max(100)
+    .describe('The id of a completed download from browser_downloads in this workspace.'),
+  directory: z.string().min(1).max(4096)
+    .describe('Absolute path of an existing folder on the computer running Hronaut, exactly as the capability profile lists it.'),
+  filename: z.string().min(1).max(180)
+    .describe('Name for the copy, without a folder; an existing name is refused, never replaced.')
+}
+
 export function registerBrowserDownloadCopy(context: McpToolContext): void {
   const { capability, manager, registerWorkspaceTool, tool } = context
   registerWorkspaceTool(
     'browser_download_copy',
     {
       description: toolDescription('browser_download_copy'),
-      inputSchema: {
-        downloadId: z.string().min(1).max(100)
-          .describe('The id of a completed download from browser_downloads in this workspace.'),
-        directory: z.string().min(1).max(4096)
-          .describe('Absolute path of an existing folder on the computer running Hronaut, exactly as the capability profile lists it.'),
-        filename: z.string().min(1).max(180)
-          .describe('Name for the copy, without a folder; an existing name is refused, never replaced.')
-      }
+      inputSchema
     },
     tool(async ({ workspaceId, downloadId, directory, filename }: {
       workspaceId?: string; downloadId: string; directory: string; filename: string

@@ -96,7 +96,6 @@ function fixture() {
     splitView: null,
     tabSelectionGeneration: 0,
     toolbarHeight: 60,
-    contentInsets: { top: 0, right: 10, bottom: 10, left: 280 },
     allTabsMuted: false,
     assertWorkspaceNavigationAllowed: vi.fn(),
     workspaceNavigationAllowed: () => true,

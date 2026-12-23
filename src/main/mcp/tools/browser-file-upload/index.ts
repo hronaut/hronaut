@@ -4,18 +4,20 @@ import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { uploadFiles } from '../../../browser/file-upload/file-upload.js'
 
+const inputSchema = {
+  tabId: tabIdSchema.optional(),
+  ref: z.string().optional(),
+  selector: z.string().optional(),
+  paths: z.array(z.string()).min(1).max(20)
+}
+
 export function registerBrowserFileUpload(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_file_upload',
     {
       description: toolDescription('browser_file_upload'),
-      inputSchema: {
-        tabId: tabIdSchema.optional(),
-        ref: z.string().optional(),
-        selector: z.string().optional(),
-        paths: z.array(z.string()).min(1).max(20)
-      }
+      inputSchema
     },
     tabTool('browser_file_upload', async ({ paths, ...target }: {
       tabId?: string; ref?: string; selector?: string; paths: string[]

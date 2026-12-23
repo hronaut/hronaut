@@ -24,16 +24,18 @@ function tabDiscoverySettlement() {
   } satisfies ToolCallSettlement
 }
 
+const inputSchema = {
+  search: z.object({
+    query: z.string().max(TAB_DISCOVERY_LIMITS.queryChars).optional().describe('Terms separated by spaces; each must match the tab’s title or address, ignoring case. Empty lists all.'),
+    limit: z.number().int().min(1).max(TAB_DISCOVERY_LIMITS.results).optional().describe('Default 10; output may stop earlier at its size limit.')
+  }).strict().optional().describe('Return a compact list of live HTTP(S) tabs instead of the full state. Addresses omit credentials, fragments and recognized secrets; a title is empty until its page confirms it.')
+}
+
 export function registerBrowserTabs(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tool } = context
   registerWorkspaceTool(
     'browser_tabs',
-    { description: toolDescription('browser_tabs'), inputSchema: {
-      search: z.object({
-        query: z.string().max(TAB_DISCOVERY_LIMITS.queryChars).optional().describe('Terms separated by spaces; each must match the tab’s title or address, ignoring case. Empty lists all.'),
-        limit: z.number().int().min(1).max(TAB_DISCOVERY_LIMITS.results).optional().describe('Default 10; output may stop earlier at its size limit.')
-      }).strict().optional().describe('Return a compact list of live HTTP(S) tabs instead of the full state. Addresses omit credentials, fragments and recognized secrets; a title is empty until its page confirms it.')
-    } },
+    { description: toolDescription('browser_tabs'), inputSchema },
     tool(async ({ workspaceId, search }: { workspaceId?: string; search?: TabDiscoverySearch }) => {
       const omitUrlDetail = urlDetailOmitted(manager)
       return textResult(search === undefined

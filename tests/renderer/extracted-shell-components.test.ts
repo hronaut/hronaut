@@ -284,7 +284,7 @@ describe('extracted shell components', () => {
     })
     sitePermissionsController.replace([saved])
     const activeTabPresentation = useActiveTabPresentationController({
-      state: ref({ tabs: [activeTab.value!], closedTabs: [], activeTabId: 'tab-1', allHumanInteractionLocked: false, mcpUrl: '', profilePath: '', mcpTabGroups: [], savedTabGroups: [] }),
+      state: ref({ revision: 1, tabs: [activeTab.value!], closedTabs: [], activeTabId: 'tab-1', allHumanInteractionLocked: false, mcpUrl: '', profilePath: '', mcpTabGroups: [], savedTabGroups: [] }),
       activeTab,
       sitePermissions: sitePermissionsController.entries,
       credentials: ref([]),

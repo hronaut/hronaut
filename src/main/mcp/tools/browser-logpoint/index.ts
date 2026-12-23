@@ -16,22 +16,24 @@ const probeSchema = z.object({
     .describe('JavaScript read in the paused frame at each hit, such as total or [order.id, items.length]; anything with side effects is refused')
 }).strict()
 
+const inputSchema = {
+  tabId: tabIdSchema,
+  action: z.enum(LOGPOINT_ACTIONS).default('get'),
+  probes: z.array(probeSchema).min(1).max(LOGPOINT_LIMITS.maxProbes).optional()
+    .describe(`With add: 1 to ${LOGPOINT_LIMITS.maxProbes} logpoints, replacing any the tab has`),
+  maxHits: z.number().int().min(1).max(LOGPOINT_LIMITS.maxHits).optional()
+    .describe(`With add: hits each logpoint records before it stops; default ${LOGPOINT_LIMITS.defaultHits}`),
+  durationMs: z.number().int().min(LOGPOINT_LIMITS.minDurationMs).max(LOGPOINT_LIMITS.maxDurationMs).optional()
+    .describe(`With add: how long the logpoints stay armed; default ${LOGPOINT_LIMITS.defaultDurationMs}`)
+}
+
 export function registerBrowserLogpoint(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_logpoint',
     {
       description: toolDescription('browser_logpoint'),
-      inputSchema: {
-        tabId: tabIdSchema,
-        action: z.enum(LOGPOINT_ACTIONS).default('get'),
-        probes: z.array(probeSchema).min(1).max(LOGPOINT_LIMITS.maxProbes).optional()
-          .describe(`With add: 1 to ${LOGPOINT_LIMITS.maxProbes} logpoints, replacing any the tab has`),
-        maxHits: z.number().int().min(1).max(LOGPOINT_LIMITS.maxHits).optional()
-          .describe(`With add: hits each logpoint records before it stops; default ${LOGPOINT_LIMITS.defaultHits}`),
-        durationMs: z.number().int().min(LOGPOINT_LIMITS.minDurationMs).max(LOGPOINT_LIMITS.maxDurationMs).optional()
-          .describe(`With add: how long the logpoints stay armed; default ${LOGPOINT_LIMITS.defaultDurationMs}`)
-      }
+      inputSchema
     },
     tabTool('browser_logpoint', async ({ tabId, action, probes, maxHits, durationMs }: {
       tabId: string

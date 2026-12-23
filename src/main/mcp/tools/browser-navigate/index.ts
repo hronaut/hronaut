@@ -6,13 +6,15 @@ import { newAgentTab } from '../../../browser/new-tabs/open-new-tab.js'
 import { assertAgentMayOpen, navigatePage } from '../../../browser/page-navigation/page-navigation.js'
 import { type PageRead, pageLoadResult, pageReadInputSchema, pageReadSettlement } from '../page-load-result.js'
 
+const inputSchema = { url: z.string().min(1), tabId: tabIdSchema.optional(), ...pageReadInputSchema }
+
 export function registerBrowserNavigate(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_navigate',
     {
       description: toolDescription('browser_navigate'),
-      inputSchema: { url: z.string().min(1), tabId: tabIdSchema.optional(), ...pageReadInputSchema }
+      inputSchema
     },
     tabTool('browser_navigate', async ({ url, tabId, read, maxChars }: { url: string; tabId?: string; read?: PageRead; maxChars?: number },
       call: WorkspaceToolCall<unknown>) => {

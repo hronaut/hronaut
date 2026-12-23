@@ -18,6 +18,17 @@ import { isHronautHomeUrl } from '../url.js'
 import type { Browser } from '../browser.js'
 import { findTab, getTab } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
+import { perBrowser } from '../per-browser.js'
+
+interface SnapshotState {
+  readonly baselines: Map<string, BrowserSnapshotBaselineRecord>
+  readonly baselineIdsByTab: Map<string, string>
+}
+
+const snapshotsOf = perBrowser((): SnapshotState => ({
+  baselines: new Map<string, BrowserSnapshotBaselineRecord>(),
+  baselineIdsByTab: new Map<string, string>()
+}))
 
 /** A tab's snapshot baseline: the snapshot later deltas compare with, and the context it was captured in. */
 export interface BrowserSnapshotBaselineRecord {
@@ -212,25 +223,25 @@ export async function setSnapshotBaseline(browser: Browser, tabId?: string, maxC
   }
   const context = browser.snapshotDeltaContext(current)
   deleteSnapshotBaselineForTab(browser, tab.id)
-  while (browser.snapshotBaselines.size >= MAX_SNAPSHOT_BASELINES) {
-    const oldestId = browser.snapshotBaselines.keys().next().value as string | undefined
+  while (snapshotsOf(browser).baselines.size >= MAX_SNAPSHOT_BASELINES) {
+    const oldestId = snapshotsOf(browser).baselines.keys().next().value as string | undefined
     if (!oldestId) break
-    const oldest = browser.snapshotBaselines.get(oldestId)
-    browser.snapshotBaselines.delete(oldestId)
-    if (oldest && browser.snapshotBaselineIdsByTab.get(oldest.context.tabId) === oldestId) {
-      browser.snapshotBaselineIdsByTab.delete(oldest.context.tabId)
+    const oldest = snapshotsOf(browser).baselines.get(oldestId)
+    snapshotsOf(browser).baselines.delete(oldestId)
+    if (oldest && snapshotsOf(browser).baselineIdsByTab.get(oldest.context.tabId) === oldestId) {
+      snapshotsOf(browser).baselineIdsByTab.delete(oldest.context.tabId)
     }
   }
   const baselineId = randomUUID()
-  browser.snapshotBaselines.set(baselineId, { context, snapshot, rootSelector: rootSelector?.trim() })
-  browser.snapshotBaselineIdsByTab.set(tab.id, baselineId)
+  snapshotsOf(browser).baselines.set(baselineId, { context, snapshot, rootSelector: rootSelector?.trim() })
+  snapshotsOf(browser).baselineIdsByTab.set(tab.id, baselineId)
   return { action: 'set-baseline' as const, status: 'baseline' as const, baselineId, context, ...snapshot }
 }
 
 /** Clears the tab's baseline, or only the named one, and invalidates baseline captures still pending. */
 export function clearSnapshotBaseline(browser: Browser, tabId?: string, baselineId?: string) {
   const tab = getTab(browser, tabId)
-  const currentId = browser.snapshotBaselineIdsByTab.get(tab.id)
+  const currentId = snapshotsOf(browser).baselineIdsByTab.get(tab.id)
   const cleared = Boolean(currentId && (!baselineId || baselineId === currentId))
   if (!baselineId || baselineId === currentId) tab.snapshotBaselineGeneration += 1
   if (cleared) deleteSnapshotBaselineForTab(browser, tab.id)
@@ -256,7 +267,7 @@ export async function snapshotDelta(browser: Browser, options: {
 }) {
   const tab = getTab(browser, options.tabId)
   const context = browser.snapshotDeltaContext(tab)
-  const baseline = browser.snapshotBaselines.get(options.baselineId)
+  const baseline = snapshotsOf(browser).baselines.get(options.baselineId)
   const maxOutputChars = options.maxOutputChars ?? 12_000
   if (!baseline) {
     return {
@@ -319,8 +330,8 @@ export async function snapshotDelta(browser: Browser, options: {
     && (
       findTab(browser, tab.id) !== tab
       || tab.snapshotBaselineGeneration !== advanceGeneration
-      || browser.snapshotBaselineIdsByTab.get(tab.id) !== options.baselineId
-      || browser.snapshotBaselines.get(options.baselineId) !== baseline
+      || snapshotsOf(browser).baselineIdsByTab.get(tab.id) !== options.baselineId
+      || snapshotsOf(browser).baselines.get(options.baselineId) !== baseline
     )
   ) {
     throw new Error('Snapshot baseline changed while delta capture was pending. Run the requested action again.')
@@ -358,9 +369,9 @@ export async function snapshotDelta(browser: Browser, options: {
 
 /** Forgets the tab's baseline. */
 export function deleteSnapshotBaselineForTab(browser: Browser, tabId: string): void {
-  const baselineId = browser.snapshotBaselineIdsByTab.get(tabId)
-  if (baselineId) browser.snapshotBaselines.delete(baselineId)
-  browser.snapshotBaselineIdsByTab.delete(tabId)
+  const baselineId = snapshotsOf(browser).baselineIdsByTab.get(tabId)
+  if (baselineId) snapshotsOf(browser).baselines.delete(baselineId)
+  snapshotsOf(browser).baselineIdsByTab.delete(tabId)
 }
 
 /** Searches a full-size snapshot of the tab's page, or of one component of it, for text. */

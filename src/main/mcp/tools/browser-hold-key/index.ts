@@ -6,11 +6,13 @@ import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { type KeyHoldSettlement, keyHoldSettlement } from './key-hold-settlement.js'
 import { holdKey } from '../../../browser/agent-keys/agent-keys.js'
 
+const inputSchema = { tabId: tabIdSchema, ...nativeKeyHoldFields }
+
 export function registerBrowserHoldKey(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_hold_key',
-    { description: toolDescription('browser_hold_key'), inputSchema: { tabId: tabIdSchema, ...nativeKeyHoldFields } },
+    { description: toolDescription('browser_hold_key'), inputSchema },
     tabTool('browser_hold_key', async ({ tabId, key, durationMs }: NativeKeyHoldInput, call: WorkspaceToolCall<KeyHoldSettlement>) => {
       // Re-checks the call before each native input event.
       const validateNativeInput = (validateContext: () => void): void => {

@@ -7,17 +7,19 @@ import { type PageRead, pageLoadResult, pageReadInputSchema, pageReadSettlement 
 
 type HistoryAction = 'back' | 'forward' | 'reload' | 'reload-ignoring-cache' | 'stop'
 
+const inputSchema = {
+  action: z.enum(['back', 'forward', 'reload', 'reload-ignoring-cache', 'stop']),
+  tabId: tabIdSchema.optional(),
+  ...pageReadInputSchema
+}
+
 export function registerBrowserHistory(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_history',
     {
       description: toolDescription('browser_history'),
-      inputSchema: {
-        action: z.enum(['back', 'forward', 'reload', 'reload-ignoring-cache', 'stop']),
-        tabId: tabIdSchema.optional(),
-        ...pageReadInputSchema
-      }
+      inputSchema
     },
     tabTool('browser_history', async ({ action, tabId, read, maxChars }: { action: HistoryAction; tabId?: string; read?: PageRead; maxChars?: number },
       call: WorkspaceToolCall<unknown>) => {

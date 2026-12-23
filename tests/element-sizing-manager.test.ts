@@ -2,18 +2,16 @@ import { EventEmitter } from 'node:events'
 import { expect, it, vi } from 'vitest'
 vi.mock('electron', () => ({ session: {}, WebContentsView: class {}, nativeImage: {}, shell: {}, app: { getPath: () => '/tmp' } }))
 import { Browser } from '../src/main/browser/browser.js'
-import { ImageInspectionSlots } from '../src/main/browser/image-state.js'
-import { elementInspection } from '../src/main/browser/element-inspection/element-inspection.js'
+import { elementInspection, inspectionSlotsOf } from '../src/main/browser/element-inspection/element-inspection.js'
 
 it.each(['validator', 'listener'])('releases sizing ownership after %s failure following acquisition', async stage => {
   const contents = Object.assign(new EventEmitter(), { isDestroyed: () => false, executeJavaScriptInIsolatedWorld: vi.fn(async () => true) })
   const context = { tabId: 'tab', workspaceId: 'workspace', navigationGeneration: 1, observationGeneration: 1, humanInteractionGeneration: 0, snapshotFormatVersion: 1 }
   const tab = { id: 'tab', url: 'https://example.test/', mcpGroupId: 'workspace', webContents: contents, pageLifecycleState: 'active' }
-  const slots = new ImageInspectionSlots()
   const manager = Object.assign(Object.create(Browser.prototype), {
     snapshotDeltaContext: () => context,
     tabs: new Map([['tab', tab]]), mcpTabGroups: new Map([['workspace', {}]]), inspectionPermissions: new WeakMap(),
-    sizingInspectionSlots: slots, destroyed: false
+    destroyed: false
   }) as Browser
   const on = contents.on
   if (stage === 'listener') contents.on = function (...args) { on.apply(this, args); throw Error('listener failure') }
@@ -24,6 +22,7 @@ it.each(['validator', 'listener'])('releases sizing ownership after %s failure f
   contents.on = on
   await new Promise(resolve => setImmediate(resolve))
   expect(contents.listenerCount('did-navigate')).toBe(0)
+  const slots = inspectionSlotsOf(manager).sizing
   const capacity = Array.from({ length: 8 }, () => slots.acquire(contents))
   expect(() => slots.acquire(contents)).toThrow('busy')
   capacity.forEach(slot => slot.close())
@@ -41,7 +40,7 @@ it('runs the parent flex context on the guarded sizing path, and only for one un
   const manager = Object.assign(Object.create(Browser.prototype), {
     snapshotDeltaContext: () => context,
     tabs: new Map([['tab', tab]]), mcpTabGroups: new Map([['workspace', {}]]), inspectionPermissions: new WeakMap(),
-    sizingInspectionSlots: new ImageInspectionSlots(), destroyed: false
+    destroyed: false
   }) as Browser
   const report = await elementInspection(manager, { tabId: 'tab', selector: '#target', includeFlexContainer: true })
   expect(report).toMatchObject({ sizingInputs: { 'flex-grow': 1 }, flexContainer: { status: 'unavailable', reason: 'not-flex-container' } })

@@ -15,7 +15,7 @@ function pageWith(url: string) {
   const answers: unknown[] = [{ supported: true, descriptorJson: JSON.stringify(tools) }]
   const executeJavaScript = vi.fn(async () => answers.shift() ?? { supported: true, status: 'TOOL_RETURNED', result: { value: 'ok' } })
   const tab = { id: 'tab-1', url, navigationGeneration: 3, webContents: { executeJavaScript, isDestroyed: () => false } }
-  const browser = { tabs: new Map([['tab-1', tab]]), activeTabId: 'tab-1', webMcpDescriptorCache: new Map() }
+  const browser = { tabs: new Map([['tab-1', tab]]), activeTabId: 'tab-1' }
   return { browser: browser as never, executeJavaScript, origin: new URL(url).origin }
 }
 

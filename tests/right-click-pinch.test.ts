@@ -56,7 +56,6 @@ function pinchedWhileMoving(scale: number, emulation: Record<string, unknown> = 
     tabs: new Map([['tab-1', tab]]),
     activeTabId: 'tab-1',
     openedTabObservations: new Map(),
-    unconfirmedSemanticClicks: new Set()
   } as unknown as Browser
   return { browser }
 }

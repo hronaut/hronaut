@@ -259,7 +259,8 @@ export function mcpWorkspaceTab<T extends AddressedTab & { elementComments?: Bro
 
 /** The workspace's state as agents read it. With `omitUrlDetail`, the person's setting, it says detail was omitted. */
 export function mcpWorkspaceState(state: BrowserState, omitUrlDetail = false): Record<string, unknown> {
-  const { tabs, closedTabs, mcpTabGroups, savedTabGroups, ...rest } = state
+  // The revision orders states for the shell and says nothing to an agent.
+  const { tabs, closedTabs, mcpTabGroups, savedTabGroups, revision: _revision, ...rest } = state
   return {
     ...rest,
     tabs: tabs.map(tab => mcpWorkspaceTab(tab, omitUrlDetail)),

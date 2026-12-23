@@ -19,6 +19,20 @@ export function normalizePublicObserverOrigin(value: string): string {
   return parsed.origin
 }
 
+const inputSchema = {
+  action: z.enum(['list', 'list-fork-sources', 'create', 'resume', 'update', 'rename', 'close', 'list-origins', 'ownership-status', 'claim-ownership', 'release-ownership']).default('list'),
+  workspaceId: workspaceIdSchema.optional().describe('Stable UUIDv7 id returned by your own create call or by reopening your own archive.'),
+  resumeKey: workspaceResumeKeySchema.optional().describe('Only for resume: the private key from create, archive or the person.'),
+  name: z.string().trim().min(1).max(80).optional().describe('Name for create, update or rename.'),
+  description: z.string().max(1_000).optional().describe('What the workspace is for, its current work and the useful browser state it stores. Returned by list and resume.'),
+  color: z.enum(BROWSER_TAB_GROUP_COLORS).optional(),
+  sourceWorkspaceId: workspaceIdSchema.optional().describe('Source for storage=fork-workspace, from list or list-fork-sources.'),
+  storage: z.enum(['scratch', 'fork-workspace']).optional().describe('scratch (default) starts clean; fork-workspace copies cookies and localStorage from sourceWorkspaceId.'),
+  origins: z.array(z.string().url()).max(100).optional().describe('For fork-workspace: copy only these HTTP(S) origins. Omit to copy all.'),
+  contextClass: z.enum(['standard', 'public-observer']).default('standard').describe('public-observer: a clean, read-only workspace pinned to observerOrigin.'),
+  observerOrigin: z.string().url().optional().describe('Required for public-observer; only the origin of the address is used.')
+}
+
 export function registerBrowserWorkspaces(context: McpToolContext): void {
   const {
     activeWorkspaceIds,
@@ -44,19 +58,7 @@ export function registerBrowserWorkspaces(context: McpToolContext): void {
     'browser_workspaces',
     {
       description: toolDescription('browser_workspaces'),
-      inputSchema: {
-        action: z.enum(['list', 'list-fork-sources', 'create', 'resume', 'update', 'rename', 'close', 'list-origins', 'ownership-status', 'claim-ownership', 'release-ownership']).default('list'),
-        workspaceId: workspaceIdSchema.optional().describe('Stable UUIDv7 id returned by your own create call or by reopening your own archive.'),
-        resumeKey: workspaceResumeKeySchema.optional().describe('Only for resume: the private key from create, archive or the person.'),
-        name: z.string().trim().min(1).max(80).optional().describe('Name for create, update or rename.'),
-        description: z.string().max(1_000).optional().describe('What the workspace is for, its current work and the useful browser state it stores. Returned by list and resume.'),
-        color: z.enum(BROWSER_TAB_GROUP_COLORS).optional(),
-        sourceWorkspaceId: workspaceIdSchema.optional().describe('Source for storage=fork-workspace, from list or list-fork-sources.'),
-        storage: z.enum(['scratch', 'fork-workspace']).optional().describe('scratch (default) starts clean; fork-workspace copies cookies and localStorage from sourceWorkspaceId.'),
-        origins: z.array(z.string().url()).max(100).optional().describe('For fork-workspace: copy only these HTTP(S) origins. Omit to copy all.'),
-        contextClass: z.enum(['standard', 'public-observer']).default('standard').describe('public-observer: a clean, read-only workspace pinned to observerOrigin.'),
-        observerOrigin: z.string().url().optional().describe('Required for public-observer; only the origin of the address is used.')
-      }
+      inputSchema
     },
     tool(async ({ action, workspaceId, resumeKey, name, description, color, storage, origins, sourceWorkspaceId, contextClass, observerOrigin }: {
       action: 'list' | 'list-fork-sources' | 'create' | 'resume' | 'update' | 'rename' | 'close' | 'list-origins' | 'ownership-status' | 'claim-ownership' | 'release-ownership'

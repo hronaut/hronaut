@@ -11,7 +11,7 @@ import { WORKSPACE_TEMPLATE_ERRORS, nextWorkspaceTemplateName } from '../../src/
 // The template editor refused a name, description or start page in English in every language, and named new entries
 // "Workspace 1". Main only refuses what the editor already accepted when Node and Chromium parse a URL differently.
 
-const state: BrowserState = { tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false, mcpUrl: '', profilePath: '', mcpTabGroups: [], savedTabGroups: [] }
+const state: BrowserState = { revision: 1, tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false, mcpUrl: '', profilePath: '', mcpTabGroups: [], savedTabGroups: [] }
 const valid = JSON.stringify({ format: 'hronaut-workspace-template', version: 1, sourcePlatform: 'linux', workspaces: [{ name: 'Demo', color: 'blue', startPages: [] }] })
 const german = localeMessages['de-DE'].workspaceTemplates
 const unmounts: (() => void)[] = []

@@ -41,6 +41,7 @@ function emulation(): BrowserEmulationState {
 
 function state(active: BrowserTabState): BrowserState {
   return {
+    revision: 1,
     tabs: [tab({ id: 'home', url: 'hronaut://home/', active: false }), active],
     closedTabs: [],
     activeTabId: active.id,

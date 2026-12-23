@@ -6,18 +6,20 @@ import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { reproRecording } from '../../../browser/repro-recorder/browser-repro-recorder.js'
 
+const inputSchema = {
+  tabId: tabIdSchema.optional(),
+  action: z.enum(['start', 'get', 'stop', 'clear', 'checkpoint']).default('get'),
+  format: z.enum(['json', 'playwright']).default('json'),
+  checkpoint: reproCheckpointSchema.optional()
+}
+
 export function registerBrowserRepro(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_repro',
     {
       description: toolDescription('browser_repro'),
-      inputSchema: {
-        tabId: tabIdSchema.optional(),
-        action: z.enum(['start', 'get', 'stop', 'clear', 'checkpoint']).default('get'),
-        format: z.enum(['json', 'playwright']).default('json'),
-        checkpoint: reproCheckpointSchema.optional()
-      }
+      inputSchema
     },
     tabTool('browser_repro', async ({
       tabId,

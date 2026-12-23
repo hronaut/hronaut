@@ -41,6 +41,7 @@ function workspace(id = 'workspace'): BrowserTabGroupState {
 
 function browserState(activeTabId: string | null = 'current'): BrowserState {
   return {
+    revision: 1,
     tabs: [tab('current', activeTabId === 'current'), tab('newer', activeTabId === 'newer')],
     closedTabs: [],
     activeTabId,

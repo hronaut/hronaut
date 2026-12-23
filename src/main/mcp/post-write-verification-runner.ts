@@ -1,4 +1,4 @@
-import type { PostconditionReadResult } from './post-write-browser-read.js'
+import type { PostconditionReadResult } from '../browser/post-write-browser-read.js'
 import { PostWriteVerification, type VerificationContract, type VerificationEvent } from './post-write-verification.js'
 
 export interface PostWriteVerificationRunnerOptions {

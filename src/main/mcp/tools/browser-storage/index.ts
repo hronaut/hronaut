@@ -8,24 +8,26 @@ import { type CookieWriteSettlement, cookieWriteSettlement } from './cookie-writ
 import { type WebStorageSettlement, webStorageSettlement } from './web-storage-settlement.js'
 import { manageStorage } from '../../../browser/site-storage/manage-storage.js'
 
+const inputSchema = {
+  tabId: tabIdSchema.optional(),
+  kind: z.enum(['local-storage', 'session-storage', 'cookies']),
+  action: z.enum(['list', 'get', 'set', 'delete', 'clear']).default('list'),
+  key: z.string().max(512).optional().describe('Required for get, set, and delete.'),
+  value: z.string().max(256 * 1024).optional().describe('Required for set. Limited to 256 KiB.'),
+  includeValues: z.boolean().default(false).describe('Include bounded values when listing. Explicit get always returns the bounded value. HttpOnly cookie values are never exposed.'),
+  cookieDomain: z.string().min(1).max(255).optional()
+    .describe('Cookie delete or set only: exact domain from a cookie listing, including any leading dot. Requires cookiePath; delete removes only that one cookie, and set gives only that existing cookie the new value, keeping its domain, path, Secure, SameSite and expiry.'),
+  cookiePath: z.string().min(1).max(1024).startsWith('/').optional()
+    .describe('Cookie delete or set only: exact path from a cookie listing. Requires cookieDomain; no prefix or wildcard matching.')
+}
+
 export function registerBrowserStorage(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_storage',
     {
       description: toolDescription('browser_storage'),
-      inputSchema: {
-        tabId: tabIdSchema.optional(),
-        kind: z.enum(['local-storage', 'session-storage', 'cookies']),
-        action: z.enum(['list', 'get', 'set', 'delete', 'clear']).default('list'),
-        key: z.string().max(512).optional().describe('Required for get, set, and delete.'),
-        value: z.string().max(256 * 1024).optional().describe('Required for set. Limited to 256 KiB.'),
-        includeValues: z.boolean().default(false).describe('Include bounded values when listing. Explicit get always returns the bounded value. HttpOnly cookie values are never exposed.'),
-        cookieDomain: z.string().min(1).max(255).optional()
-          .describe('Cookie delete or set only: exact domain from a cookie listing, including any leading dot. Requires cookiePath; delete removes only that one cookie, and set gives only that existing cookie the new value, keeping its domain, path, Secure, SameSite and expiry.'),
-        cookiePath: z.string().min(1).max(1024).startsWith('/').optional()
-          .describe('Cookie delete or set only: exact path from a cookie listing. Requires cookieDomain; no prefix or wildcard matching.')
-      }
+      inputSchema
     },
     tabTool('browser_storage', async ({ tabId, kind, action, key, value, includeValues, cookieDomain, cookiePath }: {
       tabId?: string

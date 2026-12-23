@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, randomUUID } from 'node:crypto'
-import type { BrowserWorkspaceNavigationPolicy } from '../../shared/types.js'
-import type { BrowserPostcondition } from '../../shared/post-write-postcondition.js'
-import type { WorkspaceContinuityEvidence } from './workspace-continuity.js'
+import type { BrowserWorkspaceNavigationPolicy } from '../../../shared/types.js'
+import type { BrowserPostcondition } from '../../../shared/post-write-postcondition.js'
+import type { WorkspaceContinuityEvidence } from './compare-workspace-continuity.js'
 
 /** Fingerprints are private, process-local continuity signals, not account proof.
  * Restart creates a new epoch and key; old runtime evidence cannot match. */

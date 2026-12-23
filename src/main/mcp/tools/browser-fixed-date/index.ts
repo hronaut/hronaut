@@ -33,19 +33,21 @@ export function stagedEpochMs(at: string | undefined, epochMs: number | undefine
   return instant
 }
 
+const inputSchema = {
+  tabId: tabIdSchema,
+  action: z.enum(FIXED_DATE_ACTIONS),
+  at: z.string().max(40).optional().describe('With stage: the instant, as ISO 8601 with Z or a UTC offset, such as 2026-12-31T23:59:30Z.'),
+  epochMs: z.number().int().min(-FIXED_DATE_MAX_EPOCH_MS).max(FIXED_DATE_MAX_EPOCH_MS).optional()
+    .describe('With stage, instead of at: the instant in UTC epoch milliseconds.')
+}
+
 export function registerBrowserFixedDate(context: McpToolContext): void {
   const { registerWorkspaceTool, tabTool, manager } = context
   registerWorkspaceTool(
     'browser_fixed_date',
     {
       description: toolDescription('browser_fixed_date'),
-      inputSchema: {
-        tabId: tabIdSchema,
-        action: z.enum(FIXED_DATE_ACTIONS),
-        at: z.string().max(40).optional().describe('With stage: the instant, as ISO 8601 with Z or a UTC offset, such as 2026-12-31T23:59:30Z.'),
-        epochMs: z.number().int().min(-FIXED_DATE_MAX_EPOCH_MS).max(FIXED_DATE_MAX_EPOCH_MS).optional()
-          .describe('With stage, instead of at: the instant in UTC epoch milliseconds.')
-      }
+      inputSchema
     },
     tabTool('browser_fixed_date', async ({ tabId, action, at, epochMs }: { tabId: string; action: FixedDateAction; at?: string; epochMs?: number }, call) => {
       const instant = action === 'stage' ? stagedEpochMs(at, epochMs) : undefined

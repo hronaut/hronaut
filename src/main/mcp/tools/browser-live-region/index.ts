@@ -5,18 +5,20 @@ import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { liveRegion } from '../../../browser/live-region-recorder/browser-live-region-recorder.js'
 
+const inputSchema = {
+  tabId: tabIdSchema.optional(),
+  action: z.enum(['start', 'get', 'stop', 'clear']).default('get'),
+  selector: z.string().min(1).max(LIVE_REGION_LIMITS.maxSelectorChars).optional()
+    .describe('CSS selector for exactly one top-level light-DOM region; required for start')
+}
+
 export function registerBrowserLiveRegion(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_live_region',
     {
       description: toolDescription('browser_live_region'),
-      inputSchema: {
-        tabId: tabIdSchema.optional(),
-        action: z.enum(['start', 'get', 'stop', 'clear']).default('get'),
-        selector: z.string().min(1).max(LIVE_REGION_LIMITS.maxSelectorChars).optional()
-          .describe('CSS selector for exactly one top-level light-DOM region; required for start')
-      }
+      inputSchema
     },
     tabTool('browser_live_region', async ({
       tabId,

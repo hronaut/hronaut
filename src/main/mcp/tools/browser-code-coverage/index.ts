@@ -4,18 +4,20 @@ import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { codeCoverage } from '../../../browser/profiling/browser-profiling.js'
 
+const inputSchema = {
+  tabId: tabIdSchema.optional(),
+  action: z.enum(['get', 'start', 'stop', 'clear']).default('get'),
+  mode: z.enum(['function', 'block']).default('function'),
+  reload: z.boolean().default(true)
+}
+
 export function registerBrowserCodeCoverage(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_code_coverage',
     {
       description: toolDescription('browser_code_coverage'),
-      inputSchema: {
-        tabId: tabIdSchema.optional(),
-        action: z.enum(['get', 'start', 'stop', 'clear']).default('get'),
-        mode: z.enum(['function', 'block']).default('function'),
-        reload: z.boolean().default(true)
-      }
+      inputSchema
     },
     tabTool('browser_code_coverage', async ({
       tabId,

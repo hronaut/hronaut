@@ -16,6 +16,18 @@ import { cancelElementPicker } from '../element-picker/element-picker.js'
 import { cancelScreenshotArea } from '../screenshot-area/screenshot-area.js'
 import { noteShellHeldKey } from './shell-held-keys.js'
 import { personHoldsTab } from '../person-typed-text/person-typed-text.js'
+import { perBrowser } from '../per-browser.js'
+
+interface PageKeyboardState {
+  /**
+   * The key a page last gave up as a browser shortcut, such as Ctrl+W, until a key is pressed or released in a page: its
+   * repeats stay out of pages, except the page with this id, where a key a website may keep, such as Ctrl+2, was
+   * pressed and repeats on.
+   */
+  shortcutKey: { code: string; webContentsId: number | null } | null
+}
+
+export const pageKeyboardOf = perBrowser((): PageKeyboardState => ({ shortcutKey: null }))
 
 /**
  * Whether the key toggles the window's full screen, as the View menu's item does: F11, or Ctrl+Cmd+F on macOS, whose F
@@ -59,7 +71,7 @@ export function attachPageKeyboardEvents(browser: Browser, tab: BrowserTab, webC
     // held key whose repeats were dropped is let go without its release reaching any page.
     if (!input.isAutoRepeat) {
       browser.shellHeldKeys.clear()
-      browser.pageShortcutKey = null
+      pageKeyboardOf(browser).shortcutKey = null
     }
     if (browser.browserContentOccluded && !browser.agentInputWebContents.has(webContents.id)) {
       // Trusted chrome is open; the page is only on screen until its snapshot is shown.
@@ -184,9 +196,10 @@ export function attachPageKeyboardEvents(browser: Browser, tab: BrowserTab, webC
       browser.options.onShortcutRequested?.(shortcut, page)
       return
     }
+    const { shortcutKey } = pageKeyboardOf(browser)
     if (input.isAutoRepeat && !expectedAgentInput && input.code && (
       browser.shellHeldKeys.has(input.code)
-      || (browser.pageShortcutKey?.code === input.code && browser.pageShortcutKey.webContentsId !== webContents.id)
+      || (shortcutKey?.code === input.code && shortcutKey.webContentsId !== webContents.id)
     )) {
       // The repeats of a key the shell took, such as Delete closing the active tab, which gave this page the focus:
       // a held Delete went on to delete the text in this page's focused field. A held Ctrl+W likewise reached the page
@@ -199,7 +212,7 @@ export function attachPageKeyboardEvents(browser: Browser, tab: BrowserTab, webC
       // A key a website may keep, such as Ctrl+2 or Ctrl+F, goes to the page first and to the menu when the page leaves
       // it alone, which acts once for a held key. Held down, it repeats into this page only: not into the page of the
       // tab the menu went to, as a web editor there would read each repeat as its own Ctrl+2.
-      browser.pageShortcutKey = { code: input.code, webContentsId: webContents.id }
+      pageKeyboardOf(browser).shortcutKey = { code: input.code, webContentsId: webContents.id }
     }
     browser.reproRecorder.observeReproKeyboard(tab, input)
     // Home's Tabs view shows the page as it was last seen, after the latest typing settles.
@@ -228,5 +241,5 @@ function coveredPageKey(keys: BrowserShortcutInput): BrowserShortcutAction | nul
 
 /** Notes the key of a browser shortcut the person pressed in this page, whose repeats then stay out of every page. */
 function notePageShortcutKey(browser: Browser, input: Input): void {
-  if (input.code) browser.pageShortcutKey = { code: input.code, webContentsId: null }
+  if (input.code) pageKeyboardOf(browser).shortcutKey = { code: input.code, webContentsId: null }
 }

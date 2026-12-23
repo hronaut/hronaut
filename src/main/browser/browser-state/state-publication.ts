@@ -47,7 +47,8 @@ export interface StatePublicationOptions {
  * otherwise clear before the next publication, and detached panels act on it. It closes the panels it opened for a
  * page when the tab gets a new one, and tells a page's own load ending from a new page only by seeing the new page
  * while the tab still loads. A state equal to the last one sent is not sent again until the state is read outside an
- * agent's tool call, since the reader may show the shell that state as an action's reply.
+ * agent's tool call, since the reader may show the shell that state as an action's reply. Publications and replies
+ * need no order between them: each state carries its revision, and the shell keeps the newest.
  */
 export class StatePublication {
   private timer: NodeJS.Timeout | null = null
@@ -88,15 +89,11 @@ export class StatePublication {
   }
 
   /**
-   * The state is about to be read, perhaps for an action's reply, which the shell drops for a publication that arrived
-   * meanwhile. A change still waiting goes out first, so the publication the shell keeps is never older than the reply.
-   * A change waiting for the shell to draw goes out once it did. An agent's tool call reads for the agent, so its reads
-   * change nothing here: four agents each reading after every navigation sent the shell about 18 states a second.
+   * The state is about to be read, perhaps for an action's reply: the shell may then show another state than the last
+   * one sent, so the next change is sent even when it is equal to that one. An agent's tool call reads for the agent.
    */
   beforeRead(): void {
-    if (inAgentCall()) return
-    if (this.timer) this.publishNow()
-    this.lastSent = undefined
+    if (!inAgentCall()) this.lastSent = undefined
   }
 
   /**
@@ -106,15 +103,6 @@ export class StatePublication {
    */
   beforeTabActivity(tabId: string): void {
     if (!this.sentTabIds.has(tabId)) this.publishNow()
-  }
-
-  /**
-   * The shell is about to get an action's reply. It keeps the reply only if no state arrived meanwhile, and a state
-   * it has not drawn yet arrives meanwhile, so a change waiting for that draw goes out first: the last state the shell
-   * gets is then never older than the reply.
-   */
-  beforeReply(): void {
-    if (this.waiting) this.publishNow()
   }
 
   dispose(): void {
@@ -165,7 +153,8 @@ export class StatePublication {
     if (!this.options.canPublish()) return
     this.lastPublishAt = performance.now()
     const state = this.options.read()
-    const serialized = JSON.stringify(state)
+    const { revision: _revision, ...content } = state
+    const serialized = JSON.stringify(content)
     if (serialized === this.lastSent) return
     const loading = new Set(this.options.shownLoadingPages())
     try {

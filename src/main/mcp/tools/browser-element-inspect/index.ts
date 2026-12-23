@@ -8,26 +8,28 @@ import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { elementInspection } from '../../../browser/element-inspection/element-inspection.js'
 import { cssStatePreviewMarker } from '../../../browser/css-state-preview/browser-css-state-preview.js'
 
+const inputSchema = {
+  tabId: tabIdSchema.optional(),
+  ref: z.string().max(200).optional(),
+  selector: z.string().max(1_000).optional(),
+  cssProperties: z.array(z.enum(CSS_INSPECTION_PROPERTIES)).min(1).max(8).optional(),
+  includeFonts: z.boolean().optional(),
+  includeScroll: z.boolean().optional(),
+  includePasswordOccupancy: z.boolean().optional(),
+  includeSizingInputs: z.boolean().optional().describe('Selected-element computed sizing inputs only; no flex participation, applicability, parent context, cause, resolved base size or cascade winner claim. Requires one unique selector in an active tab.'),
+  includeFlexContainer: z.boolean().optional().describe('Also report the immediate parent\'s flex container inputs (direction, wrap, gaps, writing mode) and measured content size, with the sizing inputs and their requirements. Observed inputs only, not which constraint decided the size.'),
+  includeValidity: z.boolean().optional(),
+  expectedValue: z.string().max(MAX_COMPARED_TEXT_VALUE_LENGTH).optional()
+    .describe('Compare one unique rendered native text input or textarea, selected by CSS, with this exact string. Returns only match, mismatch or unavailable; neither value is echoed.')
+}
+
 export function registerBrowserElementInspect(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_element_inspect',
     {
       description: toolDescription('browser_element_inspect'),
-      inputSchema: {
-        tabId: tabIdSchema.optional(),
-        ref: z.string().max(200).optional(),
-        selector: z.string().max(1_000).optional(),
-        cssProperties: z.array(z.enum(CSS_INSPECTION_PROPERTIES)).min(1).max(8).optional(),
-        includeFonts: z.boolean().optional(),
-        includeScroll: z.boolean().optional(),
-        includePasswordOccupancy: z.boolean().optional(),
-        includeSizingInputs: z.boolean().optional().describe('Selected-element computed sizing inputs only; no flex participation, applicability, parent context, cause, resolved base size or cascade winner claim. Requires one unique selector in an active tab.'),
-        includeFlexContainer: z.boolean().optional().describe('Also report the immediate parent\'s flex container inputs (direction, wrap, gaps, writing mode) and measured content size, with the sizing inputs and their requirements. Observed inputs only, not which constraint decided the size.'),
-        includeValidity: z.boolean().optional(),
-        expectedValue: z.string().max(MAX_COMPARED_TEXT_VALUE_LENGTH).optional()
-          .describe('Compare one unique rendered native text input or textarea, selected by CSS, with this exact string. Returns only match, mismatch or unavailable; neither value is echoed.')
-      }
+      inputSchema
     },
     tabTool('browser_element_inspect', async (options: {
       tabId?: string

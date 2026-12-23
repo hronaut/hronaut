@@ -12,6 +12,10 @@ import { SHELL_INTEGRATED_EXTENSION } from '../saved-link-names.js'
 import { isAddressTitle } from '../tab-events/untitled-page-title.js'
 import { isHronautHomeUrl } from '../url.js'
 import { documentContentTypeInPage } from './page-save.page.js'
+import { perBrowser } from '../per-browser.js'
+
+/** The pages being saved, by their web contents. */
+export const pageSavesOf = perBrowser(() => new Set<number>())
 
 /**
  * The name the save dialog suggests, as Chrome's Save Page As does: the page's title, or its site's name when it has
@@ -150,7 +154,7 @@ export async function savePageAs(browser: Browser, tab: BrowserTab): Promise<boo
   const webContents = tab.webContents
   if (webContents.isDestroyed() || webContents.isCrashed() || tab.sleeping || isHronautHomeUrl(tab.url)) return false
   if (browser.browserContentOccluded || browser.isHumanInteractionLocked(tab)) return false
-  const saving = (browser.pageSaving ??= new Set())
+  const saving = pageSavesOf(browser)
   const id = webContents.id
   if (saving.has(id)) return false
   saving.add(id)

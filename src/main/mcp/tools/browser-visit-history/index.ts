@@ -5,6 +5,14 @@ import { textResult, toolDescription } from '../../tool-results.js'
 import type { McpToolContext } from '../tool-context.js'
 import { newAgentTab } from '../../../browser/new-tabs/open-new-tab.js'
 
+const inputSchema = {
+  action: z.enum(['list', 'remove', 'clear', 'open']).default('list'),
+  id: z.string().optional().describe('History entry ID for remove or open.'),
+  query: z.string().max(500).optional().describe('Optional title or URL search for list.'),
+  limit: z.number().int().min(1).max(200).default(100),
+  active: z.boolean().optional().describe('Whether a reopened history entry becomes the active tab.')
+}
+
 export function registerBrowserVisitHistory(context: McpToolContext): void {
   const {
     capabilityAllowsUrl,
@@ -18,13 +26,7 @@ export function registerBrowserVisitHistory(context: McpToolContext): void {
     'browser_visit_history',
     {
       description: toolDescription('browser_visit_history'),
-      inputSchema: {
-        action: z.enum(['list', 'remove', 'clear', 'open']).default('list'),
-        id: z.string().optional().describe('History entry ID for remove or open.'),
-        query: z.string().max(500).optional().describe('Optional title or URL search for list.'),
-        limit: z.number().int().min(1).max(200).default(100),
-        active: z.boolean().optional().describe('Whether a reopened history entry becomes the active tab.')
-      }
+      inputSchema
     },
     tool(async ({ workspaceId, action, id, query, limit, active }: {
       workspaceId?: string

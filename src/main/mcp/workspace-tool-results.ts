@@ -18,7 +18,7 @@ export function scopeBrowserStateResult(result: CallToolResult, state: BrowserSt
         // not survive underneath it.
         const {
           tabs: _tabs, closedTabs: _closedTabs, mcpTabGroups: _groups, savedTabGroups: _savedGroups, splitView: _splitView,
-          restingSplitViews: _restingSplitViews, agentFollow: _agentFollow, ...valueRest
+          restingSplitViews: _restingSplitViews, agentFollow: _agentFollow, revision: _revision, ...valueRest
         } = value
         return { ...item, text: JSON.stringify({ ...valueRest, ...mcpWorkspaceState(state, omitUrlDetail) }, null, 2) }
       } catch {

@@ -5,6 +5,10 @@ import { browserState } from '../browser-state/browser-state.js'
 import { HOME_IPC } from '../../../shared/ipc/home.js'
 import { sendTo } from '../../typed-ipc.js'
 import { focusTabOrTrustedChrome } from '../trusted-chrome-focus/trusted-chrome-focus.js'
+import { HomeRefresh } from '../home-refresh.js'
+import { perBrowser } from '../per-browser.js'
+
+const homeRefresh = perBrowser(() => new HomeRefresh())
 
 /** Hronaut Home, which opening Home creates when no tab shows it; the browser's Home address. */
 const HRONAUT_HOME_URL = 'hronaut://home/'
@@ -74,6 +78,6 @@ export async function reloadHome(browser: Browser): Promise<void> {
   const home = [...browser.tabs.values()].find((tab) => isHronautHomeUrl(tab.url))
   if (!home) return
   const contents = home.webContents
-  return browser.homeRefresh.request(contents, () => browser.tabs.get(home.id) === home
+  return homeRefresh(browser).request(contents, () => browser.tabs.get(home.id) === home
     && home.webContents === contents && isHronautHomeUrl(home.url))
 }

@@ -8,6 +8,52 @@ import { tabIdSchema, uuidArgumentSchema, workspaceIdSchema } from '../../tool-s
 import type { McpToolContext } from '../tool-context.js'
 import { requireTabInMcpGroup, getMcpGroupState } from '../../../browser/workspace-scope/workspace-scope.js'
 
+const inputSchema = {
+  workspaceId: workspaceIdSchema.describe('Authorized workspace UUID. Start and heartbeat require an active workspace; retained runs may be inspected after archiving and resuming ownership.'),
+  action: z.enum([
+    'start', 'heartbeat', 'get', 'list', 'metrics', 'complete',
+    'save', 'list-saved', 'preview', 'start-saved', 'delete-saved'
+  ]).default('list'),
+  taskRunId: uuidArgumentSchema.optional(),
+  taskDefinitionId: uuidArgumentSchema.optional(),
+  taskDefinitionRevision: uuidArgumentSchema.optional(),
+  revision: uuidArgumentSchema.optional().describe('Latest optimistic revision returned by start, heartbeat, get, or list.'),
+  deadlineMs: z.number().int().min(1_000).max(604_800_000).optional().describe('Overall run deadline, from one second through seven days.'),
+  heartbeatTimeoutMs: z.number().int().min(1_000).max(86_400_000).optional().describe('Maximum silence between heartbeats, capped by the overall deadline.'),
+  checks: z.array(z.discriminatedUnion('type', [
+    z.object({ id: z.string().trim().min(1).max(32).regex(/^[a-zA-Z0-9_-]+$/), type: z.literal('page-settled'), tabId: tabIdSchema }).strict(),
+    z.object({ id: z.string().trim().min(1).max(32).regex(/^[a-zA-Z0-9_-]+$/), type: z.literal('expected-origin'), tabId: tabIdSchema, expectedOrigin: z.string().url() }).strict(),
+    z.object({ id: z.string().trim().min(1).max(32).regex(/^[a-zA-Z0-9_-]+$/), type: z.literal('audit-run'), runId: uuidArgumentSchema }).strict()
+  ])).max(8).optional().describe('Typed completion checks. Expected origins are persisted only as fingerprints; audit references contain no artifact body.'),
+  taskName: z.string().trim().min(1).max(80).optional(),
+  intent: z.string().trim().min(1).max(280).optional(),
+  taskInputs: z.array(z.object({
+    name: z.string().trim().min(1).max(32).regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/),
+    type: z.enum(['string', 'number', 'boolean']),
+    required: z.boolean(),
+    sensitive: z.boolean()
+  }).strict()).max(12).optional(),
+  steps: z.array(z.object({
+    id: z.string().trim().min(1).max(32).regex(/^[a-zA-Z0-9_-]+$/),
+    kind: z.enum(['read-only', 'review-gated', 'mutation']),
+    capability: z.string().trim().min(1).max(64).regex(/^(browser|wallet)_[a-z0-9_]+$/),
+    humanGate: z.boolean()
+  }).strict()).min(1).max(16).optional(),
+  expectedEvidence: z.array(z.object({
+    id: z.string().trim().min(1).max(32).regex(/^[a-zA-Z0-9_-]+$/),
+    type: z.enum(['page-settled', 'expected-origin'])
+  }).strict()).min(1).max(8).optional(),
+  retryMaxAttempts: z.number().int().min(1).max(3).optional(),
+  inputBindings: z.array(z.object({
+    name: z.string().trim().min(1).max(32).regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/),
+    value: z.union([z.string().max(2_000), z.number().finite(), z.boolean()])
+  }).strict()).max(12).optional(),
+  tabId: tabIdSchema.optional(),
+  expectedOrigin: z.string().url().optional(),
+  previewToken: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  outcome: z.enum(['SUCCEEDED', 'FAILED', 'CANCELLED', 'BLOCKED', 'OUTCOME_UNKNOWN']).optional()
+}
+
 export function registerBrowserTaskRuns(context: McpToolContext): void {
   const {
     activeWorkspaceIds,
@@ -28,51 +74,7 @@ export function registerBrowserTaskRuns(context: McpToolContext): void {
     'browser_task_runs',
     {
       description: toolDescription('browser_task_runs'),
-      inputSchema: {
-        workspaceId: workspaceIdSchema.describe('Authorized workspace UUID. Start and heartbeat require an active workspace; retained runs may be inspected after archiving and resuming ownership.'),
-        action: z.enum([
-          'start', 'heartbeat', 'get', 'list', 'metrics', 'complete',
-          'save', 'list-saved', 'preview', 'start-saved', 'delete-saved'
-        ]).default('list'),
-        taskRunId: uuidArgumentSchema.optional(),
-        taskDefinitionId: uuidArgumentSchema.optional(),
-        taskDefinitionRevision: uuidArgumentSchema.optional(),
-        revision: uuidArgumentSchema.optional().describe('Latest optimistic revision returned by start, heartbeat, get, or list.'),
-        deadlineMs: z.number().int().min(1_000).max(604_800_000).optional().describe('Overall run deadline, from one second through seven days.'),
-        heartbeatTimeoutMs: z.number().int().min(1_000).max(86_400_000).optional().describe('Maximum silence between heartbeats, capped by the overall deadline.'),
-        checks: z.array(z.discriminatedUnion('type', [
-          z.object({ id: z.string().trim().min(1).max(32).regex(/^[a-zA-Z0-9_-]+$/), type: z.literal('page-settled'), tabId: tabIdSchema }).strict(),
-          z.object({ id: z.string().trim().min(1).max(32).regex(/^[a-zA-Z0-9_-]+$/), type: z.literal('expected-origin'), tabId: tabIdSchema, expectedOrigin: z.string().url() }).strict(),
-          z.object({ id: z.string().trim().min(1).max(32).regex(/^[a-zA-Z0-9_-]+$/), type: z.literal('audit-run'), runId: uuidArgumentSchema }).strict()
-        ])).max(8).optional().describe('Typed completion checks. Expected origins are persisted only as fingerprints; audit references contain no artifact body.'),
-        taskName: z.string().trim().min(1).max(80).optional(),
-        intent: z.string().trim().min(1).max(280).optional(),
-        taskInputs: z.array(z.object({
-          name: z.string().trim().min(1).max(32).regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/),
-          type: z.enum(['string', 'number', 'boolean']),
-          required: z.boolean(),
-          sensitive: z.boolean()
-        }).strict()).max(12).optional(),
-        steps: z.array(z.object({
-          id: z.string().trim().min(1).max(32).regex(/^[a-zA-Z0-9_-]+$/),
-          kind: z.enum(['read-only', 'review-gated', 'mutation']),
-          capability: z.string().trim().min(1).max(64).regex(/^(browser|wallet)_[a-z0-9_]+$/),
-          humanGate: z.boolean()
-        }).strict()).min(1).max(16).optional(),
-        expectedEvidence: z.array(z.object({
-          id: z.string().trim().min(1).max(32).regex(/^[a-zA-Z0-9_-]+$/),
-          type: z.enum(['page-settled', 'expected-origin'])
-        }).strict()).min(1).max(8).optional(),
-        retryMaxAttempts: z.number().int().min(1).max(3).optional(),
-        inputBindings: z.array(z.object({
-          name: z.string().trim().min(1).max(32).regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/),
-          value: z.union([z.string().max(2_000), z.number().finite(), z.boolean()])
-        }).strict()).max(12).optional(),
-        tabId: tabIdSchema.optional(),
-        expectedOrigin: z.string().url().optional(),
-        previewToken: z.string().regex(/^[a-f0-9]{64}$/).optional(),
-        outcome: z.enum(['SUCCEEDED', 'FAILED', 'CANCELLED', 'BLOCKED', 'OUTCOME_UNKNOWN']).optional()
-      }
+      inputSchema
     },
     tool(async ({
       workspaceId, action, taskRunId, taskDefinitionId, taskDefinitionRevision, revision,

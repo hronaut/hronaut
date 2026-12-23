@@ -1,6 +1,6 @@
 import type { IpcMainInvokeEvent } from 'electron'
 import type { TypedIpcMain } from './typed-ipc.js'
-import { FIND_PAGE_KEYS, type BrowserFindPageKey, type BrowserPdfPageSize, type BrowserState } from '../shared/types.js'
+import { FIND_PAGE_KEYS, type BrowserFindPageKey, type BrowserPdfPageSize } from '../shared/types.js'
 import type { Browser } from './browser/browser.js'
 import { showHistoryMenu } from './browser/context-menus/history-menu.js'
 import { showDevToolsConsole, toggleDevTools } from './browser/devtools/devtools.js'
@@ -41,16 +41,6 @@ interface NavigationIpcHost {
   defaultPdfPageSize(): BrowserPdfPageSize
 }
 
-/**
- * Replies to a shell action with the browser state it returned. The shell drops a reply if a state arrived meanwhile,
- * which a state it has not drawn yet always does, so a change waiting for that draw is sent first, before the reply.
- */
-async function stateReply(host: { tabs(): Browser | null }, reply: Promise<BrowserState>): Promise<BrowserState> {
-  const state = await reply
-  host.tabs()?.statePublication.beforeReply()
-  return state
-}
-
 /** Dependencies stay lazy because handlers are registered before the window loads. */
 export function registerNavigationIpc(host: NavigationIpcHost): void {
   host.handleBrowserIpc(NAVIGATION_IPC.toggleDevTools, (event, tabId: unknown) => {
@@ -66,10 +56,10 @@ export function registerNavigationIpc(host: NavigationIpcHost): void {
     if (typeof options !== 'object' || options === null) throw new TypeError('Invalid navigation options')
     const { url, tabId } = options as Record<string, unknown>
     if (typeof url !== 'string') throw new TypeError('Invalid navigation options')
-    return stateReply(host, navigate(host.tabs()!, url, optionalTabId(tabId), { byPerson: true, typed: true }))
+    return navigate(host.tabs()!, url, optionalTabId(tabId), { byPerson: true, typed: true })
   })
-  host.handleBrowserIpc(NAVIGATION_IPC.back, (event, tabId) => { host.assertTrustedSender(event); return stateReply(host, back(host.tabs()!, optionalTabId(tabId), { byPerson: true })) })
-  host.handleBrowserIpc(NAVIGATION_IPC.forward, (event, tabId) => { host.assertTrustedSender(event); return stateReply(host, forward(host.tabs()!, optionalTabId(tabId), { byPerson: true })) })
+  host.handleBrowserIpc(NAVIGATION_IPC.back, (event, tabId) => { host.assertTrustedSender(event); return back(host.tabs()!, optionalTabId(tabId), { byPerson: true }) })
+  host.handleBrowserIpc(NAVIGATION_IPC.forward, (event, tabId) => { host.assertTrustedSender(event); return forward(host.tabs()!, optionalTabId(tabId), { byPerson: true }) })
   host.handleBrowserIpc(NAVIGATION_IPC.showHistoryMenu, (event, options: unknown) => {
     host.assertTrustedSender(event)
     if (typeof options !== 'object' || options === null) throw new TypeError('Invalid history list options')
@@ -86,11 +76,11 @@ export function registerNavigationIpc(host: NavigationIpcHost): void {
     }
     return openNavigationInNewTab(host.tabs()!, tabId, target, active)
   })
-  host.handleBrowserIpc(NAVIGATION_IPC.reload, (event, tabId) => { host.assertTrustedSender(event); return stateReply(host, reload(host.tabs()!, optionalTabId(tabId), { byPerson: true })) })
+  host.handleBrowserIpc(NAVIGATION_IPC.reload, (event, tabId) => { host.assertTrustedSender(event); return reload(host.tabs()!, optionalTabId(tabId), { byPerson: true }) })
   host.handleBrowserIpc(NAVIGATION_IPC.proceedPastCertificateError, (event, tabId: unknown) => {
     host.assertTrustedSender(event)
     if (typeof tabId !== 'string') throw new TypeError('Invalid tab')
-    return stateReply(host, proceedPastTabCertificateError(host.tabs()!, tabId))
+    return proceedPastTabCertificateError(host.tabs()!, tabId)
   })
   host.handleBrowserIpc(NAVIGATION_IPC.reloadIgnoringCache, (event, tabId) => { host.assertTrustedSender(event); return reloadIgnoringCache(host.tabs()!, optionalTabId(tabId), { byPerson: true }) })
   host.handleBrowserIpc(NAVIGATION_IPC.stop, (event, tabId) => { host.assertTrustedSender(event); return stop(host.tabs()!, optionalTabId(tabId)) })

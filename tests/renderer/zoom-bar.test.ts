@@ -30,6 +30,7 @@ function tab(id: string, overrides: Partial<BrowserTabState> = {}): BrowserTabSt
 
 function browserState(activeTab: BrowserTabState): BrowserState {
   return {
+    revision: 1,
     tabs: [activeTab],
     closedTabs: [],
     activeTabId: activeTab.id,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { WorkspaceContinuityEvidenceFactory } from '../src/main/mcp/workspace-continuity-evidence.js'
+import { WorkspaceContinuityEvidenceFactory } from '../src/main/browser/workspace-continuity/workspace-continuity-evidence.js'
 const input = { workspaceId: 'workspace', tab: { id: 'tab', url: 'https://example.com/private?token=secret', navigationGeneration: 1, humanInteractionGeneration: 0 }, policy: { mode: 'restricted' as const, rules: ['https://example.com', 'https://other.example'] } }
 
 describe('private continuity evidence', () => {

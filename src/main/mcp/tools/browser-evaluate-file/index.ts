@@ -5,11 +5,13 @@ import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { type FileEvaluationSettlement, fileEvaluationSettlement } from './file-evaluation-settlement.js'
 import { evaluateFile } from '../../../browser/page-evaluation/evaluate-file.js'
 
+const inputSchema = { source: fileEvaluationSourceSchema, tabId: tabIdSchema }
+
 export function registerBrowserEvaluateFile(context: McpToolContext): void {
   const { capability, manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_evaluate_file',
-    { description: toolDescription('browser_evaluate_file'), inputSchema: { source: fileEvaluationSourceSchema, tabId: tabIdSchema } },
+    { description: toolDescription('browser_evaluate_file'), inputSchema },
     tabTool('browser_evaluate_file', async (input: {
       workspaceId: string; tabId: string; source: FileEvaluationSource
     }, call: WorkspaceToolCall<FileEvaluationSettlement>) => {

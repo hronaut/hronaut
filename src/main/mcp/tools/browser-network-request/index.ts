@@ -20,18 +20,20 @@ function networkDetailSettlement() {
   }
 }
 
+const inputSchema = {
+  requestId: z.string().min(1),
+  tabId: tabIdSchema.optional(),
+  maxChars: z.number().int().min(1_000).max(100_000).optional(),
+  copyAs: z.enum(['json', 'curl', 'powershell', 'fetch']).optional()
+}
+
 export function registerBrowserNetworkRequest(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_network_request',
     {
       description: toolDescription('browser_network_request'),
-      inputSchema: {
-        requestId: z.string().min(1),
-        tabId: tabIdSchema.optional(),
-        maxChars: z.number().int().min(1_000).max(100_000).optional(),
-        copyAs: z.enum(['json', 'curl', 'powershell', 'fetch']).optional()
-      }
+      inputSchema
     },
     tabTool('browser_network_request', async ({ requestId, tabId, maxChars, copyAs }: {
       requestId: string

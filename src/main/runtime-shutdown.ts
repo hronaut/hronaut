@@ -31,7 +31,7 @@ interface RuntimeShutdownHost {
   commercialLicenseRuntime: Pick<CommercialLicenseRuntimeState, 'store'>
   /** The settings updates still running, which shutdown waits for. */
   settingsState: Pick<SettingsState, 'mutationQueue'>
-  /** Write both windows' last bounds and the browser profile's session data. */
+  /** Write both windows' last bounds, at once and again at the end, and the browser profile's session data at the end. */
   flushWindowState(): Promise<void>
   flushPanelWindowState(): Promise<void>
   flushBrowserProfile(): Promise<void>
@@ -53,7 +53,8 @@ function flushBookmarksAndHistory(state: BookmarksAndHistoryState): (Promise<voi
 }
 
 /**
- * The runtime's orderly shutdown: the MCP listener stops, agents' receipts stop, the Undo offers close, the tab
+ * The runtime's orderly shutdown: what is otherwise saved a while after it changed is saved at once, since the steps
+ * after it can last until the exit is forced (see registerAppLifecycle); the MCP listener stops, agents' receipts stop, the Undo offers close, the tab
  * runtime's workspace operations drain and the wallet broker shuts down, one after another; then every store, both
  * windows' state and the browser profile are flushed together, and the tab runtime and wallets are destroyed. A failed
  * step is logged and the rest still run. Later calls share the first shutdown.
@@ -70,10 +71,15 @@ export function createRuntimeShutdown(host: RuntimeShutdownHost): { releaseRunti
     const broker = host.walletRuntime.broker
     host.mcpRuntime.server = null
     runtimeShutdown = (async () => {
-      // The visits of the last second are saved at once: the steps below can last until the exit is forced. Visits
-      // recorded meanwhile are saved with the other stores.
+      // The visits of the last second, the tabs with their history and both windows' places are saved at once: the steps
+      // below can last until the exit is forced. What changes meanwhile is saved with the other stores.
       const history = host.bookmarksAndHistory.history
-      const recentVisitsSaved = Promise.allSettled([history?.flush()])
+      const savedAtOnce = Promise.allSettled([
+        history?.flush(),
+        manager ? flushBrowserForQuit(manager) : undefined,
+        host.flushWindowState(),
+        host.flushPanelWindowState()
+      ])
       history?.dispose()
       // Tabs closing no longer change the pages' icons; the icons changed before are saved with the other stores.
       host.bookmarksAndHistory.siteIcons?.dispose()
@@ -96,7 +102,7 @@ export function createRuntimeShutdown(host: RuntimeShutdownHost): { releaseRunti
           host.flushPanelWindowState(),
           host.flushBrowserProfile()
         ]),
-        ...await recentVisitsSaved
+        ...await savedAtOnce
       ]
       for (const result of results) {
         if (result.status === 'rejected') console.error('[shutdown] Runtime cleanup failed:', result.reason)

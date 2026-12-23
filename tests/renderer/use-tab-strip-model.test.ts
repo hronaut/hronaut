@@ -44,6 +44,7 @@ function workspace(fields: Partial<BrowserTabGroupState> = {}): BrowserTabGroupS
 
 function state(fields: Partial<BrowserState> = {}): BrowserState {
   return {
+    revision: 1,
     tabs: [tab('home', { url: 'hronaut://home', active: true, mcpGroupId: undefined }), tab('first'), tab('second', { loading: true })],
     closedTabs: [],
     activeTabId: 'home',

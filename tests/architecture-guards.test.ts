@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { declaredIpcChannels, importCycles, lineCount, literalIpcChannels, pageFunctionModuleUses, resolveImport, ROOT, runtimeImports, runtimeNamesFrom, runtimeSpecifiers, sourceFiles, untypedIpcUses, writtenIpcChannels } from './architecture/source-files.js'
+import { allSpecifiers, codeOf, declaredIpcChannels, importCycles, lineCount, literalIpcChannels, pageFunctionModuleUses, resolveImport, ROOT, runtimeImports, runtimeNamesFrom, runtimeSpecifiers, sourceFiles, untypedIpcUses, writtenIpcChannels } from './architecture/source-files.js'
 
 const MAX_LINES = 800
 const MAX_LINE_LENGTH = 160
@@ -194,6 +194,46 @@ describe('the architecture rules in AGENTS.md', { timeout: SCAN_TIMEOUT }, () =>
     expect(graph.get('src/renderer/src/main.ts')).toContain('src/renderer/src/App.vue')
     expect([...graph.values()].flat().length).toBeGreaterThan(2_000)
     expect(importCycles(graph)).toEqual([])
+  })
+
+  it('keeps each part of the app to what it may know of, types included', () => {
+    // The MCP server works the browser, so the browser knows nothing of it; the processes share only src/shared.
+    const unknownTo: Array<[from: string, to: string[]]> = [
+      ['src/main/browser/', ['src/main/mcp/']],
+      ['src/shared/', ['src/main/', 'src/preload/', 'src/renderer/']],
+      ['src/preload/', ['src/main/', 'src/renderer/']],
+      ['src/renderer/', ['src/main/']],
+      ['src/main/', ['src/renderer/', 'src/preload/']]
+    ]
+    const problems: string[] = []
+    for (const file of files) {
+      const code = codeOf(file, readFileSync(join(ROOT, file), 'utf8'))
+      for (const specifier of allSpecifiers(code, file)) {
+        if (!specifier.startsWith('.')) continue
+        const target = join(dirname(file), specifier)
+        for (const [from, to] of unknownTo) {
+          if (file.startsWith(from) && to.some(part => target.startsWith(part))) problems.push(`${file} imports ${target}`)
+        }
+      }
+    }
+    expect(problems).toEqual([])
+  })
+
+  it('finds every kind of import of another part: values, types, re-exports, import types and dynamic imports', () => {
+    const code = [
+      "import { a } from './a.js'",
+      "import type { B } from './b.js'",
+      "export { c } from './c.js'",
+      "type D = import('./d.js').D",
+      "const e = () => import('./e.js')"
+    ].join('\n')
+    expect(allSpecifiers(code)).toEqual(['./a.js', './b.js', './c.js', './d.js', './e.js'])
+  })
+
+  it('declares each MCP tool\'s fields once in its module, so every client session shares its schema', () => {
+    const tools = files.filter(file => /^src\/main\/mcp\/tools\/[^/]+\/index\.ts$/.test(file))
+    expect(tools.length).toBeGreaterThan(80)
+    expect(tools.filter(file => /\binputSchema: \{(?!\})/.test(readFileSync(join(ROOT, file), 'utf8')))).toEqual([])
   })
 
   it('keeps every language but English out of the renderer windows\' code, which loads the one a window shows', () => {

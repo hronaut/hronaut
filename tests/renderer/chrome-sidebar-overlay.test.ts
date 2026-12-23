@@ -124,7 +124,7 @@ describe('the rail over the page in the browser chrome', () => {
     document.body.append(topbar)
     const overlaid = ref(false)
     const available = vi.fn()
-    const state = { tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false, mcpUrl: '', profilePath: '', mcpTabGroups: [], savedTabGroups: [] } as BrowserState
+    const state = { revision: 1, tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false, mcpUrl: '', profilePath: '', mcpTabGroups: [], savedTabGroups: [] } as BrowserState
     const options: ChromeSidebarOverlayOptions = {
       api,
       agentPresenceApi: undefined,

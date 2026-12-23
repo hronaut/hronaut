@@ -552,9 +552,7 @@ describe('MCP capability profile authentication', () => {
       getMcpGroupState: () => ({ activeTabId: tabId, tabs: [{ id: tabId, url: 'https://allowed.example/' }] }),
       tabs: new Map([[tabId, { id: tabId, url: 'https://allowed.example/', webContents: page, zoomIsolated: true }]]), activeTabId: tabId,
       // What resuming the workspace touches, as a read-only agent picks up a workspace it was handed.
-      continuityRevision: 0, workspaceObservationGenerations: new Map(), continuityActions: new Map(),
       pwaLifecycleRecorder: { interruptWorkspace: () => undefined }, downloadController: { advanceWorkspaceObservationGeneration: () => undefined },
-      workspaceContinuity: { suspend: () => undefined, guardedWorkspaceIds: () => [] }
     }
     await connectProfile(mcpCapabilityProfileInputFromPreset({ name: 'Zoom reader', preset: 'read-only' }), undefined, { manager, onTabActivity })
     const resumed = await client!.callTool({ name: 'browser_workspaces', arguments: { action: 'resume', workspaceId: WORKSPACE_ID, resumeKey: manager.mcpWorkspaceResumeKey() } })

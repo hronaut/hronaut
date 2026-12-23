@@ -76,13 +76,10 @@ function browser(options: { closeFails?: boolean } = {}) {
     mcpTabGroups: registry.active,
     savedTabGroups: registry.archived,
     savedWorkspaceOperations: new Map(),
-    closingWorkspace: undefined,
     options: { partition: 'persist:test', offerUndo: (offer: UndoableAction) => { offers.push(offer) }, endUndo: async () => undefined },
     closedTabs,
     detachedClosedTabs,
     workspaceRegistry: registry,
-    tabLabelLifecycleHolds: 0,
-    pendingTabLabels: new Set(),
     changed: () => undefined,
     getState: () => ({})
   }

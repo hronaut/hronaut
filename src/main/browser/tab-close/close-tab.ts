@@ -18,6 +18,13 @@ import { closeTabTransition } from './close-transition.js'
 import { removeTabRecord } from './remove-tab-record.js'
 import { markTabActiveInGroup } from '../tab-selection/active-tab.js'
 import { selectTabAndWait } from '../tab-selection/tab-selection.js'
+import { perBrowser } from '../per-browser.js'
+
+/**
+ * The closes in flight that let the tab's page ask to stay, by tab id, with the tab each began on. Only the tab's
+ * identity is compared, so a newer tab under the same id starts its own close.
+ */
+const pendingClosesByPerson = perBrowser(() => new Map<string, { tab: BrowserTab; operation: Promise<BrowserState> }>())
 
 const HRONAUT_HOME_URL = 'hronaut://home/'
 
@@ -34,12 +41,12 @@ export function closeTabAfterLabelSave(browser: Browser, tabId: string, ensureRe
     return performCloseTab(browser, tabId, ensureReplacement, false, true, yieldsToNewerSelection)
   }
   const tab = getTab(browser, tabId)
-  const existing = browser.pendingHumanTabCloses.get(tabId)
+  const existing = pendingClosesByPerson(browser).get(tabId)
   if (existing?.tab === tab) return existing.operation
   const operation = performCloseTab(browser, tabId, ensureReplacement, true, false, yieldsToNewerSelection)
-  browser.pendingHumanTabCloses.set(tabId, { tab, operation })
+  pendingClosesByPerson(browser).set(tabId, { tab, operation })
   void operation.finally(() => {
-    if (browser.pendingHumanTabCloses.get(tabId)?.operation === operation) browser.pendingHumanTabCloses.delete(tabId)
+    if (pendingClosesByPerson(browser).get(tabId)?.operation === operation) pendingClosesByPerson(browser).delete(tabId)
   }).catch(() => undefined)
   return operation
 }

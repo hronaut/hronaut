@@ -1,3 +1,4 @@
+import { continuityOf } from '../workspace-continuity/continuity-state.js'
 import { MAX_BROWSER_TABS } from '../../../shared/types.js'
 import { normalizeWorkspaceDescription } from '../../../shared/workspace-description.js'
 import { persistedState } from '../browser-state/persisted-state.js'
@@ -43,7 +44,7 @@ export async function initializeBrowser(browser: Browser): Promise<void> {
   for (const id of saved?.deletedWorkspaceStorageIds ?? []) browser.deletedWorkspaceStorageIds.add(id)
   browser.workspaceStorageCleanupBlocked = saved?.workspaceStorageCleanupBlocked === true
     || (cleanup.metadataBlocked && saved !== null)
-  for (const workspaceId of saved?.continuityWorkspaceIds ?? []) browser.workspaceContinuity.restoreStale(workspaceId)
+  for (const workspaceId of saved?.continuityWorkspaceIds ?? []) continuityOf(browser).checkpoints.restoreStale(workspaceId)
   browser.allTabsMuted = saved?.allTabsMuted === true
   browser.allHumanInteractionLocked = saved?.allHumanInteractionLocked === true
   const persistedTabs = saved?.tabs ?? []

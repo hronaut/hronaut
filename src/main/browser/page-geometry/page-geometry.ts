@@ -9,6 +9,14 @@ import { browserViewBounds } from '../window-layout/content-area.js'
 import { tabViewBounds } from '../emulation/tab-view-bounds.js'
 import { EMULATION_FRAME_IPC, PAGE_CARD_IPC } from '../../../shared/ipc/page-geometry.js'
 import { sendTo } from '../../typed-ipc.js'
+import { perBrowser } from '../per-browser.js'
+
+interface PageGeometryState {
+  lastEmulationFrames: string
+  lastPageCards: string
+}
+
+const pageGeometryOf = perBrowser((): PageGeometryState => ({ lastEmulationFrames: '[]', lastPageCards: '[]' }))
 
 /**
  * Tabs emulating a viewport smaller than their space, for the renderer to
@@ -81,14 +89,14 @@ export function publishPageGeometry(browser: Browser): void {
   if (browser.window.isDestroyed() || browser.window.webContents.isDestroyed()) return
   const frames = getEmulationFrames(browser)
   const serializedFrames = JSON.stringify(frames)
-  if (serializedFrames !== browser.lastEmulationFrames) {
-    browser.lastEmulationFrames = serializedFrames
+  if (serializedFrames !== pageGeometryOf(browser).lastEmulationFrames) {
+    pageGeometryOf(browser).lastEmulationFrames = serializedFrames
     sendTo(browser.window.webContents, EMULATION_FRAME_IPC.changed, frames)
   }
   const cards = getPageCards(browser)
   const serializedCards = JSON.stringify(cards)
-  if (serializedCards !== browser.lastPageCards) {
-    browser.lastPageCards = serializedCards
+  if (serializedCards !== pageGeometryOf(browser).lastPageCards) {
+    pageGeometryOf(browser).lastPageCards = serializedCards
     sendTo(browser.window.webContents, PAGE_CARD_IPC.changed, cards)
   }
 }

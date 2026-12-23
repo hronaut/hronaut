@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { WebContents } from 'electron'
 import type { Browser } from '../src/main/browser/browser.js'
 import type { BrowserTab } from '../src/main/browser/browser-tab.js'
-import { printPage, printShownPage } from '../src/main/browser/page-print/page-print.js'
+import { pagePrintsOf, printPage, printShownPage } from '../src/main/browser/page-print/page-print.js'
 import { LocalizedError } from '../src/main/localized-error.js'
 
 // Hronaut had no Print: Ctrl/Cmd+P did nothing, and neither the menu nor the page's context menu offered it, so a
@@ -35,7 +35,6 @@ function harness(state: PrintState = {}, tabFields: Partial<PrintTab> = {}) {
     removeListener: (event: string, listener: () => void) => { if (listeners.get(event) === listener) listeners.delete(event) }
   } as unknown as WebContents
   const tab: PrintTab = { id: 'tab', url: 'https://docs.example/invoice', sleeping: false, webContents, ...tabFields }
-  const printing = new Set<number>()
   const browser = {
     activeTabId: state.shown === false ? undefined : tab.id,
     tabs: new Map([[tab.id, tab]]),
@@ -44,10 +43,9 @@ function harness(state: PrintState = {}, tabFields: Partial<PrintTab> = {}) {
     agentInputWebContents: new Map(state.agentInput ? [[7, 1]] : []),
     screenshotAreaSessions: new Map(state.selecting ? [[7, {}]] : []),
     elementPickerSessions: new Map(),
-    options: { agentWorkingOnTab: (tabId: string) => state.agentWorkingOn?.(tabId) === true },
-    pagePrinting: printing
+    options: { agentWorkingOnTab: (tabId: string) => state.agentWorkingOn?.(tabId) === true }
   } as unknown as Browser
-  return { browser, tab: tab as BrowserTab, print, callbacks, printing, listeners }
+  return { browser, tab: tab as BrowserTab, print, callbacks, printing: pagePrintsOf(browser), listeners }
 }
 
 describe('printing a page', () => {

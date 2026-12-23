@@ -112,7 +112,7 @@ function browser() {
     },
     tabs: new Map(), closedTabs: [], detachedClosedTabs: new Set(), workspaceOperations: new Map(), webContentsToTab: new Map(),
     openedTabObservations: new Map(), activeTabId: 'existing', splitView: null, tabSelectionGeneration: 0, toolbarHeight: 60,
-    contentInsets: { top: 0, right: 10, bottom: 10, left: 280 }, allTabsMuted: false,
+    allTabsMuted: false,
     assertWorkspaceNavigationAllowed: vi.fn(), workspaceNavigationAllowed: () => true, workspaceObservationGeneration: () => 0,
     roundPageCorners: vi.fn(), installSessionHooks: vi.fn(), attachTabEvents: vi.fn(), layout: vi.fn(), changed: vi.fn(),
     selectTab: vi.fn(), reorderTab: vi.fn(), navigationHistorySnapshot: () => ({ entries: [], index: -1 }),

@@ -6,13 +6,15 @@ import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { type TouchSettlement, touchSettlement } from './touch-settlement.js'
 import { touch } from '../../../browser/agent-touch/agent-touch.js'
 
+const inputSchema = { tabId: tabIdSchema, ...nativeTouchFields }
+
 export function registerBrowserTouch(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_touch',
     {
       description: toolDescription('browser_touch'),
-      inputSchema: { tabId: tabIdSchema, ...nativeTouchFields }
+      inputSchema
     },
     tabTool('browser_touch', async ({ tabId, gesture, x, y, endX, endY, durationMs }: NativeTouchInput, call: WorkspaceToolCall<TouchSettlement>) => {
       // Re-checks the call before each touch event and while a swipe waits between moves.

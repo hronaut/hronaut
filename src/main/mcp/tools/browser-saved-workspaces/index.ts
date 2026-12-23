@@ -8,6 +8,13 @@ import { listMcpTabGroups, requireMcpTabGroup } from '../../../browser/mcp-tab-g
 import { saveAndCloseTabGroup, deleteSavedTabGroup, restoreSavedTabGroup } from '../../../browser/workspace-archive/workspace-archive.js'
 import { inspectWorkspaceContinuity, suspendWorkspaceContinuity } from '../../../browser/workspace-continuity/workspace-continuity.js'
 
+const inputSchema = {
+  action: z.enum(['list', 'save', 'resume', 'open', 'delete']).default('list'),
+  workspaceId: workspaceIdSchema.optional().describe('Your active UUIDv7 workspaceId. Required only for save.'),
+  savedWorkspaceId: workspaceIdSchema.optional().describe('Archived UUIDv7 workspace ID returned by your own save call. Required for resume, open, or delete.'),
+  resumeKey: workspaceResumeKeySchema.optional().describe('Private resume key returned by create or save. Required only for resume after reconnecting.')
+}
+
 export function registerBrowserSavedWorkspaces(context: McpToolContext): void {
   const {
     activeWorkspaceIds,
@@ -29,12 +36,7 @@ export function registerBrowserSavedWorkspaces(context: McpToolContext): void {
     'browser_saved_workspaces',
     {
       description: toolDescription('browser_saved_workspaces'),
-      inputSchema: {
-        action: z.enum(['list', 'save', 'resume', 'open', 'delete']).default('list'),
-        workspaceId: workspaceIdSchema.optional().describe('Your active UUIDv7 workspaceId. Required only for save.'),
-        savedWorkspaceId: workspaceIdSchema.optional().describe('Archived UUIDv7 workspace ID returned by your own save call. Required for resume, open, or delete.'),
-        resumeKey: workspaceResumeKeySchema.optional().describe('Private resume key returned by create or save. Required only for resume after reconnecting.')
-      }
+      inputSchema
     },
     tool(async ({ action, workspaceId, savedWorkspaceId, resumeKey }: {
       action: 'list' | 'save' | 'resume' | 'open' | 'delete'

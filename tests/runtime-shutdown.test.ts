@@ -1,5 +1,15 @@
 import { expect, it, vi } from 'vitest'
+import type { Browser } from '../src/main/browser/browser.js'
 import { createRuntimeShutdown } from '../src/main/runtime-shutdown.js'
+
+// What the shutdown does to the fake browser below runs on its stubs.
+vi.mock('../src/main/browser/quit-flush/quit-flush.js', () => ({
+  drainWorkspaceOperations: (browser: { drain: () => Promise<void> }) => browser.drain(),
+  flushBrowserForQuit: (browser: { save: () => Promise<void> }) => browser.save(),
+  flushWorkspaceProfiles: (browser: { saveProfiles: () => Promise<void> }) => browser.saveProfiles()
+}))
+vi.mock('../src/main/browser/browser-lifecycle/destroy-browser.js', () => ({ destroyBrowser: (browser: { destroy: () => void }) => browser.destroy() }))
+vi.mock('../src/main/browser/tab-labels/tab-labels.js', () => ({ stopTabLabelEdits: () => undefined }))
 
 // The browsing history saves its visits once a second. Quitting saved the visits of that last second only after the
 // MCP listener, agents' receipts, Undo, workspace operations and wallets had stopped, which can last until the exit is
@@ -38,6 +48,40 @@ it('saves the visits of the last second as soon as shutdown starts, and those re
   await done
   // The pages' icons are saved with the other stores.
   expect(calls).toEqual(['history saved', 'history timers stopped', 'site icons timers stopped', 'MCP stopped', 'history saved', 'site icons saved'])
+})
+
+// Tabs are saved a quarter of a second after a change and their history every five, but quitting saved them only after
+// the same steps, of which waiting for workspace operations alone can take eight of the ten seconds before the exit.
+it('saves the tabs and the windows\' places before it waits for workspace operations, and again after', async () => {
+  const calls: string[] = []
+  let operationsEnd!: () => void
+  const browser = {
+    save: async () => { calls.push('tabs saved') },
+    saveProfiles: async () => { calls.push('profiles saved') },
+    drain: () => new Promise<void>((resolve) => { operationsEnd = () => { calls.push('operations ended'); resolve() } }),
+    destroy: () => { calls.push('browser closed') }
+  } as unknown as Browser
+  const shutdown = createRuntimeShutdown({
+    tabRuntime: { tabs: browser },
+    mcpRuntime: { server: null },
+    walletRuntime: { service: null, broker: null } as never,
+    bookmarksAndHistory: { bookmarks: null, history: null, siteIcons: null } as never,
+    agentServices: { auditReceipts: null } as never,
+    undoOffers: { close: async () => undefined },
+    credentialRuntime: { store: null } as never,
+    browserSessionState: { sitePermissionStore: null } as never,
+    commercialLicenseRuntime: { store: null } as never,
+    settingsState: { mutationQueue: Promise.resolve() } as never,
+    flushWindowState: async () => { calls.push('window saved') },
+    flushPanelWindowState: async () => { calls.push('panel saved') },
+    flushBrowserProfile: async () => undefined
+  })
+  const done = shutdown.releaseRuntimeResources()
+  await vi.waitFor(() => expect(operationsEnd).toBeDefined())
+  expect(calls).toEqual(['tabs saved', 'window saved', 'panel saved'])
+  operationsEnd()
+  await done
+  expect(calls.slice(3)).toEqual(['operations ended', 'tabs saved', 'profiles saved', 'window saved', 'panel saved', 'browser closed'])
 })
 
 // A clear of the history or a bookmark removal that ends as Hronaut quits lets go of its pages' icons once its file is

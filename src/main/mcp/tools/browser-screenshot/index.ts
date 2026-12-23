@@ -9,6 +9,31 @@ import { screenshot } from '../../../browser/screenshots/screenshots.js'
 import { cssStatePreviewMarker } from '../../../browser/css-state-preview/browser-css-state-preview.js'
 import { screenshotDetailSchema, screenshotEncoding, type ScreenshotDetail } from './screenshot-detail.js'
 
+const inputSchema = {
+  tabId: tabIdSchema.optional(),
+  annotateRefs: z.array(z.string().regex(/^e[1-9]\d{0,5}$/)).min(1).max(50).optional(),
+  fullPage: z.boolean().optional(),
+  ref: z.string().optional(),
+  selector: z.string().optional(),
+  clip: z.object({
+    x: z.number().int().min(0).max(7680),
+    y: z.number().int().min(0).max(7680),
+    width: z.number().int().min(1).max(7680),
+    height: z.number().int().min(1).max(7680)
+  }).optional(),
+  format: z.enum(['png', 'jpeg']).optional(),
+  quality: z.number().int().min(1).max(100).optional(),
+  maxWidth: z.number().int().min(64).max(7680).optional(),
+  maxHeight: z.number().int().min(64).max(7680).optional(),
+  omitBackground: z.boolean().optional()
+    .describe('Transparent PNG of an element, clip or full page: leaves out the white behind the page. Backgrounds the page paints itself stay.'),
+  detail: screenshotDetailSchema,
+  trackChanges: z.boolean().optional()
+    .describe('Plain viewport capture only: also return an observationId to pass as ifChangedSince later.'),
+  ifChangedSince: uuidArgumentSchema.optional()
+    .describe('Plain viewport capture only: an observationId from this session. Returns no image when the pixels match it.')
+}
+
 export function registerBrowserScreenshot(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   // Each MCP session gets its own server, so tracked screenshots never cross sessions.
@@ -17,30 +42,7 @@ export function registerBrowserScreenshot(context: McpToolContext): void {
     'browser_screenshot',
     {
       description: toolDescription('browser_screenshot'),
-      inputSchema: {
-        tabId: tabIdSchema.optional(),
-        annotateRefs: z.array(z.string().regex(/^e[1-9]\d{0,5}$/)).min(1).max(50).optional(),
-        fullPage: z.boolean().optional(),
-        ref: z.string().optional(),
-        selector: z.string().optional(),
-        clip: z.object({
-          x: z.number().int().min(0).max(7680),
-          y: z.number().int().min(0).max(7680),
-          width: z.number().int().min(1).max(7680),
-          height: z.number().int().min(1).max(7680)
-        }).optional(),
-        format: z.enum(['png', 'jpeg']).optional(),
-        quality: z.number().int().min(1).max(100).optional(),
-        maxWidth: z.number().int().min(64).max(7680).optional(),
-        maxHeight: z.number().int().min(64).max(7680).optional(),
-        omitBackground: z.boolean().optional()
-          .describe('Transparent PNG of an element, clip or full page: leaves out the white behind the page. Backgrounds the page paints itself stay.'),
-        detail: screenshotDetailSchema,
-        trackChanges: z.boolean().optional()
-          .describe('Plain viewport capture only: also return an observationId to pass as ifChangedSince later.'),
-        ifChangedSince: uuidArgumentSchema.optional()
-          .describe('Plain viewport capture only: an observationId from this session. Returns no image when the pixels match it.')
-      }
+      inputSchema
     },
     tabTool('browser_screenshot', async (options: {
       annotateRefs?: string[]

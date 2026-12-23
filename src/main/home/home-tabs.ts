@@ -44,7 +44,7 @@ function previewRevision(browser: Browser, tab: BrowserTabState): number | undef
 /**
  * The open website tabs, recently closed tabs and archived workspaces Home's Tabs view lists: page labels and the
  * conditions its cards name, without diagnostics, page contents or form values. It goes to Home, never to the shell as
- * an action's reply, so a change waiting to be published waits on (see StatePublication.beforeRead).
+ * an action's reply, so it leaves the shell's publications alone (see StatePublication.beforeRead).
  */
 export function homeTabsState(browser: Browser): HomeTabsState {
   const state = buildBrowserState(browser)

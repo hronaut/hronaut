@@ -14,19 +14,21 @@ function computedAccessibilitySettlement() {
   }
 }
 
+const inputSchema = {
+  tabId: tabIdSchema,
+  ref: z.string().min(1).max(COMPUTED_ACCESSIBILITY_LIMITS.maxRefChars).optional()
+    .describe('A ref from this tab\'s latest snapshot'),
+  selector: z.string().min(1).max(COMPUTED_ACCESSIBILITY_LIMITS.maxSelectorChars).optional()
+    .describe('A CSS selector that matches exactly one element of the top-level document')
+}
+
 export function registerBrowserComputedAccessibility(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_computed_accessibility',
     {
       description: toolDescription('browser_computed_accessibility'),
-      inputSchema: {
-        tabId: tabIdSchema,
-        ref: z.string().min(1).max(COMPUTED_ACCESSIBILITY_LIMITS.maxRefChars).optional()
-          .describe('A ref from this tab\'s latest snapshot'),
-        selector: z.string().min(1).max(COMPUTED_ACCESSIBILITY_LIMITS.maxSelectorChars).optional()
-          .describe('A CSS selector that matches exactly one element of the top-level document')
-      }
+      inputSchema
     },
     tabTool('browser_computed_accessibility', async ({ tabId, ref, selector }: {
       tabId: string

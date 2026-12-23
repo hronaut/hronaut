@@ -122,7 +122,7 @@ function browser(): Manager {
     tabs: new Map(), closedTabs: [], detachedClosedTabs: new Set(), workspaceOperations: new Map(),
     webContentsToTab: new Map(), openedTabObservations: new Map(), activeTabId: null, splitView: null, restingSplitViews: [], splitViewGeneration: 0,
     splitDivider: { persistedRatio: (ratio: number) => ratio },
-    tabSelectionGeneration: 0, toolbarHeight: 60, contentInsets: { top: 0, right: 10, bottom: 10, left: 280 }, allTabsMuted: false,
+    tabSelectionGeneration: 0, toolbarHeight: 60, allTabsMuted: false,
     allHumanInteractionLocked: false, globallyUnlockedTabIds: new Set(), agentInputWebContents: new Map(),
     browserContentOccluded: false, followAgentActivity: true, followAgentActivitySuspended: false, mcpActivitiesByTab: new Map(),
     pageFullscreenTabs: new Set(),

@@ -9,32 +9,34 @@ import { type RequestConditionsSettlement, requestConditionsSettlement } from '.
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { networkConditionPublication, networkConditionState, addNetworkRoute, removeNetworkRoute, moveNetworkRoute, setNetworkRouteEnabled, clearNetworkRoutes, networkRoutes } from '../../../browser/network-conditions/network-conditions.js'
 
+const inputSchema = {
+  action: z.enum(['list', 'add', 'move', 'remove', 'clear', 'set-enabled', 'held', 'release', 'cancel']).optional()
+    .describe('held lists requests that hold rules captured; release answers one with its mock response, cancel fails it. Both take the routeId of the hold rule.'),
+  tabId: tabIdSchema.optional(),
+  routeId: z.string().optional(),
+  enabled: z.boolean().optional().describe('Explicit enabled state; required with routeId for set-enabled. Only confirmed conditions can be toggled.'),
+  direction: z.enum(['up', 'down']).optional()
+    .describe('Move a first-match-wins condition one position up or down. Requires action move and routeId.'),
+  urlPattern: networkRouteInputSchema.shape.urlPattern.optional(),
+  method: networkRouteInputSchema.shape.method,
+  times: networkRouteInputSchema.shape.times,
+  response: networkRouteInputSchema.shape.response,
+  abort: networkRouteInputSchema.shape.abort,
+  throttle: networkRouteInputSchema.shape.throttle
+    .describe('Throttle only matching URLs until the condition is removed. Cannot be combined with method or times.'),
+  holdUntilReleased: networkRouteInputSchema.shape.holdUntilReleased
+    .describe('With response: capture one same-origin GET fetch or XMLHttpRequest from the top frame and keep it pending, so the page stays in its loading state, until action release answers it with the mock response or action cancel fails it.'),
+  holdSeconds: networkRouteInputSchema.shape.holdSeconds
+    .describe('Seconds a captured request waits for release before it fails (default 30, at most 120).')
+}
+
 export function registerBrowserNetworkRoutes(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_network_routes',
     {
       description: toolDescription('browser_network_routes'),
-      inputSchema: {
-        action: z.enum(['list', 'add', 'move', 'remove', 'clear', 'set-enabled', 'held', 'release', 'cancel']).optional()
-          .describe('held lists requests that hold rules captured; release answers one with its mock response, cancel fails it. Both take the routeId of the hold rule.'),
-        tabId: tabIdSchema.optional(),
-        routeId: z.string().optional(),
-        enabled: z.boolean().optional().describe('Explicit enabled state; required with routeId for set-enabled. Only confirmed conditions can be toggled.'),
-        direction: z.enum(['up', 'down']).optional()
-          .describe('Move a first-match-wins condition one position up or down. Requires action move and routeId.'),
-        urlPattern: networkRouteInputSchema.shape.urlPattern.optional(),
-        method: networkRouteInputSchema.shape.method,
-        times: networkRouteInputSchema.shape.times,
-        response: networkRouteInputSchema.shape.response,
-        abort: networkRouteInputSchema.shape.abort,
-        throttle: networkRouteInputSchema.shape.throttle
-          .describe('Throttle only matching URLs until the condition is removed. Cannot be combined with method or times.'),
-        holdUntilReleased: networkRouteInputSchema.shape.holdUntilReleased
-          .describe('With response: capture one same-origin GET fetch or XMLHttpRequest from the top frame and keep it pending, so the page stays in its loading state, until action release answers it with the mock response or action cancel fails it.'),
-        holdSeconds: networkRouteInputSchema.shape.holdSeconds
-          .describe('Seconds a captured request waits for release before it fails (default 30, at most 120).')
-      }
+      inputSchema
     },
     tabTool('browser_network_routes', async ({
       action = 'list',

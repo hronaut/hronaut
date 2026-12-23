@@ -6,6 +6,13 @@ import { findTab, getTab } from '../browser-core.js'
 import { browserState, publishChange } from '../browser-state/browser-state.js'
 import { syncHumanInteractionInputGuard } from './human-input-guard.js'
 import { tabInputLock } from './input-lock-state.js'
+import { perBrowser } from '../per-browser.js'
+
+interface InteractionLockState {
+  tail: Promise<void>
+}
+
+const interactionLockOf = perBrowser((): InteractionLockState => ({ tail: Promise.resolve() }))
 
 /**
  * How long a lock change waits for a page's native guard before it settles. The guard waits its turn behind the page's
@@ -38,12 +45,12 @@ async function settleGuard(browser: Browser, tab: BrowserTab): Promise<void> {
 
 /** Runs the lock change after every earlier one, and its rollback, has settled. */
 function enqueueInteractionLockMutation(browser: Browser, operation: () => Promise<BrowserState>): Promise<BrowserState> {
-  const result = browser.interactionLockTail.then(() => {
+  const result = interactionLockOf(browser).tail.then(() => {
     if (browser.destroyed) throw new Error('Browser tabs manager has been destroyed')
     return operation()
   })
   // Keep each mutation and any rollback together across tab and global requests.
-  browser.interactionLockTail = result.then(() => undefined, () => undefined)
+  interactionLockOf(browser).tail = result.then(() => undefined, () => undefined)
   return result
 }
 

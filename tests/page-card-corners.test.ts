@@ -11,6 +11,7 @@ vi.mock('../src/main/browser/page-geometry/page-geometry.js', async (importOrigi
   publishPageGeometry: (browser: { publishPageGeometry: () => unknown }) => browser.publishPageGeometry()
 }))
 import { Browser } from '../src/main/browser/browser.js'
+import { contentAreaOf } from '../src/main/browser/window-layout/content-area.js'
 import { PAGE_CARD_GUTTER, PAGE_CARD_RADIUS, pageCardInsets } from '../src/shared/page-card.js'
 import { getPageCards } from '../src/main/browser/page-geometry/page-geometry.js'
 
@@ -41,10 +42,8 @@ function fixture(zoom: number, split = false) {
     activeTabId: first.id,
     splitView: split ? { firstTabId: first.id, secondTabId: second.id, orientation: 'vertical', ratio: 0.5 } : null,
     splitViewGeneration: 0,
-    lastSplitDividerGeometry: '',
     browserContentOccluded: false,
     toolbarHeight: 60,
-    contentInsets: { top: 0, right: 10, bottom: 10, left: 280 },
     pageCornerRadii: new WeakMap(),
     occludedPageCards: [],
     occlusionSnapshot: { reconcile: vi.fn(), holdingPages: false, active: false },
@@ -53,6 +52,7 @@ function fixture(zoom: number, split = false) {
     scheduleTabOverviewPreview: vi.fn(),
     publishPageGeometry: vi.fn()
   }) as Browser
+  contentAreaOf(manager).insets = { top: 0, right: 10, bottom: 10, left: 280 }
   return { manager, first, second, shell }
 }
 

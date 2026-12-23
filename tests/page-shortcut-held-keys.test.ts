@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
-import { attachPageKeyboardEvents } from '../src/main/browser/tab-events/page-keyboard-events.js'
+import { attachPageKeyboardEvents, pageKeyboardOf } from '../src/main/browser/tab-events/page-keyboard-events.js'
 import { PersonTypedText } from '../src/main/browser/person-typed-text/person-typed-text-store.js'
 
 vi.mock('../src/main/browser/screenshot-area/screenshot-area.js', () => ({ cancelScreenshotArea: vi.fn(async () => undefined) }))
@@ -36,7 +36,6 @@ function browserWith(state: { locked?: boolean, occluded?: boolean, offered?: bo
     authorizedAgentKeyboardInput: new Map<number, unknown>(),
     isHumanInteractionLocked: () => state.locked === true,
     shellHeldKeys: new Set<string>(),
-    pageShortcutKey: null,
     // The fake tabs are not open in it, so a released key schedules no overview preview.
     tabs: new Map(),
     personTypedText: new PersonTypedText(),
@@ -82,7 +81,7 @@ describe('the key of a browser shortcut taken from a page', () => {
     expect(press(shown, { type: 'keyDown', ...zoomIn })).toBe(false)
     expect(press(shown, { ...held, ...zoomIn })).toBe(false)
     expect(onShortcutRequested).not.toHaveBeenCalled()
-    expect(browser.pageShortcutKey).toEqual({ code: 'Equal', webContentsId: shown.id })
+    expect(pageKeyboardOf(browser as never).shortcutKey).toEqual({ code: 'Equal', webContentsId: shown.id })
     const locked = browserWith({ locked: true })
     const lockedPage = locked.page()
     expect(press(lockedPage, { type: 'keyDown', ...zoomIn })).toBe(true)
@@ -132,7 +131,7 @@ describe('the key of a browser shortcut taken from a page', () => {
       expect(press(shown, { type: 'keyDown', ...kept, control: !mac, meta: mac })).toBe(false)
       expect(press(next, { ...held, ...kept, control: !mac, meta: mac })).toBe(false)
     }
-    expect(browser.pageShortcutKey).toBeNull()
+    expect(pageKeyboardOf(browser as never).shortcutKey).toBeNull()
     expect(onShortcutRequested).not.toHaveBeenCalled()
   })
 })

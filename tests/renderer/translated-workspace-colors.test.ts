@@ -12,7 +12,7 @@ import type { BrowserState } from '../../src/shared/types.js'
 // The workspace editor named its colors "Blue", "Purple" in every language, and the template editor listed the
 // color codes ("blue", "purple") and the source platform's code ("macos").
 
-const state: BrowserState = { tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false, mcpUrl: '', profilePath: '', mcpTabGroups: [], savedTabGroups: [] }
+const state: BrowserState = { revision: 1, tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false, mcpUrl: '', profilePath: '', mcpTabGroups: [], savedTabGroups: [] }
 const german = ['Grau', 'Blau', 'Türkis', 'Grün', 'Gelb', 'Orange', 'Rot', 'Rosa', 'Violett']
 
 const originalBrowser = Object.getOwnPropertyDescriptor(window, 'hronaut')

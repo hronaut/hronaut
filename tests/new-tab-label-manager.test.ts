@@ -18,6 +18,7 @@ vi.mock('../src/main/browser/workspace-navigation/workspace-navigation.js', asyn
   )
 }))
 import { Browser } from '../src/main/browser/browser.js'
+import { tabLabelsOf } from '../src/main/browser/tab-labels/tab-labels.js'
 import { newLabeledAgentTab } from '../src/main/browser/new-tabs/new-tabs.js'
 
 // The fake browser below stubs the functions the code under test calls; these reach its stubs.
@@ -36,20 +37,19 @@ function fixture() {
     snapshot = capture; hooks = callbacks
     return new Promise<void>((pass, fail) => { resolve = pass; reject = fail })
   })
-  const pending = new Set<Promise<unknown>>()
   const createTab = vi.fn(async (options: { onCreated?: (created: { id: string; title: string; url: string; mcpGroupId: string; label: string | undefined }) => void; onCreationAttempt?: () => void }) => {
     options.onCreationAttempt?.()
     options.onCreated?.(tab)
     return tab
   })
   const manager = Object.assign(Object.create(Browser.prototype), {
-    initialized: true, destroyed: false, tabLabelAdmissionClosed: false, tabLabelLifecycleHolds: 0,
-    pendingTabLabels: pending, tabs: new Map([[tab.id, tab]]), mcpTabGroups: new Map([['workspace', {}]]), store: { save },
+    initialized: true, destroyed: false,
+    tabs: new Map([[tab.id, tab]]), mcpTabGroups: new Map([['workspace', {}]]), store: { save },
     options: {}, followAgentActivity: false, createTab, changed: vi.fn(),
     getState: () => ({ tabs: [tab] }), requireMcpTabGroup: vi.fn(), assertWorkspaceNavigationAllowed: vi.fn(),
     persistedState: () => ({ version: 3, tabs: [{ ...tab }] })
   }) as Browser
-  return { manager, tab, pending, save, createTab, snapshot: () => snapshot(),
+  return { manager, tab, pending: tabLabelsOf(manager).pending, save, createTab, snapshot: () => snapshot(),
     commit: () => { hooks.beforeCommit(); hooks.onCommitted(); resolve() },
     reject: () => reject(new Error('Synthetic precommit failure')),
     directoryFailure: () => { hooks.beforeCommit(); hooks.onCommitted(); reject(new Error('Synthetic flush failure')) } }

@@ -16,6 +16,7 @@ import { agentStepActs, agentStepKind, type AgentStepKind } from '../../shared/a
 import type { HumanWaitingDecision } from '../../shared/human-waiting.js'
 import type { HomeFeedEntry } from '../../shared/home.js'
 import type { McpTabActivity } from '../../shared/types.js'
+import type { AgentStepThumbnailImage } from '../browser/agent-step-thumbnail/agent-step-thumbnail.js'
 import type { AgentPointerIdentity } from '../browser/page-scripts.js'
 import { ACTIVITY_HISTORY_LIMIT } from './activity-history.js'
 import { WorkspaceWriteLeaseRegistry } from './workspace-write-leases.js'
@@ -149,13 +150,6 @@ interface InFlightStep {
   toolName: string
   /** The tab the call acts on: named in the call, or the tab its own tab activity used. */
   tabId?: string
-}
-
-/** A step's picture of its page, a small JPEG. */
-export interface AgentStepThumbnailImage {
-  jpeg: Buffer
-  width: number
-  height: number
 }
 
 interface StepRecord extends AgentRecentStep {

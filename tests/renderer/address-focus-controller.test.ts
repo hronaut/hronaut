@@ -26,6 +26,7 @@ function tab(id: string, active = false, url = `https://${id}.test/`): BrowserTa
 
 function browserState(activeTabId: string | null = 'current'): BrowserState {
   return {
+    revision: 1,
     tabs: [tab('current', activeTabId === 'current'), tab('newer', activeTabId === 'newer')],
     closedTabs: [],
     activeTabId,

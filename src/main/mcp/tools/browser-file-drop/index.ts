@@ -5,18 +5,20 @@ import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { dropFiles } from '../../../browser/file-drop/file-drop.js'
 
+const inputSchema = {
+  tabId: tabIdSchema.optional(),
+  ref: z.string().optional(),
+  selector: z.string().optional(),
+  paths: z.array(z.string()).min(1).max(20)
+}
+
 export function registerBrowserFileDrop(context: McpToolContext): void {
   const { client, manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_file_drop',
     {
       description: toolDescription('browser_file_drop'),
-      inputSchema: {
-        tabId: tabIdSchema.optional(),
-        ref: z.string().optional(),
-        selector: z.string().optional(),
-        paths: z.array(z.string()).min(1).max(20)
-      }
+      inputSchema
     },
     tabTool('browser_file_drop', async ({ paths, ...target }: {
       tabId?: string; ref?: string; selector?: string; paths: string[]
