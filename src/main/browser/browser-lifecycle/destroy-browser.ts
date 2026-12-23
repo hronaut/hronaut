@@ -4,6 +4,14 @@ import { tabsSaveOf } from '../browser-state/tabs-save.js'
 import { disposeHeldResponses } from '../network-conditions/held-responses.js'
 import { cancelFocusAfterTrustedChrome } from '../trusted-chrome-focus/trusted-chrome-focus.js'
 import { detachDialogMonitoring } from '../website-dialogs/website-dialogs.js'
+import { agentInputFocusOf } from '../agent-input-scope/agent-input-scope.js'
+import { authorizedInputOf } from '../agent-input-authorization/agent-input-authorization.js'
+import { heldResponsesOf } from '../network-conditions/held-responses.js'
+import { routeChangesOf } from '../network-conditions/network-conditions.js'
+import { previewTimersOf } from '../tab-overview-previews/tab-overview-previews.js'
+import { faviconDecoderOf } from '../tab-favicon/tab-favicon.js'
+import { stopBackgroundWork } from './initialize-browser.js'
+import { sessionCookiesOf } from '../session-hooks/session-hooks.js'
 
 /** Stops the browser: every page closes, and every timer, listener and pending request it holds ends. */
 export function destroyBrowser(browser: Browser): void {
@@ -14,16 +22,14 @@ export function destroyBrowser(browser: Browser): void {
   cancelFocusAfterTrustedChrome(browser)
   browser.destroyed = true
   browser.pwaLifecycleRecorder.dispose()
-  browser.faviconDecoder.dispose()
+  faviconDecoderOf(browser).dispose()
   browser.mcpActivityFollower.dispose()
-  browser.stopPresentationWatcher?.()
+  stopBackgroundWork(browser)
   tabsSaveOf(browser).cancel()
   browser.statePublication.dispose()
-  if (browser.tabHistoryTimer) clearInterval(browser.tabHistoryTimer)
-  if (browser.memorySaverTimer) clearInterval(browser.memorySaverTimer)
   browser.downloadController.clearPendingNotification()
-  for (const timer of browser.tabOverviewPreviewTimers.values()) clearTimeout(timer)
-  browser.tabOverviewPreviewTimers.clear()
+  for (const timer of previewTimersOf(browser).values()) clearTimeout(timer)
+  previewTimersOf(browser).clear()
   browser.tabOverviewPreviewCaptures.clear()
   browser.tabOverviewPreviews.clear()
   browser.tabOverviewSleepPreviews.clear()
@@ -53,25 +59,25 @@ export function destroyBrowser(browser: Browser): void {
   browser.workspaceRegistry.dispose()
   browser.mcpActivitiesByTab.clear()
   browser.webContentsToTab.clear()
-  browser.authorizedAgentMouseInput.clear()
-  browser.authorizedAgentKeyboardInput.clear()
+  authorizedInputOf(browser).mouse.clear()
+  authorizedInputOf(browser).keyboard.clear()
   browser.downloadController.destroy()
   browser.reactInspectionController.dispose()
   browser.fixedDateController.dispose()
   browser.debuggerQueue.clear()
-  browser.networkRouteQueues.clear()
-  for (const timer of browser.networkRouteRefreshTimers.values()) clearTimeout(timer)
-  browser.networkRouteRefreshTimers.clear()
-  disposeHeldResponses(browser.heldNetworkResponseStates)
+  routeChangesOf(browser).queues.clear()
+  for (const timer of routeChangesOf(browser).refreshTimers.values()) clearTimeout(timer)
+  routeChangesOf(browser).refreshTimers.clear()
+  disposeHeldResponses(heldResponsesOf(browser))
   browser.defaultExecutionContexts.clear()
   browser.renderQueues.clear()
   browser.occlusionSnapshot.dispose()
-  for (const releaseFocusGuard of browser.agentInputFocusGuardReleases.values()) releaseFocusGuard()
-  browser.agentInputFocusGuardReleases.clear()
+  for (const releaseFocusGuard of agentInputFocusOf(browser).guardReleases.values()) releaseFocusGuard()
+  agentInputFocusOf(browser).guardReleases.clear()
   browser.agentInputWebContents.clear()
-  browser.agentInputFocusSnapshots.clear()
-  for (const [browserSession, listener] of browser.browserSessionAuthorityHooks) {
+  agentInputFocusOf(browser).snapshots.clear()
+  for (const [browserSession, listener] of sessionCookiesOf(browser).listeners) {
     browserSession.cookies.removeListener('changed', listener)
   }
-  browser.browserSessionAuthorityHooks.clear()
+  sessionCookiesOf(browser).listeners.clear()
 }

@@ -13,6 +13,7 @@ import { reconcileTabPresentation } from '../presented-view-visibility.js'
 import { SPLIT_DIVIDER_IPC } from '../../../shared/ipc/page-geometry.js'
 import { sendTo } from '../../typed-ipc.js'
 import { perBrowser } from '../per-browser.js'
+import { pageCornersOf } from '../page-geometry/page-geometry.js'
 
 interface LayoutState {
   lastSplitDividerGeometry: string
@@ -58,16 +59,16 @@ function publishSplitDivider(browser: Browser): void {
 /** Rounds a page view's corners to the shell's page card, which scales with the shell's zoom. */
 export function roundPageCorners(browser: Browser, view: WebContentsView): void {
   const radius = Math.round(PAGE_CARD_RADIUS * (browser.window.webContents.getZoomFactor?.() ?? 1))
-  if (browser.pageCornerRadii.get(view) === radius) return
+  if (pageCornersOf(browser).get(view) === radius) return
   view.setBorderRadius(radius)
-  browser.pageCornerRadii.set(view, radius)
+  pageCornersOf(browser).set(view, radius)
 }
 
 /** Squares a page view's corners, for a page in full screen that fills the window. */
 function squarePageCorners(browser: Browser, view: WebContentsView): void {
-  if (browser.pageCornerRadii.get(view) === 0) return
+  if (pageCornersOf(browser).get(view) === 0) return
   view.setBorderRadius(0)
-  browser.pageCornerRadii.set(view, 0)
+  pageCornersOf(browser).set(view, 0)
 }
 
 /**

@@ -8,6 +8,15 @@ import { findTab } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
 import { nativeInputBarrierOn } from '../interaction-lock/input-lock-state.js'
 import { unlessWebsiteDialogOpens } from '../website-dialogs/website-dialogs.js'
+import { perBrowser } from '../per-browser.js'
+
+interface AuthorizedInput {
+  readonly mouse: Map<number, AuthorizedAgentMouseInput>
+  readonly keyboard: Map<number, AuthorizedAgentKeyboardInput>
+}
+
+/** The input an agent's tool is sending to each page now, which the page's input events are matched against. */
+export const authorizedInputOf = perBrowser((): AuthorizedInput => ({ mouse: new Map(), keyboard: new Map() }))
 
 /**
  * The one mouse event an agent's native input command is about to produce, in
@@ -106,8 +115,8 @@ export async function sendAuthorizedAgentInputCommand(
     if (beforeRawDispatch) await beforeRawDispatch()
     // Recheck after lifting the compositor barrier, immediately before input.
     validateInput?.()
-    if (mouse) browser.authorizedAgentMouseInput.set(webContents.id, mouse)
-    if (keyboard) browser.authorizedAgentKeyboardInput.set(webContents.id, keyboard)
+    if (mouse) authorizedInputOf(browser).mouse.set(webContents.id, mouse)
+    if (keyboard) authorizedInputOf(browser).keyboard.set(webContents.id, keyboard)
     observer?.rawAttempted(commandParams)
     // The page acknowledges input once it has handled it, and a website dialog it opens meanwhile holds it until someone
     // answers. The input was delivered then, so the call goes on. Chromium drops the input that follows while the dialog
@@ -117,11 +126,11 @@ export async function sendAuthorizedAgentInputCommand(
     observer?.rawAcknowledged(commandParams)
     return result
   } finally {
-    if (mouse && browser.authorizedAgentMouseInput.get(webContents.id) === mouse) {
-      browser.authorizedAgentMouseInput.delete(webContents.id)
+    if (mouse && authorizedInputOf(browser).mouse.get(webContents.id) === mouse) {
+      authorizedInputOf(browser).mouse.delete(webContents.id)
     }
-    if (keyboard && browser.authorizedAgentKeyboardInput.get(webContents.id) === keyboard) {
-      browser.authorizedAgentKeyboardInput.delete(webContents.id)
+    if (keyboard && authorizedInputOf(browser).keyboard.get(webContents.id) === keyboard) {
+      authorizedInputOf(browser).keyboard.delete(webContents.id)
     }
     if (temporarilyPermitNativeInput && !webContents.isDestroyed()) {
       // Lift the compositor barrier for this single CDP event only. The
@@ -217,7 +226,7 @@ function isAuthorizedAgentMouseInput(
   webContentsId: number,
   mouse: Electron.MouseInputEvent
 ): boolean {
-  const expected = browser.authorizedAgentMouseInput.get(webContentsId)
+  const expected = authorizedInputOf(browser).mouse.get(webContentsId)
   // Electron's before-mouse-event omits modifiers, which also carry the held
   // buttons, so a pressed drag move or a modifier click is compared on the
   // fields it does report. It reports a move with no button as 'none', which
@@ -232,7 +241,7 @@ function isAuthorizedAgentMouseInput(
     && (!reported || electronButtonBits(mouse.modifiers) === expected.buttons)
     && (mouse.clickCount ?? 0) === expected.clickCount
     && (!reported || electronModifierBits(mouse.modifiers) === expected.modifiers)
-  if (matches) browser.authorizedAgentMouseInput.delete(webContentsId)
+  if (matches) authorizedInputOf(browser).mouse.delete(webContentsId)
   return matches
 }
 
@@ -242,7 +251,7 @@ export function consumeExpectedAgentKeyboardInput(
   webContentsId: number,
   input: Electron.Input
 ): boolean {
-  const expected = browser.authorizedAgentKeyboardInput.get(webContentsId)
+  const expected = authorizedInputOf(browser).keyboard.get(webContentsId)
   if (!expected) return false
   const inputModifierBits = electronModifierBits(input.modifiers)
   const compatibleType = input.type === expected.type
@@ -252,7 +261,7 @@ export function consumeExpectedAgentKeyboardInput(
     && input.code === expected.code
     && inputModifierBits === expected.modifiers
     && input.isAutoRepeat === expected.autoRepeat
-  if (matches) browser.authorizedAgentKeyboardInput.delete(webContentsId)
+  if (matches) authorizedInputOf(browser).keyboard.delete(webContentsId)
   return matches
 }
 

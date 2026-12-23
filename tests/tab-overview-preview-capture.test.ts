@@ -7,7 +7,7 @@ const encoder = vi.hoisted(() => ({ encodePreview: (() => Promise.resolve(undefi
 vi.mock('../src/main/browser/screenshots/image-encoder.js', () => ({ encodePreview: (...args: unknown[]) => encoder.encodePreview(...args) }))
 
 const { NativePreviewCapture } = await import('../src/main/browser/native-preview-capture.js')
-const { keepBackgroundTabOverviewPreview, performTabOverviewPreviewCapture, scheduleTabOverviewPreview, storeTabOverviewPreview } =
+const { keepBackgroundTabOverviewPreview, performTabOverviewPreviewCapture, previewTimersOf, scheduleTabOverviewPreview, storeTabOverviewPreview } =
   await import('../src/main/browser/tab-overview-previews/tab-overview-previews.js')
 type Tab = Parameters<typeof performTabOverviewPreviewCapture>[1]
 
@@ -32,14 +32,13 @@ function busyTab() {
     browserContentOccluded: false,
     activeTabId: tab.id,
     splitViewContains: () => false,
-    nativePreviewCapture,
-    tabOverviewPreviewTimers: new Map<string, NodeJS.Timeout>()
+    nativePreviewCapture
   } as unknown as Browser
   // Such as the picture of an agent's step, which shares the page's capture.
   const other = deferred()
   void nativePreviewCapture.run(tab.webContents, () => other.promise, () => undefined, () => undefined)
   // Trying again schedules the tab's next preview capture on a timer.
-  const scheduled = () => browser.tabOverviewPreviewTimers.has(tab.id)
+  const scheduled = () => previewTimersOf(browser).has(tab.id)
   return { tab, browser, capturePage, scheduled, finishOther: () => other.resolve({}) }
 }
 
@@ -53,7 +52,7 @@ describe('tab overview preview capture', () => {
     expect(scheduled()).toBe(false)
     finishOther()
     await vi.waitFor(() => expect(scheduled()).toBe(true))
-    clearTimeout(browser.tabOverviewPreviewTimers.get(tab.id))
+    clearTimeout(previewTimersOf(browser).get(tab.id))
   })
 
   it('leaves it to a newer capture that took over meanwhile', async () => {
@@ -73,7 +72,7 @@ describe('tab overview preview capture', () => {
     tab.url = 'https://example.test/'
     scheduleTabOverviewPreview(browser, tab)
     expect(scheduled()).toBe(true)
-    clearTimeout(browser.tabOverviewPreviewTimers.get(tab.id))
+    clearTimeout(previewTimersOf(browser).get(tab.id))
   })
 
   it('gives each stored frame a newer revision, so Home knows to read it again', () => {

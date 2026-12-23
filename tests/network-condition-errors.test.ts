@@ -50,9 +50,6 @@ function conditions(routeCount = 0) {
     activeTabId: tab.id,
     destroyed: false,
     withDebugger: async <T>(_contents: unknown, operation: () => Promise<T>, admission?: () => void): Promise<T> => { admission?.(); return operation() },
-    networkRouteQueues: new Map(),
-    networkRouteRefreshTimers: new Map(),
-    heldNetworkResponseStates: new Map(),
     changed: () => {}
   } as unknown as Browser
   return { browser, tab }

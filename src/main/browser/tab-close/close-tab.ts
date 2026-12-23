@@ -19,6 +19,7 @@ import { removeTabRecord } from './remove-tab-record.js'
 import { markTabActiveInGroup } from '../tab-selection/active-tab.js'
 import { selectTabAndWait } from '../tab-selection/tab-selection.js'
 import { perBrowser } from '../per-browser.js'
+import { expectedClosuresOf } from './expected-closures.js'
 
 /**
  * The closes in flight that let the tab's page ask to stay, by tab id, with the tab each began on. Only the tab's
@@ -209,7 +210,7 @@ async function performCloseTab(
     const closedFromBehind = browser.activeTabId !== tab.id && !browser.splitViewContains(tab.id)
     const selectionGeneration = browser.tabSelectionGeneration
     stagedClose = stageBeforeUnloadClose(browser, tab)
-    browser.expectedTabClosures.add(webContents)
+    expectedClosuresOf(browser).add(webContents)
     let disposition: 'closed' | 'prevented'
     try {
       // Electron implements beforeunload through the same Chromium dialog
@@ -218,14 +219,14 @@ async function performCloseTab(
       detachDialogMonitoring(browser, webContents)
       disposition = await attemptBeforeUnloadClose(webContents)
     } catch (error) {
-      browser.expectedTabClosures.delete(webContents)
+      expectedClosuresOf(browser).delete(webContents)
       stagedClose.rollback(pageHadKeyboard)
       if (!webContents.isDestroyed() && browser.tabs.get(tab.id) === tab) {
         await ensureDialogMonitoring(browser, tab)
       }
       throw error
     }
-    browser.expectedTabClosures.delete(webContents)
+    expectedClosuresOf(browser).delete(webContents)
     if (disposition === 'prevented') {
       // The question over the page takes the keyboard now; a page that had it gets it back once the person keeps it.
       stagedClose.rollback(false)

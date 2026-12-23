@@ -1,5 +1,15 @@
 import type { Browser } from '../browser.js'
 import type { BrowserTab } from '../browser-tab.js'
+import { perBrowser } from '../per-browser.js'
+
+interface GlobalInputLock {
+  /** Lock changes for every tab that wait to apply or are applying; a tab's own are on the tab. */
+  pendingChanges: number
+  /** Tabs the person unlocked while every tab is locked. */
+  readonly unlockedTabIds: Set<string>
+}
+
+export const globalInputLockOf = perBrowser((): GlobalInputLock => ({ pendingChanges: 0, unlockedTabIds: new Set() }))
 
 /** The input lock's runtime state of one tab. */
 export interface TabInputLockState {
@@ -37,5 +47,5 @@ export function nativeInputBarrierOn(browser: Browser, tab: BrowserTab): boolean
  * the page refuse meanwhile; a change waiting for another tab's page leaves them alone.
  */
 export function inputLockChanging(browser: Browser, tab: BrowserTab): boolean {
-  return browser.globalInputLockChanges > 0 || (tab.inputLock?.pendingChanges ?? 0) > 0
+  return globalInputLockOf(browser).pendingChanges > 0 || (tab.inputLock?.pendingChanges ?? 0) > 0
 }

@@ -76,8 +76,6 @@ function layoutFixture(split = false) {
     browserContentOccluded: false,
     allHumanInteractionLocked: false,
     toolbarHeight: 60,
-    pageCornerRadii: new WeakMap(),
-    occludedPageCards: [],
     occlusionSnapshot: { reconcile: vi.fn(), holdingPages: false, active: false },
     splitDivider: { reconcile: vi.fn() },
     scheduleTabOverviewPreview: vi.fn(),

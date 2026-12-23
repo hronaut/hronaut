@@ -4,6 +4,7 @@ import type { Browser } from '../browser.js'
 import { findTab } from '../browser-core.js'
 import { publishChange } from '../browser-state/browser-state.js'
 import { publishedAgentFollow } from './published-agent-follow.js'
+import { agentFollowOf } from './published-agent-follow.js'
 
 /** Publishes the browser state, unsaved, when what the shell shows of following changed since before. */
 export function publishAgentFollowChange(browser: Browser, before: { tabId: string; agentName: string } | undefined): void {
@@ -13,17 +14,18 @@ export function publishAgentFollowChange(browser: Browser, before: { tabId: stri
 
 /** Forgets the followed agent once its session has left presence, so the rail does not name an agent that is gone. */
 export function retainAgentFollow(browser: Browser, agentIds: ReadonlySet<string>): void {
-  if (!browser.agentFollow || agentIds.has(browser.agentFollow.agentId)) return
+  const followed = agentFollowOf(browser).current
+  if (!followed || agentIds.has(followed.agentId)) return
   const before = publishedAgentFollow(browser)
-  browser.agentFollow = undefined
+  agentFollowOf(browser).current = undefined
   publishAgentFollowChange(browser, before)
 }
 
 /** Turns following agent activity on or off; turning it off forgets the followed agent. */
 export function setFollowAgentActivity(browser: Browser, enabled: boolean): void {
   const before = publishedAgentFollow(browser)
-  browser.followAgentActivity = enabled
-  if (!enabled) browser.agentFollow = undefined
+  agentFollowOf(browser).enabled = enabled
+  if (!enabled) agentFollowOf(browser).current = undefined
   publishAgentFollowChange(browser, before)
   browser.mcpActivityFollower.refresh()
 }

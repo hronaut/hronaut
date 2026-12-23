@@ -12,10 +12,8 @@ function personsBrowser(onCredentialSubmitted: () => void): Browser {
   return {
     browserContentOccluded: false,
     agentInputWebContents: new Map(),
-    agentWheel: new Map(),
     screenshotAreaSessions: new Map(),
     elementPickerSessions: new Map(),
-    authorizedAgentKeyboardInput: new Map(),
     shellHeldKeys: new Set(),
     isHumanInteractionLocked: () => false,
     splitViewContains: () => false,

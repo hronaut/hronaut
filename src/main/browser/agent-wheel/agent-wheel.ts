@@ -7,16 +7,23 @@ import { nativeInputAuthority } from '../native-input-authority/native-input-aut
 import { inputLockChanging } from '../interaction-lock/input-lock-state.js'
 import { hasEmulationOverrides } from '../emulation-state.js'
 import { pinchedPageError, visualViewportPinched } from '../input-targets/target-checks.js'
+import { perBrowser } from '../per-browser.js'
+
+/**
+ * Pages receiving an agent's wheel input, which is not the person scrolling: calls under way, and until when the wheel
+ * events Chromium adds after the call count as the agent's.
+ */
+export const agentWheelsOf = perBrowser(() => new Map<number, { pending: number; until: number }>())
 
 /** How long wheel events after an agent's wheel call still count as the agent's. */
 const AGENT_WHEEL_SETTLE_MS = 250
 
 /** Whether an agent's wheel call on the page is running or just ended, so its wheel events are not the person scrolling. */
 export function agentWheelUnderWay(browser: Browser, webContentsId: number): boolean {
-  const marker = browser.agentWheel.get(webContentsId)
+  const marker = agentWheelsOf(browser).get(webContentsId)
   if (!marker) return false
   if (marker.pending > 0 || performance.now() < marker.until) return true
-  browser.agentWheel.delete(webContentsId)
+  agentWheelsOf(browser).delete(webContentsId)
   return false
 }
 
@@ -104,9 +111,9 @@ export async function wheel(browser: Browser, input: NativeWheelInput, validateI
       attempted = true
       // The agent's own wheel input is not the person scrolling. Chromium sends the wheel's
       // phase end after the command returns, so the mark outlives the call briefly.
-      const marker = browser.agentWheel.get(webContents.id) ?? { pending: 0, until: 0 }
+      const marker = agentWheelsOf(browser).get(webContents.id) ?? { pending: 0, until: 0 }
       marker.pending += 1
-      browser.agentWheel.set(webContents.id, marker)
+      agentWheelsOf(browser).set(webContents.id, marker)
       try {
         await webContents.debugger.sendCommand('Input.dispatchMouseEvent', {
           type: 'mouseWheel', x: options.x, y: options.y,

@@ -5,6 +5,10 @@ import { LocalizedError } from '../../localized-error.js'
 import type { Browser } from '../browser.js'
 import { orderedTabs } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
+import { perBrowser } from '../per-browser.js'
+
+/** Pages whose process the person ended in the Task manager, until their exit arrives. */
+export const endedByPersonOf = perBrowser(() => new EndedByPersonMarks())
 
 /** The tabs whose pages still run, in tab order. */
 function tabsInOrder(browser: Browser): BrowserTab[] {
@@ -214,6 +218,6 @@ export function endTaskManagerProcess(browser: Browser, pid: number): void {
   if (!process?.canEnd) throw new LocalizedError('appErrors.taskManager.cannotEnd', undefined, { message: `Process cannot be ended: ${pid}` })
   const pages = [...tabsInOrder(browser)].map((tab) => tab.webContents).filter((contents) => processId(contents) === pid)
   if (pages.length === 0) throw new LocalizedError('appErrors.taskManager.cannotEnd', undefined, { message: `Process cannot be ended: ${pid}` })
-  for (const contents of pages) browser.endedByPerson.note(contents)
+  for (const contents of pages) endedByPersonOf(browser).note(contents)
   pages[0]!.forcefullyCrashRenderer()
 }

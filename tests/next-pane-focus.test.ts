@@ -74,7 +74,6 @@ describe('F6 from Hronaut\'s window', () => {
       window: { webContents: shell, isDestroyed: () => false, isFocused: () => true },
       activeTabId: 'site',
       tabs: new Map([['site', tab]]),
-      globallyUnlockedTabIds: new Set(),
       allHumanInteractionLocked: false,
       browserContentOccluded: false
     }) as InstanceType<typeof Browser>

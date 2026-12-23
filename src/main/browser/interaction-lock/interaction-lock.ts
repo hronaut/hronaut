@@ -7,6 +7,7 @@ import { browserState, publishChange } from '../browser-state/browser-state.js'
 import { syncHumanInteractionInputGuard } from './human-input-guard.js'
 import { tabInputLock } from './input-lock-state.js'
 import { perBrowser } from '../per-browser.js'
+import { globalInputLockOf } from './input-lock-state.js'
 
 interface InteractionLockState {
   tail: Promise<void>
@@ -82,10 +83,10 @@ async function applyTabHumanInteractionLocked(browser: Browser, tabId: string, l
   }
   if (tab.webContents.isDestroyed()) throw new LocalizedError('appErrors.inputLock.tabClosed')
   const previousLocked = tab.humanInteractionLocked
-  const wasGloballyUnlocked = browser.globallyUnlockedTabIds.has(tabId)
+  const wasGloballyUnlocked = globalInputLockOf(browser).unlockedTabIds.has(tabId)
   if (browser.allHumanInteractionLocked) {
-    if (locked) browser.globallyUnlockedTabIds.delete(tabId)
-    else browser.globallyUnlockedTabIds.add(tabId)
+    if (locked) globalInputLockOf(browser).unlockedTabIds.delete(tabId)
+    else globalInputLockOf(browser).unlockedTabIds.add(tabId)
   } else {
     tab.humanInteractionLocked = locked
   }
@@ -98,8 +99,8 @@ async function applyTabHumanInteractionLocked(browser: Browser, tabId: string, l
     await settleGuard(browser, tab)
   } catch (error) {
     tab.humanInteractionLocked = previousLocked
-    if (wasGloballyUnlocked) browser.globallyUnlockedTabIds.add(tabId)
-    else browser.globallyUnlockedTabIds.delete(tabId)
+    if (wasGloballyUnlocked) globalInputLockOf(browser).unlockedTabIds.add(tabId)
+    else globalInputLockOf(browser).unlockedTabIds.delete(tabId)
     try {
       await settleGuard(browser, tab)
     } catch (rollbackError) {
@@ -124,9 +125,9 @@ async function applyTabHumanInteractionLocked(browser: Browser, tabId: string, l
  */
 export function setAllHumanInteractionLocked(browser: Browser, locked: boolean): Promise<BrowserState> {
   for (const tab of browser.tabs.values()) tab.nativeInputEnvironmentGeneration += 1
-  browser.globalInputLockChanges += 1
+  globalInputLockOf(browser).pendingChanges += 1
   return enqueueInteractionLockMutation(browser, () => applyAllHumanInteractionLocked(browser, locked))
-    .finally(() => { browser.globalInputLockChanges -= 1 })
+    .finally(() => { globalInputLockOf(browser).pendingChanges -= 1 })
 }
 
 /**
@@ -135,9 +136,9 @@ export function setAllHumanInteractionLocked(browser: Browser, locked: boolean):
  */
 async function applyAllHumanInteractionLocked(browser: Browser, locked: boolean): Promise<BrowserState> {
   const previousLocked = browser.allHumanInteractionLocked
-  const previousGloballyUnlockedTabIds = new Set(browser.globallyUnlockedTabIds)
+  const previousGloballyUnlockedTabIds = new Set(globalInputLockOf(browser).unlockedTabIds)
   browser.allHumanInteractionLocked = locked
-  browser.globallyUnlockedTabIds.clear()
+  globalInputLockOf(browser).unlockedTabIds.clear()
   browser.layout()
   if (locked) {
     for (const tab of browser.tabs.values()) {
@@ -154,7 +155,7 @@ async function applyAllHumanInteractionLocked(browser: Browser, locked: boolean)
     .map((result) => result.reason)
   if (errors.length) {
     browser.allHumanInteractionLocked = previousLocked
-    for (const tabId of previousGloballyUnlockedTabIds) browser.globallyUnlockedTabIds.add(tabId)
+    for (const tabId of previousGloballyUnlockedTabIds) globalInputLockOf(browser).unlockedTabIds.add(tabId)
     browser.layout()
     const rollbackResults = await Promise.allSettled(
       [...browser.tabs.values()].map((tab) => settleGuard(browser, tab))

@@ -35,18 +35,15 @@ import { createAriaNotifyRecorder } from './aria-notify/browser-aria-notify.js'
 import { createLiveRegionRecorder } from './live-region-recorder/browser-live-region-recorder.js'
 import { createReproRecorder } from './repro-recorder/browser-repro-recorder.js'
 import { networkConditionState } from './network-conditions/network-conditions.js'
-import { type HeldResponses } from './network-conditions/held-responses.js'
 import { createDownloadsController } from './downloads/browser-downloads.js'
 import { checkSaveDialogFolder } from './downloads/save-dialog-folder.js'
 import type { DownloadHistoryStore, SavedDownload } from './download-history/download-history.js'
 import { createProfilingController } from './profiling/browser-profiling.js'
 import { createSplitDivider } from './split-view/split-divider.js'
-import { FaviconDecoder } from './favicon.js'
 import { createHash } from 'node:crypto'
 import {
   type BrowserWindow,
   powerMonitor,
-  type WebContentsView,
   type NavigationEntry,
   type Session,
   type WebContents,
@@ -57,15 +54,12 @@ import { trackShellHeldKeys } from './tab-events/shell-held-keys.js'
 import { translate, type MessageKey, type MessageParameters } from '../../shared/i18n.js'
 import type { SupportedLocale } from '../../shared/locale.js'
 import type { TabPosition } from '../../shared/tab-position.js'
-import type { ShellTabField } from '../../shared/tab-field.js'
 import { snapshot } from './page-snapshots/page-snapshots.js'
 import {
   BROWSER_SNAPSHOT_FORMAT_VERSION,
   type BrowserSnapshotDeltaContext
 } from '../../shared/snapshot-delta.js'
 import { safeNavigationHistorySnapshot } from './navigation-history.js'
-import { TabHistoryStore } from './saved-tab-history/saved-tab-history.js'
-import { ClosedTabsStore } from './saved-closed-tabs/saved-closed-tabs.js'
 import { McpActivityFollowController } from './mcp-activity-follow-controller.js'
 import { createPageMetadata } from './diagnostics/browser-page-metadata.js'
 import { type HttpAuthQuestion, type SignInAnswer } from './http-auth/http-auth.js'
@@ -78,17 +72,10 @@ import type {
 import { layout } from './window-layout/window-layout.js'
 import { watchWindowFullScreen, pageFullscreenShown } from './page-fullscreen/page-fullscreen.js'
 import { selectTab, type BrowserTabSelectionOptions } from './tab-selection/tab-selection.js'
-import { type EmulationFrameGeometry } from '../../shared/emulation-frame.js'
-import type { PageCardGeometry } from '../../shared/page-card.js'
 import type { BrowserTabGroupColor } from '../../shared/tab-groups.js'
-import {
-  DEFAULT_MEMORY_SAVER_TIMEOUT_MINUTES,
-  isMemorySaverTimeoutMinutes,
-  type MemorySaverTimeoutMinutes
-} from '../../shared/memory-saver.js'
+import type { MemorySaverTimeoutMinutes } from '../../shared/memory-saver.js'
 import { LocalizedError } from '../localized-error.js'
 import { RendererRecovery } from './renderer-recovery.js'
-import { EndedByPersonMarks } from './task-manager/task-manager.js'
 import type { SuggestedPasswordOptions } from './suggested-password/suggested-password.js'
 import type {
   BrowserEmulationState,
@@ -113,10 +100,6 @@ import {
 } from './workspace-operations/workspace-operations.js'
 import { OpenedTabObservation } from './click-opened-tabs.js'
 import { isTabAgentPaused, isTabTakenOver } from './agent-pause/agent-pause.js'
-import type {
-  AuthorizedAgentKeyboardInput,
-  AuthorizedAgentMouseInput
-} from './agent-input-authorization/agent-input-authorization.js'
 import {
   wakeTab,
   withoutSleepingPage
@@ -132,6 +115,9 @@ import type { UndoableAction } from '../undo-offers.js'
 import {
   isClosingWorkspace
 } from './workspace-archive/workspace-archive.js'
+import { globalInputLockOf } from './interaction-lock/input-lock-state.js'
+import { followSuspensionOf } from './trusted-chrome-occlusion/trusted-chrome-occlusion.js'
+import { agentFollowOf } from './agent-follow/published-agent-follow.js'
 
 const TAB_OVERVIEW_CAPTURE_TIMEOUT_MS = 2_000
 
@@ -278,15 +264,9 @@ export interface BrowserOptions {
 }
 
 export class Browser {
-  /** Input lock changes for every tab that wait to apply or are applying; a tab's own are on the tab. */
-  globalInputLockChanges = 0
-  readonly activeNativeKeyHolds = new WeakSet<BrowserTab['webContents']>()
-  readonly unconfirmedNativeKeyHolds = new WeakSet<BrowserTab['webContents']>()
-  /** Pages where an agent's touch contact may still be down: neither its end nor a cancel was acknowledged. */
   readonly pageFind = new PageFindController()
   /** Text the person entered in pages agents work in, which every agent result hides. */
   readonly personTypedText = new PersonTypedText()
-  readonly faviconDecoder = new FaviconDecoder()
   readonly metadata = createPageMetadata(this)
   readonly profiling = createProfilingController(this)
   readonly heapSnapshots = createHeapSnapshots(this)
@@ -313,7 +293,6 @@ export class Browser {
   readonly savedTabGroups = this.workspaceRegistry.archived
   readonly workspaceOperations = new Map<string, BrowserWorkspaceOperation<OpenWorkspaceOperationAction>>()
   readonly savedWorkspaceOperations = new Map<string, BrowserWorkspaceOperation>()
-  readonly pendingWorkspaceOperationPromises = new Set<Promise<unknown>>()
   workspaceStorageOperation: BrowserWorkspaceOperation | null = null
   readonly store: TabStateStore
   activeTabId: string | null = null
@@ -327,64 +306,18 @@ export class Browser {
   readonly splitDivider = createSplitDivider(this)
   allTabsMuted = false
   allHumanInteractionLocked = false
-  allAgentsPaused = false
-  agentPauseOverridesAllowed = true
-  readonly globallyResumedAgentTabIds = new Set<string>()
-  readonly globallyUnlockedTabIds = new Set<string>()
   readonly agentInputWebContents = new Map<number, number>()
-  readonly authorizedAgentMouseInput = new Map<number, AuthorizedAgentMouseInput>()
-  readonly authorizedAgentKeyboardInput = new Map<number, AuthorizedAgentKeyboardInput>()
-  readonly agentInputFocusSnapshots = new Map<number, {
-    mainWindowFocused: boolean
-    focusedWebContentsId: number | null
-  }>()
-  readonly agentInputFocusGuardReleases = new Map<number, () => void>()
   readonly elementPickerSessions = new Map<number, BrowserElementPickerSession>()
   readonly screenshotAreaSessions = new Map<number, BrowserScreenshotAreaSession>()
-  readonly expectedTabClosures = new WeakSet<WebContents>()
   destroyed = false
   restoringLayout = false
   readonly statePublication = createStatePublication(this)
-  tabHistoryStore: TabHistoryStore | undefined
-  closedTabsStore: ClosedTabsStore | undefined
-  tabHistoryTimer: NodeJS.Timeout | null = null
-  stopPresentationWatcher: (() => void) | undefined
-  memorySaverTimer: NodeJS.Timeout | null = null
   initialized = false
-  memorySaverEnabled: boolean
-  memorySaverTimeoutMinutes: MemorySaverTimeoutMinutes
   readonly mcpActivitiesByTab = new Map<string, Set<string>>()
   readonly mcpActivityFollower: McpActivityFollowController
-  followAgentActivity: boolean
-  /**
-   * The tab following last showed, the agent it followed there (its opaque presence key and cleaned
-   * name) and the tab selection that showed it: any later selection means the person moved on.
-   */
-  agentFollow: { tabId: string; agentId: string; agentName: string; selectionGeneration: number } | undefined
-  /**
-   * Pages receiving an agent's wheel input, which is not the person scrolling: calls under way, and
-   * until when the wheel events Chromium adds after the call count as the agent's.
-   */
-  readonly agentWheel = new Map<number, { pending: number; until: number }>()
   toolbarHeight: number
-  /** The corner radius each page view has now, so layout does not repeat the native call. */
-  readonly pageCornerRadii = new WeakMap<WebContentsView, number>()
   browserContentOccluded = false
-  occludedEmulationFrames: EmulationFrameGeometry[] = []
-  occludedPageCards: PageCardGeometry[] = []
-  followAgentActivitySuspended = false
-  /** The shown tab's field that has the keyboard in the shell, as the shell last said; read only while the shell has it. */
-  shellTabField: ShellTabField | null = null
-  /** Whether History is open in the shell, as the shell last said: its key pressed in a page then closes it. */
-  shellHistoryShown = false
-  /**
-   * The field that had the keyboard as the person picked a tab that wakes before it is shown, which the tab shown then
-   * keeps when it is left: the click on the picked tab's row gives the field up as soon as it is over.
-   */
-  fieldAsPicked: { tabId: string; field: ShellTabField } | undefined
   readonly downloadController = createDownloadsController(this)
-  readonly browserSessionAuthorityHooks = new Map<Session, () => void>()
-  readonly browserCookieImportSessions = new Set<Session>()
   readonly webContentsToTab = new Map<number, string>()
   readonly pwaLifecycleRecorder = createPwaLifecycleRecorder(this)
   readonly debuggerQueue = createDebuggerQueue(this)
@@ -395,23 +328,17 @@ export class Browser {
 
   readonly fixedDateController = createFixedDateController(this)
 
-  readonly networkRouteQueues = new Map<number, Promise<void>>()
   readonly networkWaitController = createNetworkWaitController()
-  readonly networkRouteRefreshTimers = new Map<number, NodeJS.Timeout>()
-  readonly heldNetworkResponseStates = new Map<number, HeldResponses>()
   readonly dialogMonitorAttachPromises = new Map<number, Promise<void>>()
   readonly defaultExecutionContexts = new Map<number, Map<string, { id: number; uniqueId?: string }>>()
   readonly devToolsOpening = new Set<number>()
   readonly rendererRecovery = new RendererRecovery()
-  /** Pages whose process the person ended in the Task manager, until their exit arrives. */
-  readonly endedByPerson = new EndedByPersonMarks()
   readonly renderQueues = new Map<number, Promise<void>>()
   /** Tabs whose view is out of its place for an offscreen capture, which restores it. */
   readonly offscreenCaptureTabIds = new Set<string>()
   readonly tabOverviewPreviews = new Map<string, BrowserTabOverviewPreview>()
   /** A sleeping tab's last frame from before it slept, shown in Home's Tabs view until it wakes. */
   readonly tabOverviewSleepPreviews = new Map<string, BrowserTabOverviewPreview>()
-  readonly tabOverviewPreviewTimers = new Map<string, NodeJS.Timeout>()
   readonly tabOverviewPreviewCaptures = new PreviewCaptureQueue<TabOverviewPreviewCaptureRequest<BrowserTab>>(
     request => performTabOverviewPreviewCapture(this, request.tab, request.sequence)
   )
@@ -433,22 +360,15 @@ export class Browser {
     this.shellHeldKeys = trackShellHeldKeys(window)
     powerMonitor.on('suspend', this.pauseVideoForSuspend)
     this.store = new TabStateStore(options.storePath)
-    this.tabHistoryStore = options.tabHistoryPath ? new TabHistoryStore(options.tabHistoryPath) : undefined
-    this.closedTabsStore = options.closedTabsPath ? new ClosedTabsStore(options.closedTabsPath) : undefined
     // Before the shell first lists the downloads, so it never takes the kept ones for new downloads.
     if (options.downloadHistory) this.downloadController.restoreHistory(options.downloadHistory.saved, options.downloadHistory.store)
     // Known by the first save dialog, which may come as soon as a page opens.
     void checkSaveDialogFolder(this)
     this.toolbarHeight = options.toolbarHeight ?? 104
     this.mcpUrl = options.mcpUrl
-    this.memorySaverEnabled = options.memorySaverEnabled !== false
-    this.followAgentActivity = options.followAgentActivity === true
-    this.memorySaverTimeoutMinutes = isMemorySaverTimeoutMinutes(options.memorySaverTimeoutMinutes)
-      ? options.memorySaverTimeoutMinutes
-      : DEFAULT_MEMORY_SAVER_TIMEOUT_MINUTES
     this.mcpActivityFollower = new McpActivityFollowController({
-      isEnabled: () => this.followAgentActivity,
-      isOccluded: () => this.browserContentOccluded || this.followAgentActivitySuspended || pageFullscreenShown(this),
+      isEnabled: () => agentFollowOf(this).enabled,
+      isOccluded: () => this.browserContentOccluded || followSuspensionOf(this).suspended || pageFullscreenShown(this),
       getSelectionGeneration: () => this.tabSelectionGeneration,
       tabExists: (tabId) => {
         const tab = this.tabs.get(tabId)
@@ -462,7 +382,7 @@ export class Browser {
       selectTabPassively: (tabId) => selectTabPassively(this, tabId),
       onFollow: ({ tabId, agent }) => {
         const before = publishedAgentFollow(this)
-        this.agentFollow = agent
+        agentFollowOf(this).current = agent
           ? { tabId, agentId: agent.id, agentName: agent.name, selectionGeneration: this.tabSelectionGeneration }
           : undefined
         publishAgentFollowChange(this, before)
@@ -626,7 +546,7 @@ export class Browser {
     // Hronaut Home is application chrome, not a website tab. The global lock
     // protects page input while leaving Home controls usable for the human.
     return !isHronautHomeUrl(tab.url)
-      && !this.globallyUnlockedTabIds.has(tab.id)
+      && !globalInputLockOf(this).unlockedTabIds.has(tab.id)
       && (this.allHumanInteractionLocked || tab.humanInteractionLocked)
   }
 

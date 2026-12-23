@@ -16,6 +16,7 @@ function decoded(size: string) {
 vi.mock('electron', () => ({ nativeImage: { createEmpty: () => ({ isEmpty: () => true }) } }))
 // Each icon's bytes are its size, such as 16 or 64x16; one of 0 cannot be decoded.
 vi.mock('../src/main/browser/favicon.js', () => ({
+  FaviconDecoder: class {},
   decodeWebsiteFavicon: async (bytes: Buffer) => bytes.toString() === '0' ? { isEmpty: () => true } : decoded(bytes.toString())
 }))
 vi.mock('../src/main/browser/browser-state/browser-state.js', () => ({ publishChange: vi.fn() }))

@@ -7,6 +7,7 @@ import { elementCommentsState } from '../element-comments/element-comments-state
 import { tabsSaveOf } from './tabs-save.js'
 import { publishedAgentFollow } from '../agent-follow/published-agent-follow.js'
 import { navigationButtons } from '../navigation-history.js'
+import { agentPauseOf } from '../agent-pause/agent-pause-state.js'
 
 /** How many times main read the browser state, over every Browser of this run: a window's shell outlives none of them. */
 let readings = 0
@@ -51,7 +52,7 @@ export function buildBrowserState(browser: Browser, workspaceId?: string): Brows
     ...(browser.restingSplitViews.length ? { restingSplitViews: browser.restingSplitViews.map((split) => ({ ...split })) } : {}),
     allTabsMuted: browser.allTabsMuted,
     allHumanInteractionLocked: browser.allHumanInteractionLocked,
-    agentControlLocked: browser.allAgentsPaused && !browser.agentPauseOverridesAllowed,
+    agentControlLocked: agentPauseOf(browser).all && !agentPauseOf(browser).overridesAllowed,
     mcpUrl: browser.mcpUrl,
     profilePath: browser.options.profilePath,
     mcpTabGroups: browser.listMcpTabGroups(),

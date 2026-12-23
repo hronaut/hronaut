@@ -1,6 +1,10 @@
 import type { MessageKey } from '../../../shared/i18n.js'
 import { LocalizedError } from '../../localized-error.js'
 import type { Browser } from '../browser.js'
+import { perBrowser } from '../per-browser.js'
+
+/** Workspace operations under way, which quitting waits for. */
+export const pendingOperationsOf = perBrowser(() => new Set<Promise<unknown>>())
 
 /**
  * What each operation that can hold an open workspace busy does, in the words
@@ -206,10 +210,10 @@ export async function withGlobalWorkspaceStorageOperation<T>(
 /** Runs the operation, counting it as pending until it settles so quitting can wait for it. */
 async function trackWorkspaceOperation<T>(browser: Browser, operation: () => Promise<T>): Promise<T> {
   const pending = operation()
-  browser.pendingWorkspaceOperationPromises.add(pending)
+  pendingOperationsOf(browser).add(pending)
   try {
     return await pending
   } finally {
-    browser.pendingWorkspaceOperationPromises.delete(pending)
+    pendingOperationsOf(browser).delete(pending)
   }
 }

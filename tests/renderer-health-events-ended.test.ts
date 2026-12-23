@@ -24,6 +24,7 @@ vi.mock('../src/main/browser/console-messages/console-messages.js', async (impor
   appendConsoleMessage: (target: { consoleMessages: string[] }, message: { message: string }) => { target.consoleMessages.push(message.message) }
 }))
 import { attachRendererHealthEvents } from '../src/main/browser/tab-events/renderer-health-events.js'
+import { endedByPersonOf } from '../src/main/browser/task-manager/task-manager.js'
 
 // Ended from the Task manager, the tab said its page process crashed.
 
@@ -41,12 +42,12 @@ function harness(endedByPerson: boolean) {
     invalidateTabOverviewPreview: vi.fn(),
     tabOverviewPreviewCaptures: { cancelPending: vi.fn() },
     rendererRecovery: { expectsExit: () => false },
-    endedByPerson: { take: (contents: WebContents) => { taken.push(contents); return endedByPerson } },
     networkWaitController: { reject: vi.fn() },
     cancelNativeSelectionSessions: vi.fn(),
     text: (key: string) => key,
     options: { getLocale: () => 'en-US' }
   }
+  vi.spyOn(endedByPersonOf(browser as never), 'take').mockImplementation((contents) => { taken.push(contents); return endedByPerson })
   attachRendererHealthEvents(browser as never, tab as never, page)
   return { page, tab, taken }
 }

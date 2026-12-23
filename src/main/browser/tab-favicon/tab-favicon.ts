@@ -2,8 +2,11 @@ import { nativeImage } from 'electron'
 import type { Browser } from '../browser.js'
 import { publishChange } from '../browser-state/browser-state.js'
 import type { BrowserTab } from '../browser-tab.js'
-import { decodeWebsiteFavicon } from '../favicon.js'
+import { FaviconDecoder, decodeWebsiteFavicon } from '../favicon.js'
 import { normalizeHistoryUrl } from '../../../shared/visit-history.js'
+import { perBrowser } from '../per-browser.js'
+
+export const faviconDecoderOf = perBrowser(() => new FaviconDecoder())
 
 const MAX_FAVICON_BYTES = 512 * 1024
 /** The size, in pixels, of the icon a tab shows. */
@@ -102,7 +105,7 @@ async function loadFaviconCandidate(browser: Browser, tab: BrowserTab, faviconUr
     const response = await fetch(faviconUrl, { signal: cancellation })
     const bytes = Buffer.from(await response.arrayBuffer())
     if (bytes.length > MAX_FAVICON_BYTES) throw new Error('Favicon exceeds the safe size limit')
-    image = await decodeWebsiteFavicon(bytes, response.headers.get('content-type') ?? '', browser.faviconDecoder, cancellation)
+    image = await decodeWebsiteFavicon(bytes, response.headers.get('content-type') ?? '', faviconDecoderOf(browser), cancellation)
   } else {
     const parsed = new URL(faviconUrl)
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('Unsupported favicon URL')
@@ -130,7 +133,7 @@ async function loadFaviconCandidate(browser: Browser, tab: BrowserTab, faviconUr
       }
       chunks.push(Buffer.from(value))
     }
-    image = await decodeWebsiteFavicon(Buffer.concat(chunks), response.headers.get('content-type') ?? '', browser.faviconDecoder, cancellation)
+    image = await decodeWebsiteFavicon(Buffer.concat(chunks), response.headers.get('content-type') ?? '', faviconDecoderOf(browser), cancellation)
   }
   if (image.isEmpty()) throw new Error('Favicon could not be decoded')
   const { width, height } = image.getSize()

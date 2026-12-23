@@ -10,6 +10,15 @@ import { certificatesChanged } from '../certificate-errors/browser-certificate-e
 import { notePageRequestFailed } from '../network-error-reload/network-error-reload.js'
 import { perBrowser } from '../per-browser.js'
 
+interface SessionCookies {
+  /** The cookie listener of each browser session that open tabs use. */
+  readonly listeners: Map<Session, () => void>
+  /** Sessions cookies are being imported into, whose changes are published once at the end. */
+  readonly importing: Set<Session>
+}
+
+export const sessionCookiesOf = perBrowser((): SessionCookies => ({ listeners: new Map(), importing: new Set() }))
+
 const networkHookSessions = perBrowser(() => new WeakSet<Session>())
 
 /**
@@ -19,7 +28,7 @@ const networkHookSessions = perBrowser(() => new WeakSet<Session>())
  * reload, and its downloads are tracked.
  */
 export function installSessionHooks(browser: Browser, browserSession: Session): void {
-  if (!browser.browserSessionAuthorityHooks.has(browserSession)) {
+  if (!sessionCookiesOf(browser).listeners.has(browserSession)) {
     const onCookieChanged = (): void => {
       if (browser.destroyed) return
       let changed = false
@@ -32,10 +41,10 @@ export function installSessionHooks(browser: Browser, browserSession: Session): 
       }
       // Authority generations still advance immediately, but a bulk import, or saved session cookies set again,
       // publishes its final state once instead of rerendering per cookie.
-      if (changed && !browser.browserCookieImportSessions.has(browserSession) && !restoringSessionCookies(browserSession)) publishChange(browser, false)
+      if (changed && !sessionCookiesOf(browser).importing.has(browserSession) && !restoringSessionCookies(browserSession)) publishChange(browser, false)
     }
     browserSession.cookies.on('changed', onCookieChanged)
-    browser.browserSessionAuthorityHooks.set(browserSession, onCookieChanged)
+    sessionCookiesOf(browser).listeners.set(browserSession, onCookieChanged)
   }
   if (!networkHookSessions(browser).has(browserSession)) {
     networkHookSessions(browser).add(browserSession)

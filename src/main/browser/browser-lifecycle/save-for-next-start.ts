@@ -3,6 +3,7 @@ import type { Browser } from '../browser.js'
 import { savedClosedTabs } from '../saved-closed-tabs/saved-closed-tabs.js'
 import { type SavedTabHistoryAccess, historyAroundShownPage, savedHistoryPosition, savedTabHistories } from '../saved-tab-history/saved-tab-history.js'
 import { withoutSleepingPage } from '../tab-sleep/tab-sleep.js'
+import { nextStartStoresOf } from './next-start-stores.js'
 
 /**
  * Saves the tabs' Back and Forward history and Recently closed for the next start, once the saved tabs are back and
@@ -12,10 +13,11 @@ import { withoutSleepingPage } from '../tab-sleep/tab-sleep.js'
  */
 export async function saveForNextStart(browser: Browser, everyTab = false): Promise<void> {
   if (!browser.initialized) return
+  const { tabHistory, closedTabs } = nextStartStoresOf(browser)
   await Promise.all([
-    browser.tabHistoryStore?.save((previous) => browser.destroyed ? undefined : savedTabHistories(savedTabHistoryAccess(browser, everyTab), previous))
+    tabHistory?.save((previous) => browser.destroyed ? undefined : savedTabHistories(savedTabHistoryAccess(browser, everyTab), previous))
       .catch((error: unknown) => console.error('[browser] Failed to save tab history:', error)),
-    browser.closedTabsStore?.save(() => browser.destroyed ? undefined : savedClosedTabs(browser))
+    closedTabs?.save(() => browser.destroyed ? undefined : savedClosedTabs(browser))
       .catch((error: unknown) => console.error('[browser] Failed to save recently closed tabs:', error))
   ])
 }

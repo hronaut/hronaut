@@ -32,7 +32,7 @@ function fixture() {
   }
   const tabs = new Map([[tab.id, tab]])
   const manager = Object.assign(Object.create(Browser.prototype), {
-    tabs, allAgentsPaused: false, agentPauseOverridesAllowed: true, globallyResumedAgentTabIds: new Set<string>(),
+    tabs,
     liveRegionRecorder: { release: vi.fn() }, cssStatePreview: { clear: vi.fn(async () => undefined) }, virtualPasskeys: { stop: vi.fn() },
     logpoints: { stop: vi.fn() },
     ariaNotify: { stop: vi.fn() },

@@ -17,7 +17,7 @@ test('unknown conditions fence consumption refresh, reattachment, emulation and 
     // Retain the real production callback, controlling only when its scheduled
     // consumption refresh runs; unrelated timers keep their normal behavior.
     globalThis.setTimeout = ((callback: (...args: unknown[]) => void, delay: number, ...args: unknown[]) => {
-      if (delay === 250 && String(callback).includes('networkRouteRefreshTimers')) {
+      if (delay === 250 && String(callback).includes('refreshTimers')) {
         probe.refresh = () => callback(...args)
         const timer = timeout(() => {}, 60_000); timers.push(timer); return timer
       }

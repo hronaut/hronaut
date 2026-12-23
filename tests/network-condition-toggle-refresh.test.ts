@@ -19,6 +19,7 @@ import { applyNetworkRoutes, clearNetworkRoutes, queueNetworkRouteRequest, remov
 import type { Browser } from '../src/main/browser/browser.js'
 import type { BrowserTab } from '../src/main/browser/browser-tab.js'
 import { normalizeNetworkRouteInput } from '../src/main/browser/network-route-input.js'
+import { routeChangesOf } from '../src/main/browser/network-conditions/network-conditions.js'
 
 beforeEach(() => { vi.useFakeTimers() })
 afterEach(() => { vi.useRealTimers() })
@@ -58,8 +59,6 @@ function conditions() {
     emulation: { network: 'none' as never }
   } as unknown as BrowserTab
   let queue: Promise<unknown> = Promise.resolve()
-  const queues = new Map<number, Promise<void>>()
-  const timers = new Map<number, NodeJS.Timeout>()
   applyNetworkEmulation.mockImplementation(async (_contents, _network, _routes, send) => { await send?.('Network.emulateNetworkConditionsByRule') })
   const withDebugger = <T>(_contents: unknown, operation: () => Promise<T>, admission?: () => void): Promise<T> => {
     const run = queue.catch(() => undefined).then(() => { admission?.(); return operation() })
@@ -71,11 +70,9 @@ function conditions() {
     activeTabId: tab.id,
     destroyed: false,
     withDebugger,
-    networkRouteQueues: queues,
-    networkRouteRefreshTimers: timers,
-    heldNetworkResponseStates: new Map(),
     changed: () => {}
   } as unknown as Browser
+  const timers = routeChangesOf(browser).refreshTimers
   /** A page request, which uses up the first rule unless it asks for another address, then the paused-request queue drains. */
   const request = async (url = 'https://app.test/once') => {
     queueNetworkRouteRequest(browser, tab, { requestId: `request-${commands.length}`, request: { url, method: 'GET' }, frameId: 'main', resourceType: 'Fetch' })

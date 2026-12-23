@@ -17,6 +17,7 @@ import { inputLockChanging } from '../interaction-lock/input-lock-state.js'
 import type { BrowserTab } from '../browser-tab.js'
 import { printDialogHolds, whenPrintDialogCloses } from '../print-dialog-guard.js'
 import { websiteDialogHolds, whenWebsiteDialogCloses } from '../website-dialog-guard.js'
+import { keyHoldsOf } from './agent-keys.js'
 
 /**
  * Keys a sequence may hold: the keys browser_hold_key holds, without Insert, whose Shift chord pastes the person's
@@ -224,8 +225,8 @@ export async function playKeySequence(browser: Browser, input: NativeKeySequence
   const options = nativeKeySequenceInput.parse(input)
   const tab = getTab(browser, options.tabId)
   const webContents = tab.webContents
-  if (browser.activeNativeKeyHolds.has(webContents)) throw new Error('A key hold or sequence is already active for this page')
-  if (browser.unconfirmedNativeKeyHolds.has(webContents)) {
+  if (keyHoldsOf(browser).active.has(webContents)) throw new Error('A key hold or sequence is already active for this page')
+  if (keyHoldsOf(browser).unconfirmed.has(webContents)) {
     throw new Error('Earlier key release is unconfirmed; close this tab before another sequence. '
       + 'Navigation does not establish release.')
   }
@@ -300,7 +301,7 @@ export async function playKeySequence(browser: Browser, input: NativeKeySequence
   let start = 0
   let startEpochMs = 0
   let releaseWaitsForDialog = false
-  browser.activeNativeKeyHolds.add(webContents)
+  keyHoldsOf(browser).active.add(webContents)
   tab.view.on('bounds-changed', changed)
   webContents.on('frame-created', changed)
   webContents.on('devtools-opened', changed)
@@ -365,8 +366,8 @@ export async function playKeySequence(browser: Browser, input: NativeKeySequence
     throw error
   } finally {
     if (progress.downAttempted && !progress.releaseAcknowledged && !webContents.isDestroyed()) {
-      const forget = (): void => { browser.unconfirmedNativeKeyHolds.delete(webContents) }
-      browser.unconfirmedNativeKeyHolds.add(webContents)
+      const forget = (): void => { keyHoldsOf(browser).unconfirmed.delete(webContents) }
+      keyHoldsOf(browser).unconfirmed.add(webContents)
       webContents.once('destroyed', forget)
       if (releaseWaitsForDialog) {
         void releaseKeysAfterDialogs(browser, tab, [...keys.held.values()].map(state => state.key)).then(released => {
@@ -380,7 +381,7 @@ export async function playKeySequence(browser: Browser, input: NativeKeySequence
     browser.window.removeListener('hide', changed)
     browser.window.removeListener('minimize', changed)
     tab.view.removeListener('bounds-changed', changed)
-    browser.activeNativeKeyHolds.delete(webContents)
+    keyHoldsOf(browser).active.delete(webContents)
     authority.dispose()
     if (!webContents.isDestroyed()) {
       webContents.removeListener('frame-created', changed)

@@ -57,7 +57,6 @@ function page(held: Set<string>) {
     agentInputWebContents: new Map(),
     screenshotAreaSessions: new Map(),
     elementPickerSessions: new Map(),
-    authorizedAgentKeyboardInput: new Map(),
     isHumanInteractionLocked: () => false,
     shellHeldKeys: held,
     personTypedText: new PersonTypedText(),

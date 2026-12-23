@@ -3,6 +3,7 @@ import type { IpcMainEvent } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import { statusBubblePane } from '../src/main/browser/page-geometry/page-geometry.js'
 import { checkedIpc } from './helpers/checked-ipc.js'
+import { pageCornersOf } from '../src/main/browser/page-geometry/page-geometry.js'
 vi.mock('electron', () => ({ session: {}, WebContentsView: class {}, nativeImage: {}, shell: {}, app: { getPath: () => '/tmp', isPackaged: true } }))
 const { Browser } = await import('../src/main/browser/browser.js')
 const { registerOverlayViewsIpc } = await import('../src/main/overlays/overlay-views-ipc.js')
@@ -91,16 +92,15 @@ describe('where the status bubble shows', () => {
     const second = { id: 'second', view: view({ x: 860, y: 60, width: 570, height: 830 }), webContents: { isDestroyed: () => false } }
     const third = { id: 'third', view: view(), webContents: { isDestroyed: () => false } }
     const children: unknown[] = [first.view, second.view, third.view]
-    const pageCornerRadii = new WeakMap<object, number>([[first.view, 12]])
     const manager = Object.assign(Object.create(Browser.prototype), {
       destroyed: false,
       window: { contentView: { children } },
       tabs: new Map([[first.id, first], [second.id, second], [third.id, third]]),
       activeTabId: first.id,
       splitView: null as unknown,
-      browserContentOccluded: false,
-      pageCornerRadii
+      browserContentOccluded: false
     }) as unknown as InstanceType<typeof Browser> & { splitView: unknown; browserContentOccluded: boolean; destroyed: boolean }
+    pageCornersOf(manager).set(first.view as never, 12)
     return { manager, first, second, third, children }
   }
 

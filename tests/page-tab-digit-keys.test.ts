@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { attachPageKeyboardEvents, pageKeyboardOf } from '../src/main/browser/tab-events/page-keyboard-events.js'
 import { PersonTypedText } from '../src/main/browser/person-typed-text/person-typed-text-store.js'
+import { authorizedInputOf } from '../src/main/browser/agent-input-authorization/agent-input-authorization.js'
 
 // Ctrl+1 to Ctrl+9 were taken from every page elsewhere than macOS, where Chrome leaves them to a website first, such
 // as a web editor going to its first editor group, and goes to that tab only when the page leaves the key alone.
@@ -28,7 +29,6 @@ function pageWith(state: { locked?: boolean, occluded?: boolean, offered?: boole
     agentInputWebContents: new Map(),
     screenshotAreaSessions: new Map(),
     elementPickerSessions: new Map(),
-    authorizedAgentKeyboardInput: new Map<number, unknown>(),
     isHumanInteractionLocked: () => state.locked === true,
     shellHeldKeys: new Set<string>(),
     tabs: new Map(),
@@ -104,7 +104,7 @@ describe('Ctrl with a digit in a page elsewhere than macOS', () => {
   it('is not noted when an agent sends it, so the person\'s held key keeps repeating elsewhere', () => {
     const { contents, page, browser } = pageWith()
     const other = page()
-    browser.authorizedAgentKeyboardInput.set(1, { type: 'keyDown', key: '2', code: 'Digit2', modifiers: 2, autoRepeat: false })
+    authorizedInputOf(browser as never).keyboard.set(1, { type: 'keyDown', key: '2', code: 'Digit2', modifiers: 2, autoRepeat: false })
     expect(press(contents, { ...ctrl('2'), modifiers: ['control'] })).toBe(false)
     expect(pageKeyboardOf(browser as never).shortcutKey).toBeNull()
     expect(press(other, { key: 'a', code: 'KeyA', isAutoRepeat: true })).toBe(false)

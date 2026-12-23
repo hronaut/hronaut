@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
 import { attachPageKeyboardEvents, pageKeyboardOf } from '../src/main/browser/tab-events/page-keyboard-events.js'
 import { PersonTypedText } from '../src/main/browser/person-typed-text/person-typed-text-store.js'
+import { authorizedInputOf } from '../src/main/browser/agent-input-authorization/agent-input-authorization.js'
 
 vi.mock('../src/main/browser/screenshot-area/screenshot-area.js', () => ({ cancelScreenshotArea: vi.fn(async () => undefined) }))
 vi.mock('../src/main/browser/element-picker/element-picker.js', () => ({ cancelElementPicker: vi.fn(async () => undefined) }))
@@ -33,7 +34,6 @@ function browserWith(state: { locked?: boolean, occluded?: boolean, offered?: bo
     agentInputWebContents: new Map(),
     screenshotAreaSessions: new Map<number, { canceled: boolean }>(),
     elementPickerSessions: new Map<number, { canceled: boolean }>(),
-    authorizedAgentKeyboardInput: new Map<number, unknown>(),
     isHumanInteractionLocked: () => state.locked === true,
     shellHeldKeys: new Set<string>(),
     // The fake tabs are not open in it, so a released key schedules no overview preview.
@@ -116,7 +116,7 @@ describe('the key of a browser shortcut taken from a page', () => {
     const { browser, page, onShortcutRequested } = browserWith()
     const shown = page()
     const agents = page()
-    browser.authorizedAgentKeyboardInput.set(2, { type: 'keyDown', key: 'w', code: 'KeyW', modifiers: mac ? 4 : 2, autoRepeat: false })
+    authorizedInputOf(browser as never).keyboard.set(2, { type: 'keyDown', key: 'w', code: 'KeyW', modifiers: mac ? 4 : 2, autoRepeat: false })
     expect(press(agents, { type: 'keyDown', ...closeTab, modifiers: [mac ? 'meta' : 'control'] })).toBe(true)
     expect(onShortcutRequested).toHaveBeenCalledOnce()
     expect(press(shown, { ...held, key: 'w', code: 'KeyW' })).toBe(false)

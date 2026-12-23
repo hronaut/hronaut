@@ -93,9 +93,6 @@ describe('text the person typed', () => {
 
   it('is the person\'s while agents are paused on the tab or an agent waits for the person there', () => {
     const browser = (paused: boolean, attention: boolean) => ({
-      allAgentsPaused: false,
-      agentPauseOverridesAllowed: true,
-      globallyResumedAgentTabIds: new Set<string>(),
       tabs: new Map([[tab.id, { ...tab, tabAgentPaused: paused }]]),
       options: { getTabAttention: () => attention ? { id: 'request' } : undefined }
     }) as never

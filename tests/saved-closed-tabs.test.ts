@@ -11,6 +11,7 @@ import type { BrowserTab } from '../src/main/browser/browser-tab.js'
 import type { NavigationHistorySnapshot } from '../src/main/browser/navigation-history.js'
 import type { BrowserClosedTabState, BrowserWorkspaceNavigationPolicy } from '../src/shared/types.js'
 import { forgetHistoryPages } from '../src/main/browser/tab-history-pages/forget-history-pages.js'
+import { nextStartStoresOf } from '../src/main/browser/browser-lifecycle/next-start-stores.js'
 
 vi.mock('electron', () => ({
   session: {}, WebContentsView: class {}, nativeImage: {}, shell: {}, app: { getPath: () => tmpdir() }, powerMonitor: { on: () => undefined }
@@ -288,9 +289,12 @@ describe('the tab manager saving Recently closed', () => {
       workspacesBeingDeleted: new Map(),
       initialized: true,
       destroyed: false,
-      changed: vi.fn(),
-      closedTabsStore: { save: async (closedTabs: () => readonly SavedClosedTab[] | undefined) => { saved.push(closedTabs()) } }
+      options: {},
+      changed: vi.fn()
     }) as Browser
+    Object.assign(nextStartStoresOf(manager), {
+      closedTabs: { save: async (closedTabs: () => readonly SavedClosedTab[] | undefined) => { saved.push(closedTabs()) } }
+    })
     forgetHistoryPages(manager, (url) => url === address('cleared'))
     await vi.waitFor(() => expect(saved).toHaveLength(1))
     expect(saved[0]!.map(({ closed }) => closed.url)).toEqual([address('a')])
@@ -308,9 +312,12 @@ describe('the tab manager saving Recently closed', () => {
       workspacesBeingDeleted: new Map(),
       initialized: true,
       destroyed: false,
-      changed: vi.fn(),
-      closedTabsStore: { save: async (closedTabs: () => readonly SavedClosedTab[] | undefined) => { saved.push(closedTabs()) } }
+      options: {},
+      changed: vi.fn()
     }) as Browser
+    Object.assign(nextStartStoresOf(manager), {
+      closedTabs: { save: async (closedTabs: () => readonly SavedClosedTab[] | undefined) => { saved.push(closedTabs()) } }
+    })
     // Saved once with the page, as every few seconds, and then once its history is cleared.
     await saveForNextStart(manager)
     forgetHistoryPages(manager, (url) => url === address('cleared'))
@@ -329,9 +336,10 @@ describe('the tab manager saving Recently closed', () => {
       mcpTabGroups: new Map(),
       initialized: false,
       destroyed: false,
-      changed: vi.fn(),
-      closedTabsStore: { discard, save: vi.fn() }
+      options: {},
+      changed: vi.fn()
     }) as Browser
+    Object.assign(nextStartStoresOf(manager), { closedTabs: { discard, save: vi.fn() } })
     forgetHistoryPages(manager, () => true)
     expect(discard).toHaveBeenCalledOnce()
   })

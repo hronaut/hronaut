@@ -333,7 +333,6 @@ describe('main-process failures people see in page tools, workspace management a
     ['deleting a protected archived workspace', () => deleteSavedTabGroup({
       savedTabGroups: new Map([['saved', { ...archivedResearch, deletionProtected: true }]]),
       savedWorkspaceOperations: new Map(),
-      pendingWorkspaceOperationPromises: new Set()
     } as never, 'saved'),
     'Workspace "Research" is protected from deletion. Turn off deletion protection in Home first.',
     'Робочий простір «Research» захищено від видалення. Спершу вимкніть захист від видалення в Домівці.'],

@@ -27,8 +27,7 @@ function workspaceBrowser() {
     mcpTabGroups: new Map([['research', { id: 'research', name: 'Research' }]]),
     workspaceOperations: new Map(),
     savedWorkspaceOperations: new Map(),
-    savedTabGroups: new Map(),
-    pendingWorkspaceOperationPromises: new Set()
+    savedTabGroups: new Map()
   }
 }
 

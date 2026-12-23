@@ -9,6 +9,7 @@ import { dispatchNativeDrag } from '../src/main/browser/native-pointer.js'
 import { browserActionPayloadFingerprint } from '../src/main/mcp/browser-action-authority.js'
 import { humanWaitingArtifactHash } from '../src/main/mcp/human-waiting-store.js'
 import { browserDragInputShape, browserDragSchema } from '../src/main/mcp/tools/browser-drag/input.js'
+import { authorizedInputOf } from '../src/main/browser/agent-input-authorization/agent-input-authorization.js'
 
 // The drag below runs through the fake browser's stubs for the agent's input authority, pointer, input scope,
 // debugger lease and input debugger, and finds its points inside the viewport, with the page at its normal scale.
@@ -176,13 +177,13 @@ describe('locked tab input guard for drags', () => {
   const pressedMove: AuthorizedAgentMouseInput = { type: 'mouseMove', x: 30, y: 40, button: 'left', buttons: 1, clickCount: 0, modifiers: 8 }
   /** A browser whose locked tab's input guard expects this one mouse event from an agent. */
   function browser(expected: AuthorizedAgentMouseInput): Browser {
-    return {
+    const locked = {
       tabs: new Map([['tab-1', tab]]),
       webContentsToTab: new Map([[7, 'tab-1']]),
-      isHumanInteractionLocked: () => true,
-      authorizedAgentMouseInput: new Map([[7, expected]]),
-      authorizedAgentKeyboardInput: new Map()
+      isHumanInteractionLocked: () => true
     } as unknown as Browser
+    authorizedInputOf(locked).mouse.set(7, expected)
+    return locked
   }
   const move = (change: Partial<Electron.MouseInputEvent> = {}): Electron.MouseInputEvent =>
     ({ type: 'mouseMove', x: 30, y: 40, button: 'left', clickCount: 0, ...change }) as Electron.MouseInputEvent

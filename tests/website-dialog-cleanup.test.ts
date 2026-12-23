@@ -45,8 +45,6 @@ function agentInputBrowser() {
     browser: {
       window: { isFocused: () => false },
       agentInputWebContents: agentInput,
-      agentInputFocusSnapshots: new Map(),
-      agentInputFocusGuardReleases: new Map(),
       pageFind: new PageFindController(),
       tabs: new Map([[tab.id, tab]]),
       webContentsToTab: new Map([[7, tab.id]]),

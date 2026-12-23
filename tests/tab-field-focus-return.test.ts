@@ -21,6 +21,8 @@ import type { BrowserTab } from '../src/main/browser/browser-tab.js'
 import { selectTabAndWait } from '../src/main/browser/tab-selection/tab-selection.js'
 import { registerShellIpc } from '../src/main/shell-ipc.js'
 import { checkedIpc } from './helpers/checked-ipc.js'
+import { pickedFieldOf } from '../src/main/browser/tab-selection/picked-field.js'
+import { shellTabFieldOf } from '../src/main/browser/trusted-chrome-focus/trusted-chrome-focus.js'
 
 type Listener = (event: IpcMainEvent, ...args: unknown[]) => void
 
@@ -69,9 +71,7 @@ function fixture() {
     },
     browserContentOccluded: false,
     allHumanInteractionLocked: false,
-    globallyUnlockedTabIds: new Set(),
     agentInputWebContents: new Map(),
-    shellTabField: null,
     layout: vi.fn(),
     changed: vi.fn(),
     getState: () => ({})
@@ -175,7 +175,7 @@ describe('the keyboard on coming back to a tab', () => {
       await selected
       expect(manager.activeTabId, meanwhile).toBe('second')
       expect(tab('first').fieldFocusOnReturn, meanwhile).toBe(kept)
-      expect(manager.fieldAsPicked, meanwhile).toBeUndefined()
+      expect(pickedFieldOf(manager).current, meanwhile).toBeUndefined()
     }
   })
 
@@ -205,7 +205,7 @@ describe('the keyboard on coming back to a tab', () => {
     Object.assign(failing.manager, { wakeTab: vi.fn(async () => { throw new Error('No page') }) })
     failing.focusField('find')
     await expect(selectTabAndWait(failing.manager, 'second')).rejects.toThrow('No page')
-    expect(failing.manager.fieldAsPicked).toBeUndefined()
+    expect(pickedFieldOf(failing.manager).current).toBeUndefined()
   })
 
   it('gives no field back to a tab shown while trusted chrome covers the pages, the person is in another window, the tab is locked or an agent types in its page, and keeps none for later', () => {
@@ -254,8 +254,8 @@ describe('the keyboard on coming back to a tab', () => {
       expect(() => fieldFocused(field)).toThrow('Invalid tab field')
     }
     fieldFocused('find')
-    expect(manager.shellTabField).toBe('find')
+    expect(shellTabFieldOf(manager).current).toBe('find')
     fieldFocused(null)
-    expect(manager.shellTabField).toBeNull()
+    expect(shellTabFieldOf(manager).current).toBeNull()
   })
 })

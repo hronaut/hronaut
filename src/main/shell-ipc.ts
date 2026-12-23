@@ -13,6 +13,8 @@ import { SHELL_IPC } from '../shared/ipc/shell.js'
 import { TABS_IPC } from '../shared/ipc/tabs.js'
 import { isShellTabField } from '../shared/tab-field.js'
 import { shellRanShortcut } from './windows/shell-key-handoff.js'
+import { shellTabFieldOf } from './browser/trusted-chrome-focus/trusted-chrome-focus.js'
+import { shellHistoryOf } from './browser-shortcut-routing.js'
 
 interface ShellIpcHost {
   assertTrustedSender: SenderCheck
@@ -110,10 +112,10 @@ export function registerShellIpc(ipcMain: Pick<TypedIpcMain, 'handle' | 'on'>, h
   })
   ipcMain.on(SHELL_IPC.tabFieldFocused, host.acceptMainShellMessage, (_event, field: unknown) => {
     if (field !== null && !isShellTabField(field)) throw new TypeError('Invalid tab field')
-    host.tabs().shellTabField = field
+    shellTabFieldOf(host.tabs()).current = field
   })
   ipcMain.on(SHELL_IPC.historyShown, host.acceptMainShellMessage, (_event, shown: unknown) => {
     if (typeof shown !== 'boolean') throw new TypeError('Invalid History state')
-    host.tabs().shellHistoryShown = shown
+    shellHistoryOf(host.tabs()).shown = shown
   })
 }

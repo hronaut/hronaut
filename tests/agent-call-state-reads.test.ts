@@ -6,6 +6,7 @@ import { BrowserVideoRecorder } from '../src/main/browser/video-recorder.js'
 import { getMcpGroupState, mcpGroupTabState } from '../src/main/browser/workspace-scope/workspace-scope.js'
 import { homeWorkspaceState } from '../src/main/home/home-workspace-actions.js'
 import { homeTabsState } from '../src/main/home/home-tabs.js'
+import { agentPauseOf } from '../src/main/browser/agent-pause/agent-pause-state.js'
 
 // Under four agents, main was busy more than half the time, a third of it building every tab's state on each agent
 // call: to read whether any tab is paused, to read one workspace's tabs, and in each tab its video recording as a deep
@@ -40,13 +41,9 @@ function browserWith(tabs: ReturnType<typeof tab>[], fields: Record<string, unkn
     closedTabs: [],
     activeTabId: tabs[0]?.id ?? null,
     splitView: null,
-    allAgentsPaused: false,
-    agentPauseOverridesAllowed: true,
-    globallyResumedAgentTabIds: new Set<string>(),
     statePublication: { beforeRead: vi.fn() },
     listMcpTabGroups: () => [],
     listSavedTabGroups: () => [],
-    agentFollow: undefined,
     options: { profilePath: '/profile' },
     isTabTakenOver: () => false,
     ...fields
@@ -64,14 +61,15 @@ describe('what an agent call reads of the browser', () => {
     expect(hasPausedAgentTab(browser)).toBe(true)
     // Under a global pause, every tab is paused but the ones resumed as exceptions.
     tabs[1]!.tabAgentPaused = false
-    own.allAgentsPaused = true
-    own.globallyResumedAgentTabIds = new Set(['one', 'two'])
+    const pause = agentPauseOf(browser)
+    pause.all = true
+    for (const id of ['one', 'two']) pause.resumedTabIds.add(id)
     expect(hasPausedAgentTab(browser)).toBe(false)
-    own.globallyResumedAgentTabIds = new Set(['one'])
+    pause.resumedTabIds.delete('two')
     expect(hasPausedAgentTab(browser)).toBe(true)
     // Exceptions count only while they are allowed.
-    own.globallyResumedAgentTabIds = new Set(['one', 'two'])
-    own.agentPauseOverridesAllowed = false
+    pause.resumedTabIds.add('two')
+    pause.overridesAllowed = false
     expect(hasPausedAgentTab(browser)).toBe(true)
     expect(tabs.every((entry) => entry.webContents.getZoomFactor.mock.calls.length === 0)).toBe(true)
     expect((own.statePublication as { beforeRead: ReturnType<typeof vi.fn> }).beforeRead).not.toHaveBeenCalled()

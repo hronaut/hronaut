@@ -8,6 +8,7 @@ import { normalizeWorkspaceStorageOrigins, workspacePartition } from '../workspa
 import type { Browser } from '../browser.js'
 import { withGlobalWorkspaceStorageOperation, withSavedWorkspaceOperation, withWorkspaceOperation } from '../workspace-operations/workspace-operations.js'
 import { publishChange } from '../browser-state/browser-state.js'
+import { sessionCookiesOf } from '../session-hooks/session-hooks.js'
 
 /**
  * An open or archived workspace as a browser import destination, with a
@@ -39,7 +40,7 @@ export async function importBrowserCookies(browser: Browser, destination: Import
       browser.options.configureSession?.(target)
       // The sign-ins it saved at the last quit are back first, so the import sees them as the cookies a site has.
       await keepSessionCookies(target)
-      browser.browserCookieImportSessions.add(target)
+      sessionCookiesOf(browser).importing.add(target)
       try {
         const { origins, ...result } = await writeImportedCookies(target, cookies, group.origins,
           cookie => evaluateWorkspaceNavigation(group.navigationPolicy, `${cookie.secure ? 'https' : 'http'}://${cookie.domain!.replace(/^\./, '')}/`).allowed)
@@ -49,7 +50,7 @@ export async function importBrowserCookies(browser: Browser, destination: Import
         }
         return result
       } finally {
-        browser.browserCookieImportSessions.delete(target)
+        sessionCookiesOf(browser).importing.delete(target)
         publishChange(browser, false)
       }
     }

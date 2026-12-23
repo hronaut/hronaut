@@ -118,10 +118,9 @@ function browser() {
     // What closing a tab forgets of it.
     cssStatePreview: forgets(), virtualPasskeys: forgets(), domMutationSource: forgets(), logpoints: forgets(), ariaNotify: forgets(), workerEvaluations: forgets(),
     tabOverviewSleepPreviews: new Map(), tabOverviewPreviewCaptures: { cancelPending: vi.fn() },
-    globallyUnlockedTabIds: new Set(), globallyResumedAgentTabIds: new Set(),
-    browserSessionAuthorityHooks: new Map(), mcpActivitiesByTab: new Map(), mcpActivityFollower: { removeTab: vi.fn() },
+    mcpActivitiesByTab: new Map(), mcpActivityFollower: { removeTab: vi.fn() },
     // What closing a tab reaches besides.
-    expectedTabClosures: new Set(), closedTabs: [], detachedClosedTabs: new Set(),
+    closedTabs: [], detachedClosedTabs: new Set(),
     networkWaitController: { reject: vi.fn() }, reproRecorder: { clearReproRecording: vi.fn() }, videoRecorder: { clear: vi.fn() },
     navigationHistorySnapshot: () => ({ entries: [], index: 0 })
   }) as Browser

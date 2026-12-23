@@ -6,6 +6,9 @@ import type { Browser } from '../browser.js'
 import type { BrowserTab } from '../browser-tab.js'
 import { perBrowser } from '../per-browser.js'
 
+/** The shown tab's field that has the keyboard in the shell, as the shell last said; read only while the shell has it. */
+export const shellTabFieldOf = perBrowser((): { current: ShellTabField | null } => ({ current: null }))
+
 interface TrustedChromeFocusState {
   /** A tab that should take keyboard focus once trusted chrome closes, such as one picked in the command palette. */
   focusAfter?: PendingTrustedChromeFocus
@@ -90,7 +93,7 @@ export function focusTabOrTrustedChrome(browser: Browser, tab: BrowserTab): void
 
 /** The shown tab's field in the shell that has the keyboard, while the shell has it in the focused window. */
 export function shellTabFieldWithKeyboard(browser: Browser): ShellTabField | undefined {
-  const field = browser.shellTabField
+  const field = shellTabFieldOf(browser).current
   return field && shellHasKeyboard(browser) ? field : undefined
 }
 

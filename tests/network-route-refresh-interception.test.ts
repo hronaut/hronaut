@@ -17,7 +17,7 @@ vi.mock('../src/main/browser/browser-state/browser-state.js', async (importOrigi
 import type { WebContents } from 'electron'
 import type { BrowserNetworkRouteInput } from '../src/shared/types.js'
 import { applyNetworkRoutes, queueNetworkRouteRequest, setNetworkRouteEnabled } from '../src/main/browser/network-conditions/network-conditions.js'
-import { releaseHeldResponse, type HeldResponses } from '../src/main/browser/network-conditions/held-responses.js'
+import { releaseHeldResponse } from '../src/main/browser/network-conditions/held-responses.js'
 import type { Browser } from '../src/main/browser/browser.js'
 import type { BrowserTab } from '../src/main/browser/browser-tab.js'
 import { normalizeNetworkRouteInput } from '../src/main/browser/network-route-input.js'
@@ -49,9 +49,6 @@ function conditions(rules: Array<{ id: string } & BrowserNetworkRouteInput>) {
     emulation: { network: 'none' as never }
   } as unknown as BrowserTab
   let queue: Promise<unknown> = Promise.resolve()
-  const queues = new Map<number, Promise<void>>()
-  const timers = new Map<number, NodeJS.Timeout>()
-  const held = new Map<number, HeldResponses>()
   applyNetworkEmulation.mockImplementation(async (_contents, _network, _routes, send) => { await send?.('Network.emulateNetworkConditionsByRule') })
   const browser = {
     tabs: new Map([[tab.id, tab]]),
@@ -62,9 +59,6 @@ function conditions(rules: Array<{ id: string } & BrowserNetworkRouteInput>) {
       queue = run
       return run
     },
-    networkRouteQueues: queues,
-    networkRouteRefreshTimers: timers,
-    heldNetworkResponseStates: held,
     changed: () => {}
   } as unknown as Browser
   /** A page fetch, paused by interception, until the page's paused requests drain. */
