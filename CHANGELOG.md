@@ -4,9 +4,12 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+## [3.14.51] - 2026-12-23
+
 ### Changed
 
 - An agent tool answers with an error that names a field it does not have, such as a misspelled one, instead of running without it.
+- Updated the libraries Hronaut ships to their latest versions: viem 2.58.15 and TronWeb 6.5.3.
 
 ### Fixed
 

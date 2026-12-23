@@ -1,6 +1,6 @@
 {
   "name": "hronaut",
-  "version": "3.14.50",
+  "version": "3.14.51",
   "description": "A visible desktop browser for coding agents, with a separate workspace for each project.",
   "desktopName": "Hronaut",
   "author": "Hronaut",
@@ -111,8 +111,8 @@
     "mediabunny": "1.66.8",
     "micro-key-producer": "^0.11.0",
     "pinia": "^4.1.1",
-    "tronweb": "^6.5.2",
-    "viem": "^2.58.14",
+    "tronweb": "^6.5.3",
+    "viem": "^2.58.15",
     "vue": "^3.5.48",
     "vue-i18n": "^11.5.3",
     "web-vitals": "6.2.3",
@@ -124,8 +124,8 @@
     "@intlify/eslint-plugin-vue-i18n": "^4.5.1",
     "@pinia/testing": "^2.0.3",
     "@playwright/test": "^1.66.1",
-    "@storybook/addon-a11y": "^11.0.7",
-    "@storybook/vue3-vite": "^11.0.7",
+    "@storybook/addon-a11y": "^11.1.0",
+    "@storybook/vue3-vite": "^11.1.0",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/user-event": "^14.6.15",
@@ -147,8 +147,8 @@
     "react-dom-fixture": "npm:react-dom@19.2.4",
     "react-fixture": "npm:react@19.2.4",
     "scheduler-fixture": "npm:scheduler@0.27.0",
-    "storybook": "^11.0.7",
-    "stylelint": "^18.2.0",
+    "storybook": "^11.1.0",
+    "stylelint": "^18.3.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.77.0",
@@ -160,7 +160,7 @@
   },
   "overrides": {
     "tronweb": {
-      "axios": "1.22.0"
+      "axios": "1.23.0"
     },
     "ethers": {
       "ws": "8.23.4"
