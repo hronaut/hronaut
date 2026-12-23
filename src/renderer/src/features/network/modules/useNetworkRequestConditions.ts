@@ -56,6 +56,8 @@ export function useNetworkRequestConditions(
   let routeRequestSequence = 0
   let routeMutationSequence = 0
   let routeRefreshPending = false
+  // Whether the error shown is from reading the list, not from a change the person made.
+  let routeReadFailed = false
   let routeDraftGeneration = 0
   const stopRouteDraftTracking = watch([
     routeMode, routePattern, routeMethod, routeTimes, routeAbort,
@@ -74,6 +76,7 @@ export function useNetworkRequestConditions(
     // after the mutation. Invalidate it so it cannot replace authoritative
     // mutation results with stale routes.
     routeRequestSequence += 1
+    routeReadFailed = false
     return ++routeMutationSequence
   }
 
@@ -98,6 +101,7 @@ export function useNetworkRequestConditions(
     } catch (cause) {
       if (sequence !== routeRequestSequence || !isCurrent(tabId, expectedGeneration) || preserveMutationError) return
       routeState.value = 'error'
+      routeReadFailed = true
       routeError.value = friendlyUiError(cause, options.translate('runtime.toast.actionFailed'))
     }
   }
@@ -109,6 +113,12 @@ export function useNetworkRequestConditions(
     // Coalesce refreshes until settlement; a rule may change meanwhile.
     if (routeState.value === 'saving') {
       routeRefreshPending = true
+      return
+    }
+    // The state a failed change leaves can arrive after its error. Read the
+    // list for it, but keep telling the person why their change failed.
+    if (silent && routeState.value === 'error' && !routeReadFailed) {
+      await readRoutes(tab.id, currentGeneration(), true)
       return
     }
     if (!silent) routeState.value = 'loading'

@@ -8,6 +8,10 @@ All notable changes to Hronaut are documented in this file.
 
 - An agent tool answers with an error that names a field it does not have, such as a misspelled one, instead of running without it.
 
+### Fixed
+
+- When adding or changing a request condition fails, the Network panel keeps saying why, instead of sometimes replacing it with a general message.
+
 ## [3.14.50] - 2026-12-23
 
 ### Changed
