@@ -1,19 +1,15 @@
 import { z } from 'zod'
 import {
   address,
-  createKeyPairSignerFromPrivateKeyBytes,
   createSolanaRpc,
-  getBase64EncodedWireTransaction,
   getCompiledTransactionMessageDecoder,
   getInstructionsFromCompiledTransactionMessage,
-  getTransactionDecoder,
   getTransactionEncoder,
   isAddress,
   type Transaction
 } from '@solana/kit'
 import type { WalletDescriptor } from '../../../shared/wallet.js'
-import { deriveWalletAccount } from '../accounts.js'
-import type { WalletSecret } from '../vault.js'
+import { base64Bytes, decodeOwnedTransaction, transactionBytes } from '../solana-transaction.js'
 import type {
   WalletChainAdapter,
   WalletConfirmation,
@@ -42,30 +38,6 @@ interface SolanaRpcClient {
   tokenBalance(owner: string, mint: string): Promise<{ amount: bigint; decimals: number }>
   send(base64: string): Promise<string>
   status(signature: string): Promise<{ confirmationStatus: string | null; err: unknown | null; slot: bigint } | null>
-}
-
-function base64Bytes(value: string): Buffer {
-  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(value)) throw new Error('Solana transaction encoding is invalid')
-  const bytes = Buffer.from(value, 'base64')
-  if (!bytes.length || bytes.length > 2_048 || bytes.toString('base64') !== value) throw new Error('Solana transaction encoding is invalid')
-  return bytes
-}
-
-function transactionBytes(value: string | Uint8Array): Buffer {
-  const bytes = typeof value === 'string' ? base64Bytes(value) : Buffer.from(value)
-  if (!bytes.length || bytes.length > 2_048) throw new Error('Solana transaction encoding is invalid')
-  return bytes
-}
-
-function decodeOwnedTransaction(bytes: Uint8Array): Transaction {
-  const decoded = getTransactionDecoder().decode(bytes)
-  return {
-    messageBytes: Uint8Array.from(decoded.messageBytes) as unknown as Transaction['messageBytes'],
-    signatures: Object.fromEntries(Object.entries(decoded.signatures).map(([signer, signature]) => [
-      signer,
-      signature === null ? null : Uint8Array.from(signature)
-    ])) as Transaction['signatures']
-  }
 }
 
 function formatSol(lamports: bigint): string {
@@ -215,36 +187,6 @@ export class SolanaWalletAdapter implements WalletChainAdapter {
       }
     } catch (error) {
       return { attempted: true, success: false, error: error instanceof Error ? error.message.slice(0, 512) : 'Solana simulation failed' }
-    }
-  }
-
-  async sign(wallet: WalletDescriptor, secret: WalletSecret, transaction: WalletNormalizedTransaction): Promise<string> {
-    const account = await deriveWalletAccount(wallet.chainFamily, secret)
-    try {
-      if (account.publicAddress !== wallet.publicAddress || transaction.signer !== wallet.publicAddress) {
-        throw new Error('Solana transaction signer does not match the selected wallet')
-      }
-      const bytes = base64Bytes(transaction.raw.transaction as string)
-      let decoded: Transaction
-      try {
-        decoded = decodeOwnedTransaction(bytes)
-      } finally {
-        bytes.fill(0)
-      }
-      if (!Object.keys(decoded.signatures).includes(wallet.publicAddress)) {
-        throw new Error('Solana transaction does not require the selected signer')
-      }
-      const signer = await createKeyPairSignerFromPrivateKeyBytes(account.privateKey)
-      const [signatureDictionary] = await signer.signTransactions([decoded as never])
-      if (!signatureDictionary?.[address(wallet.publicAddress)]) throw new Error('Solana transaction signing failed')
-      const signed: Transaction = {
-        ...decoded,
-        signatures: { ...decoded.signatures, ...signatureDictionary }
-      }
-      return getBase64EncodedWireTransaction(signed)
-    } finally {
-      account.privateKey.fill(0)
-      secret.material.fill(0)
     }
   }
 

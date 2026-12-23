@@ -13,17 +13,13 @@ import {
   TransactionNotFoundError,
   TransactionReceiptNotFoundError,
   type BaseError,
-  toHex,
   type Address,
   type Hash,
   type Hex,
   type PublicClient
 } from 'viem'
-import { privateKeyToAccount } from 'viem/accounts'
 import { EVM_FILTER_RPC_METHODS, EVM_READ_RPC_METHODS, type WalletDescriptor, type WalletSimulationRevert } from '../../../shared/wallet.js'
-import { deriveWalletAccount } from '../accounts.js'
 import { evmRevertFromError } from '../evm-revert.js'
-import type { WalletSecret } from '../vault.js'
 import type {
   WalletChainAdapter,
   WalletConfirmation,
@@ -480,20 +476,6 @@ export class EvmWalletAdapter implements WalletChainAdapter {
         error: error instanceof Error ? error.message.slice(0, 512) : 'EVM simulation failed',
         ...(revert ? { revert } : {})
       }
-    }
-  }
-
-  async sign(wallet: WalletDescriptor, secret: WalletSecret, transaction: WalletNormalizedTransaction): Promise<string> {
-    const account = await deriveWalletAccount(wallet.chainFamily, secret)
-    try {
-      if (!sameAddress(account.publicAddress, wallet.publicAddress) || !sameAddress(transaction.signer, wallet.publicAddress)) {
-        throw new Error('EVM transaction signer does not match the selected wallet')
-      }
-      const signer = privateKeyToAccount(toHex(account.privateKey))
-      return signer.signTransaction(transaction.raw as Parameters<typeof signer.signTransaction>[0])
-    } finally {
-      account.privateKey.fill(0)
-      secret.material.fill(0)
     }
   }
 

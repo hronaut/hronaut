@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { WalletChainFamily, WalletDescriptor } from '../../../shared/wallet.js'
 import { walletAllowsWorkspace } from '../../../shared/wallet.js'
-import { signWalletPayload, type WalletMessageSigningInput } from '../accounts.js'
+import type { WalletMessageSigningInput } from '../signer-protocol.js'
 import type { WalletApprovalRecord } from '../approvals.js'
 import type { WalletChainAdapter, WalletNormalizedTransaction } from '../adapters/types.js'
 import type { WalletBrokerContext } from './broker-types.js'
@@ -21,7 +21,7 @@ import {
  * and an agent's session, are still active.
  */
 export interface RequestExecutionAccess {
-  service: Pick<WalletService, 'approvals' | 'permissions' | 'authorizeSigning' | 'withSecret'>
+  service: Pick<WalletService, 'approvals' | 'permissions' | 'authorizeSigning' | 'signMessage' | 'signTransaction'>
   adapters: Record<WalletChainFamily, WalletChainAdapter>
   pendingMessages: ReadonlyMap<string, WalletMessageSigningInput>
   assertRecordPageActive(record: WalletApprovalRecord): void
@@ -123,9 +123,7 @@ export async function execute(
     access.assertRecordPageActive(record)
     if (activeAgentContext) access.assertRequestContextActive(activeAgentContext)
     try {
-      const signature = await access.service.withSecret(wallet.id, authorization, (_descriptor, secret) => (
-        signWalletPayload(wallet.chainFamily, secret, input, wallet.publicAddress)
-      ))
+      const signature = await access.service.signMessage(wallet.id, authorization, input)
       access.assertRecordPageActive(record)
       if (activeAgentContext) access.assertRequestContextActive(activeAgentContext)
       await access.service.approvals.transition(record.id, 'confirmed', access.now())
@@ -140,7 +138,7 @@ export async function execute(
   await access.service.approvals.markSigning(record.id, record.request, access.now())
   access.assertRecordPageActive(record)
   if (activeAgentContext) access.assertRequestContextActive(activeAgentContext)
-  const signed = await access.service.withSecret(wallet.id, authorization, (descriptor, secret) => adapter.sign(descriptor, secret, restored))
+  const signed = await access.service.signTransaction(wallet.id, authorization, restored)
   access.assertRecordPageActive(record)
   if (activeAgentContext) access.assertRequestContextActive(activeAgentContext)
   if (record.request.operation === 'sign-transaction') {

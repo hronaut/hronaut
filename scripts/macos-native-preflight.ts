@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir, release } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron, expect } from '@playwright/test'
+import { checkWalletSigner } from './native-wallet-signer.ts'
 
 // Deliberately a native, packaged smoke: no Electron/clipboard/tray implementation mocks.
 if (process.platform !== 'darwin') throw new Error('This preflight requires a native macOS GUI session')
@@ -72,6 +73,8 @@ print("\\(image.pixelsWide)x\\(image.pixelsHigh):\\(data.count)")
   assert.match(image, /^\d+x\d+:\d+$/)
   await writeFile(join(proof, 'native-png.txt'), image)
   checks.push('independent AppKit PNG clipboard reader'); await save()
+  await checkWalletSigner(app, window)
+  checks.push('the wallet signer runs in its own process from the package'); await save()
   // What shows behind the tab rail, as main reports it to the shell; the screenshot shows how it looks.
   // With the system settings that decide it, since a runner may ask for reduced transparency.
   await writeFile(join(proof, 'window-material.json'), JSON.stringify({

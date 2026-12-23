@@ -4,8 +4,9 @@ import {
   encodeWalletAuthorityState,
   WalletAuthorityPersistence
 } from '../../src/main/wallet/authority-state.js'
-import { SafeStorageWalletKeyWrapper, type WalletSafeStorage } from '../../src/main/wallet/key-provider.js'
-import { WalletVault } from '../../src/main/wallet/vault.js'
+import type { WalletSafeStorage } from '../../src/main/wallet/key-provider.js'
+import { SafeStorageWalletKeyWrapper } from '../../src/main/wallet/signer/key-wrappers.js'
+import { WalletVault } from '../../src/main/wallet/signer/vault.js'
 
 function testSafeStorage(): WalletSafeStorage {
   return {

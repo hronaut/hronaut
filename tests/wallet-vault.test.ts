@@ -2,13 +2,10 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import {
-  PassphraseWalletKeyWrapper,
-  SafeStorageWalletKeyWrapper,
-  type WalletSafeStorage
-} from '../src/main/wallet/key-provider.js'
-import { encryptWalletAuthorityState, generateWalletDataEncryptionKey } from '../src/main/wallet/crypto.js'
-import { WalletVault } from '../src/main/wallet/vault.js'
+import type { WalletSafeStorage } from '../src/main/wallet/key-provider.js'
+import { PassphraseWalletKeyWrapper, SafeStorageWalletKeyWrapper } from '../src/main/wallet/signer/key-wrappers.js'
+import { encryptWalletAuthorityState, generateWalletDataEncryptionKey } from '../src/main/wallet/signer/crypto.js'
+import { WalletVault } from '../src/main/wallet/signer/vault.js'
 import { WalletWatchOnlyStore } from '../src/main/wallet/watch-only-store.js'
 import { WalletDescriptorSchema, type WalletDescriptor } from '../src/shared/wallet.js'
 

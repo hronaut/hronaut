@@ -11,6 +11,7 @@ import { WEBSITE_TYPED_DATA_MAX_BYTES } from '../src/main/wallet/policy.js'
 import { WalletService } from '../src/main/wallet/service.js'
 import type { WalletSafeStorage } from '../src/main/wallet/key-provider.js'
 import type { WalletDescriptor, WalletPolicy } from '../src/shared/wallet.js'
+import { startInProcessSigner } from './helpers/in-process-signer.js'
 
 const directories: string[] = []
 const brokers: WalletBroker[] = []
@@ -38,7 +39,7 @@ async function setup(environment: 'testnet' | 'mainnet' = 'testnet', dedicatedAg
   onTestFinished(() => { vi.useRealTimers() })
   const directory = await mkdtemp(join(tmpdir(), 'hronaut-wallet-sign-in-test-'))
   directories.push(directory)
-  const service = new WalletService({ directory, platform: 'linux', safeStorage: safeStorage(), now })
+  const service = new WalletService({ directory, platform: 'linux', safeStorage: safeStorage(), startSigner: () => startInProcessSigner(async () => 'signed-transaction'), now })
   await service.initialize()
   const generated = await service.generate({
     name: 'Wallet', chainFamily: 'evm',
@@ -65,7 +66,6 @@ function adapter(): WalletChainAdapter {
       }
     }),
     simulate: async () => ({ attempted: true, success: true, estimatedFee: '0.000021' }),
-    sign: vi.fn(async () => 'signed-transaction'),
     broadcast: vi.fn(async () => '0xtransaction'),
     confirmation: async () => ({ confirmed: true, failed: false, blockReference: '1' }),
     balance: async () => '1'

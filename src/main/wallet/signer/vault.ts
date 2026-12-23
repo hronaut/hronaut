@@ -1,86 +1,28 @@
 import { readFile } from 'node:fs/promises'
-import { z } from 'zod'
-import { WalletDescriptorSchema, type WalletDescriptor, type WalletSecretFormat } from '../../shared/wallet.js'
-import { writeTextFileAtomically } from '../atomic-file.js'
-import { LocalizedError } from '../localized-error.js'
+import { WalletDescriptorSchema, type WalletDescriptor, type WalletSecretFormat } from '../../../shared/wallet.js'
+import { writeTextFileAtomically } from '../../atomic-file.js'
 import {
   decryptWalletAuthorityState,
   decryptWalletSecret,
   encryptWalletAuthorityState,
   encryptWalletSecret,
   generateWalletDataEncryptionKey,
-  rotateWalletSecret,
-  type EncryptedWalletSecret
+  rotateWalletSecret
 } from './crypto.js'
-import type { PersistedWalletKeyProtection, WalletKeyWrapper } from './key-provider.js'
-
-export type { WalletSecretFormat } from '../../shared/wallet.js'
+import {
+  MAX_VAULT_WALLETS,
+  parseWalletVault,
+  type EncryptedWalletSecret,
+  type PersistedWalletKeyProtection,
+  type PersistedWalletRecord,
+  type PersistedWalletVault
+} from '../vault-file.js'
+import type { WalletKeyWrapper } from './key-wrappers.js'
+import { WalletSignerError } from './signer-error.js'
 
 export interface WalletSecret {
   format: WalletSecretFormat
   material: Buffer
-}
-
-interface PersistedWalletRecord {
-  walletId: string
-  encrypted: EncryptedWalletSecret
-}
-
-interface PersistedWalletVault {
-  version: 2
-  keyProtection: PersistedWalletKeyProtection
-  wallets: WalletDescriptor[]
-  records: PersistedWalletRecord[]
-  authority: EncryptedWalletSecret
-}
-
-const EncryptedSecretSchema = z.object({
-  algorithm: z.literal('xchacha20-poly1305'),
-  nonce: z.string().min(1).max(128),
-  ciphertext: z.string().min(1).max(131_072)
-}).strict()
-
-const ArgonParametersSchema = z.object({
-  memoryKiB: z.number().int().min(8 * 1024).max(1024 * 1024),
-  passes: z.number().int().min(1).max(16),
-  parallelism: z.number().int().min(1).max(16)
-}).strict()
-
-const KeyProtectionSchema = z.discriminatedUnion('mode', [
-  z.object({ mode: z.literal('safe-storage'), wrappedKey: z.string().min(1).max(65_536) }).strict(),
-  z.object({
-    mode: z.literal('passphrase'),
-    salt: z.string().min(1).max(128),
-    parameters: ArgonParametersSchema,
-    wrappedKey: EncryptedSecretSchema
-  }).strict()
-])
-
-const MAX_VAULT_WALLETS = 10_000
-
-const PersistedVaultBodySchema = z.object({
-  keyProtection: KeyProtectionSchema,
-  wallets: z.array(WalletDescriptorSchema).max(MAX_VAULT_WALLETS),
-  records: z.array(z.object({
-    walletId: z.string().min(1).max(128),
-    encrypted: EncryptedSecretSchema
-  }).strict()).max(MAX_VAULT_WALLETS)
-}).strict()
-
-const PersistedVaultSchema = PersistedVaultBodySchema.extend({
-  version: z.literal(2),
-  authority: EncryptedSecretSchema
-}).strict()
-
-export async function readWalletVaultProtectionMode(path: string): Promise<PersistedWalletKeyProtection['mode']> {
-  // A file that cannot be read, such as one without permission, is not a sign of
-  // tampering, so only its content can fail the integrity check.
-  const text = await readFile(path, 'utf8')
-  try {
-    return PersistedVaultSchema.parse(JSON.parse(text)).keyProtection.mode
-  } catch {
-    throw new Error('Wallet vault file is invalid')
-  }
 }
 
 function cloneDescriptor(descriptor: WalletDescriptor): WalletDescriptor {
@@ -146,32 +88,17 @@ export class WalletVault {
     this.records.clear()
     this.keyProtection = undefined
     this.encryptedAuthority = undefined
-    let document: PersistedWalletVault
+    let text: string
     try {
-      document = PersistedVaultSchema.parse(JSON.parse(await readFile(this.path, 'utf8')))
+      text = await readFile(this.path, 'utf8')
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
       throw new Error('Wallet vault file is invalid')
     }
+    const document = parseWalletVault(text)
     if (document.keyProtection.mode !== this.keyWrapper.mode) throw new Error('Wallet vault protection mode mismatch')
-    const walletIds = new Set<string>()
-    for (const wallet of document.wallets) {
-      if (walletIds.has(wallet.id)) throw new Error('Wallet vault file is invalid')
-      walletIds.add(wallet.id)
-      this.wallets.set(wallet.id, cloneDescriptor(wallet))
-    }
-    const recordIds = new Set<string>()
-    for (const record of document.records) {
-      const descriptor = this.wallets.get(record.walletId)
-      if (!descriptor || descriptor.kind === 'watch-only' || recordIds.has(record.walletId)) {
-        throw new Error('Wallet vault file is invalid')
-      }
-      recordIds.add(record.walletId)
-      this.records.set(record.walletId, structuredClone(record))
-    }
-    if ([...this.wallets.values()].some((wallet) => wallet.kind !== 'watch-only' && !recordIds.has(wallet.id))) {
-      throw new Error('Wallet vault file is invalid')
-    }
+    for (const wallet of document.wallets) this.wallets.set(wallet.id, cloneDescriptor(wallet))
+    for (const record of document.records) this.records.set(record.walletId, structuredClone(record))
     this.keyProtection = structuredClone(document.keyProtection)
     this.encryptedAuthority = structuredClone(document.authority)
     if (this.keyWrapper.mode === 'safe-storage') await this.unlock()
@@ -233,7 +160,7 @@ export class WalletVault {
       if (!this.keyProtection) throw new Error('Wallet vault is not initialized')
       const validated = WalletDescriptorSchema.parse(descriptor)
       if (this.wallets.has(validated.id)) throw new Error('Wallet already exists')
-      if (this.wallets.size >= MAX_VAULT_WALLETS) throw new LocalizedError('appErrors.wallet.vaultLimit', { max: MAX_VAULT_WALLETS })
+      if (this.wallets.size >= MAX_VAULT_WALLETS) throw new WalletSignerError('appErrors.wallet.vaultLimit', { max: MAX_VAULT_WALLETS })
       if (validated.kind === 'watch-only' && secret) throw new Error('Watch-only wallets must not contain signing material')
       if (validated.kind !== 'watch-only' && !secret) throw new Error('Managed wallets require signing material')
       const nextWallets = new Map(this.wallets)

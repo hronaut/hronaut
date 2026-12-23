@@ -4,6 +4,7 @@ import { WalletBroker } from './broker.js'
 import type { WalletBrokerContext } from './broker/broker-types.js'
 import { walletBrokerContextFromIpc } from './ipc-context.js'
 import type { WalletSafeStorage } from './key-provider.js'
+import { launchWalletSigner } from './launch-signer.js'
 import { generateWalletWithRecoveryConfirmation } from './onboarding.js'
 import { WalletService } from './service.js'
 import { walletStartupFailureStatus } from './startup-status.js'
@@ -76,6 +77,8 @@ export function createWalletRuntime(host: WalletRuntimeHost): {
       directory: join(app.getPath('userData'), 'wallet'),
       platform: process.platform,
       safeStorage: safeStorage as unknown as WalletSafeStorage,
+      startSigner: launchWalletSigner,
+      onSignerStopped: () => { void host.state.broker?.lock() },
       onChanged: (wallets) => {
         host.sendToMainWindow(WALLETS_IPC.changed, wallets)
         host.state.broker?.refreshProviderSessions()

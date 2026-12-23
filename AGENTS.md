@@ -87,6 +87,9 @@ checks the first eight.
 - `src/main/browser/` knows nothing of the MCP server, not even its types:
   `src/main/mcp/` works the browser and imports from it. Main, the preloads and
   the renderer share only `src/shared/`, which imports from none of them.
+  `src/main/wallet/signer/` holds the wallet keys and runs only in its own
+  process: nothing main runs imports it, and main asks it through
+  `src/main/wallet/signer-client.ts`.
 - An MCP tool declares its fields as a module-level `inputSchema`, never inline
   in its registration, so its schema is built once and shared by every client
   session (`workspaceToolSchema`).

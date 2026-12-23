@@ -1,9 +1,13 @@
-import { z } from 'zod'
 import { decodeAbiParameters, type Hex } from 'viem'
-import { TronWeb, utils, type Types } from 'tronweb'
+import { TronWeb, type Types } from 'tronweb'
 import type { WalletDescriptor } from '../../../shared/wallet.js'
-import { deriveWalletAccount } from '../accounts.js'
-import type { WalletSecret } from '../vault.js'
+import {
+  assertTronTransactionIntegrity,
+  parsedTronTransaction,
+  TronTransactionSchema,
+  validatedTronTransaction,
+  type TronContract
+} from '../tron-transaction.js'
 import type {
   WalletChainAdapter,
   WalletConfirmation,
@@ -13,28 +17,6 @@ import type {
 } from './types.js'
 import { formatTokenUnits, tokenAllowance } from './types.js'
 import { isUnlimitedTokenAmount } from '../transaction-display.js'
-
-const TronContractSchema = z.object({
-  type: z.string().min(1).max(128),
-  parameter: z.object({
-    type_url: z.string().max(256).optional(),
-    value: z.record(z.string(), z.unknown())
-  }).passthrough()
-}).passthrough()
-
-const TronTransactionSchema = z.object({
-  txID: z.string().regex(/^[a-fA-F0-9]{64}$/),
-  raw_data_hex: z.string().regex(/^[a-fA-F0-9]+$/),
-  raw_data: z.object({
-    contract: z.array(TronContractSchema).min(1).max(64),
-    ref_block_bytes: z.string().max(32).optional(),
-    ref_block_hash: z.string().max(64).optional(),
-    expiration: z.number().int().positive().optional(),
-    timestamp: z.number().int().positive().optional()
-  }).passthrough(),
-  signature: z.array(z.string()).max(16).optional(),
-  visible: z.boolean().optional()
-}).passthrough()
 
 interface TronSimulationResult {
   attempted: boolean
@@ -85,7 +67,7 @@ function integerAmount(value: unknown): bigint | undefined {
   return amount !== undefined && amount <= BigInt(Number.MAX_SAFE_INTEGER) ? amount : undefined
 }
 
-function contractOperation(contract: z.infer<typeof TronContractSchema>) {
+function contractOperation(contract: TronContract) {
   const value = contract.parameter.value
   if (contract.type === 'TransferContract') {
     const amount = integerAmount(value.amount)
@@ -183,36 +165,6 @@ function contractOperation(contract: z.infer<typeof TronContractSchema>) {
       blindMessage: false
     }
   }
-}
-
-function cloneTransaction(value: unknown): Record<string, unknown> {
-  let serialized: string
-  try {
-    serialized = JSON.stringify(value)
-  } catch {
-    throw new Error('Tron transaction must be serializable')
-  }
-  if (Buffer.byteLength(serialized) > 1_000_000) throw new Error('Tron transaction is too large')
-  return JSON.parse(serialized) as Record<string, unknown>
-}
-
-function parsedTronTransaction(value: unknown): z.infer<typeof TronTransactionSchema> {
-  return TronTransactionSchema.parse(cloneTransaction(value))
-}
-
-function assertTronTransactionIntegrity(transaction: z.infer<typeof TronTransactionSchema>): void {
-  try {
-    if (utils.transaction.txCheck(transaction)) return
-  } catch {
-    // Report one sanitized integrity error for malformed or substituted representations.
-  }
-  throw new Error('Tron transaction integrity check failed')
-}
-
-function validatedTronTransaction(value: unknown): z.infer<typeof TronTransactionSchema> {
-  const transaction = parsedTronTransaction(value)
-  assertTronTransactionIntegrity(transaction)
-  return transaction
 }
 
 function defaultClient(wallet: WalletDescriptor): TronRpcClient {
@@ -328,21 +280,6 @@ export class TronWalletAdapter implements WalletChainAdapter {
       }
     } catch (error) {
       return { attempted: true, success: false, error: error instanceof Error ? error.message.slice(0, 512) : 'Tron simulation failed' }
-    }
-  }
-
-  async sign(wallet: WalletDescriptor, secret: WalletSecret, transaction: WalletNormalizedTransaction): Promise<string> {
-    const account = await deriveWalletAccount(wallet.chainFamily, secret)
-    try {
-      if (account.publicAddress !== wallet.publicAddress || transaction.signer !== wallet.publicAddress) {
-        throw new Error('Tron transaction signer does not match the selected wallet')
-      }
-      const raw = validatedTronTransaction(transaction.raw)
-      const signed = utils.crypto.signTransaction(account.privateKey.toString('hex'), raw)
-      return Buffer.from(JSON.stringify(signed), 'utf8').toString('base64')
-    } finally {
-      account.privateKey.fill(0)
-      secret.material.fill(0)
     }
   }
 

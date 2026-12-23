@@ -4,8 +4,10 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WalletService } from '../src/main/wallet/service.js'
 import { walletStartupFailureStatus } from '../src/main/wallet/startup-status.js'
-import { WalletVault } from '../src/main/wallet/vault.js'
-import { SafeStorageWalletKeyWrapper, type WalletSafeStorage } from '../src/main/wallet/key-provider.js'
+import { WalletVault } from '../src/main/wallet/signer/vault.js'
+import type { WalletSafeStorage } from '../src/main/wallet/key-provider.js'
+import { SafeStorageWalletKeyWrapper } from '../src/main/wallet/signer/key-wrappers.js'
+import { startInProcessSigner as startSigner } from './helpers/in-process-signer.js'
 
 const temporaryDirectories: string[] = []
 afterEach(async () => {
@@ -35,7 +37,7 @@ const knownMnemonic = 'abandon abandon abandon abandon abandon abandon abandon a
 describe('WalletService', () => {
   it('waits for every wallet store load to settle before reporting an integrity failure', async () => {
     const path = await directory()
-    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     let resolveApprovalLoad!: (value: Awaited<ReturnType<typeof service.approvals.load>>) => void
     const delayedApprovalLoad = new Promise<Awaited<ReturnType<typeof service.approvals.load>>>((resolve) => {
       resolveApprovalLoad = resolve
@@ -56,7 +58,7 @@ describe('WalletService', () => {
   it('generates separate managed and agent wallets, gates recovery, and never persists plaintext recovery material', async () => {
     const path = await directory()
     const changed = vi.fn()
-    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), onChanged: changed })
+    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner, onChanged: changed })
     await service.initialize()
 
     const generated = await service.generate({
@@ -76,7 +78,7 @@ describe('WalletService', () => {
 
   it('prepares imported secrets in main memory and persists only after public-address confirmation', async () => {
     const path = await directory()
-    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await service.initialize()
 
     const prepared = await service.prepareImport('evm', 'mnemonic', knownMnemonic)
@@ -94,7 +96,7 @@ describe('WalletService', () => {
 
   it('rejects malformed EVM chain IDs on every wallet creation path before persisting a descriptor', async () => {
     const path = await directory()
-    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await service.initialize()
 
     await expect(service.generate({
@@ -118,7 +120,7 @@ describe('WalletService', () => {
   it('drops unconfirmed imported secret material when its confirmation expires while idle', async () => {
     vi.useFakeTimers()
     const path = await directory()
-    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await service.initialize()
 
     const prepared = await service.prepareImport('evm', 'mnemonic', knownMnemonic)
@@ -132,7 +134,7 @@ describe('WalletService', () => {
 
   it('invalidates a pending import immediately when trusted UI cancels it', async () => {
     const path = await directory()
-    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await service.initialize()
 
     const prepared = await service.prepareImport('evm', 'mnemonic', knownMnemonic)
@@ -146,7 +148,7 @@ describe('WalletService', () => {
 
   it('keeps watch-only wallets available when Linux safeStorage is basic_text and requires passphrase setup for managed wallets', async () => {
     const path = await directory()
-    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage('basic_text') })
+    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage('basic_text'), startSigner })
     await service.initialize()
 
     expect(service.status()).toMatchObject({ managedWallets: 'passphrase-setup-required', backend: 'basic_text', watchOnlyAvailable: true })
@@ -169,7 +171,7 @@ describe('WalletService', () => {
 
   it('locks an OS-protected vault and reopens it through secure storage without a passphrase', async () => {
     const path = await directory()
-    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await service.initialize()
     const generated = await service.generate({
       name: 'Managed', chainFamily: 'evm', network, workspaceIds: ['workspace-1']
@@ -185,7 +187,7 @@ describe('WalletService', () => {
   it('keeps a passphrase vault locked when an encrypted record fails authentication', async () => {
     const path = await directory()
     const passphrase = 'correct horse battery staple'
-    const created = new WalletService({ directory: path, platform: 'linux', safeStorage: storage('basic_text') })
+    const created = new WalletService({ directory: path, platform: 'linux', safeStorage: storage('basic_text'), startSigner })
     await created.initialize()
     await created.setupPassphrase(passphrase)
     await created.generate({ name: 'Managed', chainFamily: 'evm', network, workspaceIds: [] })
@@ -198,7 +200,7 @@ describe('WalletService', () => {
     persisted.records[0]!.encrypted.ciphertext = 'AAAA'
     await writeFile(vaultPath, `${JSON.stringify(persisted, null, 2)}\n`, 'utf8')
 
-    const restored = new WalletService({ directory: path, platform: 'linux', safeStorage: storage('basic_text') })
+    const restored = new WalletService({ directory: path, platform: 'linux', safeStorage: storage('basic_text'), startSigner })
     await restored.initialize()
     expect(restored.status().managedWallets).toBe('locked')
     await expect(restored.unlock(passphrase)).rejects.toThrow('Wallet vault authentication failed')
@@ -207,13 +209,13 @@ describe('WalletService', () => {
 
   it('keeps an existing passphrase vault usable after Linux gains a secure keyring', async () => {
     const path = await directory()
-    const created = new WalletService({ directory: path, platform: 'linux', safeStorage: storage('basic_text') })
+    const created = new WalletService({ directory: path, platform: 'linux', safeStorage: storage('basic_text'), startSigner })
     await created.initialize()
     await created.setupPassphrase('correct horse battery staple')
     await created.generate({ name: 'Passphrase wallet', chainFamily: 'evm', network, workspaceIds: [] })
     created.dispose()
 
-    const restored = new WalletService({ directory: path, platform: 'linux', safeStorage: storage('gnome_libsecret') })
+    const restored = new WalletService({ directory: path, platform: 'linux', safeStorage: storage('gnome_libsecret'), startSigner })
     await expect(restored.initialize()).resolves.toBeUndefined()
     expect(restored.status()).toMatchObject({
       managedWallets: 'locked',
@@ -225,12 +227,12 @@ describe('WalletService', () => {
 
   it('keeps watch-only support available when an existing secure-storage vault backend disappears', async () => {
     const path = await directory()
-    const created = new WalletService({ directory: path, platform: 'linux', safeStorage: storage('gnome_libsecret') })
+    const created = new WalletService({ directory: path, platform: 'linux', safeStorage: storage('gnome_libsecret'), startSigner })
     await created.initialize()
     await created.generate({ name: 'Keyring wallet', chainFamily: 'evm', network, workspaceIds: [] })
     created.dispose()
 
-    const restored = new WalletService({ directory: path, platform: 'linux', safeStorage: storage('basic_text') })
+    const restored = new WalletService({ directory: path, platform: 'linux', safeStorage: storage('basic_text'), startSigner })
     await expect(restored.initialize()).resolves.toBeUndefined()
     expect(restored.status()).toMatchObject({
       managedWallets: 'disabled',
@@ -250,7 +252,7 @@ describe('WalletService', () => {
 
   it('supports public descriptor updates/removal and records only non-secret audit fields', async () => {
     const path = await directory()
-    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await service.initialize()
     const prepared = await service.prepareImport('evm', 'mnemonic', knownMnemonic)
     const wallet = await service.confirmImport(prepared.token, { name: 'Imported', network, workspaceIds: ['one'], dedicatedAgent: false })
@@ -265,7 +267,7 @@ describe('WalletService', () => {
 
   it('persists opt-in any-workspace access without rewriting the wallet identity', async () => {
     const path = await directory()
-    const created = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const created = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await created.initialize()
     const prepared = await created.prepareImport('evm', 'mnemonic', knownMnemonic)
     const wallet = await created.confirmImport(prepared.token, {
@@ -283,7 +285,7 @@ describe('WalletService', () => {
     })
     created.dispose()
 
-    const restored = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const restored = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await restored.initialize()
     expect(restored.list()).toContainEqual(expect.objectContaining({
       id: wallet.id,
@@ -295,7 +297,7 @@ describe('WalletService', () => {
 
   it('rejects bounded automatic policies for networks that are not independently recognized as local or testnet', async () => {
     const path = await directory()
-    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await service.initialize()
     const generated = await service.generate({
       name: 'Mislabelled mainnet', chainFamily: 'evm',
@@ -314,7 +316,7 @@ describe('WalletService', () => {
 
   it('rejects signing automation policies for watch-only wallets', async () => {
     const path = await directory()
-    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await service.initialize()
     const watchOnly = await service.addWatchOnly({
       name: 'Read-only treasury',
@@ -340,14 +342,14 @@ describe('WalletService', () => {
 
   it('rolls back a new policy when its wallet descriptor cannot be updated', async () => {
     const path = await directory()
-    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await service.initialize()
     const generated = await service.generate({
       name: 'Policy rollback', chainFamily: 'evm', network, workspaceIds: ['workspace-1']
     })
-    const vault = service['vault']
-    if (!vault) throw new Error('Expected initialized wallet vault')
-    vi.spyOn(vault, 'updateDescriptor').mockRejectedValueOnce(new Error('descriptor write failed'))
+    const signer = service['signer']
+    if (!signer) throw new Error('Expected a wallet signer')
+    vi.spyOn(signer, 'updateDescriptor').mockRejectedValueOnce(new Error('descriptor write failed'))
 
     await expect(service.setPolicy({
       id: 'policy-rollback', name: 'Rollback policy', mode: 'bounded-auto', walletId: generated.wallet.id,
@@ -360,14 +362,14 @@ describe('WalletService', () => {
     expect(service.policies.list()).toEqual([])
     expect(service.list()).toContainEqual(expect.objectContaining({ id: generated.wallet.id, policyIds: [] }))
     service.dispose()
-    const restored = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const restored = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await restored.initialize()
     expect(restored.policies.list()).toEqual([])
   })
 
   it('keeps a policy attached when its wallet descriptor cannot be updated during removal', async () => {
     const path = await directory()
-    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await service.initialize()
     const generated = await service.generate({
       name: 'Removal rollback', chainFamily: 'evm', network, workspaceIds: ['workspace-1']
@@ -379,9 +381,9 @@ describe('WalletService', () => {
       expiresAt: '2099-08-29T12:00:00.000Z', maximumOperationCount: 1,
       requireSuccessfulSimulation: true, allowMessageSigning: false
     })
-    const vault = service['vault']
-    if (!vault) throw new Error('Expected initialized wallet vault')
-    vi.spyOn(vault, 'updateDescriptor').mockRejectedValueOnce(new Error('descriptor write failed'))
+    const signer = service['signer']
+    if (!signer) throw new Error('Expected a wallet signer')
+    vi.spyOn(signer, 'updateDescriptor').mockRejectedValueOnce(new Error('descriptor write failed'))
 
     await expect(service.removePolicy(policy.id)).rejects.toThrow('descriptor write failed')
 
@@ -394,7 +396,7 @@ describe('WalletService', () => {
 
   it('rejects reusing a policy identity for a different wallet', async () => {
     const path = await directory()
-    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await service.initialize()
     const first = await service.generate({ name: 'First', chainFamily: 'evm', network, workspaceIds: ['workspace-1'] })
     const second = await service.generate({ name: 'Second', chainFamily: 'evm', network, workspaceIds: ['workspace-1'] })
@@ -415,7 +417,7 @@ describe('WalletService', () => {
 
   it('requires a dedicated EVM agent wallet and complete limits for mainnet Bypass Approve mode', async () => {
     const path = await directory()
-    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), now: () => new Date('2026-09-04T12:00:00.000Z') })
+    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner, now: () => new Date('2026-09-04T12:00:00.000Z') })
     await service.initialize()
     const common = {
       name: 'Mainnet', chainFamily: 'evm' as const,
@@ -469,7 +471,7 @@ describe('WalletService', () => {
     ['tron', 'shasta', 'https://api.trongrid.io']
   ] as const)('rejects %s public-testnet automation until the selected RPC network is independently attested', async (chainFamily, networkId, rpcUrl) => {
     const path = await directory()
-    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await service.initialize()
     const generated = await service.generate({
       name: `${chainFamily} test wallet`, chainFamily,
@@ -488,7 +490,7 @@ describe('WalletService', () => {
 
   it('rejects tampering with encrypted automatic-signing policy authority', async () => {
     const path = await directory()
-    const created = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const created = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await created.initialize()
     const generated = await created.generate({
       name: 'Authenticated policy wallet', chainFamily: 'evm', network, workspaceIds: ['workspace-1']
@@ -509,13 +511,13 @@ describe('WalletService', () => {
     persisted.authority.ciphertext = `${persisted.authority.ciphertext.slice(0, -4)}AAAA`
     await writeFile(vaultPath, `${JSON.stringify(persisted, null, 2)}\n`, 'utf8')
 
-    const restored = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const restored = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await expect(restored.initialize()).rejects.toThrow('Wallet vault authentication failed')
   })
 
   it('rejects tampering with encrypted automatic-signing usage authority', async () => {
     const path = await directory()
-    const created = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const created = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await created.initialize()
     const generated = await created.generate({
       name: 'Authenticated usage wallet', chainFamily: 'evm', network, workspaceIds: ['workspace-1']
@@ -538,13 +540,13 @@ describe('WalletService', () => {
     persisted.authority.ciphertext = `${persisted.authority.ciphertext.slice(0, -4)}AAAA`
     await writeFile(vaultPath, `${JSON.stringify(persisted, null, 2)}\n`, 'utf8')
 
-    const restored = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const restored = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await expect(restored.initialize()).rejects.toThrow('Wallet vault authentication failed')
   })
 
   it('authenticates the complete managed descriptor before trusting workspace and network authority', async () => {
     const path = await directory()
-    const created = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const created = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await created.initialize()
     await created.generate({
       name: 'Descriptor authority wallet', chainFamily: 'evm', network, workspaceIds: ['workspace-1']
@@ -559,13 +561,13 @@ describe('WalletService', () => {
     persisted.wallets[0]!.network.environment = 'testnet'
     await writeFile(vaultPath, `${JSON.stringify(persisted, null, 2)}\n`, 'utf8')
 
-    const restored = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const restored = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await expect(restored.initialize()).rejects.toThrow('Wallet vault authentication failed')
   })
 
   it.each([0, 1])('rejects an earlier vault format without deleting or upgrading it (version=%s)', async version => {
     const path = await directory()
-    const created = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const created = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await created.initialize()
     await created.generate({ name: 'Earlier format wallet', chainFamily: 'evm', network, workspaceIds: ['workspace-1'] })
     created.dispose()
@@ -577,7 +579,7 @@ describe('WalletService', () => {
     const bytes = `${JSON.stringify(earlier, null, 2)}\n`
     await writeFile(vaultPath, bytes, 'utf8')
 
-    const restored = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const restored = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await expect(restored.initialize()).rejects.toThrow('Wallet vault file is invalid')
     expect(await readFile(vaultPath, 'utf8')).toBe(bytes)
   })
@@ -585,7 +587,7 @@ describe('WalletService', () => {
   it('reports a vault that cannot be read as an initialization failure, not failed integrity', async () => {
     const path = await directory()
     await mkdir(join(path, 'vault.json'))
-    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     const failure = await service.initialize().then(() => undefined, (error: unknown) => error)
     expect(failure).toMatchObject({ code: 'EISDIR' })
     expect(walletStartupFailureStatus(failure)).toMatchObject({ managedWallets: 'disabled', backend: 'initialization-failure' })
@@ -593,7 +595,7 @@ describe('WalletService', () => {
 
   it('grants nothing from forged plaintext permission, policy and usage files next to a current vault', async () => {
     const path = await directory()
-    const created = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const created = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await created.initialize()
     const generated = await created.generate({
       name: 'Forged authority wallet', chainFamily: 'evm', network, workspaceIds: ['workspace-1']
@@ -623,7 +625,7 @@ describe('WalletService', () => {
       await writeFile(join(path, name), `${JSON.stringify(value, null, 2)}\n`, 'utf8')
     }
 
-    const restored = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const restored = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await restored.initialize()
     expect(restored.status()).toMatchObject({ managedWallets: 'ready' })
     expect(restored.list()).toEqual([generated.wallet])
@@ -637,7 +639,7 @@ describe('WalletService', () => {
 
   it('preserves supported encrypted wallets with authenticated historical metadata', async () => {
     const path = await directory()
-    const created = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const created = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await created.initialize()
     const generated = await created.generate({ name: 'Supported wallet', chainFamily: 'evm', network, workspaceIds: ['workspace-1'] })
     created.dispose()
@@ -648,7 +650,7 @@ describe('WalletService', () => {
     bytes.fill(0)
     await vault.replaceEncryptedAuthorityState(Buffer.from(JSON.stringify({ ...authority, migratedLegacyAuthority: true })))
     vault.lock()
-    const restored = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const restored = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await restored.initialize()
     expect(restored.list()).toEqual([generated.wallet])
     expect(restored.authority.snapshot()).not.toHaveProperty('migratedLegacyAuthority')
@@ -657,7 +659,7 @@ describe('WalletService', () => {
 
   it('rejects a watch-only record that spoofs a managed wallet id', async () => {
     const path = await directory()
-    const created = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const created = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await created.initialize()
     const generated = await created.generate({
       name: 'Managed identity', chainFamily: 'evm', network, workspaceIds: ['workspace-1']
@@ -673,14 +675,14 @@ describe('WalletService', () => {
     persisted.wallets[0]!.id = generated.wallet.id
     await writeFile(watchPath, `${JSON.stringify(persisted, null, 2)}\n`, 'utf8')
 
-    const restored = new WalletService({ directory: path, platform: 'linux', safeStorage: storage() })
+    const restored = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner })
     await expect(restored.initialize()).rejects.toThrow('Wallet identity authentication failed')
   })
 
-  it('releases signing material only through a one-shot current-process authorization', async () => {
+  it('signs only through a one-shot current-process authorization', async () => {
     const path = await directory()
     const now = new Date('2026-08-30T12:00:00.000Z')
-    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), now: () => now })
+    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner, now: () => now })
     await service.initialize()
     const generated = await service.generate({
       name: 'Authorized signer', chainFamily: 'evm', network, workspaceIds: ['workspace-1']
@@ -703,19 +705,19 @@ describe('WalletService', () => {
     await service.approvals.transition(request.id, 'policy-decision', now)
     await service.approvals.approve(request.id, request.request, now)
 
-    await expect(service.withSecret(generated.wallet.id, {} as never, async () => true))
+    const input = () => ({ kind: 'message' as const, message: Buffer.from('hello wallet') })
+    await expect(service.signMessage(generated.wallet.id, {} as never, input()))
       .rejects.toThrow('Wallet signing authorization is invalid or expired')
     const authorization = service.authorizeSigning(request.id)
-    await expect(service.withSecret(generated.wallet.id, authorization, async (_wallet, secret) => secret.material.length > 0))
-      .resolves.toBe(true)
-    await expect(service.withSecret(generated.wallet.id, authorization, async () => true))
+    await expect(service.signMessage(generated.wallet.id, authorization, input())).resolves.toMatch(/^0x[0-9a-f]{130}$/)
+    await expect(service.signMessage(generated.wallet.id, authorization, input()))
       .rejects.toThrow('Wallet signing authorization is invalid or expired')
   })
 
   it('rejects policy URLs that are not origins and policies that have already expired', async () => {
     const path = await directory()
     const now = new Date('2026-08-29T12:00:00.000Z')
-    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), now: () => now })
+    const service = new WalletService({ directory: path, platform: 'linux', safeStorage: storage(), startSigner, now: () => now })
     await service.initialize()
     const generated = await service.generate({
       name: 'Local wallet', chainFamily: 'evm', network, workspaceIds: ['workspace-1']

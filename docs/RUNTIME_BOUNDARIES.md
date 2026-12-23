@@ -99,6 +99,12 @@ than the entire browser runtime.
   operations, request records, transaction and message requests, website
   sign-in, account connections, execution, prompt approvals and request list,
   and wallet management. Approvals and policy re-checks stay in its queue.
+- `wallet/signer/` is the wallet signer, the only code that opens the vault and
+  signs. It runs in its own utility process, whose entry is
+  `signer/signer.process.ts`. `wallet/launch-signer.ts` starts it when there is a
+  wallet to protect, `wallet/signer-client.ts` calls it over the typed messages of
+  `wallet/signer-protocol.ts`, and `WalletService` locks the wallets when it
+  ends. The process asks main only for the operating system's secure storage.
 - `browser/diagnostics/page-metadata-controller.ts` owns one read-only diagnostic
   domain through tab lookup and isolated-world evaluation ports. It retains no
   listeners or debugger session. Closed, replaced, or navigated tabs invalidate

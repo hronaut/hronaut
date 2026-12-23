@@ -5,11 +5,25 @@ import {
   deriveWalletAccount,
   generateWalletRecovery,
   signWalletMessage,
-  validateWatchOnlyWalletAddress
-} from '../src/main/wallet/accounts.js'
-import type { WalletChainFamily } from '../src/shared/wallet.js'
+  signWalletTransaction
+} from '../src/main/wallet/signer/accounts.js'
+import { validateWatchOnlyWalletAddress } from '../src/main/wallet/watch-only-address.js'
+import type { WalletChainFamily, WalletDescriptor } from '../src/shared/wallet.js'
 
 const mnemonic = Buffer.from('abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about')
+
+const ADDRESSES: Record<WalletChainFamily, string> = {
+  evm: '0x9858EfFD232B4033E47d90003D41EC34EcaEda94',
+  solana: 'HAgk14JpMQLgt6rVgv7cBQFJWFto5Dqxi472uT3DKpqk',
+  tron: 'TUEZSdKsoDHQMeZwihtdoBiN46zxhGWYdH'
+}
+const secret = () => ({ format: 'mnemonic' as const, material: Buffer.from(mnemonic) })
+const wallet = (chainFamily: WalletChainFamily): WalletDescriptor => ({
+  id: 'wallet-1', name: 'Wallet', kind: 'managed', chainFamily, publicAddress: ADDRESSES[chainFamily],
+  network: { id: '1', name: 'Local', environment: 'local', rpcUrl: 'http://127.0.0.1:8545' },
+  capabilities: ['read', 'sign', 'send'], workspaceIds: [], policyIds: [], recoveryConfirmed: true,
+  createdAt: '2026-12-23T12:00:00.000Z', updatedAt: '2026-12-23T12:00:00.000Z'
+})
 
 describe('wallet chain accounts', () => {
   it.each(['evm', 'solana', 'tron'] as const)('generates a chain-specific %s recovery phrase and valid address', async (chainFamily) => {
@@ -31,11 +45,7 @@ describe('wallet chain accounts', () => {
       return [chainFamily, account.publicAddress] as const
     }))
 
-    expect(Object.fromEntries(accounts)).toEqual({
-      evm: '0x9858EfFD232B4033E47d90003D41EC34EcaEda94',
-      solana: 'HAgk14JpMQLgt6rVgv7cBQFJWFto5Dqxi472uT3DKpqk',
-      tron: 'TUEZSdKsoDHQMeZwihtdoBiN46zxhGWYdH'
-    })
+    expect(Object.fromEntries(accounts)).toEqual(ADDRESSES)
   })
 
   it.each([
@@ -75,47 +85,38 @@ describe('wallet chain accounts', () => {
   })
 
   it('signs EVM messages with the expected account', async () => {
-    const account = await deriveWalletAccount('evm', { format: 'mnemonic', material: mnemonic })
-    try {
-      const signature = await signWalletMessage('evm', account.privateKey, Buffer.from('hello wallet'))
-      await expect(recoverMessageAddress({ message: { raw: '0x68656c6c6f2077616c6c6574' }, signature: signature as `0x${string}` }))
-        .resolves.toBe(account.publicAddress)
-    } finally {
-      account.privateKey.fill(0)
-    }
+    const signature = await signWalletMessage(wallet('evm'), secret(), { kind: 'message', message: Buffer.from('hello wallet') })
+    await expect(recoverMessageAddress({ message: { raw: '0x68656c6c6f2077616c6c6574' }, signature: signature as `0x${string}` }))
+      .resolves.toBe(ADDRESSES.evm)
   })
 
   it('signs Solana messages with an Ed25519 signature', async () => {
-    const account = await deriveWalletAccount('solana', { format: 'mnemonic', material: mnemonic })
-    try {
-      const signature = await signWalletMessage('solana', account.privateKey, Buffer.from('hello wallet'))
-      expect(Buffer.from(signature, 'base64')).toHaveLength(64)
-    } finally {
-      account.privateKey.fill(0)
-    }
+    const signature = await signWalletMessage(wallet('solana'), secret(), { kind: 'message', message: Buffer.from('hello wallet') })
+    expect(Buffer.from(signature, 'base64')).toHaveLength(64)
   })
 
   it('signs Tron messages recoverable to the expected account', async () => {
-    const account = await deriveWalletAccount('tron', { format: 'mnemonic', material: mnemonic })
-    try {
-      const message = Buffer.from('hello wallet')
-      const signature = await signWalletMessage('tron', account.privateKey, message)
-      const tron = new TronWeb({ fullHost: 'http://127.0.0.1:9090' })
-      await expect(tron.trx.verifyMessageV2(message, signature)).resolves.toBe(account.publicAddress)
-    } finally {
-      account.privateKey.fill(0)
-    }
+    const signature = await signWalletMessage(wallet('tron'), secret(), { kind: 'message', message: Buffer.from('hello wallet') })
+    const tron = new TronWeb({ fullHost: 'http://127.0.0.1:9090' })
+    await expect(tron.trx.verifyMessageV2(Buffer.from('hello wallet'), signature)).resolves.toBe(ADDRESSES.tron)
   })
 
-  it('refuses to sign when the trusted expected account does not match the private key', async () => {
-    const account = await deriveWalletAccount('evm', { format: 'mnemonic', material: mnemonic })
-    try {
-      await expect(signWalletMessage(
-        'evm', account.privateKey, Buffer.from('hello'), '0x0000000000000000000000000000000000000001'
-      )).rejects.toThrow('Wallet signing account mismatch')
-    } finally {
-      account.privateKey.fill(0)
-    }
+  it('refuses to sign when the wallet’s address does not match its secret, and overwrites the secret and message', async () => {
+    const used = secret()
+    const message = Buffer.from('hello')
+    await expect(signWalletMessage(
+      { ...wallet('evm'), publicAddress: '0x0000000000000000000000000000000000000001' }, used, { kind: 'message', message }
+    )).rejects.toThrow('Wallet signing account mismatch')
+    expect(used.material.every((value) => value === 0)).toBe(true)
+    expect(message.every((value) => value === 0)).toBe(true)
+  })
+
+  it.each([
+    ['another chain', { chainFamily: 'tron' as const, signer: '0x9858EfFD232B4033E47d90003D41EC34EcaEda94' }],
+    ['another account', { chainFamily: 'evm' as const, signer: '0x0000000000000000000000000000000000000001' }]
+  ])('refuses a transaction for %s', async (_name, transaction) => {
+    await expect(signWalletTransaction(wallet('evm'), secret(), { ...transaction, networkId: '1', raw: {}, decoded: {} as never }))
+      .rejects.toThrow('Transaction signer does not match the selected wallet')
   })
 
   it('does not accept an address for a different chain family', () => {

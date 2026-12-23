@@ -2,7 +2,7 @@ import { address, getAddressEncoder, getBase58Encoder } from '@solana/kit'
 import type { WalletChainFamily, WalletDescriptor, WalletRequester } from '../../shared/wallet.js'
 import { normalizeTronProviderChainId, tronProviderChainId } from '../../shared/tron-chain-id.js'
 import { solanaSignInMessage } from './solana-sign-in.js'
-import type { WalletMessageSigningInput } from './accounts.js'
+import type { WalletMessageSigningInput } from './signer-protocol.js'
 import type { WalletChainAdapter, WalletNormalizedTransaction } from './adapters/types.js'
 import type { WalletBrokerContext, WalletBrokerOptions } from './broker/broker-types.js'
 

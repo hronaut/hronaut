@@ -1,6 +1,6 @@
 import type { WalletAgentDescriptor, WalletChainFamily, WalletDescriptor } from '../../shared/wallet.js'
 import { walletAllowsWorkspace } from '../../shared/wallet.js'
-import type { WalletMessageSigningInput } from './accounts.js'
+import type { WalletMessageSigningInput } from './signer-protocol.js'
 import type { WalletApprovalRecord } from './approvals.js'
 import { agentCallBundleId, callBundleState, type EvmCallBundleStore } from './evm-call-bundles.js'
 import { withHiddenWalletAddresses, type EvmAssetSuggestionLog } from './evm-watch-asset.js'

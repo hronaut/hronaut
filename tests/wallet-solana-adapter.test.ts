@@ -12,6 +12,7 @@ import {
   setTransactionMessageLifetimeUsingBlockhash
 } from '@solana/kit'
 import { SolanaWalletAdapter } from '../src/main/wallet/adapters/solana.js'
+import { signWalletTransaction } from '../src/main/wallet/signer/accounts.js'
 import type { WalletDescriptor } from '../src/shared/wallet.js'
 
 const mnemonic = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
@@ -109,7 +110,7 @@ describe('SolanaWalletAdapter', () => {
       .rejects.toThrow('SPL token mint address')
 
     const material = Buffer.from(mnemonic)
-    const signed = await adapter.sign(wallet(), { format: 'mnemonic', material }, normalized)
+    const signed = await signWalletTransaction(wallet(), { format: 'mnemonic', material }, normalized)
     const decoded = getTransactionDecoder().decode(Buffer.from(signed, 'base64'))
     expect(decoded.signatures[address(signerAddress)]).not.toBeNull()
     expect(material.every((value) => value === 0)).toBe(true)
@@ -128,7 +129,7 @@ describe('SolanaWalletAdapter', () => {
     })
     expect(normalized.decoded).toMatchObject({ understood: true, method: 'system.transfer', nativeAmount: '1.5' })
 
-    const signed = await adapter.sign(wallet(), { format: 'mnemonic', material: Buffer.from(mnemonic) }, normalized)
+    const signed = await signWalletTransaction(wallet(), { format: 'mnemonic', material: Buffer.from(mnemonic) }, normalized)
     const decoded = getTransactionDecoder().decode(Buffer.from(signed, 'base64'))
     expect(decoded.messageBytes[0]).toBe(0x80)
     expect(decoded.signatures[address(signerAddress)]).not.toBeNull()

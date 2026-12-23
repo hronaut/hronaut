@@ -1,5 +1,5 @@
 import type { WalletRequestSummary } from '../../../shared/wallet.js'
-import type { WalletMessageSigningInput } from '../accounts.js'
+import type { WalletMessageSigningInput } from '../signer-protocol.js'
 import { summary, trustedMessageDisplay, trustedMessageRaw } from '../request-summary.js'
 import type { WalletService } from '../service.js'
 import { typedDataDisplay } from '../typed-data-display.js'

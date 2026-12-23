@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { WalletDescriptor, WalletOperation, WalletPolicy } from '../../../shared/wallet.js'
-import type { WalletMessageSigningInput } from '../accounts.js'
+import type { WalletMessageSigningInput } from '../signer-protocol.js'
 import type { WalletApprovalRecord } from '../approvals.js'
 import type { WalletBrokerContext } from './broker-types.js'
 import { walletJsonSafe } from '../json-safe.js'

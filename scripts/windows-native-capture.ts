@@ -154,7 +154,8 @@ export async function checkCaptureAcrossWindowStates(options: {
         // Where the tab's view was when a capture failed, for the evidence.
         const screenshot = async (name: string, args: Record<string, unknown>): Promise<Capture> => {
           try {
-            return await capture(app, proof, `${label}-${name}`, await call('browser_screenshot', { tabId, ...args }))
+            // The default is a compact JPEG; detail "full" returns the PNG whose pixels this reads.
+            return await capture(app, proof, `${label}-${name}`, await call('browser_screenshot', { tabId, detail: 'full', ...args }))
           } catch (error) {
             evidence.push({ placement, step: step.name, status: 'capture-failed', capture: name, views: { ...views, atFailure: await tabView() }, error: String(error) })
             await save()

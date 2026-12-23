@@ -201,6 +201,35 @@ describe('the architecture rules in AGENTS.md', { timeout: SCAN_TIMEOUT }, () =>
     expect(importCycles(graph)).toEqual([])
   })
 
+  it('runs the wallet signer\'s code only in its own process, which holds the keys and neither uses Electron nor reaches a network', () => {
+    const graph = runtimeImports(files)
+    const reachedFrom = (entry: string): string[] => {
+      const reached = new Set<string>()
+      const visit = (file: string): void => {
+        // Main starts a .process.ts file by its path, and runs none of it.
+        if (reached.has(file) || (file.endsWith('.process.ts') && file !== entry)) return
+        reached.add(file)
+        const code = codeOf(file, readFileSync(join(ROOT, file), 'utf8'))
+        // Dynamic imports too: the signer loads each chain's libraries that way.
+        const dynamic = [...code.matchAll(/import\('(\.[^']+)\.js'\)/g)].map(match => `${join(dirname(file), match[1]!)}.ts`)
+        for (const imported of [...graph.get(file) ?? [], ...dynamic]) visit(imported)
+      }
+      visit(entry)
+      return [...reached]
+    }
+    const signerFolder = 'src/main/wallet/signer/'
+    const main = reachedFrom('src/main/index.ts')
+    expect(main).toContain('src/main/wallet/signer-client.ts')
+    expect(main.filter(file => file.startsWith(signerFolder))).toEqual([])
+    const signer = reachedFrom(`${signerFolder}signer.process.ts`)
+    expect(signer).toEqual(expect.arrayContaining([`${signerFolder}vault.ts`, `${signerFolder}evm-signer.ts`]))
+    expect(files.filter(file => file.startsWith(signerFolder) && !signer.includes(file) && !file.endsWith('chain-signer.ts'))).toEqual([])
+    expect(signer.filter(file => (
+      runtimeSpecifiers(readFileSync(join(ROOT, file), 'utf8'), file).some(specifier => /^(electron|node:(http|https|net|tls|dgram))/.test(specifier))
+      || file.startsWith('src/main/wallet/adapters/')
+    ))).toEqual([])
+  })
+
   it('keeps each part of the app to what it may know of, types included', () => {
     // The MCP server works the browser, so the browser knows nothing of it; the processes share only src/shared.
     const unknownTo: Array<[from: string, to: string[]]> = [
