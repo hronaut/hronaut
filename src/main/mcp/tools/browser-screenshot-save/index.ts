@@ -6,18 +6,20 @@ import { type ScreenshotExportSettlement, screenshotExportSettlement } from './s
 import { saveScreenshot } from '../../../browser/screenshot-export/screenshot-export.js'
 import { cssStatePreviewMarker } from '../../../browser/css-state-preview/browser-css-state-preview.js'
 
+const inputSchema = {
+  tabId: tabIdSchema.optional(),
+  filename: z.string().min(1).max(180).optional(),
+  maxWidth: z.number().int().min(64).max(7680).optional(),
+  maxHeight: z.number().int().min(64).max(7680).optional()
+}
+
 export function registerBrowserScreenshotSave(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_screenshot_save',
     {
       description: toolDescription('browser_screenshot_save'),
-      inputSchema: {
-        tabId: tabIdSchema.optional(),
-        filename: z.string().min(1).max(180).optional(),
-        maxWidth: z.number().int().min(64).max(7680).optional(),
-        maxHeight: z.number().int().min(64).max(7680).optional()
-      }
+      inputSchema
     },
     tabTool('browser_screenshot_save', async (options: {
       tabId?: string

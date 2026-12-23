@@ -37,6 +37,7 @@ function browserState(overrides: Partial<BrowserState> = {}): BrowserState {
   const first = tab('first', { active: true })
   const second = tab('second')
   return {
+    revision: 1,
     tabs: [home, first, second],
     closedTabs: [],
     activeTabId: first.id,

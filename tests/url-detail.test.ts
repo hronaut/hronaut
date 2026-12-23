@@ -160,15 +160,11 @@ describe('snapshot URL lines without detail', () => {
       }
     } as unknown as WebContents
     const tab = { id: 'tab-1', url: 'https://shop.example.test/checkout?view=cart', mcpGroupId: 'w', webContents, walletNavigationGeneration: 0, snapshotBaselineGeneration: 0 } as unknown as BrowserTab
-    const baselines = new Map()
-    const baselineIds = new Map<string, string>()
     const browser = {
       tabs: new Map([[tab.id, tab]]),
       mcpTabGroups: new Map([['w', { activeTabId: tab.id }]]),
       options: { getOmitAgentUrlDetail: () => omit },
-      snapshotDeltaContext: () => CONTEXT,
-      snapshotBaselines: baselines,
-      snapshotBaselineIdsByTab: baselineIds
+      snapshotDeltaContext: () => CONTEXT
     } as unknown as Browser
     return { browser, scripts, setOmit: (value: boolean) => { omit = value } }
   }

@@ -20,6 +20,7 @@ function deferred<T>() {
 
 function stateWith(ids = ['old', 'new', 'choice']): BrowserState {
   return {
+    revision: 1,
     tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false,
     mcpUrl: '', profilePath: '', savedTabGroups: [],
     mcpTabGroups: ids.map(id => ({ id, name: `${id} workspace`, description: '', color: 'purple',

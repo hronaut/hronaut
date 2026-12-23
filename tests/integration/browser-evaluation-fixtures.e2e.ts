@@ -9,7 +9,7 @@ import {
   buildBrowserEvaluationReport,
   type BrowserEvaluationObservation
 } from '../../scripts/browser-evaluation-report.js'
-import { readBrowserPostcondition } from '../../src/main/mcp/post-write-browser-read.js'
+import { readBrowserPostcondition } from '../../src/main/browser/post-write-browser-read.js'
 import type { HumanWaitingRecord } from '../../src/shared/human-waiting.js'
 import { closeFixtureServer, expect, test } from './fixtures.js'
 

@@ -5,31 +5,33 @@ import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { waitForElement, waitForText, waitForUrlPattern, waitForPage } from '../../../browser/page-waits/page-waits.js'
 
+const inputSchema = {
+  tabId: tabIdSchema.optional(),
+  text: z.union([
+    z.string().min(1).max(1_000),
+    z.array(z.string().min(1).max(1_000)).min(1).max(20)
+  ]).optional()
+    .describe('Wait until this text, or any of up to 20 candidate texts, is visible in the rendered page. Cannot be combined with textGone.'),
+  textGone: z.string().min(1).max(1_000).optional()
+    .describe('Wait until this exact text is absent from the rendered page. Cannot be combined with text.'),
+  ref: z.string().min(1).max(100).optional()
+    .describe('Snapshot element ref to wait for. Cannot be combined with selector, text, or textGone.'),
+  selector: z.string().min(1).max(2_000).optional()
+    .describe('CSS selector to wait for. Cannot be combined with ref, text, or textGone.'),
+  state: z.enum(['attached', 'detached', 'visible', 'hidden']).optional()
+    .describe('Element state to wait for. Defaults to visible when ref or selector is provided.'),
+  urlPattern: z.string().trim().min(1).max(2_048).optional()
+    .describe('Full page URL wildcard pattern to wait for, including same-document route changes. Cannot be combined with text or an element target.'),
+  timeoutMs: z.number().int().min(1).max(60_000).optional()
+}
+
 export function registerBrowserWait(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_wait',
     {
       description: toolDescription('browser_wait'),
-      inputSchema: {
-        tabId: tabIdSchema.optional(),
-        text: z.union([
-          z.string().min(1).max(1_000),
-          z.array(z.string().min(1).max(1_000)).min(1).max(20)
-        ]).optional()
-          .describe('Wait until this text, or any of up to 20 candidate texts, is visible in the rendered page. Cannot be combined with textGone.'),
-        textGone: z.string().min(1).max(1_000).optional()
-          .describe('Wait until this exact text is absent from the rendered page. Cannot be combined with text.'),
-        ref: z.string().min(1).max(100).optional()
-          .describe('Snapshot element ref to wait for. Cannot be combined with selector, text, or textGone.'),
-        selector: z.string().min(1).max(2_000).optional()
-          .describe('CSS selector to wait for. Cannot be combined with ref, text, or textGone.'),
-        state: z.enum(['attached', 'detached', 'visible', 'hidden']).optional()
-          .describe('Element state to wait for. Defaults to visible when ref or selector is provided.'),
-        urlPattern: z.string().trim().min(1).max(2_048).optional()
-          .describe('Full page URL wildcard pattern to wait for, including same-document route changes. Cannot be combined with text or an element target.'),
-        timeoutMs: z.number().int().min(1).max(60_000).optional()
-      }
+      inputSchema
     },
     tabTool('browser_wait', async ({ tabId, text, textGone, ref, selector, state, urlPattern, timeoutMs }: {
       tabId?: string

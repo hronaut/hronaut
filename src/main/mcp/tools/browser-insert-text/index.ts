@@ -6,19 +6,21 @@ import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { insertText } from '../../../browser/text-insertion/text-insertion.js'
 
+const inputSchema = {
+  tabId: tabIdSchema.optional(),
+  ref: z.string().optional(),
+  selector: z.string().optional(),
+  text: z.string().min(1).max(MAX_INSERTED_TEXT_LENGTH)
+    .describe('Text to insert at the caret or in place of the selection; \\n for line breaks, tabs allowed, no other control characters.')
+}
+
 export function registerBrowserInsertText(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_insert_text',
     {
       description: toolDescription('browser_insert_text'),
-      inputSchema: {
-        tabId: tabIdSchema.optional(),
-        ref: z.string().optional(),
-        selector: z.string().optional(),
-        text: z.string().min(1).max(MAX_INSERTED_TEXT_LENGTH)
-          .describe('Text to insert at the caret or in place of the selection; \\n for line breaks, tabs allowed, no other control characters.')
-      }
+      inputSchema
     },
     tabTool('browser_insert_text', async ({ text, ...target }: { tabId?: string; ref?: string; selector?: string; text: string }, call) => {
       const progress: TextInsertionProgress = { sent: false }

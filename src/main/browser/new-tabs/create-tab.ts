@@ -31,6 +31,8 @@ import { workspaceObservationGeneration } from '../workspace-continuity/workspac
 import { assertWorkspaceNavigationAllowed } from '../workspace-navigation/workspace-navigation.js'
 import { workspacePartition } from '../workspace-storage.js'
 import { assertCanCreateTab, pageWebPreferences } from './tab-admission.js'
+import { perBrowser } from '../per-browser.js'
+
 
 const HRONAUT_HOME_URL = 'hronaut://home/'
 const ABORTED_LOAD_ERROR = -3
@@ -57,17 +59,14 @@ async function restoreHistoryOrLoad(webContents: WebContents, history: Navigatio
   }
 }
 
-/** The tabs waiting asleep to load in their turn. Made when first used, as browsers made without the constructor are. */
-function backgroundLoads(browser: Browser): BackgroundLoads {
-  browser.backgroundTabLoads ??= new BackgroundLoads({
-    waiting: (tabId) => {
-      const tab = browser.tabs.get(tabId)
-      return Boolean(!browser.destroyed && tab?.waitsForTurn && tab.sleeping && !tab.wakePromise && !tab.webContents.isDestroyed())
-    },
-    wake: (tabId) => browser.wakeTab(tabId)
-  })
-  return browser.backgroundTabLoads
-}
+/** The tabs waiting asleep to load in their turn. */
+const backgroundLoads = perBrowser((browser) => new BackgroundLoads({
+  waiting: (tabId) => {
+    const tab = browser.tabs.get(tabId)
+    return Boolean(!browser.destroyed && tab?.waitsForTurn && tab.sleeping && !tab.wakePromise && !tab.webContents.isDestroyed())
+  },
+  wake: (tabId) => browser.wakeTab(tabId)
+}))
 
 /**
  * Opens a tab: its page's view and session, its record among the tabs and its page's events, then its first load,

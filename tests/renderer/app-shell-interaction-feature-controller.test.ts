@@ -27,6 +27,7 @@ function tab(id: string): BrowserTabState {
 function browserState(allHumanInteractionLocked = false): BrowserState {
   const active = tab('active')
   return {
+    revision: 1,
     tabs: [active],
     closedTabs: [],
     activeTabId: active.id,

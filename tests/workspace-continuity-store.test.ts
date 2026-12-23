@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { WorkspaceContinuityStore } from '../src/main/mcp/workspace-continuity-store.js'
-import type { WorkspaceContinuityEvidence } from '../src/main/mcp/workspace-continuity.js'
+import { WorkspaceContinuityStore } from '../src/main/browser/workspace-continuity/workspace-continuity-store.js'
+import type { WorkspaceContinuityEvidence } from '../src/main/browser/workspace-continuity/compare-workspace-continuity.js'
 
 const evidence: WorkspaceContinuityEvidence = { epoch: 'epoch', workspaceId: 'workspace', tabId: 'tab', originDigest: 'origin', policyDigest: 'policy', navigationGeneration: 0, humanInteractionGeneration: 0 }
 

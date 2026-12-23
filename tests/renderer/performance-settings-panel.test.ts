@@ -15,6 +15,7 @@ function browserState(): BrowserState {
     zoomPercent: 100, audible: false, muted: false, devToolsOpen: false
   })
   return {
+    revision: 1,
     tabs: [tab('first', true), tab('second', false)],
     closedTabs: [], activeTabId: 'second', allHumanInteractionLocked: false,
     mcpUrl: '', profilePath: '/profile', mcpTabGroups: [], savedTabGroups: []

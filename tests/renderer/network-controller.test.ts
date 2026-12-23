@@ -174,6 +174,7 @@ function searchResult(): BrowserNetworkSearchResult {
 
 function state(activeTab: BrowserTabState): BrowserState {
   return {
+    revision: 1,
     tabs: [activeTab],
     closedTabs: [],
     activeTabId: activeTab.id,

@@ -42,6 +42,7 @@ function workspace(id: string, name: string, isDefault = false): BrowserTabGroup
 
 function browserState(locked = false): BrowserState {
   return {
+    revision: 1,
     tabs: [],
     closedTabs: [],
     activeTabId: null,

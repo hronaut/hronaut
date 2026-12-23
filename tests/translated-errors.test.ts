@@ -40,7 +40,7 @@ const { closeMcpTabGroupInternal } = await import('../src/main/browser/mcp-tab-g
 const { closeWorkspaceForPerson } = await import('../src/main/browser/workspace-archive/workspace-archive.js')
 const { sleepWorkspaceTabs } = await import('../src/main/browser/tab-sleep/tab-sleep.js')
 const { listWorkspaceStorageOrigins, workspaceSession } = await import('../src/main/browser/workspace-data/workspace-data.js')
-const { assertTabLabelAdmission, saveTabLabel } = await import('../src/main/browser/tab-labels/tab-labels.js')
+const { assertTabLabelAdmission, saveTabLabel, tabLabelsOf } = await import('../src/main/browser/tab-labels/tab-labels.js')
 const { pickElement } = await import('../src/main/browser/element-picker/element-picker.js')
 const { captureScreenshotArea } = await import('../src/main/browser/screenshot-area/screenshot-area.js')
 const { withDebugger } = await import('../src/main/browser/debugger-lease/debugger-lease.js')
@@ -53,6 +53,7 @@ const { withGlobalWorkspaceStorageOperation } = await import('../src/main/browse
 const { WorkspaceRegistry } = await import('../src/main/browser/workspace-registry/workspace-registry.js')
 const { transferWorkspaceStorage } = await import('../src/main/browser/workspace-data/workspace-data.js')
 const { canonicalizeWorkspaceNavigationRule } = await import('../src/main/browser/workspace-navigation-policy.js')
+const { continuityOf } = await import('../src/main/browser/workspace-continuity/continuity-state.js')
 const { armWorkspaceContinuity } = await import('../src/main/browser/workspace-continuity/workspace-continuity.js')
 const { WorkspaceTemplateImporter } = await import('../src/main/browser/workspace-template-import.js')
 const { registerWorkspacesIpc } = await import('../src/main/workspaces-ipc.js')
@@ -62,7 +63,7 @@ const { createMcpRuntime } = await import('../src/main/mcp-runtime/mcp-runtime.j
 const { ReleaseHistoryService } = await import('../src/main/updates/release-history.js')
 const { commitRuntimeSetting } = await import('../src/main/settings/runtime-setting-commit.js')
 const { HumanWaitingService } = await import('../src/main/mcp/human-waiting-service.js')
-const { WorkspaceContinuityStore } = await import('../src/main/mcp/workspace-continuity-store.js')
+const { WorkspaceContinuityStore } = await import('../src/main/browser/workspace-continuity/workspace-continuity-store.js')
 const { screenshot } = await import('../src/main/browser/screenshots/screenshots.js')
 const { showWorkspaceContextMenu } = await import('../src/main/browser/context-menus/workspace-context-menu.js')
 
@@ -96,7 +97,17 @@ const homeTab = { id: 'home', url: 'hronaut://home/', pinned: false, nativeInput
 const websiteTab = { id: 'site', url: 'https://example.test/', pinned: false, nativeInputEnvironmentGeneration: 0 }
 const manager = (activeTabId: string | null) => Object.assign(Object.create(Browser.prototype), { tabs: new Map(), activeTabId }) as InstanceType<typeof Browser>
 const browserWithoutWorkspaces = { mcpTabGroups: new Map(), savedTabGroups: new Map() }
-const labels = { initialized: true, destroyed: false, tabLabelAdmissionClosed: false, tabLabelLifecycleHolds: 0, pendingTabLabels: new Set() }
+const labels = { initialized: true, destroyed: false }
+const browserWithLabels = (state: Partial<ReturnType<typeof tabLabelsOf>>) => {
+  const browser = { ...labels } as never
+  Object.assign(tabLabelsOf(browser), state)
+  return browser
+}
+const browserWithPendingAction = (workspaceId: string) => {
+  const browser = {} as never
+  continuityOf(browser).actions.set(workspaceId, { reads: 0, writes: 1 })
+  return browser
+}
 // The denial is recorded in the workspace's audit; with its window gone, nothing is published.
 const restrictedWorkspace = {
   mcpTabGroups: new Map([['workspace', { navigationPolicy: { mode: 'restricted', rules: ['https://allowed.example'] }, navigationAudit: [] }]]),
@@ -150,7 +161,6 @@ describe('main-process failures people see in tabs, navigation and new tabs', ()
       tabs: new Map([['site', { ...websiteTab, mcpGroupId: 'observer' }]]),
       mcpTabGroups: new Map([['observer', { contextClass: 'public-observer' }]]),
       destroyed: false,
-      interactionLockTail: Promise.resolve()
     } as never, 'site', false),
     'Page input remains locked in a read-only public observer workspace.',
     'У робочому просторі публічного спостерігача, доступному лише для читання, введення на сторінці залишається заблокованим.'],
@@ -177,7 +187,7 @@ describe('main-process failures people see in tabs, navigation and new tabs', ()
     // Workspaces that closed while the person acted on them
     ['pinning a workspace that just closed', () => setWorkspacePinned(browserWithoutWorkspaces as never, 'workspace-id', true),
       'Unknown workspace: workspace-id', 'Робочий простір більше недоступний.'],
-    ['closing a workspace that just closed', () => closeMcpTabGroupInternal({ ...browserWithoutWorkspaces, tabLabelLifecycleHolds: 0, pendingTabLabels: new Set() } as never, 'workspace-id'),
+    ['closing a workspace that just closed', () => closeMcpTabGroupInternal({ ...browserWithoutWorkspaces } as never, 'workspace-id'),
       'Unknown workspace: workspace-id.', 'Робочий простір більше недоступний.'],
     ['closing a workspace with Undo that just closed', () => closeWorkspaceForPerson(browserWithoutWorkspaces as never, 'workspace-id'),
       'Unknown workspace: workspace-id.', 'Робочий простір більше недоступний.'],
@@ -194,10 +204,10 @@ describe('main-process failures people see in tabs, navigation and new tabs', ()
     ['an operation on an archived workspace that was just deleted', () => withSavedWorkspaceOperation(noWorkspaceOperations as never, 'workspace-id', 'deleting the archived workspace', async () => undefined),
       'Unknown archived workspace: workspace-id.', 'Архівний робочий простір більше недоступний.'],
     // Tab labels
-    ['a label edit while a tab operation runs', () => assertTabLabelAdmission({ ...labels, tabLabelLifecycleHolds: 1 } as never),
+    ['a label edit while a tab operation runs', () => assertTabLabelAdmission(browserWithLabels({ lifecycleHolds: 1 })),
       'Wait for the tab operation to finish before editing its label.',
       'Дочекайтеся завершення дії з вкладкою, перш ніж змінювати її мітку.'],
-    ['too many label edits at once', () => assertTabLabelAdmission({ ...labels, pendingTabLabels: { size: 8 } } as never),
+    ['too many label edits at once', () => assertTabLabelAdmission(browserWithLabels({ pending: new Set(Array.from({ length: 8 }, async () => undefined)) })),
       'Wait for pending label edits to finish.',
       'Дочекайтеся збереження попередніх змін міток.'],
     ['labeling Hronaut Home', () => saveTabLabel({ ...labels, tabs: new Map([['home', homeTab]]) } as never, 'home', 'Dashboard'),
@@ -358,7 +368,7 @@ describe('main-process failures people see in page tools, workspace management a
     ['a Site access rule with credentials', () => canonicalizeWorkspaceNavigationRule('https://person:secret@example.com'),
       'Navigation rules cannot contain credentials.',
       'Правила доступу до сайтів не можуть містити облікові дані.'],
-    ['a checkpoint while workspace actions are pending', () => armWorkspaceContinuity({ continuityActions: new Set(['research']) } as never, 'research'),
+    ['a checkpoint while workspace actions are pending', () => armWorkspaceContinuity(browserWithPendingAction('research'), 'research'),
       'Wait for pending workspace actions before creating a checkpoint',
       'Дочекайтеся завершення дій у робочому просторі, перш ніж створювати контрольну точку.'],
     ['importing a template whose names collide', () => new WorkspaceTemplateImporter({ existingWorkspaces: () => [research] } as never).import(templateText),

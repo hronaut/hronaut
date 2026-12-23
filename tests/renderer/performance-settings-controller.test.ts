@@ -6,6 +6,7 @@ import type { AppSettings, BrowserState, MemorySaverTimeoutMinutes } from '../..
 
 function browserState(sleeping = false): BrowserState {
   return {
+    revision: 1,
     tabs: [
       {
         id: 'home', title: 'Home', url: 'hronaut://home', loading: false, navigationGeneration: 0, canGoBack: false, canGoForward: false,

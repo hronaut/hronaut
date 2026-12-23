@@ -63,8 +63,6 @@ function openBrowser(tabs: Tab[], options: { active?: string; staying?: string[]
       if (show) active = tab.id
       return tab
     },
-    tabLabelLifecycleHolds: 0,
-    pendingTabLabels: new Set(),
     reorderTab: (tabId: string, targetTabId: string, placement: 'before' | 'after') => {
       const [tab] = open.splice(open.findIndex(candidate => candidate.id === tabId), 1)
       const target = open.findIndex(candidate => candidate.id === targetTabId)

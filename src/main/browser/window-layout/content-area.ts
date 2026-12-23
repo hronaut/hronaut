@@ -2,6 +2,13 @@ import type { Rectangle } from 'electron'
 import type { Browser } from '../browser.js'
 import { findTab } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
+import { perBrowser } from '../per-browser.js'
+
+interface ContentAreaState {
+  insets: { top: number; right: number; bottom: number; left: number }
+}
+
+export const contentAreaOf = perBrowser((): ContentAreaState => ({ insets: { top: 0, right: 0, bottom: 0, left: 0 } }))
 
 /** The shortest the shell's toolbar can be, in window pixels. */
 const MIN_SHELL_HEIGHT = 44
@@ -25,7 +32,7 @@ export function setContentInsets(browser: Browser, insets: { top: number; right:
     Math.max(Math.round(Number.isFinite(value) ? value : 0), 0),
     Math.max(0, maximum)
   )
-  browser.contentInsets = {
+  contentAreaOf(browser).insets = {
     top: finiteInset(insets.top, bounds.height - browser.toolbarHeight - 1),
     right: finiteInset(insets.right, bounds.width - 1),
     bottom: finiteInset(insets.bottom, bounds.height - browser.toolbarHeight - 1),
@@ -66,9 +73,9 @@ export function browserViewBounds(browser: Browser): Rectangle {
 export function contentAreaBounds(browser: Browser): Rectangle {
   const bounds = browser.window.getContentBounds()
   return {
-    x: browser.contentInsets.left,
-    y: browser.toolbarHeight + browser.contentInsets.top,
-    width: Math.max(1, bounds.width - browser.contentInsets.left - browser.contentInsets.right),
-    height: Math.max(1, bounds.height - browser.toolbarHeight - browser.contentInsets.top - browser.contentInsets.bottom)
+    x: contentAreaOf(browser).insets.left,
+    y: browser.toolbarHeight + contentAreaOf(browser).insets.top,
+    width: Math.max(1, bounds.width - contentAreaOf(browser).insets.left - contentAreaOf(browser).insets.right),
+    height: Math.max(1, bounds.height - browser.toolbarHeight - contentAreaOf(browser).insets.top - contentAreaOf(browser).insets.bottom)
   }
 }

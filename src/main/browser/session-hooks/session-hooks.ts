@@ -8,6 +8,9 @@ import type { BrowserTab } from '../browser-tab.js'
 import { publishChange } from '../browser-state/browser-state.js'
 import { certificatesChanged } from '../certificate-errors/browser-certificate-errors.js'
 import { notePageRequestFailed } from '../network-error-reload/network-error-reload.js'
+import { perBrowser } from '../per-browser.js'
+
+const networkHookSessions = perBrowser(() => new WeakSet<Session>())
 
 /**
  * Hooks a browser session once: its cookie changes advance the generation of
@@ -34,8 +37,8 @@ export function installSessionHooks(browser: Browser, browserSession: Session): 
     browserSession.cookies.on('changed', onCookieChanged)
     browser.browserSessionAuthorityHooks.set(browserSession, onCookieChanged)
   }
-  if (!browser.networkHookSessions.has(browserSession)) {
-    browser.networkHookSessions.add(browserSession)
+  if (!networkHookSessions(browser).has(browserSession)) {
+    networkHookSessions(browser).add(browserSession)
     const requestTab = (details: { webContentsId?: number }): BrowserTab | undefined => {
       const tabId = details.webContentsId ? browser.webContentsToTab.get(details.webContentsId) : undefined
       return tabId ? findTab(browser, tabId) : undefined

@@ -6,7 +6,7 @@ const agentCalls = new AsyncLocalStorage<AgentCall>()
 
 /**
  * Runs an agent's tool call. What the call reads of the browser state goes back to the agent, never to the shell as
- * an action's reply, so its reads leave the shell's publications to their own pace (see StatePublication.beforeRead).
+ * an action's reply, so its reads leave the shell's publications alone (see StatePublication.beforeRead).
  */
 export async function runAgentCall<T>(call: () => Promise<T>): Promise<T> {
   const context: AgentCall = { running: true }

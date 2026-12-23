@@ -51,6 +51,19 @@ export function runtimeSpecifiers(code: string, fileName = 'module.ts'): string[
   return specifiers
 }
 
+/** Everything a module imports or re-exports from, types and dynamic imports included. */
+export function allSpecifiers(code: string, fileName = 'module.ts'): string[] {
+  const specifiers: string[] = []
+  const visit = (node: ts.Node): void => {
+    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) specifiers.push(textOf(node.moduleSpecifier))
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments[0]) specifiers.push(textOf(node.arguments[0]))
+    if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) specifiers.push(textOf(node.argument.literal))
+    ts.forEachChild(node, visit)
+  }
+  visit(parsedModule(code, fileName))
+  return specifiers
+}
+
 /** The names a module imports or re-exports from one package for its code, leaving out types and the default export. */
 export function runtimeNamesFrom(code: string, specifier: string, fileName = 'module.ts'): string[] {
   const names: string[] = []
@@ -254,7 +267,7 @@ function textOf(specifier: ts.Expression): string {
 }
 
 /** A Vue file's code is in its script blocks. */
-function codeOf(file: string, text: string): string {
+export function codeOf(file: string, text: string): string {
   if (!file.endsWith('.vue')) return text
   return [...text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(match => match[1]).join('\n')
 }

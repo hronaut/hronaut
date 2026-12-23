@@ -26,6 +26,7 @@ function tab(id: string, active = false): BrowserTabState {
 
 function browserState(activeTabId: string | null = 'second'): BrowserState {
   return {
+    revision: 1,
     tabs: [tab('first'), tab('second', activeTabId === 'second'), tab('third')],
     closedTabs: [],
     activeTabId,

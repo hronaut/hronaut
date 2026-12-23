@@ -30,8 +30,8 @@ function fixture() {
     })
   }) }
   const manager = Object.assign(Object.create(Browser.prototype), {
-    initialized: true, destroyed: false, tabLabelAdmissionClosed: false, tabLabelLifecycleHolds: 0,
-    pendingTabLabels: new Set(), tabs, store, changed: vi.fn(),
+    initialized: true, destroyed: false,
+    tabs, store, changed: vi.fn(),
     getState: () => ({ tabs: [...tabs.values()] }),
     persistedState: () => ({ version: 3, activeTabId: tab.id, tabs: [{ ...tab }] })
   }) as Browser

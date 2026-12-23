@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { attachPageKeyboardEvents } from '../src/main/browser/tab-events/page-keyboard-events.js'
+import { attachPageKeyboardEvents, pageKeyboardOf } from '../src/main/browser/tab-events/page-keyboard-events.js'
 import { PersonTypedText } from '../src/main/browser/person-typed-text/person-typed-text-store.js'
 
 // Ctrl+1 to Ctrl+9 were taken from every page elsewhere than macOS, where Chrome leaves them to a website first, such
@@ -31,7 +31,6 @@ function pageWith(state: { locked?: boolean, occluded?: boolean, offered?: boole
     authorizedAgentKeyboardInput: new Map<number, unknown>(),
     isHumanInteractionLocked: () => state.locked === true,
     shellHeldKeys: new Set<string>(),
-    pageShortcutKey: null as { code: string; webContentsId: number | null } | null,
     tabs: new Map(),
     personTypedText: new PersonTypedText(),
     reproRecorder: { observeReproKeyboard: vi.fn() },
@@ -98,7 +97,7 @@ describe('Ctrl with a digit in a page elsewhere than macOS', () => {
     expect(press(next, { ...ctrl('2'), isAutoRepeat: true })).toBe(true)
     // Released, the key reaches every page again.
     press(next, { ...ctrl('2'), type: 'keyUp' })
-    expect(browser.pageShortcutKey).toBeNull()
+    expect(pageKeyboardOf(browser as never).shortcutKey).toBeNull()
     expect(press(next, ctrl('2'))).toBe(false)
   })
 
@@ -107,7 +106,7 @@ describe('Ctrl with a digit in a page elsewhere than macOS', () => {
     const other = page()
     browser.authorizedAgentKeyboardInput.set(1, { type: 'keyDown', key: '2', code: 'Digit2', modifiers: 2, autoRepeat: false })
     expect(press(contents, { ...ctrl('2'), modifiers: ['control'] })).toBe(false)
-    expect(browser.pageShortcutKey).toBeNull()
+    expect(pageKeyboardOf(browser as never).shortcutKey).toBeNull()
     expect(press(other, { key: 'a', code: 'KeyA', isAutoRepeat: true })).toBe(false)
   })
 

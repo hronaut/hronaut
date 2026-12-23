@@ -4,6 +4,15 @@ import type { Browser } from '../browser.js'
 import { putTabToSleep } from './tab-sleep.js'
 import { findTab } from '../browser-core.js'
 import { browserState } from '../browser-state/browser-state.js'
+import { MemorySaverSweepQueue } from '../../memory-saver-sweep.js'
+import { perBrowser } from '../per-browser.js'
+
+interface MemorySaverState {
+  readonly sweeps: MemorySaverSweepQueue
+  settingsGeneration: number
+}
+
+const memorySaverOf = perBrowser((): MemorySaverState => ({ sweeps: new MemorySaverSweepQueue(), settingsGeneration: 0 }))
 
 /**
  * Turns Memory Saver on or off and sets its timeout. A change ends any sweep
@@ -14,7 +23,7 @@ import { browserState } from '../browser-state/browser-state.js'
 export function setMemorySaverSettings(browser: Browser, enabled: boolean, timeoutMinutes: MemorySaverTimeoutMinutes): void {
   if (!isMemorySaverTimeoutMinutes(timeoutMinutes)) throw new TypeError('Unsupported Memory Saver timeout')
   if (browser.memorySaverEnabled !== enabled || browser.memorySaverTimeoutMinutes !== timeoutMinutes) {
-    browser.memorySaverSettingsGeneration += 1
+    memorySaverOf(browser).settingsGeneration += 1
   }
   browser.memorySaverEnabled = enabled
   browser.memorySaverTimeoutMinutes = timeoutMinutes
@@ -31,7 +40,7 @@ export async function sleepInactiveTabs(browser: Browser): Promise<BrowserState>
  * only tabs inactive for longer than the timeout go to sleep.
  */
 export async function sweepMemorySaver(browser: Browser, force: boolean): Promise<void> {
-  return browser.memorySaverSweeps.run(() => runMemorySaverSweep(browser, force))
+  return memorySaverOf(browser).sweeps.run(() => runMemorySaverSweep(browser, force))
 }
 
 /**
@@ -40,8 +49,8 @@ export async function sweepMemorySaver(browser: Browser, force: boolean): Promis
  */
 async function runMemorySaverSweep(browser: Browser, force: boolean): Promise<void> {
   if (!browser.memorySaverEnabled) return
-  const generation = browser.memorySaverSettingsGeneration
-  const isCurrent = () => !browser.destroyed && browser.memorySaverEnabled && generation === browser.memorySaverSettingsGeneration
+  const generation = memorySaverOf(browser).settingsGeneration
+  const isCurrent = () => !browser.destroyed && browser.memorySaverEnabled && generation === memorySaverOf(browser).settingsGeneration
   const cutoff = memorySaverCutoff(performance.now(), browser.memorySaverTimeoutMinutes)
   // A copy, since a page can open a tab beside another while one goes to sleep, which puts the tabs in a new order.
   for (const tab of [...browser.tabs.values()]) {

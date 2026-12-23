@@ -4,17 +4,19 @@ import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { generatePlaywrightLocator } from '../../../browser/element-inspection/playwright-locator.js'
 
+const inputSchema = {
+  tabId: tabIdSchema.optional(),
+  ref: z.string().max(200).optional(),
+  selector: z.string().max(1_000).optional()
+}
+
 export function registerBrowserGenerateLocator(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_generate_locator',
     {
       description: toolDescription('browser_generate_locator'),
-      inputSchema: {
-        tabId: tabIdSchema.optional(),
-        ref: z.string().max(200).optional(),
-        selector: z.string().max(1_000).optional()
-      }
+      inputSchema
     },
     tabTool('browser_generate_locator', async (options: {
       tabId?: string

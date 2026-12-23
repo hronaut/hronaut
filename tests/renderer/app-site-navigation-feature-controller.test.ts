@@ -28,6 +28,7 @@ function tab(): BrowserTabState {
 function state(): BrowserState {
   const active = tab()
   return {
+    revision: 1,
     tabs: [active],
     closedTabs: [],
     activeTabId: active.id,

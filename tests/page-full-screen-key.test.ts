@@ -35,7 +35,6 @@ function pageWith(state: { fullScreen: boolean, locked?: boolean, occluded?: boo
     authorizedAgentKeyboardInput: new Map<number, unknown>(),
     isHumanInteractionLocked: () => state.locked === true,
     shellHeldKeys: new Set<string>(),
-    pageShortcutKey: null,
     tabs: new Map(),
     personTypedText: new PersonTypedText(),
     reproRecorder: { observeReproKeyboard: vi.fn() },

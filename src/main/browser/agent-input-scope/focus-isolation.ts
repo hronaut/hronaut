@@ -1,5 +1,13 @@
 import { BrowserWindow, webContents as electronWebContents, type WebContents } from 'electron'
 import type { Browser } from '../browser.js'
+import { perBrowser } from '../per-browser.js'
+
+interface FocusIsolationState {
+  guardDepth: number
+  windowFocusableBefore: boolean
+}
+
+const focusIsolationOf = perBrowser((): FocusIsolationState => ({ guardDepth: 0, windowFocusableBefore: true }))
 
 /**
  * Starts keeping the window from taking focus during an agent's work while
@@ -35,10 +43,10 @@ export function beginAgentFocusIsolation(browser: Browser): () => void {
 
 /** Makes the window unfocusable when the first background guard begins, remembering whether it was focusable. */
 function beginBackgroundAgentInputFocusGuard(browser: Browser): void {
-  browser.backgroundAgentInputFocusGuardDepth += 1
-  if (browser.backgroundAgentInputFocusGuardDepth !== 1 || browser.window.isDestroyed()) return
-  browser.mainWindowFocusableBeforeAgentInput = browser.window.isFocusable()
-  if (browser.mainWindowFocusableBeforeAgentInput) browser.window.setFocusable(false)
+  focusIsolationOf(browser).guardDepth += 1
+  if (focusIsolationOf(browser).guardDepth !== 1 || browser.window.isDestroyed()) return
+  focusIsolationOf(browser).windowFocusableBefore = browser.window.isFocusable()
+  if (focusIsolationOf(browser).windowFocusableBefore) browser.window.setFocusable(false)
 }
 
 /** Runs an operation with focus isolation, releasing it however the operation ends. */
@@ -57,10 +65,10 @@ export async function withBackgroundAgentFocusGuard<T>(browser: Browser, operati
  * restoring focusability activated it.
  */
 function endBackgroundAgentInputFocusGuard(browser: Browser): void {
-  browser.backgroundAgentInputFocusGuardDepth = Math.max(0, browser.backgroundAgentInputFocusGuardDepth - 1)
-  if (browser.backgroundAgentInputFocusGuardDepth !== 0) return
-  const restoreFocusable = browser.mainWindowFocusableBeforeAgentInput
-  browser.mainWindowFocusableBeforeAgentInput = true
+  focusIsolationOf(browser).guardDepth = Math.max(0, focusIsolationOf(browser).guardDepth - 1)
+  if (focusIsolationOf(browser).guardDepth !== 0) return
+  const restoreFocusable = focusIsolationOf(browser).windowFocusableBefore
+  focusIsolationOf(browser).windowFocusableBefore = true
   const currentFocusOwner = BrowserWindow.getFocusedWindow()
   if (restoreFocusable && !browser.window.isDestroyed() && !browser.window.isFocusable()) {
     browser.window.setFocusable(true)

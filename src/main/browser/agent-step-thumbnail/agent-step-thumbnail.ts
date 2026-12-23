@@ -1,5 +1,4 @@
 import { boundedScreenshotSize } from '../../../shared/screenshot.js'
-import type { AgentStepThumbnailImage } from '../../mcp/agent-presence.js'
 import type { Browser } from '../browser.js'
 import { findTab } from '../browser-core.js'
 import { tabBelongsToMcpGroup } from '../workspace-scope/workspace-scope.js'
@@ -8,6 +7,13 @@ import { tabBelongsToMcpGroup } from '../workspace-scope/workspace-scope.js'
 const MAX_AGENT_STEP_THUMBNAIL_WIDTH = 320
 const MAX_AGENT_STEP_THUMBNAIL_HEIGHT = 200
 const MAX_AGENT_STEP_THUMBNAIL_BYTES = 48 * 1024
+
+/** A step's picture of its page, a small JPEG. */
+export interface AgentStepThumbnailImage {
+  jpeg: Buffer
+  width: number
+  height: number
+}
 
 /**
  * A small picture of a tab after an agent's step, for the shell's "All steps". Only a tab already on screen in a

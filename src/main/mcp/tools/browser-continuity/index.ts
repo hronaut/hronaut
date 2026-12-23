@@ -4,19 +4,21 @@ import { uuidArgumentSchema, workspaceIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { armWorkspaceContinuity, inspectWorkspaceContinuity, reconcileWorkspaceContinuity } from '../../../browser/workspace-continuity/workspace-continuity.js'
 
+const inputSchema = {
+  workspaceId: workspaceIdSchema,
+  action: z.enum(['checkpoint', 'status', 'reconcile']),
+  reviewId: uuidArgumentSchema.optional(),
+  acknowledgeUnknownOutcome: z.boolean().optional(),
+  markerSelector: z.string().min(1).max(256).optional()
+}
+
 export function registerBrowserContinuity(context: McpToolContext): void {
   const { manager, registerTool, requireAgentWorkspace, tool } = context
   registerTool(
     'browser_continuity',
     {
       description: toolDescription('browser_continuity'),
-      inputSchema: {
-        workspaceId: workspaceIdSchema,
-        action: z.enum(['checkpoint', 'status', 'reconcile']),
-        reviewId: uuidArgumentSchema.optional(),
-        acknowledgeUnknownOutcome: z.boolean().optional(),
-        markerSelector: z.string().min(1).max(256).optional()
-      }
+      inputSchema
     },
     tool(async ({ workspaceId, action, reviewId, acknowledgeUnknownOutcome, markerSelector }: { workspaceId: string; action: 'checkpoint' | 'status' | 'reconcile'; reviewId?: string; acknowledgeUnknownOutcome?: boolean; markerSelector?: string }) => {
       requireAgentWorkspace(workspaceId)

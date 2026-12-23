@@ -4,7 +4,7 @@ import type { Browser } from './browser/browser.js'
 import type { McpHttpServer } from './mcp/server.js'
 import { LocalizedError } from './localized-error.js'
 import { tabAgentPauseOptions, type TakeOverOffers } from './agents/take-over-offers.js'
-import type { BrowserState, DroppedLinkTarget, NewTabOptions } from '../shared/types.js'
+import type { DroppedLinkTarget, NewTabOptions } from '../shared/types.js'
 import { showTabContextMenu } from './browser/context-menus/tab-context-menu.js'
 import { openDroppedLink } from './browser/dropped-links/dropped-links.js'
 import { setAllHumanInteractionLocked, setTabHumanInteractionLocked } from './browser/interaction-lock/interaction-lock.js'
@@ -38,16 +38,6 @@ interface TabsIpcHost {
   tabs(): Browser | null
   mcpServer(): Pick<McpHttpServer, 'setTabAgentPaused'> | null
   takeOvers(): Pick<TakeOverOffers, 'paused'>
-}
-
-/**
- * Replies to a shell action with the browser state it returned. The shell drops a reply if a state arrived meanwhile,
- * which a state it has not drawn yet always does, so a change waiting for that draw is sent first, before the reply.
- */
-async function stateReply(host: { tabs(): Browser | null }, reply: Promise<BrowserState>): Promise<BrowserState> {
-  const state = await reply
-  host.tabs()?.statePublication.beforeReply()
-  return state
 }
 
 /** Where the shell says a link was dropped: on a tab, before or after one, or on a workspace's New tab button. */
@@ -97,11 +87,11 @@ function newTabOptions(value: unknown): NewTabOptions {
 /** Dependencies stay lazy because handlers are registered before the window loads. */
 export function registerTabsIpc(host: TabsIpcHost): void {
   host.handleBrowserIpc(TABS_IPC.getState, async (event) => {
-    return stateReply(host, host.runWorkspaceRead(event, host.assertTrustedSender, () => browserState(host.tabs()!)))
+    return host.runWorkspaceRead(event, host.assertTrustedSender, () => browserState(host.tabs()!))
   })
-  host.handleBrowserIpc(TABS_IPC.openHome, (event) => { host.assertTrustedSender(event); return stateReply(host, openHome(host.tabs()!)) })
-  host.handleBrowserIpc(TABS_IPC.openHomeTabs, (event) => { host.assertTrustedSender(event); return stateReply(host, openHomeTabs(host.tabs()!)) })
-  host.handleBrowserIpc(TABS_IPC.newTab, (event, options) => { host.assertTrustedSender(event); return stateReply(host, newTab(host.tabs()!, newTabOptions(options))) })
+  host.handleBrowserIpc(TABS_IPC.openHome, (event) => { host.assertTrustedSender(event); return openHome(host.tabs()!) })
+  host.handleBrowserIpc(TABS_IPC.openHomeTabs, (event) => { host.assertTrustedSender(event); return openHomeTabs(host.tabs()!) })
+  host.handleBrowserIpc(TABS_IPC.newTab, (event, options) => { host.assertTrustedSender(event); return newTab(host.tabs()!, newTabOptions(options)) })
   host.handleBrowserIpc(TABS_IPC.reopenClosedTab, (event, closedTabId: unknown) => {
     host.assertTrustedSender(event)
     if (closedTabId !== undefined && typeof closedTabId !== 'string') throw new TypeError('Invalid closed tab ID')
@@ -110,16 +100,16 @@ export function registerTabsIpc(host: TabsIpcHost): void {
   host.handleBrowserIpc(TABS_IPC.selectTab, (event, tabId: unknown) => {
     host.assertTrustedSender(event)
     if (typeof tabId !== 'string') throw new TypeError('Invalid tab ID')
-    return stateReply(host, selectTabForPerson(host.tabs()!, tabId))
+    return selectTabForPerson(host.tabs()!, tabId)
   })
   host.handleBrowserIpc(TABS_IPC.closeTab, (event, tabId: unknown) => {
     host.assertTrustedSender(event)
     if (typeof tabId !== 'string') throw new TypeError('Invalid tab ID')
-    return stateReply(host, closeTabsForPerson(host.tabs()!, [tabId]))
+    return closeTabsForPerson(host.tabs()!, [tabId])
   })
   host.handleBrowserIpc(TABS_IPC.closeTabs, (event, tabIds: unknown) => {
     host.assertTrustedSender(event)
-    return stateReply(host, closeTabsForPerson(host.tabs()!, selectedTabIds(tabIds)))
+    return closeTabsForPerson(host.tabs()!, selectedTabIds(tabIds))
   })
   host.handleBrowserIpc(TABS_IPC.openSplitView, (event, tabId: unknown) => {
     host.assertTrustedSender(event)
@@ -197,7 +187,7 @@ export function registerTabsIpc(host: TabsIpcHost): void {
   host.handleBrowserIpc(TABS_IPC.dropLink, (event, text: unknown, target: unknown) => {
     host.assertTrustedSender(event)
     if (typeof text !== 'string') throw new TypeError('Invalid dropped link')
-    return stateReply(host, openDroppedLink(host.tabs()!, text, droppedLinkTarget(target)))
+    return openDroppedLink(host.tabs()!, text, droppedLinkTarget(target))
   })
   host.handleBrowserIpc(TABS_IPC.focusActivePage, (event) => {
     host.assertTrustedSender(event)

@@ -14,7 +14,7 @@ import { collectCssProvenance } from '../css-provenance.js'
 import type { PendingElementInspection } from '../element-inspection-publication.js'
 import { sizingInputsSettlementScript } from '../element-sizing-inputs.js'
 import { formValiditySettlementScript } from '../form-validity.js'
-import { IMAGE_STATE_WORLD_ID, imageStateScript, imageStateSettlementScript, normalizeImageState } from '../image-state.js'
+import { ImageInspectionSlots, IMAGE_STATE_WORLD_ID, imageStateScript, imageStateSettlementScript, normalizeImageState } from '../image-state.js'
 import { ISOLATED_WORLDS } from '../isolated-worlds.js'
 import { MEDIA_STATE_WORLD_ID, mediaStateScript, mediaStateSettlementScript, normalizeMediaState } from '../media-state.js'
 import { elementInspectionScript } from '../page-scripts.js'
@@ -26,6 +26,17 @@ import { findTab, getTab } from '../browser-core.js'
 import { isUnavailableCdpMethod } from '../unavailable-cdp-method.js'
 import { withDebugger } from '../debugger-lease/debugger-lease.js'
 import { validateTarget } from '../input-targets/input-targets.js'
+import { perBrowser } from '../per-browser.js'
+
+interface InspectionSlots {
+  readonly sizing: ImageInspectionSlots
+  readonly images: ImageInspectionSlots
+}
+
+export const inspectionSlotsOf = perBrowser((): InspectionSlots => ({
+  sizing: new ImageInspectionSlots('Sizing inputs'),
+  images: new ImageInspectionSlots()
+}))
 
 const ELEMENT_INSPECTION_WORLD_ID = ISOLATED_WORLDS.elementInspection
 
@@ -107,7 +118,7 @@ export async function elementInspection(browser: Browser, options: BrowserElemen
     } finally { if (timer) clearTimeout(timer) }
   }
   assertCurrent()
-  const slot = sizing ? browser.sizingInspectionSlots.acquire(contents) : undefined
+  const slot = sizing ? inspectionSlotsOf(browser).sizing.acquire(contents) : undefined
   try { if (sizing) contents.on('did-navigate', onCommitted) } catch (error) { contents.removeListener('did-navigate', onCommitted); slot?.close(); throw error }
   const execute = (code: string, cleanup = false): Promise<unknown> => {
     if (!sizing) return tab.webContents.executeJavaScriptInIsolatedWorld(ELEMENT_INSPECTION_WORLD_ID, [{ code }], false)
@@ -273,7 +284,7 @@ export async function imageState(browser: Browser, options: { tabId?: string; re
     if (isHronautHomeUrl(tab.url) || tab.sleeping || tab.wakePromise || tab.pageLifecycleState !== 'active') throw new Error('Image state unavailable: requires an already active website tab')
   }
   assertCurrent()
-  const slot = browser.imageInspectionSlots.acquire(contents)
+  const slot = inspectionSlotsOf(browser).images.acquire(contents)
   contents.on('did-navigate', onCommitted)
   const token = randomUUID()
   const bounded = async <T>(operation: Promise<T>): Promise<T> => {

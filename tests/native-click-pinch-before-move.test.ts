@@ -43,7 +43,6 @@ function loadingTab(scale: number, offsetX = 0, offsetY = 0) {
     tabs: new Map([['tab-1', tab]]),
     activeTabId: 'tab-1',
     openedTabObservations: new Map(),
-    unconfirmedSemanticClicks: new Set()
   } as unknown as Browser
   return { browser }
 }

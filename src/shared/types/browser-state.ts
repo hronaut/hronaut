@@ -297,6 +297,11 @@ export function validateTabOverviewPreviewIds(value: unknown): string[] {
 }
 
 export interface BrowserState {
+  /**
+   * Which of main's readings of the browser this is: a later reading has a larger number, in whatever order a published
+   * state and an action's reply arrive. The shell keeps the newest and drops every older one.
+   */
+  revision: number
   tabs: BrowserTabState[]
   closedTabs: BrowserClosedTabState[]
   activeTabId: string | null

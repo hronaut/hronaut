@@ -10,6 +10,7 @@ import { cancelNativeSelectionSessions } from '../native-selections/native-selec
 import { markNetworkConditionsUnknown } from '../network-conditions/network-conditions.js'
 import { invalidateTabOverviewPreview } from '../tab-overview-previews/tab-overview-previews.js'
 import { publishChange } from '../browser-state/browser-state.js'
+import { pageOwnTitle } from './page-own-title.js'
 import { pageScript } from '../../../shared/page-script.js'
 import { ISOLATED_WORLDS } from '../isolated-worlds.js'
 import { answerHangCheckInPage } from './hang-check.page.js'
@@ -88,7 +89,9 @@ export function attachRendererHealthEvents(browser: Browser, tab: BrowserTab, we
       tab.pageLifecycleUnknownRequest ??= 'frozen'
     }
     tab.loading = false
-    // The tab keeps its page's title, as Chrome's crashed tab does: its icon and the problem row say what happened.
+    // The tab keeps its page's title, as Chrome's crashed tab does: its icon and the problem row say what happened. A page
+    // that crashes while it loads reports a failed load first, which titled the tab Site unavailable.
+    tab.title = pageOwnTitle(tab, () => browser.navigationHistorySnapshot(tab))
     tab.pageProblem = rendererFailureProblem(browser.options.getLocale(), tab.url, reason, details.exitCode)
     appendConsoleMessage(tab, {
       timestamp: new Date().toISOString(),

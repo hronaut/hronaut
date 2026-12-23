@@ -8,22 +8,24 @@ import { visualCompare } from '../../../browser/visual-compare/visual-compare.js
 import { tabBelongsToMcpGroup } from '../../../browser/workspace-scope/workspace-scope.js'
 import { cssStatePreviewMarker } from '../../../browser/css-state-preview/browser-css-state-preview.js'
 
+const inputSchema = {
+  tabId: tabIdSchema.optional(),
+  action: z.enum(['get', 'set-baseline', 'compare', 'clear']).default('get'),
+  threshold: z.number().int().min(0).max(255).optional(),
+  settleMs: z.number().int().min(0).max(2_000).optional(),
+  clip: z.object({
+    x: z.number().finite().min(0), y: z.number().finite().min(0),
+    width: z.number().finite().positive(), height: z.number().finite().positive()
+  }).optional()
+}
+
 export function registerBrowserVisualCompare(context: McpToolContext): void {
   const { client, manager, registerWorkspaceTool, requireActiveCapabilityDispatch, requireAgentWorkspace, tabTool, workspaceAuthorizationError, workspaceLeases } = context
   registerWorkspaceTool(
     'browser_visual_compare',
     {
       description: toolDescription('browser_visual_compare'),
-      inputSchema: {
-        tabId: tabIdSchema.optional(),
-        action: z.enum(['get', 'set-baseline', 'compare', 'clear']).default('get'),
-        threshold: z.number().int().min(0).max(255).optional(),
-        settleMs: z.number().int().min(0).max(2_000).optional(),
-        clip: z.object({
-          x: z.number().finite().min(0), y: z.number().finite().min(0),
-          width: z.number().finite().positive(), height: z.number().finite().positive()
-        }).optional()
-      }
+      inputSchema
     },
     tabTool('browser_visual_compare', async ({
       tabId,

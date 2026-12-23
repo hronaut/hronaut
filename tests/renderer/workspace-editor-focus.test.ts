@@ -20,6 +20,7 @@ function dropFocusLikeChromium(control: HTMLElement): void {
 }
 
 const state: BrowserState = {
+  revision: 1,
   tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false, mcpUrl: '', profilePath: '',
   mcpTabGroups: ['first', 'second'].map(id => ({ id, name: `${id} workspace`, description: '', color: 'purple' as const,
     createdAt: '', lastUsedAt: '', tabCount: 0, activeTabId: null, storageOriginCount: 1,

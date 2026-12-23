@@ -41,6 +41,7 @@ function harness(specs: WorkspaceSpec[], startIn: string) {
   vi.spyOn(performance, 'now').mockImplementation(() => clock)
   const tabs = specs.filter((spec) => !spec.tabless).map((spec) => tab(`${spec.id}-tab`, spec.id))
   const state = ref<BrowserState>({
+    revision: 1,
     tabs, closedTabs: [], activeTabId: `${startIn}-tab`, allHumanInteractionLocked: false,
     mcpUrl: 'http://127.0.0.1:47812/mcp', profilePath: '/tmp/profile', mcpTabGroups: specs.map(group), savedTabGroups: []
   })

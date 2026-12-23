@@ -5,16 +5,18 @@ import type { McpToolContext } from '../tool-context.js'
 import { getTab } from '../../../browser/browser-core.js'
 import { setTabMuted } from '../../../browser/tab-muting/tab-muting.js'
 
+const inputSchema = {
+  tabId: tabIdSchema.optional(),
+  muted: z.boolean()
+}
+
 export function registerBrowserAudio(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_audio',
     {
       description: toolDescription('browser_audio'),
-      inputSchema: {
-        tabId: tabIdSchema.optional(),
-        muted: z.boolean()
-      }
+      inputSchema
     },
     tabTool('browser_audio', async ({ tabId, muted }: { tabId?: string; muted: boolean }) => {
       const resolvedTabId = tabId ?? getTab(manager).id

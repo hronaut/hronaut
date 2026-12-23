@@ -10,7 +10,7 @@ import { checkSaveDialogFolder } from '../src/main/browser/downloads/save-dialog
 import { ISOLATED_WORLDS } from '../src/main/browser/isolated-worlds.js'
 import { documentContentTypeInPage } from '../src/main/browser/page-save/page-save.page.js'
 import { pageScript } from '../src/shared/page-script.js'
-import { savedFileFilename, savedPageFilename, savedPageType, savePageAs, saveShownPage } from '../src/main/browser/page-save/page-save.js'
+import { pageSavesOf, savedFileFilename, savedPageFilename, savedPageType, savePageAs, saveShownPage } from '../src/main/browser/page-save/page-save.js'
 import type { LocalizedError } from '../src/main/localized-error.js'
 
 // The save dialog opens over the fake browser's window, which records the options it was asked with.
@@ -54,7 +54,6 @@ function harness(options: {
     downloadURL: vi.fn()
   }) as unknown as WebContents
   const tab: SaveTab = { id: 'tab', url: 'https://docs.example/guide', sleeping: false, webContents, ...options.tab }
-  const saving = new Set<number>()
   let kept = options.saveDialogDirectory ?? null
   const showSaveDialog = vi.fn(options.choose ?? (async () => ({ canceled: false, filePath: join(directory, 'guide.html') })))
   const browser = {
@@ -69,10 +68,9 @@ function harness(options: {
     },
     window: { isDestroyed: () => false, showSaveDialog },
     text: (key: string) => `text:${key}`,
-    pageSaving: saving,
     downloadController: { expectSavedFile: vi.fn() }
   } as unknown as Browser
-  return { browser, tab: tab as BrowserTab, events, savePage, showSaveDialog, saving, readType, kept: () => kept }
+  return { browser, tab: tab as BrowserTab, events, savePage, showSaveDialog, saving: pageSavesOf(browser), readType, kept: () => kept }
 }
 
 describe('the name Save Page As suggests', () => {

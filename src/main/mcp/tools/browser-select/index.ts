@@ -6,20 +6,22 @@ import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { type SelectionSettlement, selectionSettlement } from './selection-settlement.js'
 import { select } from '../../../browser/agent-page-actions/form-input-and-scroll.js'
 
+const inputSchema = {
+  tabId: tabIdSchema.optional(),
+  ref: z.string().optional(),
+  selector: z.string().optional(),
+  value: z.string().optional(),
+  values: z.array(z.string().max(1024)).max(50).optional()
+    .describe('Semantic select[multiple] replacement by exact values; empty clears. No keyboard or pointer gestures.')
+}
+
 export function registerBrowserSelect(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_select',
     {
       description: toolDescription('browser_select'),
-      inputSchema: {
-        tabId: tabIdSchema.optional(),
-        ref: z.string().optional(),
-        selector: z.string().optional(),
-        value: z.string().optional(),
-        values: z.array(z.string().max(1024)).max(50).optional()
-          .describe('Semantic select[multiple] replacement by exact values; empty clears. No keyboard or pointer gestures.')
-      }
+      inputSchema
     },
     tabTool('browser_select', async (input: { tabId?: string; ref?: string; selector?: string; value?: string; values?: string[] }, call: WorkspaceToolCall<SelectionSettlement | undefined>) => {
       // Only a multi-value selection is guarded and tracked by submission.

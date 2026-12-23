@@ -66,7 +66,7 @@ tab access.
 ## Architecture rules
 
 These hold for new code and for code you move; `tests/architecture-guards.test.ts`
-checks the first six.
+checks the first eight.
 
 - Files stay within 800 lines, locale files aside. The few larger today, with
   their budgets in `tests/architecture/budgets.json`, may only shrink: move code
@@ -84,6 +84,12 @@ checks the first six.
   them, and workflows (tab sleep, tab close, window layout, workspace archive)
   use features. No file statically imports, directly or through others, a
   file that imports it; imports of types only do not count.
+- `src/main/browser/` knows nothing of the MCP server, not even its types:
+  `src/main/mcp/` works the browser and imports from it. Main, the preloads and
+  the renderer share only `src/shared/`, which imports from none of them.
+- An MCP tool declares its fields as a module-level `inputSchema`, never inline
+  in its registration, so its schema is built once and shared by every client
+  session (`workspaceToolSchema`).
 - IPC channels are declared once in `src/shared/ipc/<feature>.ts`, typed with
   their arguments and result, and main and the preloads use those constants
   instead of writing channel names out; the architecture guards allow none.
@@ -96,6 +102,12 @@ checks the first six.
   strict code, with its arguments, so a page function imports only types and
   uses nothing of its module but its parameters; pass a helper in as a function
   argument.
+- A feature keeps the state it has for a browser in its own module, made with
+  `perBrowser` (`src/main/browser/per-browser.ts`). `Browser` holds only what
+  several features share; do not add a field to it for one feature.
+- Every `BrowserState` carries a `revision` that grows with each reading. The
+  renderer keeps the highest it has seen, so an action's reply and an event may
+  arrive in either order; do not add rules about which comes first.
 - A feature keeps the tab state it owns in one typed field of the tab, as
   `tab.emulation` does, with its type declared beside the feature, not as
   loose fields on the tab.

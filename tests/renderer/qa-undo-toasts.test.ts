@@ -660,6 +660,7 @@ function archived(index: number): BrowserSavedTabGroupState {
 
 function createEditor(archivedCount: number) {
   const state: Ref<BrowserState> = ref({
+    revision: 1,
     tabs: [],
     closedTabs: [],
     activeTabId: null,

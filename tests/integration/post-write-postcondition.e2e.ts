@@ -2,7 +2,7 @@ import { createServer } from 'node:http'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
-import { readBrowserPostcondition } from '../../src/main/mcp/post-write-browser-read.js'
+import { readBrowserPostcondition } from '../../src/main/browser/post-write-browser-read.js'
 import { closeFixtureServer, expect, test } from './fixtures.js'
 
 test('reconciles before a write and reads delayed postconditions without replaying it or invoking page hooks', async ({ electronApp, mcpPort, mcpToken }) => {

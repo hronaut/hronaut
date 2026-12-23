@@ -10,6 +10,14 @@ import { withTabLabelLifecycle } from '../tab-labels/tab-labels.js'
 import { browserState, publishChange } from '../browser-state/browser-state.js'
 import { persistedState } from '../browser-state/persisted-state.js'
 import { retireWorkspaceContinuity } from '../workspace-continuity/workspace-continuity.js'
+import { perBrowser } from '../per-browser.js'
+
+interface WorkspaceClosingState {
+  /** A workspace the person closed with Undo on offer: archived, and deleted when Undo is gone unless kept meanwhile. */
+  closing?: { id: string; kept: boolean }
+}
+
+export const workspaceClosingOf = perBrowser((): WorkspaceClosingState => ({}))
 
 // A copy of the tab manager's limit, which its workspace registry keeps using.
 const MAX_SAVED_TAB_GROUPS = MAX_ARCHIVED_WORKSPACES
@@ -100,7 +108,7 @@ export async function archiveWorkspaceForPerson(browser: Browser, groupId: strin
  */
 async function restoreArchiveForUndo(browser: Browser, savedGroupId: string, undo: WorkspaceUndo): Promise<boolean> {
   if (!browser.savedTabGroups.has(savedGroupId)) {
-    if (browser.closingWorkspace?.id === savedGroupId) browser.closingWorkspace = undefined
+    if (workspaceClosingOf(browser).closing?.id === savedGroupId) workspaceClosingOf(browser).closing = undefined
     settleClosedTabs(browser, savedGroupId, undo)
     return false
   }
@@ -117,7 +125,7 @@ async function restoreArchiveForUndo(browser: Browser, savedGroupId: string, und
 
 /** Whether the person just closed this workspace and it waits to be deleted. */
 export function isClosingWorkspace(browser: Browser, workspaceId: string): boolean {
-  return browser.closingWorkspace?.id === workspaceId
+  return workspaceClosingOf(browser).closing?.id === workspaceId
 }
 
 /**
@@ -149,7 +157,7 @@ export async function closeWorkspaceForPerson(browser: Browser, groupId: string)
   // Only this archive is deleted: not one made after the workspace was restored and archived again.
   const saved = browser.savedTabGroups.get(archived.id)
   const closing = { id: archived.id, kept: false }
-  browser.closingWorkspace = closing
+  workspaceClosingOf(browser).closing = closing
   browser.options.offerUndo?.({
     kind: 'workspace-closed',
     name: archived.name,
@@ -170,7 +178,7 @@ export async function closeWorkspaceForPerson(browser: Browser, groupId: string)
         if (closing.kept || browser.savedTabGroups.get(archived.id) !== saved || saved.deletionProtected) return
         await deleteSavedTabGroup(browser, archived.id)
       } finally {
-        if (browser.closingWorkspace === closing) browser.closingWorkspace = undefined
+        if (workspaceClosingOf(browser).closing === closing) workspaceClosingOf(browser).closing = undefined
       }
     }
   })
@@ -187,9 +195,10 @@ export async function restoreSavedTabGroup(
   { placement, show = true }: { placement?: WorkspacePlacement; show?: boolean } = {}
 ): Promise<BrowserTabGroupState> {
   // Any attempt to bring back a workspace the person just closed keeps it, even one that fails.
-  if (browser.closingWorkspace?.id === savedGroupId) {
-    browser.closingWorkspace.kept = true
-    browser.closingWorkspace = undefined
+  const own = workspaceClosingOf(browser)
+  if (own.closing?.id === savedGroupId) {
+    own.closing.kept = true
+    own.closing = undefined
   }
   return withTabLabelLifecycle(browser, () => browser.workspaceRegistry.restore(savedGroupId, placement, show))
 }

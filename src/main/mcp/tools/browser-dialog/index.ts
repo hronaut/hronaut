@@ -14,19 +14,21 @@ function dialogSettlement() {
   }
 }
 
+const inputSchema = {
+  action: z.enum(['accept', 'dismiss']),
+  tabId: tabIdSchema.optional(),
+  dialogId: z.string().uuid().optional().describe(
+    'The id of the dialog you read, from the tab\'s dialog or the note that named it. Only that dialog is answered, not one the page showed after it.'
+  )
+}
+
 export function registerBrowserDialog(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_dialog',
     {
       description: toolDescription('browser_dialog'),
-      inputSchema: {
-        action: z.enum(['accept', 'dismiss']),
-        tabId: tabIdSchema.optional(),
-        dialogId: z.string().uuid().optional().describe(
-          'The id of the dialog you read, from the tab\'s dialog or the note that named it. Only that dialog is answered, not one the page showed after it.'
-        )
-      }
+      inputSchema
     },
     tabTool('browser_dialog', async ({ action, tabId, dialogId }: {
       action: 'accept' | 'dismiss'

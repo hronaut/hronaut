@@ -1,3 +1,4 @@
+import { continuityOf } from '../workspace-continuity/continuity-state.js'
 import type { BrowserPageProblem } from '../../../shared/types.js'
 import type { BrowserElementComment } from '../../../shared/types/element-comments.js'
 import type { Browser } from '../browser.js'
@@ -104,7 +105,7 @@ export function persistedState(browser: Browser): PersistedBrowserState {
     version: TAB_STATE_VERSION,
     ...(browser.deletedWorkspaceStorageIds.size ? { deletedWorkspaceStorageIds: [...browser.deletedWorkspaceStorageIds] } : {}),
     ...(browser.workspaceStorageCleanupBlocked ? { workspaceStorageCleanupBlocked: true } : {}),
-    continuityWorkspaceIds: browser.workspaceContinuity.guardedWorkspaceIds(),
+    continuityWorkspaceIds: continuityOf(browser).checkpoints.guardedWorkspaceIds(),
     activeTabId: browser.activeTabId,
     ...(browser.splitView ? { splitView: { ...browser.splitView, ratio: browser.splitDivider.persistedRatio(browser.splitView.ratio) } } : {}),
     ...restingSplitViewsSaved(browser, savedTabIds),

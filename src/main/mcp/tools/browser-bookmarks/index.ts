@@ -5,6 +5,14 @@ import { textResult, toolDescription } from '../../tool-results.js'
 import type { McpToolContext } from '../tool-context.js'
 import { newAgentTab } from '../../../browser/new-tabs/open-new-tab.js'
 
+const inputSchema = {
+  action: z.enum(['list', 'add', 'rename', 'remove', 'open']).default('list'),
+  id: z.string().optional().describe('Bookmark ID for rename, remove, or open.'),
+  url: z.string().optional().describe('HTTP or HTTPS address to bookmark.'),
+  title: z.string().optional().describe('Bookmark title for add or rename. Adding an address that is already bookmarked leaves that bookmark and its title unchanged; use rename to change it.'),
+  active: z.boolean().optional().describe('Whether an opened bookmark becomes the active tab.')
+}
+
 export function registerBrowserBookmarks(context: McpToolContext): void {
   const {
     bookmarks,
@@ -18,13 +26,7 @@ export function registerBrowserBookmarks(context: McpToolContext): void {
     'browser_bookmarks',
     {
       description: toolDescription('browser_bookmarks'),
-      inputSchema: {
-        action: z.enum(['list', 'add', 'rename', 'remove', 'open']).default('list'),
-        id: z.string().optional().describe('Bookmark ID for rename, remove, or open.'),
-        url: z.string().optional().describe('HTTP or HTTPS address to bookmark.'),
-        title: z.string().optional().describe('Bookmark title for add or rename. Adding an address that is already bookmarked leaves that bookmark and its title unchanged; use rename to change it.'),
-        active: z.boolean().optional().describe('Whether an opened bookmark becomes the active tab.')
-      }
+      inputSchema
     },
     tool(async ({ workspaceId, action, id, url, title, active }: {
       workspaceId?: string

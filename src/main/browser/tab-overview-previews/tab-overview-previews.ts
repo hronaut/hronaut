@@ -15,6 +15,9 @@ import { screenshotPixelRatio } from '../screenshots/screenshot-scale.js'
 import { encodePreview, type EncodedPreview, type PreviewSize } from '../screenshots/image-encoder.js'
 import { HOME_IPC } from '../../../shared/ipc/home.js'
 import { sendTo } from '../../typed-ipc.js'
+import { perBrowser } from '../per-browser.js'
+
+const pageCaptures = perBrowser(() => new Map<string, Promise<BrowserTabOverviewPreview>>())
 
 /** One queued capture of the frame in view of a tab, superseded by a newer sequence. */
 export interface TabOverviewPreviewCaptureRequest<Tab> {
@@ -90,9 +93,9 @@ export async function getTabOverviewPagePreview(browser: Browser, tabId: string)
     }
   }
   assertCurrent()
-  const existing = browser.tabOverviewPageCaptures.get(tabId)
+  const existing = pageCaptures(browser).get(tabId)
   if (existing) return existing
-  if (browser.tabOverviewPageCaptures.size >= MAX_TAB_OVERVIEW_PAGE_CAPTURES) {
+  if (pageCaptures(browser).size >= MAX_TAB_OVERVIEW_PAGE_CAPTURES) {
     throw new LocalizedError('appErrors.previews.busy')
   }
 
@@ -165,14 +168,14 @@ export async function getTabOverviewPagePreview(browser: Browser, tabId: string)
   }
   const capture = withRenderableTab(browser, tab, captureOperation, 'surface')
   const request = Promise.race([capture, deadline])
-  browser.tabOverviewPageCaptures.set(tabId, request)
+  pageCaptures(browser).set(tabId, request)
   // The deadline releases an offscreen host promptly, but cannot cancel CDP.
   // Keep the slot until native work settles so retries do not accumulate or
   // detach a debugger owned by another operation.
   void capture.finally(async () => {
     if (timer) clearTimeout(timer)
     await nativeCapture?.catch(() => undefined)
-    if (browser.tabOverviewPageCaptures.get(tabId) === request) browser.tabOverviewPageCaptures.delete(tabId)
+    if (pageCaptures(browser).get(tabId) === request) pageCaptures(browser).delete(tabId)
   }).catch(() => undefined)
   return request
 }

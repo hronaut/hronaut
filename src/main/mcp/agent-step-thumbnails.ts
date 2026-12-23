@@ -1,4 +1,5 @@
-import type { AgentStepReference, AgentStepThumbnailImage } from './agent-presence.js'
+import type { AgentStepThumbnailImage } from '../browser/agent-step-thumbnail/agent-step-thumbnail.js'
+import type { AgentStepReference } from './agent-presence.js'
 
 /** A step's picture waits until its tab has been quiet this long, so it shows what the step left behind. */
 export const AGENT_STEP_THUMBNAIL_SETTLE_MS = 400

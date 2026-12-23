@@ -15,21 +15,23 @@ const NOT_FOUND_ADVICE: Record<string, string> = {
   ELEMENT_NOT_FOUND: 'Give the element as {"ref":"e12"} with a ref from a fresh browser_snapshot.'
 }
 
+const inputSchema = {
+  action: z.enum(['list', 'call']).default('list'),
+  tabId: tabIdSchema.optional(),
+  toolName: z.string().min(1).max(128).optional().describe('Exact tool name from action=list; required for call.'),
+  group: z.string().min(1).max(128).optional().describe('Group from action=list, needed only when several groups have a tool of that name.'),
+  arguments: z.record(z.string(), z.unknown()).optional()
+    .describe('JSON object for the tool. A parameter whose schema has x-mcp-type HTMLElement takes {"ref":"e12"} from browser_snapshot.'),
+  timeoutMs: z.number().int().min(1).max(120_000).default(30_000).describe('How long to wait for the tool.')
+}
+
 export function registerBrowserDeveloperTools(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_developer_tools',
     {
       description: toolDescription('browser_developer_tools'),
-      inputSchema: {
-        action: z.enum(['list', 'call']).default('list'),
-        tabId: tabIdSchema.optional(),
-        toolName: z.string().min(1).max(128).optional().describe('Exact tool name from action=list; required for call.'),
-        group: z.string().min(1).max(128).optional().describe('Group from action=list, needed only when several groups have a tool of that name.'),
-        arguments: z.record(z.string(), z.unknown()).optional()
-          .describe('JSON object for the tool. A parameter whose schema has x-mcp-type HTMLElement takes {"ref":"e12"} from browser_snapshot.'),
-        timeoutMs: z.number().int().min(1).max(120_000).default(30_000).describe('How long to wait for the tool.')
-      }
+      inputSchema
     },
     tabTool('browser_developer_tools', async ({ action, tabId, toolName, group, arguments: toolArguments, timeoutMs }: {
       action: 'list' | 'call'

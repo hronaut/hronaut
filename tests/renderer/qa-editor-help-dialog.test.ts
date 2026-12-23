@@ -101,6 +101,7 @@ afterEach(() => {
 
 function mountEditor(navigationPolicy: BrowserWorkspaceNavigationPolicy = { mode: 'unrestricted', rules: [] }) {
   const state: BrowserState = {
+    revision: 1,
     tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false, mcpUrl: '', profilePath: '', savedTabGroups: [],
     mcpTabGroups: ['research', 'checkout'].map((id) => ({
       id, name: id === 'research' ? 'Research' : 'Checkout', description: '', color: 'purple' as const, createdAt: '', lastUsedAt: '',

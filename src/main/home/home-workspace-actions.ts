@@ -13,8 +13,8 @@ import { copyWorkspaceAgentKey } from '../browser/workspace-agent-key/workspace-
 
 /**
  * What Home shows of the workspaces and tabs, read from them alone rather than from the whole browser state, since Home
- * reads it again after every change. It goes to Home, never to the shell as an action's reply, so a change
- * waiting to be published waits on (see StatePublication.beforeRead).
+ * reads it again after every change. It goes to Home, never to the shell as an action's reply, so it
+ * leaves the shell's publications alone (see StatePublication.beforeRead).
  */
 export function homeWorkspaceState(manager: Browser): HomeWorkspaceState {
   const shown = new Map<string | undefined, number>()

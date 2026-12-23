@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { AgentStepThumbnailImage } from '../src/main/mcp/agent-presence.js'
+import type { AgentStepThumbnailImage } from '../src/main/browser/agent-step-thumbnail/agent-step-thumbnail.js'
 import {
   AGENT_STEP_THUMBNAIL_ATTEMPTS,
   AGENT_STEP_THUMBNAIL_SETTLE_MS,

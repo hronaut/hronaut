@@ -6,23 +6,25 @@ import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { type FillSettlement, fillSettlement } from './fill-settlement.js'
 import { fillFromFile } from '../../../browser/text-file-fill/text-file-fill.js'
 
+const inputSchema = {
+  tabId: tabIdSchema.optional(),
+  ref: z.string().optional(),
+  selector: z.string().optional(),
+  path: z.string().min(1).max(4096)
+    .describe('Absolute path of a UTF-8 text file of at most 64 KiB; its whole text replaces the field value.'),
+  expectedOrigin: z.string().min(1).max(2048)
+    .describe('Origin of the page the text is meant for, such as https://app.example.com; any other origin is refused.'),
+  sha256: z.string().regex(/^[a-f0-9]{64}$/u).optional()
+    .describe('SHA-256 of the file bytes in lowercase hex; a file that differs is refused.')
+}
+
 export function registerBrowserFillFromFile(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_fill_from_file',
     {
       description: toolDescription('browser_fill_from_file'),
-      inputSchema: {
-        tabId: tabIdSchema.optional(),
-        ref: z.string().optional(),
-        selector: z.string().optional(),
-        path: z.string().min(1).max(4096)
-          .describe('Absolute path of a UTF-8 text file of at most 64 KiB; its whole text replaces the field value.'),
-        expectedOrigin: z.string().min(1).max(2048)
-          .describe('Origin of the page the text is meant for, such as https://app.example.com; any other origin is refused.'),
-        sha256: z.string().regex(/^[a-f0-9]{64}$/u).optional()
-          .describe('SHA-256 of the file bytes in lowercase hex; a file that differs is refused.')
-      }
+      inputSchema
     },
     tabTool('browser_fill_from_file', async ({ path, expectedOrigin, sha256, ...target }: {
       tabId?: string; ref?: string; selector?: string; path: string; expectedOrigin: string; sha256?: string

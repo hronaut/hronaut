@@ -11,8 +11,8 @@ export interface WorkspaceContinuityEvidence {
   markerDigest?: string
 }
 
-export type { WorkspaceContinuityReason, WorkspaceContinuityResult } from '../../shared/workspace-continuity.js'
-import type { WorkspaceContinuityReason, WorkspaceContinuityResult } from '../../shared/workspace-continuity.js'
+export type { WorkspaceContinuityReason, WorkspaceContinuityResult } from '../../../shared/workspace-continuity.js'
+import type { WorkspaceContinuityReason, WorkspaceContinuityResult } from '../../../shared/workspace-continuity.js'
 
 function usable(evidence: WorkspaceContinuityEvidence): boolean {
   return [evidence.epoch, evidence.workspaceId, evidence.tabId, evidence.originDigest, evidence.policyDigest]

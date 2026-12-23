@@ -19,6 +19,13 @@ export function auditEvidenceExpiredReason(
   return undefined
 }
 
+const inputSchema = {
+  workspaceId: workspaceIdSchema.describe('Your active or archived workspace UUID. Resume ownership before reading after reconnecting.'),
+  action: z.enum(['start', 'stop', 'list', 'read', 'evidence']).default('list'),
+  runId: uuidArgumentSchema.optional().describe('Retained run ID required for read or evidence lookup. The JSON response is a sanitized export.'),
+  evidenceId: uuidArgumentSchema.optional().describe('Opaque evidence reference returned by a retained audit read.')
+}
+
 export function registerBrowserAuditReceipts(context: McpToolContext): void {
   const {
     activeWorkspaceIds,
@@ -35,12 +42,7 @@ export function registerBrowserAuditReceipts(context: McpToolContext): void {
     'browser_audit_receipts',
     {
       description: toolDescription('browser_audit_receipts'),
-      inputSchema: {
-        workspaceId: workspaceIdSchema.describe('Your active or archived workspace UUID. Resume ownership before reading after reconnecting.'),
-        action: z.enum(['start', 'stop', 'list', 'read', 'evidence']).default('list'),
-        runId: uuidArgumentSchema.optional().describe('Retained run ID required for read or evidence lookup. The JSON response is a sanitized export.'),
-        evidenceId: uuidArgumentSchema.optional().describe('Opaque evidence reference returned by a retained audit read.')
-      }
+      inputSchema
     },
     tool(async ({ workspaceId, action, runId, evidenceId }: {
       workspaceId: string

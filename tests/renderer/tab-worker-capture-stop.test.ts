@@ -46,6 +46,7 @@ function tab(id: string, overrides: Partial<BrowserTabState> = {}): BrowserTabSt
 
 function browserState(capturing: { a: boolean; b: boolean }): BrowserState {
   return {
+    revision: 1,
     tabs: [tab('a', { active: true, pwaLifecycleActive: capturing.a }), tab('b', { pwaLifecycleActive: capturing.b })],
     closedTabs: [],
     activeTabId: 'a',

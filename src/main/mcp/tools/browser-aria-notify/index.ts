@@ -5,18 +5,20 @@ import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { ariaNotify } from '../../../browser/aria-notify/browser-aria-notify.js'
 
+const inputSchema = {
+  tabId: tabIdSchema,
+  action: z.enum(ARIA_NOTIFY_ACTIONS).default('get'),
+  durationMs: z.number().int().min(ARIA_NOTIFY_LIMITS.minDurationMs).max(ARIA_NOTIFY_LIMITS.maxDurationMs).optional()
+    .describe(`With start: how long to record before it stops itself; default ${ARIA_NOTIFY_LIMITS.defaultDurationMs}.`)
+}
+
 export function registerBrowserAriaNotify(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_aria_notify',
     {
       description: toolDescription('browser_aria_notify'),
-      inputSchema: {
-        tabId: tabIdSchema,
-        action: z.enum(ARIA_NOTIFY_ACTIONS).default('get'),
-        durationMs: z.number().int().min(ARIA_NOTIFY_LIMITS.minDurationMs).max(ARIA_NOTIFY_LIMITS.maxDurationMs).optional()
-          .describe(`With start: how long to record before it stops itself; default ${ARIA_NOTIFY_LIMITS.defaultDurationMs}.`)
-      }
+      inputSchema
     },
     tabTool('browser_aria_notify', async ({ tabId, action, durationMs }: { tabId: string; action: AriaNotifyAction; durationMs?: number }, call) => {
       const origin = (() => {

@@ -4,6 +4,13 @@ import { uuidArgumentSchema, workspaceIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { resolvedRequestPage } from './resolved-request-page.js'
 
+const inputSchema = {
+  workspaceId: workspaceIdSchema,
+  requestId: uuidArgumentSchema.describe('Exact id returned by browser_request_user_attention.'),
+  action: z.enum(['status', 'wait']).default('status'),
+  timeoutMs: z.number().int().min(1).max(60_000).default(30_000)
+}
+
 export function registerBrowserUserAttention(context: McpToolContext): void {
   const { registerTool, requireActiveCapabilityDispatch, requireAgentWorkspace, tool, userAttentionLifecycle } = context
   // A request the person resolved comes with the page of its tab, so the agent goes on from what it shows now.
@@ -11,12 +18,7 @@ export function registerBrowserUserAttention(context: McpToolContext): void {
     'browser_user_attention',
     {
       description: toolDescription('browser_user_attention'),
-      inputSchema: {
-        workspaceId: workspaceIdSchema,
-        requestId: uuidArgumentSchema.describe('Exact id returned by browser_request_user_attention.'),
-        action: z.enum(['status', 'wait']).default('status'),
-        timeoutMs: z.number().int().min(1).max(60_000).default(30_000)
-      }
+      inputSchema
     },
     tool(async (input: { workspaceId: string; requestId: string; action: 'status' | 'wait'; timeoutMs: number }, extra) => {
       const authorize = (): void => {

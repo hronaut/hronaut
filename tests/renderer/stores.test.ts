@@ -4,8 +4,12 @@ import type { BrowserState, RendererSettingsState } from '../../src/shared/types
 import { useBrowserStore } from '../../src/renderer/src/stores/browser.js'
 import { useSettingsStore } from '../../src/renderer/src/stores/settings.js'
 
+/** Main's readings so far: each state below is a later reading than those made before it. */
+let readings = 0
+
 function browserState(activeTabId: string | null = null): BrowserState {
   return {
+    revision: ++readings,
     tabs: activeTabId
       ? [{
           id: activeTabId,
@@ -117,6 +121,7 @@ describe('browser Pinia store lifecycle', () => {
   it('protects a newer IPC event from a stale initialization response and avoids duplicate subscriptions', async () => {
     const pending = deferred<BrowserState>()
     let listener: ((state: BrowserState) => void) | undefined
+    const stale = browserState('stale-tab')
     const unsubscribe = vi.fn()
     const getState = vi.fn(() => pending.promise)
     const onStateChanged = vi.fn((next: (state: BrowserState) => void) => {
@@ -131,7 +136,7 @@ describe('browser Pinia store lifecycle', () => {
     expect(getState).toHaveBeenCalledTimes(1)
     expect(onStateChanged).toHaveBeenCalledTimes(1)
     listener?.(browserState('event-tab'))
-    pending.resolve(browserState('stale-tab'))
+    pending.resolve(stale)
     await Promise.all([first, second])
 
     expect(store.state.activeTabId).toBe('event-tab')
@@ -141,8 +146,9 @@ describe('browser Pinia store lifecycle', () => {
   })
 
   it('preserves a browser event delivered while the listener is being attached', async () => {
+    const stale = browserState('stale-tab')
     installBrowserApi({
-      getState: async () => browserState('stale-tab'),
+      getState: async () => stale,
       onStateChanged: (next) => {
         next(browserState('event-tab'))
         return vi.fn()
@@ -279,8 +285,9 @@ describe('browser Pinia store lifecycle', () => {
     await store.initialize()
 
     const syncing = store.syncOperation(action.promise)
+    const stale = browserState('stale-response')
     listener?.(browserState('newer-event'))
-    action.resolve(browserState('stale-response'))
+    action.resolve(stale)
     await syncing
 
     expect(store.state.activeTabId).toBe('newer-event')
@@ -299,9 +306,10 @@ describe('browser Pinia store lifecycle', () => {
 
     const olderSync = store.syncOperation(older.promise)
     const newerSync = store.syncOperation(newer.promise)
+    const olderResponse = browserState('older-response')
     newer.resolve(browserState('newer-response'))
     await newerSync
-    older.resolve(browserState('older-response'))
+    older.resolve(olderResponse)
     await olderSync
 
     expect(store.state.activeTabId).toBe('newer-response')
@@ -321,8 +329,9 @@ describe('browser Pinia store lifecycle', () => {
 
     const older = deferred<BrowserState>()
     const olderSync = store.sync(older.promise)
+    const olderState = browserState('older')
     await store.sync(browserState('newer'))
-    older.resolve(browserState('older'))
+    older.resolve(olderState)
     await olderSync
     expect(store.state.activeTabId).toBe('newer')
     store.dispose()
@@ -368,6 +377,22 @@ describe('browser Pinia store lifecycle', () => {
     await expect(newerSync).rejects.toBe(failure)
 
     expect(store.state.activeTabId).toBe('successful-response')
+    store.dispose()
+  })
+
+  // A published state and a reply can be read in either order; what the shell keeps says which is newer, not when it came.
+  it('applies an action response newer than a browser event that arrived while it waited', async () => {
+    const action = deferred<BrowserState>()
+    let listener: ((state: BrowserState) => void) | undefined
+    installBrowserApi({ getState: async () => browserState('initial'), onStateChanged: (next) => { listener = next; return vi.fn() } })
+    const store = useBrowserStore()
+    await store.initialize()
+
+    const syncing = store.syncOperation(action.promise)
+    listener?.(browserState('event-before-the-action'))
+    action.resolve(browserState('after-the-action'))
+    await syncing
+    expect(store.state.activeTabId).toBe('after-the-action')
     store.dispose()
   })
 
@@ -562,9 +587,10 @@ describe('browser Pinia store lifecycle', () => {
       // A state that arrived meanwhile wins over the answer, and still replaces the guess once the action settles.
       const answer = deferred<BrowserState>()
       const other = store.syncOperation(answer.promise, (state) => ({ ...state, activeTabId: 'b' }))
+      const answered = twoTabs('b')
       publish(twoTabs('a', 'B after'))
       expect(store.state.activeTabId).toBe('b')
-      answer.resolve(twoTabs('b'))
+      answer.resolve(answered)
       await other
       expect(store.state.activeTabId).toBe('a')
       expect(store.state.tabs[1].title).toBe('B after')
@@ -597,7 +623,7 @@ describe('browser Pinia store lifecycle', () => {
       const c = store.state.tabs[2]
       const selecting = store.selectTab('b')
       expect(store.state.tabs[2]).toBe(c)
-      const answered = structuredClone(initial)
+      const answered = { ...structuredClone(initial), revision: initial.revision + 1 }
       answered.activeTabId = 'b'
       answered.tabs[0].active = false
       answered.tabs[1].active = true
@@ -624,13 +650,14 @@ describe('browser Pinia store lifecycle', () => {
       const toB = deferred<BrowserState>()
       const toA = deferred<BrowserState>()
       const { store, publish } = await storeWith(twoTabs('a'))
+      const answeredFirst = twoTabs('b')
       const first = store.syncOperation(toB.promise, (state) => ({ ...state, activeTabId: 'b' }))
       const second = store.syncOperation(toA.promise, (state) => ({ ...state, activeTabId: 'a', allTabsMuted: true }))
       publish(twoTabs('a'))
       toA.resolve({ ...twoTabs('a'), allTabsMuted: true })
       await second
       expect(store.state.activeTabId).toBe('a')
-      toB.resolve(twoTabs('b'))
+      toB.resolve(answeredFirst)
       await first
       expect(store.state.activeTabId).toBe('a')
       store.dispose()

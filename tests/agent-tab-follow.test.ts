@@ -67,6 +67,7 @@ vi.mock('../src/main/browser/tab-events/attach-tab-events.js', () => ({
   attachTabEvents: (browser: { attachTabEvents: (...args: unknown[]) => unknown }, ...args: unknown[]) => browser.attachTabEvents(...args)
 }))
 import { Browser } from '../src/main/browser/browser.js'
+import { contentAreaOf } from '../src/main/browser/window-layout/content-area.js'
 import { McpActivityFollowController } from '../src/main/browser/mcp-activity-follow-controller.js'
 import { attachWindowOpenHandler } from '../src/main/browser/tab-events/window-open-handler.js'
 import { selectTabPassively } from '../src/main/browser/agent-follow/passive-selection.js'
@@ -141,7 +142,6 @@ function fixture(options: { pageFullscreen?: boolean; followAgentActivitySuspend
     splitView: null, restingSplitViews: [],
     tabSelectionGeneration: 0,
     toolbarHeight: 60,
-    contentInsets: { top: 0, right: 10, bottom: 10, left: 280 },
     allTabsMuted: false,
     followAgentActivity: true,
     browserContentOccluded: options.browserContentOccluded ?? false,
@@ -159,6 +159,7 @@ function fixture(options: { pageFullscreen?: boolean; followAgentActivitySuspend
     statePublication: { beforeTabActivity: vi.fn() },
     getState: () => ({ activeTabId: internals.activeTabId })
   }) as Browser
+  contentAreaOf(manager).insets = { top: 0, right: 10, bottom: 10, left: 280 }
   const internals = manager as unknown as ManagerInternals
   return { manager, internals, agentTab }
 }

@@ -12,6 +12,13 @@ import { tabViewBounds } from '../emulation/tab-view-bounds.js'
 import { reconcileTabPresentation } from '../presented-view-visibility.js'
 import { SPLIT_DIVIDER_IPC } from '../../../shared/ipc/page-geometry.js'
 import { sendTo } from '../../typed-ipc.js'
+import { perBrowser } from '../per-browser.js'
+
+interface LayoutState {
+  lastSplitDividerGeometry: string
+}
+
+const layoutOf = perBrowser((): LayoutState => ({ lastSplitDividerGeometry: '' }))
 
 /**
  * Where the split view's divider is, in the shell's CSS pixels, with the
@@ -43,8 +50,8 @@ export function getSplitDivider(browser: Browser): SplitDividerGeometry | null {
 function publishSplitDivider(browser: Browser): void {
   const geometry = getSplitDivider(browser)
   const serialized = JSON.stringify(geometry)
-  if (serialized === browser.lastSplitDividerGeometry) return
-  browser.lastSplitDividerGeometry = serialized
+  if (serialized === layoutOf(browser).lastSplitDividerGeometry) return
+  layoutOf(browser).lastSplitDividerGeometry = serialized
   if (!browser.window.webContents.isDestroyed()) sendTo(browser.window.webContents, SPLIT_DIVIDER_IPC.changed, geometry)
 }
 

@@ -5,15 +5,17 @@ import { type StorageInspectionSettlement, storageInspectionSettlement } from '.
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { inspectStorageUsage } from '../../../browser/site-storage/storage-inspection.js'
 
+const inputSchema = {
+  tabId: tabIdSchema.optional().describe('Tab in your current workspace. Defaults to the workspace active tab.')
+}
+
 export function registerBrowserStorageUsage(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_storage_usage',
     {
       description: toolDescription('browser_storage_usage'),
-      inputSchema: {
-        tabId: tabIdSchema.optional().describe('Tab in your current workspace. Defaults to the workspace active tab.')
-      }
+      inputSchema
     },
     tabTool('browser_storage_usage', async ({ tabId }: { tabId?: string }, call: WorkspaceToolCall<StorageInspectionSettlement>) => {
       const storageInspectionHooks = {

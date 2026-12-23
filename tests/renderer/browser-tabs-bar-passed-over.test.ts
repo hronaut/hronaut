@@ -50,6 +50,7 @@ describe('BrowserTabsBar workspaces the tab keys pass over', () => {
     groups[1] = { ...groups[1], hiddenFromSidebar: true }
     const tabs = groups.map((group, index) => tab(`t${index + 1}`, group, index === 14))
     const state = shallowRef<BrowserState>({
+      revision: 1,
       tabs,
       closedTabs: [],
       activeTabId: 't15',

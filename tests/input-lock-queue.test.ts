@@ -38,7 +38,6 @@ function fakeBrowser(send: Send, devToolsOpen = false) {
     globallyUnlockedTabIds: new Set<string>(),
     allHumanInteractionLocked: false,
     globalInputLockChanges: 0,
-    interactionLockTail: Promise.resolve(),
     screenshotAreaSessions: new Map(),
     elementPickerSessions: new Map(),
     layout: () => undefined,

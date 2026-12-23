@@ -1334,7 +1334,8 @@ test('closes an unregistered tab when its initial native layout fails and permit
   })
   try {
     await expect(appWindow.evaluate('window.hronaut.newTab({url:"about:blank",active:false})')).rejects.toThrow('Injected initial native layout failure')
-    const withoutAsyncInspectorCount = (state: BrowserState): BrowserState => ({
+    // Every reading of the state has a revision of its own.
+    const comparable = ({ revision: _revision, ...state }: BrowserState): Omit<BrowserState, 'revision'> => ({
       ...state,
       tabs: state.tabs.map(tab => {
         const snapshot = { ...tab }
@@ -1345,7 +1346,7 @@ test('closes an unregistered tab when its initial native layout fails and permit
       })
     })
     const after = await appWindow.evaluate('window.hronaut.getState()') as BrowserState
-    expect(withoutAsyncInspectorCount(after)).toEqual(withoutAsyncInspectorCount(before))
+    expect(comparable(after)).toEqual(comparable(before))
     await expect.poll(() => electronApp.evaluate(({ webContents }) => webContents.getAllWebContents().map(contents => contents.id).sort((a, b) => a - b))).toEqual(contentsBefore)
   } finally {
     await electronApp.evaluate(() => {

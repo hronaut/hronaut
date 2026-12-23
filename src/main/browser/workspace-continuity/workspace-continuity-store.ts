@@ -1,7 +1,7 @@
-import type { WorkspaceContinuityReport } from '../../shared/workspace-continuity.js'
+import type { WorkspaceContinuityReport } from '../../../shared/workspace-continuity.js'
 import { randomUUID } from 'node:crypto'
-import { compareWorkspaceContinuity, type WorkspaceContinuityEvidence, type WorkspaceContinuityResult } from './workspace-continuity.js'
-import { LocalizedError } from '../localized-error.js'
+import { compareWorkspaceContinuity, type WorkspaceContinuityEvidence, type WorkspaceContinuityResult } from './compare-workspace-continuity.js'
+import { LocalizedError } from '../../localized-error.js'
 
 type PriorOutcome = WorkspaceContinuityResult['priorOutcome']
 interface Review {

@@ -8,7 +8,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { requireTabAgentControl } from './tab-agent-control.js'
 import { BROWSER_SERVER_INSTRUCTIONS, BROWSER_TOOL_CATALOG, mcpToolCatalogForSet } from './tool-catalog.js'
 import { assertMcpToolRegistrationContract } from './tool-registration-contract.js'
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
@@ -17,8 +17,8 @@ import type { AuditReceiptAuthorization } from './audit-receipt-store.js'
 import type { HumanWaitingService } from './human-waiting-service.js'
 import type { TaskRunService } from './task-run-service.js'
 import { McpCapabilityAuthorizationError, type McpCapabilityGrant, type McpCapabilityProfile, type McpCapabilityProfileStore } from './capability-profile-store.js'
-import { McpActionTracker } from './action-tracker.js'
-import { WorkspaceWriteLeaseError, WorkspaceWriteLeaseRegistry } from './workspace-write-leases.js'
+import type { McpActionTracker } from './action-tracker.js'
+import { WorkspaceWriteLeaseError, type WorkspaceWriteLeaseRegistry } from './workspace-write-leases.js'
 import type { AgentCall } from './agent-presence.js'
 import type { Browser } from '../browser/browser.js'
 import type { McpTabActivity, UserAttentionInput, UserAttentionRequest } from '../../shared/types.js'
@@ -148,12 +148,39 @@ import { createWorkspaceNotices } from './workspace-notices.js'
 import { listMcpTabGroups, requireMcpTabGroup } from '../browser/mcp-tab-groups/mcp-tab-groups.js'
 import { suspendWorkspaceContinuity } from '../browser/workspace-continuity/workspace-continuity.js'
 import { runAgentCall } from '../browser/browser-state/agent-calls.js'
+import { sameSecret } from './same-secret.js'
 import { hidePersonTypedText } from './person-typed-redaction.js'
 
-function matchesWorkspaceResumeKey(expected: string, supplied: string): boolean {
-  const expectedBytes = Buffer.from(expected, 'utf8')
-  const suppliedBytes = Buffer.from(supplied, 'utf8')
-  return expectedBytes.length === suppliedBytes.length && timingSafeEqual(expectedBytes, suppliedBytes)
+/** What one client session's MCP server works with. The registries are the listener's own, shared by its sessions. */
+export interface BrowserMcpServerOptions {
+  manager: Browser
+  version: string
+  toolSet: McpToolSet
+  /** The session's client, whose name and readiness the calls read and record. */
+  client: McpClientActivity
+  /** The capability profile the session signed in with; none with the full-access token. */
+  capability?: { store: McpCapabilityProfileStore; grant: McpCapabilityGrant }
+  bookmarks: BookmarkOperations
+  history: HistoryOperations
+  siteData: SiteDataOperations
+  wallets?: WalletAgentOperations
+  walletSessions: WalletAgentSessionRegistry
+  workspaceLeases: WorkspaceWriteLeaseRegistry
+  actionTracker: McpActionTracker
+  auditReceipts?: AuditReceiptService
+  humanWaiting?: HumanWaitingService
+  taskRuns?: TaskRunService
+  userAttentionLifecycle?: UserAttentionLifecycle
+  showWindowInactive(): void
+  getUserAttention(): UserAttentionRequest | null
+  requestUserAttention(request: UserAttentionInput): Promise<UserAttentionRequest>
+  /** Whether the person paused every agent. */
+  getPaused(): boolean
+  /** The license check before a call is admitted, and the one repeated right before it is dispatched. */
+  authorizeAutomation?(): Promise<void>
+  assertAutomationAccess?(): void
+  onTabActivity(activity: McpTabActivity, workspaceId: string): void
+  onAgentCall(call: AgentCall, workspaceId: string): void
 }
 
 /**
@@ -163,32 +190,12 @@ function matchesWorkspaceResumeKey(expected: string, supplied: string): boolean 
  * (tools/tool-context.ts). Only McpHttpServer (http-server.ts) creates one, after its authentication, origin and
  * rate-limit checks have admitted the session; nothing else should call it.
  */
-export function createBrowserMcpServer(
-  manager: Browser,
-  showWindowInactive: () => void,
-  getUserAttention: () => UserAttentionRequest | null,
-  requestUserAttention: (request: UserAttentionInput) => Promise<UserAttentionRequest>,
-  bookmarks: BookmarkOperations,
-  history: HistoryOperations,
-  siteData: SiteDataOperations,
-  version: string,
-  toolSet: McpToolSet,
-  client: McpClientActivity,
-  capability?: { store: McpCapabilityProfileStore; grant: McpCapabilityGrant },
-  wallets?: WalletAgentOperations,
-  walletSessions?: WalletAgentSessionRegistry,
-  onTabActivity?: (activity: McpTabActivity, workspaceId: string) => void,
-  auditReceipts?: AuditReceiptService,
-  getPaused: () => boolean = () => false,
-  actionTracker = new McpActionTracker(),
-  authorizeAutomation?: () => Promise<void>,
-  humanWaiting?: HumanWaitingService,
-  taskRuns?: TaskRunService,
-  workspaceLeases = new WorkspaceWriteLeaseRegistry(),
-  assertAutomationAccess?: () => void,
-  userAttentionLifecycle?: UserAttentionLifecycle,
-  onAgentCall?: (call: AgentCall, workspaceId: string) => void
-): { server: McpServer } {
+export function createBrowserMcpServer(options: BrowserMcpServerOptions): { server: McpServer } {
+  const {
+    manager, version, toolSet, client, capability, bookmarks, history, siteData, wallets, walletSessions, workspaceLeases,
+    actionTracker, auditReceipts, humanWaiting, taskRuns, userAttentionLifecycle, showWindowInactive, getUserAttention,
+    requestUserAttention, getPaused, authorizeAutomation, assertAutomationAccess, onTabActivity, onAgentCall
+  } = options
   const server = new McpServer(
     { name: 'hronaut', version },
     { instructions: BROWSER_SERVER_INSTRUCTIONS }
@@ -438,7 +445,7 @@ export function createBrowserMcpServer(
     } catch {
       throw workspaceAuthorizationError()
     }
-    if (!matchesWorkspaceResumeKey(expected, resumeKey)) throw workspaceAuthorizationError()
+    if (!sameSecret(resumeKey, expected)) throw workspaceAuthorizationError()
     if (saved) {
       if (!manager.listSavedTabGroups().some((workspace) => workspace.id === workspaceId)) {
         throw workspaceAuthorizationError()
@@ -495,10 +502,7 @@ export function createBrowserMcpServer(
     if (!wallets) throw new Error('Wallet operations are unavailable')
     return wallets
   }
-  const requireWalletSessions = (): WalletAgentSessionRegistry => {
-    if (!walletSessions) throw new Error('Wallet agent sessions are unavailable')
-    return walletSessions
-  }
+  const requireWalletSessions = (): WalletAgentSessionRegistry => walletSessions
   const walletTarget = (walletSessionId: string, workspaceId: string, tabId: string): WalletAgentToolTarget => (
     requireWalletSessions().resolve(walletSessionId, workspaceId, tabId, client.id)
   )

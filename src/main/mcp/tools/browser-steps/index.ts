@@ -28,6 +28,12 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+const inputSchema = {
+  tabId: tabIdSchema.optional(),
+  steps: z.array(stepSchema).min(1).max(20)
+    .describe('1 to 20 steps run in order on the same tab: click, type, select, press or wait.')
+}
+
 /**
  * Several clicks, typing, choices, key presses and short pauses on one tab in one call, each as its own tool would do
  * it, so an agent spends one round trip on a sequence it already knows. Stops at the first step that fails; steps
@@ -39,11 +45,7 @@ export function registerBrowserSteps(context: McpToolContext): void {
     'browser_steps',
     {
       description: toolDescription('browser_steps'),
-      inputSchema: {
-        tabId: tabIdSchema.optional(),
-        steps: z.array(stepSchema).min(1).max(20)
-          .describe('1 to 20 steps run in order on the same tab: click, type, select, press or wait.')
-      }
+      inputSchema
     },
     tabTool('browser_steps', async ({ steps }: { tabId?: string; steps: Step[] }, call: WorkspaceToolCall) => {
       const tabId = call.tabId

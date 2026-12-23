@@ -30,6 +30,10 @@ import { withAgentInput } from '../agent-input-scope/agent-input-scope.js'
 import { nativeInputAuthority } from '../native-input-authority/native-input-authority.js'
 import { observeOpenedTabs, stopObservingOpenedTabs } from '../click-opened-tabs.js'
 import { agentLeaveRefusals } from '../tab-events/leave-site-question.js'
+import { perBrowser } from '../per-browser.js'
+
+/** Pages where a click may still hold the pointer or its target: its cleanup was not confirmed. */
+const unconfirmedClicks = perBrowser(() => new WeakSet<BrowserTab['view']['webContents']>())
 
 /** A key held for one native click; ControlOrMeta is Meta on macOS and Control elsewhere. */
 export type BrowserClickModifier = 'Shift' | 'Control' | 'Meta' | 'ControlOrMeta'
@@ -146,17 +150,17 @@ async function dispatchClick(browser: Browser, target: BrowserClickTarget, valid
     if (target.doubleClick || target.native) {
       const progress = nativeClickProgress()
       const publish = (): void => {
-        if (progress.targetCleanup === 'unconfirmed' || progress.inputCleanupFailed) browser.unconfirmedSemanticClicks.add(webContents)
+        if (progress.targetCleanup === 'unconfirmed' || progress.inputCleanupFailed) unconfirmedClicks(browser).add(webContents)
         recordClickProgress?.({ ...progress })
       }
       const observer = nativeClickObserver(progress, publish)
       publish()
       try {
         assertClickCurrent()
-        if (browser.unconfirmedSemanticClicks.has(webContents)) throw new NativeClickAdmissionError('CLICK_STATE_UNCONFIRMED', { ...progress })
+        if (unconfirmedClicks(browser).has(webContents)) throw new NativeClickAdmissionError('CLICK_STATE_UNCONFIRMED', { ...progress })
         progress.preparationAttempted = true; publish()
         const result = await withAgentInput(browser, webContents, () => withDebugger(browser, webContents, async () => {
-          if (browser.unconfirmedSemanticClicks.has(webContents)) throw new NativeClickAdmissionError('CLICK_STATE_UNCONFIRMED', { ...progress })
+          if (unconfirmedClicks(browser).has(webContents)) throw new NativeClickAdmissionError('CLICK_STATE_UNCONFIRMED', { ...progress })
           const admission = await acquireNativeClickAdmission(
             webContents.debugger, { ...target, refusePinch }, assertClickCurrent, progress, publish, webContents
           )
@@ -190,7 +194,7 @@ async function dispatchClick(browser: Browser, target: BrowserClickTarget, valid
           } catch (error) { failure = error; throw error }
           finally {
             if (progress.downAttempted > progress.upAcknowledged
-              || (rightClick && progress.downAttempted > progress.downAcknowledged)) browser.unconfirmedSemanticClicks.add(webContents)
+              || (rightClick && progress.downAttempted > progress.downAcknowledged)) unconfirmedClicks(browser).add(webContents)
             try { await admission.dispose() } catch (error) { if (!failure) throw error }
           }
         }, assertClickCurrent), { deferRendererFlag: true, onCleanupFailure: () => { progress.inputCleanupFailed = true; publish() } })

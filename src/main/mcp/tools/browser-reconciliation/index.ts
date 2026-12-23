@@ -3,16 +3,18 @@ import { type ReconciliationConditionRequest, reconciliationRequestSchema, tabId
 import type { McpToolContext } from '../tool-context.js'
 import { readBrowserReconciliation } from '../../../browser/workspace-continuity/workspace-continuity.js'
 
+const inputSchema = {
+  tabId: tabIdSchema.optional(),
+  ...reconciliationRequestSchema.shape
+}
+
 export function registerBrowserReconciliation(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, requireAgentWorkspace, tabTool } = context
   registerWorkspaceTool(
     'browser_reconciliation',
     {
       description: toolDescription('browser_reconciliation'),
-      inputSchema: {
-        tabId: tabIdSchema.optional(),
-        ...reconciliationRequestSchema.shape
-      }
+      inputSchema
     },
     tabTool('browser_reconciliation', async (input: ReconciliationConditionRequest & {
       workspaceId: string

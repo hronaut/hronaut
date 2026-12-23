@@ -30,7 +30,10 @@ function publication(options: { drawsItself?: boolean; hidden?: boolean } = {}) 
   const agentTabs: string[] = []
   let open = true
   let failing = false
+  let readings = 0
+  // Every reading has its own revision, which makes no two states differ.
   const read = (): BrowserState => ({
+    revision: ++readings,
     tabs: [
       { id: 'tab', title: page.title, loading: page.loading, navigationGeneration: page.navigation } as BrowserTabState,
       ...agentTabs.map(id => ({ id, title: id, loading: false, navigationGeneration: 0 }) as BrowserTabState)
@@ -126,7 +129,7 @@ it('sends an equal state again once the state was read, as an action reply may s
   expect(shell.titles()).toEqual(['Same', 'Same'])
 })
 
-it('publishes a waiting change before the state is read, so an action reply is never newer than what the shell keeps', async () => {
+it('publishes a waiting change before the state is read, so the shell knows of it no later than the reader', async () => {
   const shell = publication()
   shell.change({ title: 'First' })
   await advance(5)
@@ -166,7 +169,7 @@ function later() {
   return { goOn, then: <T>(next: () => T): Promise<T> => (async () => { await settled; return next() })() }
 }
 
-it('publishes a waiting change before a read that a finished agent call left behind, which may be for the shell', async () => {
+it('sends an equal state again once a finished agent call\'s leftover code read the state, which may be for the shell', async () => {
   const shell = publication()
   const after = later()
   let leftBehind: Promise<boolean> | undefined
@@ -176,12 +179,12 @@ it('publishes a waiting change before a read that a finished agent call left beh
       return inAgentCall()
     })
   })
-  shell.change({ title: 'First' })
-  await advance(5)
-  shell.change({ title: 'Second' })
+  shell.change({ title: 'Same' })
+  await advance(100)
   after.goOn()
   expect(await leftBehind).toBe(false)
-  expect(shell.titles()).toEqual(['First', 'Second'])
+  shell.change({ title: 'Same' })
+  expect(shell.titles()).toEqual(['Same', 'Same'])
 })
 
 it('tells an agent\'s call from other code only while the call runs, through what it awaits and what it leaves behind', async () => {
@@ -335,21 +338,6 @@ it('waits until the shell drew every state it was sent', async () => {
   expect(shell.titles()).toHaveLength(2)
   await advance(1)
   expect(shell.titles()).toEqual(['Before reload', 'Before reload', 'Loading'])
-})
-
-it('sends a change waiting for the shell to draw before an action’s reply, so the shell never ends on a state older than the reply', () => {
-  // The shell drops a reply when a state arrives meanwhile, and the state it has not drawn yet always does: without
-  // the waiting change, it kept that older state, such as the tab selected before a click on another.
-  const shell = publication({ drawsItself: true })
-  shell.change({ title: 'First' })
-  shell.change({ title: 'Selected' })
-  shell.states.beforeRead()
-  expect(shell.titles()).toEqual(['First'])
-  shell.states.beforeReply()
-  expect(shell.titles()).toEqual(['First', 'Selected'])
-  // With nothing waiting, a reply sends nothing more.
-  shell.states.beforeReply()
-  expect(shell.titles()).toEqual(['First', 'Selected'])
 })
 
 it('ignores a drawn state it did not send, so a late answer does not let a burst through', async () => {

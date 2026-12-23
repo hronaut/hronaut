@@ -32,10 +32,11 @@ import {
   exitHiddenPageFullscreen,
   exitPageFullscreen,
   pageFullscreenShown,
+  fullscreenOf,
   watchWindowFullScreen,
   windowFullScreenToSave
 } from '../src/main/browser/page-fullscreen/page-fullscreen.js'
-import { pageArea } from '../src/main/browser/window-layout/content-area.js'
+import { contentAreaOf, pageArea } from '../src/main/browser/window-layout/content-area.js'
 import { getSplitDivider } from '../src/main/browser/window-layout/window-layout.js'
 
 function pageView() {
@@ -70,13 +71,11 @@ function layoutFixture(split = false) {
     splitView: split ? { firstTabId: first.id, secondTabId: second.id, orientation: 'vertical', ratio: 0.5 } : null,
     splitViewGeneration: 0,
     restingSplitViews: [],
-    lastSplitDividerGeometry: '',
     tabSelectionGeneration: 0,
     offscreenCaptureTabIds: new Set(),
     browserContentOccluded: false,
     allHumanInteractionLocked: false,
     toolbarHeight: 60,
-    contentInsets: { top: 0, right: 10, bottom: 10, left: 280 },
     pageCornerRadii: new WeakMap(),
     occludedPageCards: [],
     occlusionSnapshot: { reconcile: vi.fn(), holdingPages: false, active: false },
@@ -88,6 +87,7 @@ function layoutFixture(split = false) {
     getState: () => ({}),
     options: { onPageFullscreenChanged: vi.fn() }
   }) as Browser
+  contentAreaOf(manager).insets = { top: 0, right: 10, bottom: 10, left: 280 }
   return { manager, first, second }
 }
 
@@ -134,16 +134,15 @@ function fullscreenFixture(options: { shown?: string[], windowFullScreen?: boole
     offscreenCaptureTabIds: new Set(),
     // With the 1440 x 900 window, the page card is the 1150 x 830 space beside the rail and under the toolbar.
     toolbarHeight: 60,
-    contentInsets: { top: 0, right: 10, bottom: 10, left: 280 },
-    personFullScreen: false,
     layout,
     options: { onPageFullscreenChanged: pageFullscreenChanged }
   } as unknown as Browser
+  contentAreaOf(browser).insets = { top: 0, right: 10, bottom: 10, left: 280 }
   for (const tab of tabs.values()) attachPageFullscreenEvents(browser, tab as never, tab.webContents as never)
   watchWindowFullScreen(browser)
   // Tabs keep Electron from putting the window in full screen around a page's, so it only reports the page's.
   const enter = (id: string) => { tabs.get(id)!.webContents.emit('enter-html-full-screen') }
-  return { window, tabs, shown, layout, pageFullscreenChanged, browser, enter, personFullScreen: () => browser.personFullScreen }
+  return { window, tabs, shown, layout, pageFullscreenChanged, browser, enter, personFullScreen: () => fullscreenOf(browser).byPerson }
 }
 
 const nextTurn = () => new Promise((resolve) => setImmediate(resolve))
@@ -377,7 +376,7 @@ describe('page full screen lifecycle', () => {
     // On macOS the person's own full screen reports itself only once its animation ends, by when a page may hold full
     // screen, so it is not counted as theirs; the window left full screen with the page.
     const { window, tabs, enter, browser } = fullscreenFixture({ windowFullScreen: true })
-    browser.personFullScreen = false
+    fullscreenOf(browser).byPerson = false
     enter('video')
     tabs.get('video')!.webContents.emit('leave-html-full-screen')
     expect(window.setFullScreen).not.toHaveBeenCalled()

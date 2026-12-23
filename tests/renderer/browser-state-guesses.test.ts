@@ -26,6 +26,7 @@ function tab(id: string, fields: Partial<BrowserTabState> = {}): BrowserTabState
 
 function state(tabs: BrowserTabState[], activeTabId: string | null = tabs.find((candidate) => candidate.active)?.id ?? null): BrowserState {
   return {
+    revision: 1,
     tabs,
     closedTabs: [],
     activeTabId,

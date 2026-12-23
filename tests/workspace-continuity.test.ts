@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareWorkspaceContinuity, type WorkspaceContinuityEvidence } from '../src/main/mcp/workspace-continuity.js'
+import { compareWorkspaceContinuity, type WorkspaceContinuityEvidence } from '../src/main/browser/workspace-continuity/compare-workspace-continuity.js'
 
 const checkpoint: WorkspaceContinuityEvidence = {
   epoch: 'process-1', workspaceId: 'workspace-1', tabId: 'tab-1', originDigest: 'keyed-origin',

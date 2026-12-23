@@ -58,7 +58,6 @@ function hookedSession(debuggerRecords = false) {
     webContentsToTab: new Map([[7, 'tab']]),
     browserSessionAuthorityHooks: new Map(),
     browserCookieImportSessions: new Set(),
-    networkHookSessions: new WeakSet(),
     changed: vi.fn(),
     certificatesChanged,
     networkWaitController: { notify },

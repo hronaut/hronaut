@@ -2,13 +2,15 @@ import { textResult, toolDescription } from '../../tool-results.js'
 import { tabIdSchema, walletSessionIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 
+const inputSchema = { tabId: tabIdSchema.optional(), walletSessionId: walletSessionIdSchema }
+
 export function registerWalletPageRequests(context: McpToolContext): void {
   const { registerWorkspaceTool, requireWallets, tabTool, walletTarget } = context
   registerWorkspaceTool(
     'wallet_page_requests',
     {
       description: toolDescription('wallet_page_requests'),
-      inputSchema: { tabId: tabIdSchema.optional(), walletSessionId: walletSessionIdSchema }
+      inputSchema
     },
     tabTool('wallet_page_requests', async ({ workspaceId, tabId, walletSessionId }: {
       workspaceId: string; tabId: string; walletSessionId: string

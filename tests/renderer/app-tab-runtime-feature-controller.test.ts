@@ -30,6 +30,7 @@ function tab(id: string, preserveDiagnosticLogs = false): BrowserTabState {
 
 function browserState(activeTabId: string | null = 'tab-1', tabs = [tab('tab-1'), tab('tab-2')]): BrowserState {
   return {
+    revision: 1,
     tabs: tabs.map((entry) => ({ ...entry, active: entry.id === activeTabId })),
     closedTabs: [],
     activeTabId,

@@ -48,6 +48,7 @@ function createHarness() {
   const website = tab()
   const home = tab({ id: 'home', title: 'Home', url: 'hronaut://home/', active: false })
   const state = ref<BrowserState>({
+    revision: 1,
     tabs: [home, website],
     closedTabs: [],
     activeTabId: website.id,

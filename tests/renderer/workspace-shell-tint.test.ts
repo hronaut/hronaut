@@ -46,6 +46,7 @@ function tab(id: string, url: string, mcpGroupId?: string): BrowserTabState {
 
 function browserState(activeTabId: string | null): BrowserState {
   return {
+    revision: 1,
     tabs: [
       tab('home', 'hronaut://home'),
       tab('checkout', 'http://127.0.0.1:5173/checkout', 'acme'),

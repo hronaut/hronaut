@@ -4,6 +4,14 @@ import type { ShellTabField } from '../../../shared/tab-field.js'
 import { sendTo } from '../../typed-ipc.js'
 import type { Browser } from '../browser.js'
 import type { BrowserTab } from '../browser-tab.js'
+import { perBrowser } from '../per-browser.js'
+
+interface TrustedChromeFocusState {
+  /** A tab that should take keyboard focus once trusted chrome closes, such as one picked in the command palette. */
+  focusAfter?: PendingTrustedChromeFocus
+}
+
+const trustedChromeFocusOf = perBrowser((): TrustedChromeFocusState => ({}))
 
 /**
  * A page waiting to take focus once trusted chrome closes, and how to stop waiting; no page while every page is kept from
@@ -22,7 +30,7 @@ export interface PendingTrustedChromeFocus {
  * such as Enter on a dialog's button, are not a new key.
  */
 function focusTabAfterTrustedChrome(browser: Browser, tab: BrowserTab): void {
-  const pending = browser.focusAfterTrustedChrome
+  const pending = trustedChromeFocusOf(browser).focusAfter
   if (pending && !pending.tab) return
   cancelFocusAfterTrustedChrome(browser)
   const shell = browser.window.webContents
@@ -32,7 +40,7 @@ function focusTabAfterTrustedChrome(browser: Browser, tab: BrowserTab): void {
     if (input.type === 'mouseDown' || newKey) cancelFocusAfterTrustedChrome(browser)
   }
   shell.on('input-event', onInput)
-  browser.focusAfterTrustedChrome = {
+  trustedChromeFocusOf(browser).focusAfter = {
     tab,
     cancel: () => {
       if (!shell.isDestroyed()) shell.removeListener('input-event', onInput)
@@ -48,13 +56,13 @@ function focusTabAfterTrustedChrome(browser: Browser, tab: BrowserTab): void {
 export function withholdFocusAfterTrustedChrome(browser: Browser): void {
   if (!browser.browserContentOccluded) return
   cancelFocusAfterTrustedChrome(browser)
-  browser.focusAfterTrustedChrome = { cancel: () => undefined }
+  trustedChromeFocusOf(browser).focusAfter = { cancel: () => undefined }
 }
 
 /** Stops waiting to focus a page after trusted chrome, returning the tab that waited. */
 export function cancelFocusAfterTrustedChrome(browser: Browser): BrowserTab | undefined {
-  const pending = browser.focusAfterTrustedChrome
-  browser.focusAfterTrustedChrome = undefined
+  const pending = trustedChromeFocusOf(browser).focusAfter
+  trustedChromeFocusOf(browser).focusAfter = undefined
   pending?.cancel()
   return pending?.tab
 }
@@ -119,7 +127,8 @@ export function returnTabFieldFocus(browser: Browser, tab: BrowserTab): boolean 
  * typed in it may take it again.
  */
 export function focusPageAfterQuestion(browser: Browser, page: WebContents): void {
-  if (browser.focusAfterTrustedChrome && !browser.focusAfterTrustedChrome.tab) cancelFocusAfterTrustedChrome(browser)
+  const { focusAfter } = trustedChromeFocusOf(browser)
+  if (focusAfter && !focusAfter.tab) cancelFocusAfterTrustedChrome(browser)
   const tabId = browser.webContentsToTab.get(page.id)
   const tab = tabId ? browser.tabs.get(tabId) : undefined
   if (!tab || (tab.id !== browser.activeTabId && !browser.splitViewContains(tab.id))) return
@@ -131,7 +140,7 @@ export function focusPageAfterQuestion(browser: Browser, page: WebContents): voi
  * the person is elsewhere.
  */
 export function keyboardPage(browser: Browser): WebContents | null {
-  const waiting = browser.focusAfterTrustedChrome?.tab?.webContents
+  const waiting = trustedChromeFocusOf(browser).focusAfter?.tab?.webContents
   if (waiting && !waiting.isDestroyed()) return waiting
   const focused = electronWebContents.getFocusedWebContents()
   return focused && browser.webContentsToTab.has(focused.id) ? focused : null

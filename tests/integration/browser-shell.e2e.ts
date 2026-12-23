@@ -1160,6 +1160,8 @@ test('refreshes a reopened Environment panel after its pending apply completes',
           const { geolocation, ...environmentSettings } = settings
           resolve({
             ...input.state,
+            // Main answers with a newer reading of the state.
+            revision: input.state.revision + 1_000,
             tabs: input.state.tabs.map((tab) => tab.id === requestedTabId
               ? {
                   ...tab,
@@ -1227,6 +1229,8 @@ test('refreshes a reopened Responsive preview after its pending apply completes'
           const viewport = value as BrowserViewportEmulation
           resolve({
             ...input.state,
+            // Main answers with a newer reading of the state.
+            revision: input.state.revision + 1_000,
             tabs: input.state.tabs.map((tab) => tab.id === requestedTabId
               ? { ...tab, emulation: { ...tab.emulation, viewport } }
               : tab)
@@ -1306,9 +1310,11 @@ test('keeps the latest rapid tab selection when queued responses settle in reque
       }
     }).__queuedTabSelections
     if (!control || control.requests.length !== 2) throw new Error('Tab selections were not queued')
-    for (const request of control.requests) {
+    for (const [index, request] of control.requests.entries()) {
       request.resolve({
         ...control.initial,
+        // Main answers each request with a newer reading of the state.
+        revision: control.initial.revision + 1_000 + index,
         activeTabId: request.tabId,
         tabs: control.initial.tabs.map((tab) => ({ ...tab, active: tab.id === request.tabId }))
       })
@@ -6349,6 +6355,8 @@ test('reorders pinned and regular tabs by dragging and saves the new order', asy
     await window.hronaut.setTabPinned(gamma.id, true)
     await window.hronaut.setTabPinned(alpha.id, true)
   })`)
+  // The strip draws the pins with the next state main sends it; a drag begun before would lose its tab midway.
+  await expect(appWindow.locator('.tab.pinned')).toHaveCount(2)
   await alphaTab.dragTo(gammaTab, { targetPosition: { x: 3, y: 18 } })
   await expect.poll(() => appWindow.evaluate(`window.hronaut.getState().then((state) => state.tabs.filter((tab) => !tab.url.startsWith('hronaut://')).map(({ title, pinned }) => ({ title, pinned })))`)).toEqual([
     { title: 'Drag alpha', pinned: true },

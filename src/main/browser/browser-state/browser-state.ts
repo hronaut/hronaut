@@ -8,11 +8,13 @@ import { persistedState } from './persisted-state.js'
 import { publishedAgentFollow } from '../agent-follow/published-agent-follow.js'
 import { navigationButtons } from '../navigation-history.js'
 
+/** How many times main read the browser state, over every Browser of this run: a window's shell outlives none of them. */
+let readings = 0
+
 /**
  * The browser state as it is now, with only the workspace's tabs when one is named: everything else, such as the
  * closed tabs, the split view and the followed agent, is still every workspace's, so a workspace's own state is
- * getMcpGroupState's. A change still waiting to be published goes out first, unless an agent's tool call reads it
- * (see StatePublication.beforeRead).
+ * getMcpGroupState's. The reading may reach the shell as an action's reply (see StatePublication.beforeRead).
  */
 export function browserState(browser: Browser, workspaceId?: string): BrowserState {
   browser.statePublication.beforeRead()
@@ -44,7 +46,9 @@ export function publishChange(browser: Browser, persist = true): void {
  */
 export function buildBrowserState(browser: Browser, workspaceId?: string): BrowserState {
   const agentFollow = publishedAgentFollow(browser)
+  readings += 1
   return {
+    revision: readings,
     tabs: orderedTabs(browser).filter((tab) => workspaceId === undefined || tab.mcpGroupId === workspaceId).map((tab) => tabState(browser, tab)),
     closedTabs: [...browser.closedTabs].reverse().map((tab) => ({ ...tab })),
     activeTabId: browser.activeTabId,

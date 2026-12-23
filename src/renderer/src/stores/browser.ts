@@ -13,6 +13,7 @@ import { useSettingsStore } from './settings.js'
 
 export function emptyBrowserState(): BrowserState {
   return {
+    revision: 0,
     tabs: [],
     closedTabs: [],
     activeTabId: null,
@@ -44,17 +45,10 @@ export const useBrowserStore = defineStore('browser', () => {
   const readTabs = (): readonly BrowserTabState[] => state.value.tabs
 
   let generation = 0
-  let revision = 0
   let operationSequence = 0
-  const pendingOperations = new Set<number>()
-  const completedOperations = new Map<number, {
-    generation: number
-    startingRevision: number
-    state: BrowserState
-  }>()
   let initializePromise: Promise<void> | null = null
   let unsubscribe: (() => void) | null = null
-  // The last state main sent or answered, and the guesses of the person's actions still waiting for main, which the
+  // The newest state main sent or answered, and the guesses of the person's actions still waiting for main, which the
   // shell shows over it in the order they were made.
   let authoritative = state.value
   const guesses = new Map<number, BrowserStateGuess>()
@@ -65,9 +59,9 @@ export const useBrowserStore = defineStore('browser', () => {
     state.value = reuseUnchangedBrowserState(state.value, next)
   }
 
+  /** Shows a state main sent or answered with, unless the shell already has a newer one: they arrive in any order. */
   function acceptAuthoritativeState(next: BrowserState): void {
-    revision += 1
-    authoritative = next
+    if (next.revision > authoritative.revision) authoritative = next
     show()
   }
 
@@ -83,7 +77,6 @@ export const useBrowserStore = defineStore('browser', () => {
     const currentGeneration = ++generation
     initializing.value = true
     initializationError.value = null
-    const initialRevision = revision
     unsubscribe = window.hronaut.onStateChanged((next) => {
       if (generation !== currentGeneration) return
       acceptAuthoritativeState(next)
@@ -93,7 +86,7 @@ export const useBrowserStore = defineStore('browser', () => {
     initializePromise = window.hronaut.getState()
       .then((next) => {
         if (generation !== currentGeneration) return
-        if (revision === initialRevision) acceptAuthoritativeState(next)
+        acceptAuthoritativeState(next)
         initialized.value = true
       })
       .catch((error: unknown) => {
@@ -138,8 +131,6 @@ export const useBrowserStore = defineStore('browser', () => {
 
   function dispose(): void {
     generation += 1
-    pendingOperations.clear()
-    completedOperations.clear()
     guesses.clear()
     initializePromise = null
     initialized.value = false
@@ -147,57 +138,34 @@ export const useBrowserStore = defineStore('browser', () => {
     detachListener()
   }
 
-  function reconcileOperations(): void {
-    for (const [sequence, result] of completedOperations) {
-      if (result.generation !== generation || result.startingRevision !== revision) {
-        completedOperations.delete(sequence)
-      }
-    }
-    const newestCompleted = [...completedOperations.entries()]
-      .sort(([left], [right]) => right - left)[0]
-    if (!newestCompleted) return
-    const [sequence, result] = newestCompleted
-    if ([...pendingOperations].some((pendingSequence) => pendingSequence > sequence)) return
-    completedOperations.clear()
-    acceptAuthoritativeState(result.state)
-  }
-
   /**
-   * Applies the state an action answers with, unless a newer state arrived meanwhile. With a guess of what the action
-   * will do, the shell shows that at once, over every state that arrives, until the action settles.
+   * Applies the state an action answers with. With a guess of what the action will do, the shell shows that at once,
+   * over every state that arrives, until the action settles.
    */
   async function syncOperation(operation: Promise<BrowserState>, guess?: BrowserStateGuess): Promise<BrowserState> {
     const currentGeneration = generation
-    const startingRevision = revision
     const sequence = ++operationSequence
-    pendingOperations.add(sequence)
     if (guess) {
       guesses.set(sequence, guess)
       show()
     }
+    // Main's state replaces the guess, and the guesses of actions sent before this one, which main has had since.
+    const dropGuesses = (): void => {
+      for (const guessSequence of [...guesses.keys()]) if (guessSequence <= sequence) guesses.delete(guessSequence)
+    }
     try {
       const next = await operation
-      if (generation === currentGeneration && revision === startingRevision) {
-        completedOperations.set(sequence, {
-          generation: currentGeneration,
-          startingRevision,
-          state: next
-        })
+      if (generation === currentGeneration) {
+        dropGuesses()
+        acceptAuthoritativeState(next)
       }
       return next
-    } finally {
-      pendingOperations.delete(sequence)
-      // Main's state replaces the guess, and the guesses of actions sent before this one, which main has had since:
-      // the answer when it is applied, else the newest state that arrived.
-      let guessed = false
-      for (const guessSequence of [...guesses.keys()]) {
-        if (guessSequence > sequence) continue
-        guesses.delete(guessSequence)
-        guessed = true
+    } catch (error) {
+      if (generation === currentGeneration) {
+        dropGuesses()
+        show()
       }
-      const settledRevision = revision
-      reconcileOperations()
-      if (guessed && revision === settledRevision) show()
+      throw error
     }
   }
 

@@ -7,6 +7,12 @@ import type { McpToolContext } from '../tool-context.js'
 import { getMcpGroupState, tabBelongsToMcpGroup } from '../../../browser/workspace-scope/workspace-scope.js'
 import { isTabAgentPaused } from '../../../browser/agent-pause/agent-pause.js'
 
+const inputSchema = {
+  workspaceId: workspaceIdSchema,
+  tabId: uuidArgumentSchema.optional().describe('A tab in your workspace, or omit to check its active tab.'),
+  expectedOrigin: z.string().max(2048).optional().describe('Expected HTTP or HTTPS origin without credentials, path, query, or fragment.')
+}
+
 export function registerBrowserPreflight(context: McpToolContext): void {
   const {
     auditAuthorization,
@@ -22,11 +28,7 @@ export function registerBrowserPreflight(context: McpToolContext): void {
     'browser_preflight',
     {
       description: toolDescription('browser_preflight'),
-      inputSchema: {
-        workspaceId: workspaceIdSchema,
-        tabId: uuidArgumentSchema.optional().describe('A tab in your workspace, or omit to check its active tab.'),
-        expectedOrigin: z.string().max(2048).optional().describe('Expected HTTP or HTTPS origin without credentials, path, query, or fragment.')
-      }
+      inputSchema
     },
     tool(async ({ workspaceId, tabId, expectedOrigin }: { workspaceId: string; tabId?: string; expectedOrigin?: string }, extra) => {
       const unavailable = (): CallToolResult => textResult(workspacePreflight({

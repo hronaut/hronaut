@@ -15,6 +15,7 @@ afterEach(() => {
 describe('workspace editor outside interaction', () => {
   it.each(['create', 'edit'] as const)('preserves the %s draft after backdrop clicks and text selection ending outside', async mode => {
     const state: BrowserState = {
+      revision: 1,
       tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false,
       mcpUrl: '', profilePath: '', savedTabGroups: [],
       mcpTabGroups: [{ id: 'draft', name: 'Existing workspace', description: 'Keep the QA account and investigate checkout', color: 'purple', createdAt: '', lastUsedAt: '',
@@ -62,6 +63,7 @@ describe('workspace editor outside interaction', () => {
 describe('workspace data and agent access controls', () => {
   it('offers archived fork sources, starts blank, and saves the unchecked direct-access preference', async () => {
     const state: BrowserState = {
+      revision: 1,
       tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false, mcpUrl: '', profilePath: '',
       mcpTabGroups: [{ id: 'personal', name: 'Personal', description: '', color: 'purple', createdAt: '', lastUsedAt: '',
         tabCount: 0, activeTabId: null, storageOriginCount: 1,
@@ -99,6 +101,7 @@ describe('workspace data and agent access controls', () => {
 
   it('keeps legacy Default editable and explains why active-source Move is disabled', async () => {
     const state: BrowserState = {
+      revision: 1,
       tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false, mcpUrl: '', profilePath: '', savedTabGroups: [],
       mcpTabGroups: ['default', 'other'].map(id => ({ id, name: id === 'default' ? 'Default' : 'Other', description: '',
         color: 'purple', createdAt: '', lastUsedAt: '', tabCount: 0, activeTabId: null,
@@ -130,6 +133,7 @@ describe('workspace data and agent access controls', () => {
 
 it.each(['success', 'failure'] as const)('keeps the current browser import destination after an older editor lookup %s', async (outcome) => {
   const state = {
+    revision: 1,
     tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false,
     mcpUrl: '', profilePath: '', savedTabGroups: [],
     mcpTabGroups: ['old', 'new'].map(id => ({ id, name: `${id} workspace`, description: '', color: 'purple',
@@ -167,6 +171,7 @@ it.each(['success', 'failure'] as const)('keeps the current browser import desti
 
 it('keeps Home templates open when an older workspace editor read finishes', async () => {
   const state = {
+    revision: 1,
     tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false,
     mcpUrl: '', profilePath: '', savedTabGroups: [],
     mcpTabGroups: [{ id: 'old', name: 'Older request', description: '', color: 'purple', createdAt: '', lastUsedAt: '',
@@ -197,7 +202,7 @@ it('keeps Home templates open when an older workspace editor read finishes', asy
 })
 
 it('keeps a busy template operation open when the native menu requests browser import', async () => {
-  const state = { tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false,
+  const state = { revision: 1, tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false,
     mcpUrl: '', profilePath: '', savedTabGroups: [], mcpTabGroups: [] } as BrowserState
   Object.defineProperty(window, 'hronaut', { configurable: true, value: {} })
   const wrapper = mount(WorkspaceEditor, {
@@ -231,7 +236,7 @@ it.each([
   ['Home', 'purple', 'gray'],
   ['End', 'gray', 'purple']
 ])('selects and saves workspace colors with %s from %s to %s', async (key, start, target) => {
-  const state = { tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false,
+  const state = { revision: 1, tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false,
     mcpUrl: '', profilePath: '', savedTabGroups: [], mcpTabGroups: [] } as BrowserState
   const createWorkspace = vi.fn(async () => state)
   Object.defineProperty(window, 'hronaut', { configurable: true, value: {
@@ -270,7 +275,7 @@ it.each([
 
 
 it('keeps native arrow-key navigation within each workspace radio group', async () => {
-  const state = { tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false,
+  const state = { revision: 1, tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false,
     mcpUrl: '', profilePath: '', savedTabGroups: [], mcpTabGroups: [] } as BrowserState
   Object.defineProperty(window, 'hronaut', { configurable: true, value: {
     getState: vi.fn(async () => state),
@@ -326,6 +331,7 @@ it('keeps native arrow-key navigation within each workspace radio group', async 
 describe('workspace editor decisions', () => {
   it('opens a workspace with its activity and decisions shown and focused, as Review the decision does', async () => {
     const state: BrowserState = {
+      revision: 1,
       tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false,
       mcpUrl: '', profilePath: '', savedTabGroups: [],
       mcpTabGroups: [{ id: 'checkout', name: 'Checkout', description: '', color: 'blue', createdAt: '', lastUsedAt: '',
@@ -360,6 +366,7 @@ describe('workspace editor decisions', () => {
 
   it('shows the decisions as the editor appears, so its late loads never take focus back', async () => {
     const state: BrowserState = {
+      revision: 1,
       tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false,
       mcpUrl: '', profilePath: '', savedTabGroups: [],
       mcpTabGroups: [{ id: 'checkout', name: 'Checkout', description: '', color: 'blue', createdAt: '', lastUsedAt: '',

@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Browser } from '../src/main/browser/browser.js'
 import { watchCredentialSubmission } from '../src/main/browser/credential-capture/credential-capture.js'
 import { imageState } from '../src/main/browser/element-inspection/element-inspection.js'
-import { ImageInspectionSlots } from '../src/main/browser/image-state.js'
 import { waitForElement, waitForText } from '../src/main/browser/page-waits/page-waits.js'
 import { drainWorkspaceOperations } from '../src/main/browser/quit-flush/quit-flush.js'
 
@@ -51,7 +50,6 @@ function imageStateBrowser(): { browser: Browser, scripts: string[] } {
     destroyed: false,
     mcpTabGroups: new Map(),
     inspectionPermissions: new Map(),
-    imageInspectionSlots: new ImageInspectionSlots(),
     snapshotDeltaContext: () => ({ snapshotFormatVersion: 1, tabId: tab.id, observationGeneration: 0, navigationGeneration: 0, humanInteractionGeneration: 0 })
   } as unknown as Browser
   return { browser, scripts }

@@ -34,7 +34,7 @@ export function tabBelongsToMcpGroup(browser: Browser, groupId: string, tabId: s
 /**
  * The browser state as the workspace sees it: only its tabs and closed tabs, the split view only when both panes
  * are its own, and the agent that Follow shows only when the tab in view is its own. The state goes to an agent, never
- * to the shell as an action's reply, so a change waiting to be published waits on (see StatePublication.beforeRead).
+ * to the shell as an action's reply, so it leaves the shell's publications alone (see StatePublication.beforeRead).
  */
 export function getMcpGroupState(browser: Browser, groupId: string): BrowserState {
   requireMcpTabGroup(browser, groupId)

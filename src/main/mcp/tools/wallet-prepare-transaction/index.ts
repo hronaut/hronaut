@@ -3,18 +3,20 @@ import { textResult, toolDescription } from '../../tool-results.js'
 import { tabIdSchema, walletIdSchema, walletSessionIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 
+const inputSchema = {
+  tabId: tabIdSchema.optional(),
+  walletSessionId: walletSessionIdSchema,
+  walletId: walletIdSchema,
+  transaction: WalletPublicRequestPayloadSchema.describe('Chain-specific unsigned transaction. Secret-bearing fields are rejected.')
+}
+
 export function registerWalletPrepareTransaction(context: McpToolContext): void {
   const { registerWorkspaceTool, requireWallets, tabTool, walletTarget } = context
   registerWorkspaceTool(
     'wallet_prepare_transaction',
     {
       description: toolDescription('wallet_prepare_transaction'),
-      inputSchema: {
-        tabId: tabIdSchema.optional(),
-        walletSessionId: walletSessionIdSchema,
-        walletId: walletIdSchema,
-        transaction: WalletPublicRequestPayloadSchema.describe('Chain-specific unsigned transaction. Secret-bearing fields are rejected.')
-      }
+      inputSchema
     },
     tabTool('wallet_prepare_transaction', async ({ workspaceId, tabId, walletSessionId, walletId, transaction }: {
       workspaceId: string; tabId: string; walletSessionId: string; walletId: string; transaction: unknown

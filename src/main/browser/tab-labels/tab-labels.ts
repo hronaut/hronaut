@@ -6,23 +6,32 @@ import type { Browser } from '../browser.js'
 import { findTab, getTab } from '../browser-core.js'
 import { browserState, publishChange } from '../browser-state/browser-state.js'
 import { persistedState } from '../browser-state/persisted-state.js'
+import { perBrowser } from '../per-browser.js'
+
+interface TabLabelState {
+  readonly pending: Set<Promise<unknown>>
+  lifecycleHolds: number
+  admissionClosed: boolean
+}
+
+export const tabLabelsOf = perBrowser((): TabLabelState => ({ pending: new Set<Promise<unknown>>(), lifecycleHolds: 0, admissionClosed: false }))
 
 /** Runs a label-bearing tab operation after the pending label saves settle, refusing new label edits until it ends. */
 export async function withTabLabelLifecycle<T>(browser: Browser, run: () => Promise<T>): Promise<T> {
   // Acquire before yielding, so no new edit can race a label-bearing copy.
-  browser.tabLabelLifecycleHolds += 1
+  tabLabelsOf(browser).lifecycleHolds += 1
   try {
-    if (browser.pendingTabLabels.size) await Promise.allSettled([...browser.pendingTabLabels])
+    if (tabLabelsOf(browser).pending.size) await Promise.allSettled([...tabLabelsOf(browser).pending])
     return await run()
   } finally {
-    browser.tabLabelLifecycleHolds -= 1
+    tabLabelsOf(browser).lifecycleHolds -= 1
   }
 }
 
 /** Throws unless a label edit may start now: restored, not shutting down, no label-bearing operation held and fewer than eight saves pending. */
 export function assertTabLabelAdmission(browser: Browser): void {
-  if (!browser.initialized || browser.destroyed || browser.tabLabelAdmissionClosed || browser.tabLabelLifecycleHolds) throw new LocalizedError('appErrors.tabs.labelBusy')
-  if (browser.pendingTabLabels.size >= 8) throw new LocalizedError('appErrors.tabs.labelsPending')
+  if (!browser.initialized || browser.destroyed || tabLabelsOf(browser).admissionClosed || tabLabelsOf(browser).lifecycleHolds) throw new LocalizedError('appErrors.tabs.labelBusy')
+  if (tabLabelsOf(browser).pending.size >= 8) throw new LocalizedError('appErrors.tabs.labelsPending')
 }
 
 /**
@@ -58,7 +67,7 @@ export async function saveTabLabel(browser: Browser, tabId: string, value: strin
       publishChange(browser, false)
     }
   })
-  browser.pendingTabLabels.add(operation)
+  tabLabelsOf(browser).pending.add(operation)
   try {
     await operation
     if (tab.labelCommit === commit) { tab.labelDurabilityUnconfirmed = false; publishChange(browser, false) }
@@ -70,9 +79,9 @@ export async function saveTabLabel(browser: Browser, tabId: string, value: strin
     if (tab.labelCommit === commit) { tab.labelDurabilityUnconfirmed = true; publishChange(browser, false) }
     return { state: browserState(browser), status: 'durability-unconfirmed' }
   } finally {
-    browser.pendingTabLabels.delete(operation)
+    tabLabelsOf(browser).pending.delete(operation)
   }
 }
 
 /** Refuses tab label edits from now on, as Hronaut shuts down. */
-export function stopTabLabelEdits(browser: Browser): void { browser.tabLabelAdmissionClosed = true }
+export function stopTabLabelEdits(browser: Browser): void { tabLabelsOf(browser).admissionClosed = true }

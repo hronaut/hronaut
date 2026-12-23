@@ -7,21 +7,23 @@ import { NETWORK_FILTER_QUERY_DESCRIPTION, tabIdSchema } from '../../tool-schema
 import type { McpToolContext } from '../tool-context.js'
 import { networkRequests } from '../../../browser/network-inspection/network-inspection.js'
 
+const inputSchema = {
+  tabId: tabIdSchema.optional(),
+  query: z.string().max(500).optional().describe(NETWORK_FILTER_QUERY_DESCRIPTION),
+  resourceType: z.string().optional(),
+  sortBy: z.enum(['start-time', 'end-time', 'duration', 'waiting', 'size', 'status']).optional(),
+  sortDirection: z.enum(['asc', 'desc']).optional(),
+  limit: z.number().int().min(1).max(500).optional(),
+  clear: z.boolean().optional()
+}
+
 export function registerBrowserNetwork(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_network',
     {
       description: toolDescription('browser_network'),
-      inputSchema: {
-        tabId: tabIdSchema.optional(),
-        query: z.string().max(500).optional().describe(NETWORK_FILTER_QUERY_DESCRIPTION),
-        resourceType: z.string().optional(),
-        sortBy: z.enum(['start-time', 'end-time', 'duration', 'waiting', 'size', 'status']).optional(),
-        sortDirection: z.enum(['asc', 'desc']).optional(),
-        limit: z.number().int().min(1).max(500).optional(),
-        clear: z.boolean().optional()
-      }
+      inputSchema
     },
     tabTool('browser_network', async ({
       tabId,

@@ -6,11 +6,13 @@ import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 // A sequence settles as a key hold does: nothing was sent before its first down, and after it any failure is unknown.
 import { type KeyHoldSettlement, keyHoldSettlement } from '../browser-hold-key/key-hold-settlement.js'
 
+const inputSchema = { tabId: tabIdSchema, ...nativeKeySequenceFields }
+
 export function registerBrowserKeySequence(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_key_sequence',
-    { description: toolDescription('browser_key_sequence'), inputSchema: { tabId: tabIdSchema, ...nativeKeySequenceFields } },
+    { description: toolDescription('browser_key_sequence'), inputSchema },
     tabTool('browser_key_sequence', async ({ tabId, events }: NativeKeySequenceInput, call: WorkspaceToolCall<KeyHoldSettlement>) => {
       // Re-checks the call before each native input event, also while the sequence waits between them.
       const validateNativeInput = (validateContext: () => void): void => {

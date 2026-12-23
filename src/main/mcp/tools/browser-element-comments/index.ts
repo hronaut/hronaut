@@ -13,22 +13,24 @@ const RECHECK_MS = 250
 
 type FoundComment = { tabId: string; comment: BrowserElementComment }
 
+const inputSchema = {
+  workspaceId: workspaceIdSchema,
+  action: z.enum(['list', 'wait', 'reply', 'resolve']).default('list'),
+  tabId: tabIdSchema.optional().describe('Only comments of this tab; every tab of the workspace otherwise.'),
+  commentId: uuidArgumentSchema.optional().describe('Id from list, required for reply and resolve.'),
+  text: z.string().trim().min(1).max(ELEMENT_COMMENT_LIMITS.textChars).optional()
+    .describe('Your answer, which the person reads in Hronaut. Required for reply, optional for resolve.'),
+  includeResolved: z.boolean().default(false),
+  timeoutMs: z.number().int().min(1).max(60_000).default(30_000).describe('How long wait waits for a comment you have not answered.')
+}
+
 export function registerBrowserElementComments(context: McpToolContext): void {
   const { manager, registerTool, requireActiveCapabilityDispatch, requireAgentWorkspace, tool, workspaceNotices } = context
   registerTool(
     'browser_element_comments',
     {
       description: toolDescription('browser_element_comments'),
-      inputSchema: {
-        workspaceId: workspaceIdSchema,
-        action: z.enum(['list', 'wait', 'reply', 'resolve']).default('list'),
-        tabId: tabIdSchema.optional().describe('Only comments of this tab; every tab of the workspace otherwise.'),
-        commentId: uuidArgumentSchema.optional().describe('Id from list, required for reply and resolve.'),
-        text: z.string().trim().min(1).max(ELEMENT_COMMENT_LIMITS.textChars).optional()
-          .describe('Your answer, which the person reads in Hronaut. Required for reply, optional for resolve.'),
-        includeResolved: z.boolean().default(false),
-        timeoutMs: z.number().int().min(1).max(60_000).default(30_000).describe('How long wait waits for a comment you have not answered.')
-      }
+      inputSchema
     },
     tool(async (input: {
       workspaceId: string

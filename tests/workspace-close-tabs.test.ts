@@ -137,11 +137,10 @@ async function browser() {
       [OTHER, workspace(OTHER, '9f4eb9fb-dcb5-42d3-a72a-b7f15b5a4b55', OTHER_AWAKE)]
     ]),
     savedTabGroups: new Map(), workspaceOperations: new Map(), savedWorkspaceOperations: new Map(),
-    workspaceStorageOperation: null, pendingWorkspaceOperationPromises: new Set(), pendingTabLabels: new Set(),
-    tabLabelLifecycleHolds: 0, tabLabelAdmissionClosed: false, pendingHumanTabCloses: new Map(), expectedTabClosures: new Set(), closedTabs: [],
+    workspaceStorageOperation: null, pendingWorkspaceOperationPromises: new Set(),
+    expectedTabClosures: new Set(), closedTabs: [],
     detachedClosedTabs: new Set(),
     deletedWorkspaceStorageIds: new Set(), workspacesBeingDeleted: new Map(), workspaceStorageCleanupBlocked: false,
-    workspaceContinuity: { guardedWorkspaceIds: () => [] },
     allTabsMuted: false, allHumanInteractionLocked: false,
     activeTabId: SHOWN, splitView: null, restingSplitViews: [], tabSelectionGeneration: 0, options: {},
     reactInspectionController: { invalidateWorkspace: vi.fn() },
