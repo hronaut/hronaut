@@ -1,6 +1,7 @@
-import type { IpcMain, IpcMainInvokeEvent } from 'electron'
+import type { IpcMainInvokeEvent } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import type { AppSettings } from '../src/shared/types.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 vi.mock('electron', () => ({ app: { getPath: () => '' }, nativeTheme: {} }))
 // The fake browser below stands in for the tabs; this reaches its stub.
@@ -17,12 +18,12 @@ type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown
 
 function settingsIpc() {
   const handlers = new Map<string, Handler>()
-  const ipcMain = { handle: (channel: string, handler: Handler) => { handlers.set(channel, handler) }, on: () => ipcMain } as unknown as IpcMain
+  const ipcMain = checkedIpc((channel: string, handler: Handler) => { handlers.set(channel, handler) })
   let settings: AppSettings = { ...DEFAULT_SETTINGS }
   const tabs = { applySiteMutingToTabs: vi.fn() }
   const host = {
     assertTrustedSender: vi.fn(),
-    handleBrowserIpc: (channel: string, handler: Handler) => { handlers.set(channel, handler) },
+    handleBrowserIpc: checkedIpc((channel: string, handler: Handler) => { handlers.set(channel, handler) }).handle,
     tabs: () => tabs,
     settings: () => settings,
     updateSettings: vi.fn(async (patch: Partial<AppSettings>) => { settings = { ...settings, ...patch } }),

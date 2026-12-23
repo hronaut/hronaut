@@ -1,5 +1,5 @@
 import { app, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
-import type { IpcHandler, TypedIpcMain } from './typed-ipc.js'
+import type { IpcHandler, SenderCheck, TypedIpcMain } from './typed-ipc.js'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { WorkspaceStartupState } from './workspace-startup.js'
@@ -44,21 +44,22 @@ interface IpcGuardsHost {
 }
 
 /**
- * The checks every trusted IPC handler runs: which shell document sent the message, the main window's or the detached
+ * The checks trusted IPC channels run before their handlers: which shell document sent the message, the main window's or the detached
  * panel window's, and whether saved workspaces are ready for browser changes. Readiness is separate from sender
- * trust; each register*Ipc module calls the checks it needs inside its own handlers.
+ * trust; each register*Ipc module names the check of every channel it registers.
  */
 export function createIpcGuards(host: IpcGuardsHost): {
-  assertTrustedShellSender(event: IpcMainInvokeEvent | IpcMainEvent): void
+  assertTrustedShellSender(event: IpcMainInvokeEvent | IpcMainEvent): undefined
   isShellWindowSender(event: IpcMainInvokeEvent | IpcMainEvent): boolean
   isMainShellSender(event: IpcMainInvokeEvent | IpcMainEvent): boolean
-  assertMainShellSender(event: IpcMainInvokeEvent | IpcMainEvent): void
-  assertPanelShellSender(event: IpcMainInvokeEvent | IpcMainEvent): void
+  assertMainShellSender(event: IpcMainInvokeEvent | IpcMainEvent): undefined
+  acceptMainShellMessage(event: IpcMainEvent): boolean
+  assertPanelShellSender(event: IpcMainInvokeEvent | IpcMainEvent): undefined
   isHronautPageSender(event: IpcMainInvokeEvent): boolean
   assertWorkspaceInitialized(): void
-  assertInitializedMainShellSender(event: IpcMainInvokeEvent): void
-  assertInitializedTrustedShellSender(event: IpcMainInvokeEvent): void
-  runWorkspaceRead<T>(event: IpcMainInvokeEvent, assertSender: (event: IpcMainInvokeEvent) => void, read: () => T): Promise<T>
+  assertInitializedMainShellSender(event: IpcMainInvokeEvent): undefined
+  assertInitializedTrustedShellSender(event: IpcMainInvokeEvent): undefined
+  runWorkspaceRead<T>(event: IpcMainInvokeEvent, assertSender: SenderCheck, read: () => T): Promise<T>
   handleBrowserIpc: TypedIpcMain['handle']
 } {
   /**
@@ -75,7 +76,7 @@ export function createIpcGuards(host: IpcGuardsHost): {
     return fromMain || fromPanel
   }
 
-  function assertTrustedShellSender(event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent): void {
+  function assertTrustedShellSender(event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent): undefined {
     if (host.workspaceStartup.failure) throw host.workspaceStartup.failure
     if (!isShellWindowSender(event)) throw new Error('Rejected IPC from an untrusted renderer')
   }
@@ -86,12 +87,22 @@ export function createIpcGuards(host: IpcGuardsHost): {
     return Boolean(host.mainWindowRefs.window && event.sender === host.mainWindowRefs.window.webContents && trustedUrlMatches(actual, trustedShellUrl()))
   }
 
-  function assertMainShellSender(event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent): void {
+  function assertMainShellSender(event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent): undefined {
     if (host.workspaceStartup.failure) throw host.workspaceStartup.failure
     if (!isMainShellSender(event)) throw new Error('Rejected IPC from a non-primary renderer')
   }
 
-  function assertPanelShellSender(event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent): void {
+  /**
+   * Admits a message the main window's shell sends without waiting for an answer. Once saved workspaces failed to start
+   * every message is dropped, since an error would reach nobody; before that another sender still throws.
+   */
+  function acceptMainShellMessage(event: Electron.IpcMainEvent): boolean {
+    if (host.workspaceStartup.failure) return false
+    assertMainShellSender(event)
+    return true
+  }
+
+  function assertPanelShellSender(event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent): undefined {
     if (host.workspaceStartup.failure) throw host.workspaceStartup.failure
     const actual = event.senderFrame?.url
     if (!host.panelWindowRefs.window || !host.panelWindowRefs.url || event.sender !== host.panelWindowRefs.window.webContents || !trustedUrlMatches(actual, host.panelWindowRefs.url)) {
@@ -116,17 +127,17 @@ export function createIpcGuards(host: IpcGuardsHost): {
     if (!host.workspaceStartup.initialized) throw new LocalizedError('appErrors.startup.unavailable')
   }
 
-  function assertInitializedMainShellSender(event: Electron.IpcMainInvokeEvent): void {
+  function assertInitializedMainShellSender(event: Electron.IpcMainInvokeEvent): undefined {
     assertMainShellSender(event)
     assertWorkspaceInitialized()
   }
 
-  function assertInitializedTrustedShellSender(event: Electron.IpcMainInvokeEvent): void {
+  function assertInitializedTrustedShellSender(event: Electron.IpcMainInvokeEvent): undefined {
     assertTrustedShellSender(event)
     assertWorkspaceInitialized()
   }
 
-  function runWorkspaceRead<T>(event: Electron.IpcMainInvokeEvent, assertSender: (event: Electron.IpcMainInvokeEvent) => void, read: () => T): Promise<T> {
+  function runWorkspaceRead<T>(event: Electron.IpcMainInvokeEvent, assertSender: SenderCheck, read: () => T): Promise<T> {
     return host.workspaceStartupReads.run(event, host.workspaceStartup.initialization, () => assertSender(event), assertWorkspaceInitialized, read)
   }
 
@@ -138,8 +149,10 @@ export function createIpcGuards(host: IpcGuardsHost): {
     TABS_IPC.getState, SPLIT_DIVIDER_IPC.get, EMULATION_FRAME_IPC.get, PAGE_CARD_IPC.get
   ]
 
-  function handleBrowserIpc<Args extends unknown[], Result>(channel: InvokeChannel<Args, Result>, listener: NoInfer<IpcHandler<Result>>): void {
-    host.ipcMain.handle(channel, (event, ...args) => {
+  function handleBrowserIpc<Args extends unknown[], Result>(
+    channel: InvokeChannel<Args, Result>, sender: SenderCheck, listener: NoInfer<IpcHandler<Result>>
+  ): void {
+    host.ipcMain.handle(channel, sender, (event, ...args) => {
       if (host.workspaceStartup.failure) throw host.workspaceStartup.failure
       if (!admittedDuringRestore.includes(channel)) assertWorkspaceInitialized()
       return listener(event, ...args)
@@ -151,6 +164,7 @@ export function createIpcGuards(host: IpcGuardsHost): {
     isShellWindowSender,
     isMainShellSender,
     assertMainShellSender,
+    acceptMainShellMessage,
     assertPanelShellSender,
     isHronautPageSender,
     assertWorkspaceInitialized,

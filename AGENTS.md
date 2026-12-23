@@ -96,6 +96,10 @@ checks the first eight.
   Main registers on `TypedIpcMain` and sends events with `sendTo`
   (`src/main/typed-ipc.ts`), so each answer and event is checked against its
   channel; arguments from a renderer arrive as `unknown` and are checked first.
+  Every registration names who may send on the channel, a check from
+  `src/main/ipc-guards.ts` or the feature's own, which runs before the handler;
+  one without it does not compile. After an `await` that a sender could outlive,
+  a handler calls the check again itself.
 - Code that runs in a page is a typed function in a `<feature>.page.ts` file
   beside its feature, not a script in a template literal. `pageScript(fn, ...)`
   (`src/shared/page-script.ts`) sends the function's own source, created in

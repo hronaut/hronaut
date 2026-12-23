@@ -1,12 +1,12 @@
-import type { IpcMainInvokeEvent, WebContents } from 'electron'
+import type { WebContents } from 'electron'
 import { ELEMENT_COMMENTS_IPC } from '../shared/ipc/element-comments.js'
 import type { Browser } from './browser/browser.js'
 import { addElementComment, dropCommentTarget, pickCommentTarget, removeElementComment, replyToAgent } from './browser/element-comments/element-comments.js'
 import { showCommentMarks } from './browser/element-comments/comment-marks.js'
-import type { TypedIpcMain } from './typed-ipc.js'
+import type { SenderCheck, TypedIpcMain } from './typed-ipc.js'
 
 interface ElementCommentsIpcHost {
-  assertTrustedSender(event: IpcMainInvokeEvent): void
+  assertTrustedSender: SenderCheck
   /** Registers a handler that is refused while saved workspaces are still initializing or failed to start. */
   handleBrowserIpc: TypedIpcMain['handle']
   tabs(): Browser
@@ -28,20 +28,17 @@ function commentRequest<Field extends 'id' | 'text'>(value: unknown, fields: rea
 
 /** Dependencies stay lazy because handlers are registered before the window loads. */
 export function registerElementCommentsIpc(host: ElementCommentsIpcHost): void {
-  host.handleBrowserIpc(ELEMENT_COMMENTS_IPC.pick, async (event, tabId: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(ELEMENT_COMMENTS_IPC.pick, host.assertTrustedSender, async (event, tabId: unknown) => {
     const result = await pickCommentTarget(host.tabs(), optionalTabId(tabId))
     // The click left the keyboard in the page, and the person writes the comment next.
     if (!result.canceled && !event.sender.isDestroyed()) event.sender.focus()
     return result
   })
-  host.handleBrowserIpc(ELEMENT_COMMENTS_IPC.dropTarget, (event, tabId: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(ELEMENT_COMMENTS_IPC.dropTarget, host.assertTrustedSender, (_event, tabId: unknown) => {
     dropCommentTarget(host.tabs(), optionalTabId(tabId))
   })
   const watchedWindows = new WeakSet<WebContents>()
-  host.handleBrowserIpc(ELEMENT_COMMENTS_IPC.showMarks, (event, tabId: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(ELEMENT_COMMENTS_IPC.showMarks, host.assertTrustedSender, (event, tabId: unknown) => {
     if (tabId !== null && typeof tabId !== 'string') throw new TypeError('Invalid tab ID')
     const shell = event.sender
     const shellId = shell.id
@@ -55,18 +52,15 @@ export function registerElementCommentsIpc(host: ElementCommentsIpcHost): void {
     shell.on('did-start-loading', hide)
     shell.once('destroyed', hide)
   })
-  host.handleBrowserIpc(ELEMENT_COMMENTS_IPC.add, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(ELEMENT_COMMENTS_IPC.add, host.assertTrustedSender, (_event, value: unknown) => {
     const { tabId, text } = commentRequest(value, ['text'])
     addElementComment(host.tabs(), text, tabId)
   })
-  host.handleBrowserIpc(ELEMENT_COMMENTS_IPC.reply, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(ELEMENT_COMMENTS_IPC.reply, host.assertTrustedSender, (_event, value: unknown) => {
     const { tabId, id, text } = commentRequest(value, ['id', 'text'])
     replyToAgent(host.tabs(), id, text, tabId)
   })
-  host.handleBrowserIpc(ELEMENT_COMMENTS_IPC.remove, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(ELEMENT_COMMENTS_IPC.remove, host.assertTrustedSender, (_event, value: unknown) => {
     const { tabId, id } = commentRequest(value, ['id'])
     removeElementComment(host.tabs(), id, tabId)
   })

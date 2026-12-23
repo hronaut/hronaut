@@ -1,5 +1,4 @@
-import type { IpcMainInvokeEvent } from 'electron'
-import type { TypedIpcMain } from './typed-ipc.js'
+import type { SenderCheck, TypedIpcMain } from './typed-ipc.js'
 import type { Browser } from './browser/browser.js'
 import { qrCodeFilename, qrCodePng } from './browser/qr-code/qr-code-image.js'
 import { downloadGeneratedFile } from './browser/downloads/browser-downloads.js'
@@ -9,7 +8,7 @@ import { QR_CODE_IPC } from '../shared/ipc/qr-code.js'
 const QR_CODE_TEXT_MAX_LENGTH = 8192
 
 interface QrCodeIpcHost {
-  assertTrustedSender(event: IpcMainInvokeEvent): void
+  assertTrustedSender: SenderCheck
   /** Registers a handler that is refused while saved workspaces are still initializing or failed to start. */
   handleBrowserIpc: TypedIpcMain['handle']
   tabs(): Browser
@@ -23,12 +22,10 @@ interface QrCodeIpcHost {
  * lazy because handlers are registered before the window loads.
  */
 export function registerQrCodeIpc(host: QrCodeIpcHost): void {
-  host.handleBrowserIpc(QR_CODE_IPC.copy, async (event, text: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(QR_CODE_IPC.copy, host.assertTrustedSender, async (_event, text: unknown) => {
     await host.copyPngToClipboard(qrCodeImage(text))
   })
-  host.handleBrowserIpc(QR_CODE_IPC.download, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(QR_CODE_IPC.download, host.assertTrustedSender, (_event, value: unknown) => {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new TypeError('Invalid QR code request')
     const { tabId, text, address } = value as Record<string, unknown>
     if (typeof tabId !== 'string' || typeof address !== 'string' || address.length > QR_CODE_TEXT_MAX_LENGTH) throw new TypeError('Invalid QR code request')

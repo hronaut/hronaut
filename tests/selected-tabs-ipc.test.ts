@@ -2,6 +2,7 @@ import type { IpcMainInvokeEvent } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import { registerTabsIpc } from '../src/main/tabs-ipc.js'
 import type { BrowserState } from '../src/shared/types.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 // The handlers move tabs and open the tab menu with the browser; those run on the fake browser's stubs.
 vi.mock('../src/main/browser/tab-arrangement/tab-arrangement.js', async (importOriginal) => ({
@@ -28,7 +29,7 @@ function selectedTabsIpc(options: { trusted?: boolean } = {}) {
   registerTabsIpc({
     assertTrustedSender: () => { if (options.trusted === false) throw new Error('Untrusted sender') },
     assertMainShellSender: () => undefined,
-    handleBrowserIpc: (channel: string, listener: unknown) => { handlers.set(channel, listener as Handler) },
+    handleBrowserIpc: checkedIpc((channel: string, listener: unknown) => { handlers.set(channel, listener as Handler) }).handle,
     runWorkspaceRead: async <T>(_event: IpcMainInvokeEvent, _assert: unknown, read: () => T) => read(),
     tabs: () => tabs as never,
     mcpServer: () => null,

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { IpcMainInvokeEvent } from 'electron'
 import { registerTaskManagerIpc } from '../src/main/task-manager-ipc.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 // The handlers read and end processes with the browser; those run on the fake browser's stubs.
 vi.mock('../src/main/browser/task-manager/task-manager.js', async (importOriginal) => ({
@@ -13,13 +14,13 @@ type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown
 
 function register() {
   const handlers = new Map<string, Handler>()
-  const assertMainSender = vi.fn((event: IpcMainInvokeEvent) => {
+  const assertMainSender = vi.fn((event: IpcMainInvokeEvent): undefined => {
     if ((event as unknown as { trusted?: boolean }).trusted !== true) throw new Error('Rejected IPC from a non-primary renderer')
   })
   const tabs = { taskManagerProcesses: vi.fn(() => [{ pid: 10 }]), endTaskManagerProcess: vi.fn() }
   registerTaskManagerIpc({
     assertMainSender,
-    handleBrowserIpc: (channel, listener) => { handlers.set(channel, listener as Handler) },
+    handleBrowserIpc: checkedIpc((channel, listener) => { handlers.set(channel, listener as Handler) }).handle,
     tabs: () => tabs as never
   })
   const trusted = { trusted: true } as unknown as IpcMainInvokeEvent

@@ -1,7 +1,7 @@
 import { constants } from 'node:fs'
 import { open } from 'node:fs/promises'
-import type { IpcMainInvokeEvent, WebContents } from 'electron'
-import type { TypedIpcMain } from '../typed-ipc.js'
+import type { WebContents } from 'electron'
+import type { SenderCheck, TypedIpcMain } from '../typed-ipc.js'
 import type { BookmarkImportResult, BrowserBookmark } from '../../shared/types.js'
 import { writeTextFileAtomically } from '../atomic-file.js'
 import type { BookmarkStore } from './bookmark-store.js'
@@ -13,7 +13,7 @@ import { BOOKMARKS_IPC } from '../../shared/ipc/bookmarks.js'
 export const MAX_BOOKMARKS_FILE_BYTES = 16 * 1024 * 1024
 
 interface BookmarksFileIpcHost {
-  assertTrustedSender(event: IpcMainInvokeEvent): void
+  assertTrustedSender: SenderCheck
   bookmarks(): Pick<BookmarkStore, 'list' | 'collectionSnapshot' | 'importBookmarks'>
   /** The file the person picks in the system's Save dialog over the asking window, suggested by name; none when they cancel. */
   pickExportFile(sender: WebContents, suggestedName: string): Promise<string | undefined>
@@ -68,8 +68,7 @@ async function readBookmarksFile(path: string): Promise<Buffer> {
  * own dialogs; the window only asks for the dialog and hears what happened.
  */
 export function registerBookmarksFileIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host: BookmarksFileIpcHost): void {
-  ipcMain.handle(BOOKMARKS_IPC.exportFile, async (event): Promise<number | null> => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(BOOKMARKS_IPC.exportFile, host.assertTrustedSender, async (event): Promise<number | null> => {
     const path = await host.pickExportFile(event.sender, exportFileName(host.now?.() ?? new Date()))
     if (!path) return null
     const store = host.bookmarks()
@@ -81,8 +80,7 @@ export function registerBookmarksFileIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, 
     }
     return bookmarks.length
   })
-  ipcMain.handle(BOOKMARKS_IPC.importFile, async (event): Promise<BookmarkImportResult | null> => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(BOOKMARKS_IPC.importFile, host.assertTrustedSender, async (event): Promise<BookmarkImportResult | null> => {
     const path = await host.pickImportFile(event.sender)
     if (!path) return null
     const { bookmarks: found, notRead } = parseBookmarksHtml(decodeBookmarksFile(await readBookmarksFile(path)))

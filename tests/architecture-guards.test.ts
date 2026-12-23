@@ -99,6 +99,11 @@ describe('the architecture rules in AGENTS.md', { timeout: SCAN_TIMEOUT }, () =>
     expect(uses, 'untyped IPC in main: take TypedIpcMain and use sendTo from src/main/typed-ipc.ts').toEqual([])
   })
 
+  it('lets no module register around the sender checks: only the two wrappers of Electron\'s ipcMain take it unchecked', () => {
+    const unchecked = files.filter(file => file.startsWith('src/main/') && /\bUncheckedIpcMain\b/.test(readFileSync(join(ROOT, file), 'utf8')))
+    expect(unchecked.sort()).toEqual(['src/main/localized-error.ts', 'src/main/typed-ipc.ts'])
+  })
+
   it('finds a channel sent with a renderer\'s own send, a listener on Electron\'s ipcMain and the IpcMain type, and leaves out sendTo and other sends', () => {
     const code = [
       "import type { IpcMain } from 'electron'",

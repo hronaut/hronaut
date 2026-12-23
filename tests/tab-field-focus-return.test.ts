@@ -20,6 +20,7 @@ import { Browser } from '../src/main/browser/browser.js'
 import type { BrowserTab } from '../src/main/browser/browser-tab.js'
 import { selectTabAndWait } from '../src/main/browser/tab-selection/tab-selection.js'
 import { registerShellIpc } from '../src/main/shell-ipc.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 type Listener = (event: IpcMainEvent, ...args: unknown[]) => void
 
@@ -78,10 +79,9 @@ function fixture() {
 
   // The shell saying which of the shown tab's fields has the keyboard, as it does over IPC.
   const listeners = new Map<string, Listener>()
-  registerShellIpc({ on: (channel: string, listener: Listener) => { listeners.set(channel, listener) }, handle: vi.fn() } as never, {
+  registerShellIpc(checkedIpc((channel: string, listener: Listener) => { listeners.set(channel, listener) }), {
     handleBrowserIpc: vi.fn(),
-    assertMainShellSender: vi.fn(),
-    workspaceStartupFailure: () => undefined,
+    acceptMainShellMessage: vi.fn(() => true),
     tabs: () => manager
   } as never)
   const fieldFocused = (field: unknown) => listeners.get('shell:tab-field-focused')!({ sender: shell } as unknown as IpcMainEvent, field)

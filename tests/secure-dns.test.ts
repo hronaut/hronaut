@@ -1,7 +1,8 @@
-import type { IpcMain, IpcMainInvokeEvent } from 'electron'
+import type { IpcMainInvokeEvent } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import { SECURE_DNS_PROVIDERS, isSecureDnsTemplate, readSecureDns } from '../src/shared/secure-dns.js'
 import type { AppSettings } from '../src/shared/types.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 vi.mock('electron', () => ({ app: { getPath: () => '' }, nativeTheme: {} }))
 
@@ -19,7 +20,7 @@ const CLOUDFLARE = SECURE_DNS_PROVIDERS[0]!.template
 
 function secureDnsIpc(saved: Partial<AppSettings> = {}) {
   const handlers = new Map<string, Handler>()
-  const ipcMain = { handle: (channel: string, handler: Handler) => { handlers.set(channel, handler) } } as unknown as IpcMain
+  const ipcMain = checkedIpc((channel: string, handler: Handler) => { handlers.set(channel, handler) })
   let settings: AppSettings = { ...DEFAULT_SETTINGS, ...saved }
   let saveFails = false
   const app = { configureHostResolver: vi.fn() }

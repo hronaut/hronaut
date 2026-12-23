@@ -8,6 +8,7 @@ import { translate } from '../src/shared/i18n.js'
 vi.mock('electron', () => ({ app: { getPath: () => '' }, nativeTheme: {} }))
 
 const { registerSettingsIpc } = await import('../src/main/settings/settings-ipc.js')
+const { senderCheckedIpc } = await import('../src/main/typed-ipc.js')
 const { withTranslatedIpcErrors } = await import('../src/main/localized-error.js')
 const { createSettingsRuntime } = await import('../src/main/settings/settings-runtime.js')
 const { DEFAULT_SETTINGS } = await import('../src/main/settings/settings-store.js')
@@ -25,7 +26,7 @@ afterEach(async () => { await rm(root, { recursive: true, force: true }) })
 function settingsIpc(options: { directory: string, openPath?: () => Promise<string>, chosen?: string, saveDialogDirectory?: string }) {
   const handlers = new Map<string, Handler>()
   const ipcMain = { handle: (channel: string, handler: Handler) => { handlers.set(channel, handler) }, on: () => ipcMain } as unknown as IpcMain
-  const translated = withTranslatedIpcErrors(ipcMain, { isHronautPage: () => true, text: (key, parameters) => translate('de-DE', key, parameters) })
+  const translated = senderCheckedIpc(withTranslatedIpcErrors(ipcMain, { isHronautPage: () => true, text: (key, parameters) => translate('de-DE', key, parameters) }))
   const openPath = vi.fn(options.openPath ?? (async () => ''))
   const setDownloadPath = vi.fn()
   const save = vi.fn(async () => undefined)

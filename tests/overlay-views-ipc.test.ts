@@ -1,6 +1,7 @@
 import type { IpcMainEvent } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import { registerOverlayViewsIpc } from '../src/main/overlays/overlay-views-ipc.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 // Closing the window closes the overlay views, and a view's last report could still arrive afterwards: its sender
 // check threw, an uncaught exception in main. Each report now counts only from the view that draws now, and one from
@@ -22,9 +23,9 @@ describe('overlay views\' reports', () => {
     const shellTooltips = { show: vi.fn(), hide: vi.fn(), measured: vi.fn(), shownId: undefined }
     const sidebarOverlay = { refused: vi.fn(), show: vi.fn(), hide: vi.fn(), rendered: vi.fn(), pointer: vi.fn(), received: vi.fn(), tooltip: vi.fn((request: unknown) => request) }
     const statusBubble = { measured: vi.fn() }
-    registerOverlayViewsIpc({ on: (channel: string, handler: (event: IpcMainEvent, value?: unknown) => void) => { handlers.set(channel, handler) } } as never, {
+    registerOverlayViewsIpc(checkedIpc((channel: string, handler: (event: IpcMainEvent, value?: unknown) => void) => { handlers.set(channel, handler) }), {
       isMainShellSender: (event) => event.sender === shell,
-      assertMainShellSender: vi.fn(),
+      acceptMainShellMessage: vi.fn(() => true),
       workspaceStartupFailure: () => options.startupFailure,
       shellTooltips: () => shellTooltips as never,
       agentCards: () => agentCards as never,

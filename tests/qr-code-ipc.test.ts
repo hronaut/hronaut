@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { IpcMainInvokeEvent } from 'electron'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 vi.mock('electron', () => ({
   nativeImage: {
@@ -25,7 +26,7 @@ function harness() {
   const copyPngToClipboard = vi.fn(async () => ({ width: 1, height: 1 }))
   registerQrCodeIpc({
     assertTrustedSender: (event) => { if (event !== trusted) throw new Error('Untrusted sender') },
-    handleBrowserIpc: (channel, listener) => { handlers.set(channel, listener as never) },
+    handleBrowserIpc: checkedIpc((channel, listener) => { handlers.set(channel, listener as never) }).handle,
     tabs: () => ({ downloadGeneratedFile }) as never,
     copyPngToClipboard
   })

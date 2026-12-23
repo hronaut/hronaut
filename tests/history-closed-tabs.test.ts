@@ -12,6 +12,7 @@ import { SiteIconStore } from '../src/main/bookmarks-history/site-icon-store.js'
 import { registerBrowsingDataIpc } from '../src/main/site-data/browsing-data-ipc.js'
 import { registerCollectionIpc } from '../src/main/collection-ipc.js'
 import { createSiteData } from '../src/main/site-data/site-data.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 vi.mock('electron', () => ({
   session: {}, WebContentsView: class {}, nativeImage: {}, shell: {}, app: { getPath: () => tmpdir() }, powerMonitor: { on: () => undefined }
@@ -153,7 +154,8 @@ describe('recently closed tabs and the history', () => {
     const handlers = new Map<string, (...args: unknown[]) => unknown>()
     const historyEntryRemoved = vi.fn()
     const historyCleared = vi.fn()
-    registerCollectionIpc({ handle: (channel: string, listener: (...args: unknown[]) => unknown) => { handlers.set(channel, listener) } } as never, {
+    registerCollectionIpc(checkedIpc((channel: string, listener: (...args: unknown[]) => unknown) => { handlers.set(channel, listener) }), {
+      assertReadSender: () => undefined,
       runRead: async (_event, read) => read(),
       assertTrustedSender: () => undefined,
       bookmarks: () => { throw new Error('Not used') },
@@ -183,7 +185,7 @@ describe('recently closed tabs and the history', () => {
     const handlers = new Map<string, (...args: unknown[]) => unknown>()
     registerBrowsingDataIpc({
       assertTrustedSender: () => undefined,
-      handleBrowserIpc: ((channel: string, listener: (...args: unknown[]) => unknown) => { handlers.set(channel, listener) }) as never,
+      handleBrowserIpc: checkedIpc((channel: string, listener: (...args: unknown[]) => unknown) => { handlers.set(channel, listener) }).handle,
       tabs: () => ({ ...tabs, getState: () => ({ tabs: [] }) }) as never,
       historyStore: () => history,
       bookmarkStore: () => ({ list: () => [] }),
@@ -227,7 +229,7 @@ describe('recently closed tabs and the history', () => {
     const forgetAgentStepsSince = vi.fn()
     registerBrowsingDataIpc({
       assertTrustedSender: () => undefined,
-      handleBrowserIpc: ((channel: string, listener: (...args: unknown[]) => unknown) => { handlers.set(channel, listener) }) as never,
+      handleBrowserIpc: checkedIpc((channel: string, listener: (...args: unknown[]) => unknown) => { handlers.set(channel, listener) }).handle,
       tabs: () => ({ ...tabs, getState: () => ({ tabs: [] }) }) as never,
       historyStore: () => history,
       bookmarkStore: () => ({ list: () => [] }),

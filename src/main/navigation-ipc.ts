@@ -1,5 +1,4 @@
-import type { IpcMainInvokeEvent } from 'electron'
-import type { TypedIpcMain } from './typed-ipc.js'
+import type { SenderCheck, TypedIpcMain } from './typed-ipc.js'
 import { FIND_PAGE_KEYS, type BrowserFindPageKey, type BrowserPdfPageSize } from '../shared/types.js'
 import type { Browser } from './browser/browser.js'
 import { showHistoryMenu } from './browser/context-menus/history-menu.js'
@@ -33,7 +32,7 @@ function findPageKey(value: unknown): BrowserFindPageKey {
 }
 
 interface NavigationIpcHost {
-  assertTrustedSender(event: IpcMainInvokeEvent): void
+  assertTrustedSender: SenderCheck
   /** Registers a handler that is refused while saved workspaces are still initializing or failed to start. */
   handleBrowserIpc: TypedIpcMain['handle']
   tabs(): Browser
@@ -43,32 +42,27 @@ interface NavigationIpcHost {
 
 /** Dependencies stay lazy because handlers are registered before the window loads. */
 export function registerNavigationIpc(host: NavigationIpcHost): void {
-  host.handleBrowserIpc(NAVIGATION_IPC.toggleDevTools, (event, tabId: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(NAVIGATION_IPC.toggleDevTools, host.assertTrustedSender, (_event, tabId: unknown) => {
     return toggleDevTools(host.tabs(), optionalTabId(tabId))
   })
-  host.handleBrowserIpc(NAVIGATION_IPC.showDevToolsConsole, (event, tabId: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(NAVIGATION_IPC.showDevToolsConsole, host.assertTrustedSender, (_event, tabId: unknown) => {
     return showDevToolsConsole(host.tabs(), optionalTabId(tabId))
   })
-  host.handleBrowserIpc(NAVIGATION_IPC.navigate, (event, options: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(NAVIGATION_IPC.navigate, host.assertTrustedSender, (_event, options: unknown) => {
     if (typeof options !== 'object' || options === null) throw new TypeError('Invalid navigation options')
     const { url, tabId } = options as Record<string, unknown>
     if (typeof url !== 'string') throw new TypeError('Invalid navigation options')
     return navigate(host.tabs(), url, optionalTabId(tabId), { byPerson: true, typed: true })
   })
-  host.handleBrowserIpc(NAVIGATION_IPC.back, (event, tabId) => { host.assertTrustedSender(event); return back(host.tabs(), optionalTabId(tabId), { byPerson: true }) })
-  host.handleBrowserIpc(NAVIGATION_IPC.forward, (event, tabId) => { host.assertTrustedSender(event); return forward(host.tabs(), optionalTabId(tabId), { byPerson: true }) })
-  host.handleBrowserIpc(NAVIGATION_IPC.showHistoryMenu, (event, options: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(NAVIGATION_IPC.back, host.assertTrustedSender, (_event, tabId) => { return back(host.tabs(), optionalTabId(tabId), { byPerson: true }) })
+  host.handleBrowserIpc(NAVIGATION_IPC.forward, host.assertTrustedSender, (_event, tabId) => { return forward(host.tabs(), optionalTabId(tabId), { byPerson: true }) })
+  host.handleBrowserIpc(NAVIGATION_IPC.showHistoryMenu, host.assertTrustedSender, (_event, options: unknown) => {
     if (typeof options !== 'object' || options === null) throw new TypeError('Invalid history list options')
     const { tabId, direction, anchor } = options as Record<string, unknown>
     if (typeof tabId !== 'string' || (direction !== 'back' && direction !== 'forward')) throw new TypeError('Invalid history list options')
     return showHistoryMenu(host.tabs(), tabId, direction, validAnchor(anchor))
   })
-  host.handleBrowserIpc(NAVIGATION_IPC.openNavigationInNewTab, (event, options: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(NAVIGATION_IPC.openNavigationInNewTab, host.assertTrustedSender, (_event, options: unknown) => {
     if (typeof options !== 'object' || options === null) throw new TypeError('Invalid new tab options')
     const { tabId, target, active } = options as Record<string, unknown>
     if (typeof tabId !== 'string' || (target !== 'back' && target !== 'forward' && target !== 'reload') || typeof active !== 'boolean') {
@@ -76,16 +70,14 @@ export function registerNavigationIpc(host: NavigationIpcHost): void {
     }
     return openNavigationInNewTab(host.tabs(), tabId, target, active)
   })
-  host.handleBrowserIpc(NAVIGATION_IPC.reload, (event, tabId) => { host.assertTrustedSender(event); return reload(host.tabs(), optionalTabId(tabId), { byPerson: true }) })
-  host.handleBrowserIpc(NAVIGATION_IPC.proceedPastCertificateError, (event, tabId: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(NAVIGATION_IPC.reload, host.assertTrustedSender, (_event, tabId) => { return reload(host.tabs(), optionalTabId(tabId), { byPerson: true }) })
+  host.handleBrowserIpc(NAVIGATION_IPC.proceedPastCertificateError, host.assertTrustedSender, (_event, tabId: unknown) => {
     if (typeof tabId !== 'string') throw new TypeError('Invalid tab')
     return proceedPastTabCertificateError(host.tabs(), tabId)
   })
-  host.handleBrowserIpc(NAVIGATION_IPC.reloadIgnoringCache, (event, tabId) => { host.assertTrustedSender(event); return reloadIgnoringCache(host.tabs(), optionalTabId(tabId), { byPerson: true }) })
-  host.handleBrowserIpc(NAVIGATION_IPC.stop, (event, tabId) => { host.assertTrustedSender(event); return stop(host.tabs(), optionalTabId(tabId)) })
-  host.handleBrowserIpc(NAVIGATION_IPC.findInPage, (event, options: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(NAVIGATION_IPC.reloadIgnoringCache, host.assertTrustedSender, (_event, tabId) => { return reloadIgnoringCache(host.tabs(), optionalTabId(tabId), { byPerson: true }) })
+  host.handleBrowserIpc(NAVIGATION_IPC.stop, host.assertTrustedSender, (_event, tabId) => { return stop(host.tabs(), optionalTabId(tabId)) })
+  host.handleBrowserIpc(NAVIGATION_IPC.findInPage, host.assertTrustedSender, (_event, options: unknown) => {
     if (typeof options !== 'object' || options === null) throw new TypeError('Invalid find options')
     const { query, tabId, forward, findNext, caseSensitive, fromSelectionStart } = options as Record<string, unknown>
     if (
@@ -98,8 +90,7 @@ export function registerNavigationIpc(host: NavigationIpcHost): void {
     ) throw new TypeError('Invalid find options')
     return findInPage(host.tabs(), query, { tabId, forward, findNext, caseSensitive, fromSelectionStart })
   })
-  host.handleBrowserIpc(NAVIGATION_IPC.stopFindInPage, (event, tabId: unknown, options: unknown = {}) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(NAVIGATION_IPC.stopFindInPage, host.assertTrustedSender, (_event, tabId: unknown, options: unknown = {}) => {
     if (tabId !== undefined && typeof tabId !== 'string') throw new TypeError('Invalid find tab')
     if (typeof options !== 'object' || options === null) throw new TypeError('Invalid stop find options')
     const { activateMatch, clearSelection } = options as Record<string, unknown>
@@ -109,18 +100,15 @@ export function registerNavigationIpc(host: NavigationIpcHost): void {
     ) throw new TypeError('Invalid stop find options')
     stopFindInPage(host.tabs(), tabId, { activateMatch, clearSelection })
   })
-  host.handleBrowserIpc(NAVIGATION_IPC.forwardFindKey, (event, tabId: unknown, key: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(NAVIGATION_IPC.forwardFindKey, host.assertTrustedSender, (_event, tabId: unknown, key: unknown) => {
     if (typeof tabId !== 'string') throw new TypeError('Invalid find tab')
     forwardFindKeyToPage(host.tabs(), tabId, findPageKey(key))
   })
-  host.handleBrowserIpc(NAVIGATION_IPC.findSelectionText, (event, tabId: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(NAVIGATION_IPC.findSelectionText, host.assertTrustedSender, (_event, tabId: unknown) => {
     if (typeof tabId !== 'string') throw new TypeError('Invalid find tab')
     return findSelectionText(host.tabs(), tabId)
   })
-  host.handleBrowserIpc(NAVIGATION_IPC.setZoom, (event, options: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(NAVIGATION_IPC.setZoom, host.assertTrustedSender, (_event, options: unknown) => {
     if (typeof options !== 'object' || options === null) throw new TypeError('Invalid page zoom options')
     const { tabId, action, percent } = options as Record<string, unknown>
     if (
@@ -130,8 +118,7 @@ export function registerNavigationIpc(host: NavigationIpcHost): void {
     ) throw new TypeError('Invalid page zoom options')
     return setZoom(host.tabs(), { tabId, action, percent })
   })
-  host.handleBrowserIpc(NAVIGATION_IPC.savePdf, (event, options: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(NAVIGATION_IPC.savePdf, host.assertTrustedSender, (event, options: unknown) => {
     if (typeof options !== 'object' || options === null) throw new TypeError('Invalid PDF options')
     const { tabId, filename, landscape, pageSize, outline, preferCSSPageSize } = options as Record<string, unknown>
     if (

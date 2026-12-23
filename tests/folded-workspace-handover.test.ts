@@ -7,6 +7,7 @@ import { closeTabTransition } from '../src/main/browser/tab-close/close-transiti
 import { sleepFallbackTab } from '../src/main/browser/tab-sleep/tab-sleep.js'
 import { registerWorkspacesIpc } from '../src/main/workspaces-ipc.js'
 import { WORKSPACES_IPC } from '../src/shared/ipc/workspaces.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 // Closing, or putting to sleep, the last tab of a workspace showed the first tab of the next one even when the tab strip
 // folded it, and the strip then unfolded it to show that tab. Chrome's view never goes to a tab of a collapsed group.
@@ -80,7 +81,7 @@ describe('the shell saying which workspaces the strip folds', () => {
     const handlers = new Map<string, Parameters<IpcMain['handle']>[1]>()
     registerWorkspacesIpc({
       assertTrustedSender: () => undefined,
-      handleBrowserIpc: (name: string, listener: Parameters<IpcMain['handle']>[1]) => { handlers.set(name, listener) },
+      handleBrowserIpc: checkedIpc((name: string, listener: Parameters<IpcMain['handle']>[1]) => { handlers.set(name, listener) }).handle,
       tabs: () => manager
     } as never)
     return (...args: unknown[]) => handlers.get(WORKSPACES_IPC.setFolded)!({} as IpcMainInvokeEvent, ...args)

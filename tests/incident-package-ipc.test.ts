@@ -2,6 +2,7 @@ import type { IpcMain, IpcMainInvokeEvent } from 'electron'
 import { expect, it, vi } from 'vitest'
 import { registerIncidentPackageIpc } from '../src/main/incident/incident-package-ipc.js'
 import type { IncidentDraft, IncidentPreview } from '../src/shared/incident-package.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 // The fake browser below stubs the functions the code under test calls; these reach its stubs.
 vi.mock('../src/main/browser/browser-state/browser-state.js', async (importOriginal) => ({
@@ -23,7 +24,7 @@ function fixture() {
     pickDestination: vi.fn<() => Promise<string | undefined>>(async () => '/tmp/reviewed.html'),
     write: vi.fn(async (_path: string, _text: string, _mode?: number, beforeCommit?: () => void) => { beforeCommit?.() })
   }
-  registerIncidentPackageIpc({ handle: (name, fn) => { handlers.set(name, fn) } }, host)
+  registerIncidentPackageIpc(checkedIpc((name, fn) => { handlers.set(name, fn) }), host)
   const call = (name: string, value?: unknown) => Promise.resolve().then(() => handlers.get(`browser:incident-${name}`)!(event, value))
   async function reviewed() {
     const draft = await call('capture', { tabId: 'tab', minutes: 1, kinds: ['repro'] }) as IncidentDraft

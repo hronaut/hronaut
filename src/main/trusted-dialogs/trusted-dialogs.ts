@@ -401,8 +401,7 @@ export function createTrustedDialogs<Window extends TrustedDialogWindow>(host: T
       }
     }
 
-    ipc.ipcMain.on(TRUSTED_DIALOGS_IPC.ready, (event) => {
-      if (!trusted(event)) return
+    ipc.ipcMain.on(TRUSTED_DIALOGS_IPC.ready, trusted, (event) => {
       watch(event.sender)
       const shell = shellOf(event.sender)
       shell.ready = true
@@ -410,8 +409,7 @@ export function createTrustedDialogs<Window extends TrustedDialogWindow>(host: T
       showNext(event.sender)
     })
 
-    ipc.ipcMain.on(TRUSTED_DIALOGS_IPC.respond, (event, id: unknown, response: unknown, credentials: unknown) => {
-      if (!trusted(event)) return
+    ipc.ipcMain.on(TRUSTED_DIALOGS_IPC.respond, trusted, (event, id: unknown, response: unknown, credentials: unknown) => {
       // Only the window that shows the dialog answers it, and only the dialog it shows now: an answer that arrives
       // after the dialog closed, or that names one still waiting, changes nothing.
       const visible = shells.get(event.sender)?.visible
@@ -428,8 +426,7 @@ export function createTrustedDialogs<Window extends TrustedDialogWindow>(host: T
       settle(visible, response)
     })
 
-    ipc.ipcMain.on(TRUSTED_DIALOGS_IPC.dismiss, (event, id: unknown) => {
-      if (!trusted(event)) return
+    ipc.ipcMain.on(TRUSTED_DIALOGS_IPC.dismiss, trusted, (event, id: unknown) => {
       // As for an answer, only the window that shows the dialog closes it, and only the dialog it shows now.
       const visible = shells.get(event.sender)?.visible
       if (!visible || visible.window.webContents !== event.sender || visible.request.id !== id) return

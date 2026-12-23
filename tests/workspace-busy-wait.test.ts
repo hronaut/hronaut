@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 vi.mock('electron', () => ({ app: { isPackaged: false } }))
 const changes = vi.hoisted(() => ({ update: vi.fn(), rename: vi.fn(), policy: vi.fn(async () => ({ policy: true })) }))
@@ -82,7 +83,7 @@ describe("a person's workspace change while the workspace is busy", () => {
     const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
     registerWorkspacesIpc({
       assertTrustedSender: () => undefined,
-      handleBrowserIpc: (channel: string, handler: (event: unknown, ...args: unknown[]) => unknown) => { handlers.set(channel, handler) },
+      handleBrowserIpc: checkedIpc((channel: string, handler: (event: unknown, ...args: unknown[]) => unknown) => { handlers.set(channel, handler) }).handle,
       tabs: () => browser
     } as never)
     return (channel: string, ...args: unknown[]) => handlers.get(channel)!({}, ...args)

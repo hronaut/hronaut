@@ -1,20 +1,20 @@
 import type { IpcMainEvent } from 'electron'
 import { expect, it, vi } from 'vitest'
 import { registerShellIpc } from '../src/main/shell-ipc.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 type Listener = (event: IpcMainEvent, ...args: unknown[]) => void
 
 /** The shell IPC with a main window's shell and a detached panel window that draws the same states. */
 function shellIpc(tabs: { statePublication: { drawn: ReturnType<typeof vi.fn> } }) {
   const listeners = new Map<string, Listener>()
-  const ipcMain = { on: (channel: string, listener: Listener) => { listeners.set(channel, listener) }, handle: vi.fn() }
+  const ipcMain = checkedIpc((channel: string, listener: Listener) => { listeners.set(channel, listener) })
   const mainShell = { id: 1 }
   const panelWindow = { id: 2 }
   registerShellIpc(ipcMain as never, {
     handleBrowserIpc: vi.fn(),
-    assertMainShellSender: vi.fn(),
+    acceptMainShellMessage: vi.fn(() => true),
     isMainShellSender: (event: IpcMainEvent) => event.sender === (mainShell as never),
-    workspaceStartupFailure: () => undefined,
     tabs: () => tabs
   } as never)
   const drawn = (sender: object) => listeners.get('browser:state-drawn')!({ sender } as unknown as IpcMainEvent)

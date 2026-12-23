@@ -1,5 +1,4 @@
-import type { IpcMainInvokeEvent } from 'electron'
-import type { TypedIpcMain } from './typed-ipc.js'
+import type { SenderCheck, TypedIpcMain } from './typed-ipc.js'
 import type { Browser } from './browser/browser.js'
 import { sanitizeConsoleMessages } from '../shared/debug-report.js'
 import type {
@@ -25,7 +24,7 @@ import { pwaLifecycle } from './browser/pwa-inspection/browser-pwa-lifecycle.js'
 import { PAGE_INSPECTION_IPC } from '../shared/ipc/page-inspection.js'
 
 interface PageInspectionIpcHost {
-  assertTrustedSender(event: IpcMainInvokeEvent): void
+  assertTrustedSender: SenderCheck
   /** Registers a handler that is refused while saved workspaces are still initializing or failed to start. */
   handleBrowserIpc: TypedIpcMain['handle']
   tabs(): Browser
@@ -37,8 +36,7 @@ interface PageInspectionIpcHost {
 
 /** Dependencies stay lazy because handlers are registered before the window loads. */
 export function registerPageInspectionIpc(host: PageInspectionIpcHost): void {
-  host.handleBrowserIpc(PAGE_INSPECTION_IPC.manageStorage, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(PAGE_INSPECTION_IPC.manageStorage, host.assertTrustedSender, (_event, value: unknown) => {
     if (typeof value !== 'object' || value === null) throw new TypeError('Invalid site storage request')
     const { tabId, kind, action, key, value: storageValue, includeValues, cookieDomain, cookiePath } = value as Record<string, unknown>
     if (
@@ -53,13 +51,11 @@ export function registerPageInspectionIpc(host: PageInspectionIpcHost): void {
     ) throw new TypeError('Invalid site storage request')
     return manageStorage(host.tabs(), { tabId, kind, action, key, value: storageValue, includeValues, cookieDomain, cookiePath })
   })
-  host.handleBrowserIpc(PAGE_INSPECTION_IPC.storageUsage, (event, tabId: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(PAGE_INSPECTION_IPC.storageUsage, host.assertTrustedSender, (_event, tabId: unknown) => {
     if (tabId !== undefined && typeof tabId !== 'string') throw new TypeError('Invalid storage usage request')
     return inspectStorageUsage(host.tabs(), tabId as string | undefined)
   })
-  host.handleBrowserIpc(PAGE_INSPECTION_IPC.storageChanges, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(PAGE_INSPECTION_IPC.storageChanges, host.assertTrustedSender, (_event, value: unknown) => {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new TypeError('Invalid storage changes request')
     const { tabId, action, includeValues } = value as Record<string, unknown>
     if (
@@ -69,8 +65,7 @@ export function registerPageInspectionIpc(host: PageInspectionIpcHost): void {
     ) throw new TypeError('Invalid storage changes request')
     return storageChanges(host.tabs(), action, tabId as string | undefined, includeValues === true)
   })
-  host.handleBrowserIpc(PAGE_INSPECTION_IPC.indexedDb, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(PAGE_INSPECTION_IPC.indexedDb, host.assertTrustedSender, (_event, value: unknown) => {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new TypeError('Invalid IndexedDB request')
     const { tabId, database, objectStore, offset, limit, includeValues } = value as Record<string, unknown>
     if (
@@ -90,8 +85,7 @@ export function registerPageInspectionIpc(host: PageInspectionIpcHost): void {
       includeValues: includeValues === true
     })
   })
-  host.handleBrowserIpc(PAGE_INSPECTION_IPC.pwaLifecycle, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(PAGE_INSPECTION_IPC.pwaLifecycle, host.assertTrustedSender, (_event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid lifecycle request')
     const { tabId, captureId, action } = value as Record<string, unknown>
     if ((tabId !== undefined && typeof tabId !== 'string') || (captureId !== undefined && typeof captureId !== 'string')
@@ -99,8 +93,7 @@ export function registerPageInspectionIpc(host: PageInspectionIpcHost): void {
     return pwaLifecycle(host.tabs(), { tabId: tabId as string | undefined, captureId: captureId as string | undefined,
       action: action as 'start' | 'get' | 'stop' | 'clear' })
   })
-  host.handleBrowserIpc(PAGE_INSPECTION_IPC.pwa, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(PAGE_INSPECTION_IPC.pwa, host.assertTrustedSender, (_event, value: unknown) => {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new TypeError('Invalid offline app request')
     const { tabId, cacheName, query, offset, limit, includeHeaders } = value as Record<string, unknown>
     if (
@@ -120,32 +113,28 @@ export function registerPageInspectionIpc(host: PageInspectionIpcHost): void {
       includeHeaders: includeHeaders === true
     })
   })
-  host.handleBrowserIpc(PAGE_INSPECTION_IPC.copySnapshot, async (event, tabId: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(PAGE_INSPECTION_IPC.copySnapshot, host.assertTrustedSender, async (_event, tabId: unknown) => {
     if (tabId !== undefined && typeof tabId !== 'string') throw new TypeError('Invalid snapshot tab ID')
     const maxChars = 30_000
     const snapshot = await snapshotDetails(host.tabs(), tabId, maxChars)
     await host.copyTextToClipboard(snapshot.text)
     return { copied: true, characters: snapshot.returnedChars, truncated: snapshot.truncated }
   })
-  host.handleBrowserIpc(PAGE_INSPECTION_IPC.pickElement, async (event, tabId: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(PAGE_INSPECTION_IPC.pickElement, host.assertTrustedSender, async (_event, tabId: unknown) => {
     if (tabId !== undefined && typeof tabId !== 'string') throw new TypeError('Invalid tab ID')
     const result = await pickElement(host.tabs(), tabId)
     if (result.canceled || !result.content) return { canceled: true, copied: false }
     await host.copyTextToClipboard(result.content)
     return { canceled: false, copied: true }
   })
-  host.handleBrowserIpc(PAGE_INSPECTION_IPC.captureElement, async (event, tabId: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(PAGE_INSPECTION_IPC.captureElement, host.assertTrustedSender, async (_event, tabId: unknown) => {
     if (tabId !== undefined && typeof tabId !== 'string') throw new TypeError('Invalid tab ID')
     const screenshot = await captureElementScreenshot(host.tabs(), tabId)
     if (screenshot.canceled || !screenshot.data) return { canceled: true, copied: false }
     const size = await host.copyPngToClipboard(screenshot.data)
     return { canceled: false, copied: true, width: size.width, height: size.height }
   })
-  host.handleBrowserIpc(PAGE_INSPECTION_IPC.capturePage, async (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(PAGE_INSPECTION_IPC.capturePage, host.assertTrustedSender, async (_event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid page capture options')
     const { tabId, fullPage } = value as Record<string, unknown>
     if (
@@ -162,8 +151,7 @@ export function registerPageInspectionIpc(host: PageInspectionIpcHost): void {
     const size = await host.copyPngToClipboard(captured.data)
     return { copied: true, width: size.width, height: size.height }
   })
-  host.handleBrowserIpc(PAGE_INSPECTION_IPC.inspectElement, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(PAGE_INSPECTION_IPC.inspectElement, host.assertTrustedSender, (_event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid element inspection options')
     const { tabId, ref, selector } = value as Record<string, unknown>
     if (
@@ -175,13 +163,11 @@ export function registerPageInspectionIpc(host: PageInspectionIpcHost): void {
     }
     return elementInspection(host.tabs(), value as BrowserElementInspectionOptions)
   })
-  host.handleBrowserIpc(PAGE_INSPECTION_IPC.cancelElementPicker, (event, tabId: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(PAGE_INSPECTION_IPC.cancelElementPicker, host.assertTrustedSender, (_event, tabId: unknown) => {
     if (tabId !== undefined && typeof tabId !== 'string') throw new TypeError('Invalid tab ID')
     return cancelElementPicker(host.tabs(), tabId)
   })
-  host.handleBrowserIpc(PAGE_INSPECTION_IPC.consoleMessages, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(PAGE_INSPECTION_IPC.consoleMessages, host.assertTrustedSender, (_event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid console options')
     const { tabId, clear } = value as Record<string, unknown>
     if ((tabId !== undefined && typeof tabId !== 'string') || (clear !== undefined && typeof clear !== 'boolean')) {
@@ -189,8 +175,7 @@ export function registerPageInspectionIpc(host: PageInspectionIpcHost): void {
     }
     return sanitizeConsoleMessages(consoleMessages(host.tabs(), tabId as string | undefined, clear === true))
   })
-  host.handleBrowserIpc(PAGE_INSPECTION_IPC.networkRequests, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(PAGE_INSPECTION_IPC.networkRequests, host.assertTrustedSender, (_event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid network options')
     const { tabId, clear } = value as Record<string, unknown>
     if ((tabId !== undefined && typeof tabId !== 'string') || (clear !== undefined && typeof clear !== 'boolean')) {
@@ -198,8 +183,7 @@ export function registerPageInspectionIpc(host: PageInspectionIpcHost): void {
     }
     return networkRequests(host.tabs(), tabId as string | undefined, clear === true)
   })
-  host.handleBrowserIpc(PAGE_INSPECTION_IPC.networkRequestDetails, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(PAGE_INSPECTION_IPC.networkRequestDetails, host.assertTrustedSender, (_event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid network request options')
     const { tabId, requestId, maxChars } = value as Record<string, unknown>
     if (
@@ -212,8 +196,7 @@ export function registerPageInspectionIpc(host: PageInspectionIpcHost): void {
     }
     return networkRequestDetails(host.tabs(), tabId, requestId, maxChars as number | undefined)
   })
-  host.handleBrowserIpc(PAGE_INSPECTION_IPC.replayNetworkRequest, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(PAGE_INSPECTION_IPC.replayNetworkRequest, host.assertTrustedSender, (_event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid network replay options')
     const { tabId, requestId, confirmSideEffects } = value as Record<string, unknown>
     if (
@@ -226,8 +209,7 @@ export function registerPageInspectionIpc(host: PageInspectionIpcHost): void {
     }
     return replayNetworkRequest(host.tabs(), tabId, requestId, confirmSideEffects === true)
   })
-  host.handleBrowserIpc(PAGE_INSPECTION_IPC.searchNetwork, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(PAGE_INSPECTION_IPC.searchNetwork, host.assertTrustedSender, (_event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid network search options')
     const { tabId, query, caseSensitive, maxResults, maxRequests, maxBodyChars } = value as Record<string, unknown>
     if (
@@ -242,8 +224,7 @@ export function registerPageInspectionIpc(host: PageInspectionIpcHost): void {
     }
     return networkSearch(host.tabs(), value as BrowserNetworkSearchOptions)
   })
-  host.handleBrowserIpc(PAGE_INSPECTION_IPC.networkHar, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(PAGE_INSPECTION_IPC.networkHar, host.assertTrustedSender, (_event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid network HAR options')
     const { tabId, query, resourceType, errorsOnly, includeBodies, maxRequests, maxBodyChars } = value as Record<string, unknown>
     if (
@@ -259,8 +240,7 @@ export function registerPageInspectionIpc(host: PageInspectionIpcHost): void {
     }
     return networkHar(host.tabs(), value as BrowserNetworkHarOptions)
   })
-  host.handleBrowserIpc(PAGE_INSPECTION_IPC.saveNetworkHar, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(PAGE_INSPECTION_IPC.saveNetworkHar, host.assertTrustedSender, (event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid network HAR save options')
     const { tabId, query, resourceType, errorsOnly, includeBodies, maxRequests, maxBodyChars, filename } = value as Record<string, unknown>
     if (
@@ -278,16 +258,14 @@ export function registerPageInspectionIpc(host: PageInspectionIpcHost): void {
     const browser = host.tabs()
     return saveNetworkHar(browser, value as BrowserNetworkHarSaveOptions, personExportFile(browser, event.sender))
   })
-  host.handleBrowserIpc(PAGE_INSPECTION_IPC.captureArea, async (event, tabId: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(PAGE_INSPECTION_IPC.captureArea, host.assertTrustedSender, async (_event, tabId: unknown) => {
     if (tabId !== undefined && typeof tabId !== 'string') throw new TypeError('Invalid tab ID')
     const screenshot = await captureScreenshotArea(host.tabs(), tabId)
     if (screenshot.canceled || !screenshot.data) return { canceled: true, copied: false }
     const size = await host.copyPngToClipboard(screenshot.data)
     return { canceled: false, copied: true, width: size.width, height: size.height }
   })
-  host.handleBrowserIpc(PAGE_INSPECTION_IPC.cancelAreaCapture, (event, tabId: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(PAGE_INSPECTION_IPC.cancelAreaCapture, host.assertTrustedSender, (_event, tabId: unknown) => {
     if (tabId !== undefined && typeof tabId !== 'string') throw new TypeError('Invalid tab ID')
     return cancelScreenshotArea(host.tabs(), tabId)
   })

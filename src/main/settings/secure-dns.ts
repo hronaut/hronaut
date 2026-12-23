@@ -1,5 +1,5 @@
-import type { App, ConfigureHostResolverOptions, IpcMainInvokeEvent } from 'electron'
-import type { TypedIpcMain } from '../typed-ipc.js'
+import type { App, ConfigureHostResolverOptions } from 'electron'
+import type { SenderCheck, TypedIpcMain } from '../typed-ipc.js'
 import { LocalizedError } from '../localized-error.js'
 import {
   DEFAULT_SECURE_DNS_MODE,
@@ -42,7 +42,7 @@ export function applySavedSecureDns(app: HostResolver, settings: SecureDnsSettin
 }
 
 interface SecureDnsIpcHost {
-  assertTrustedSender(event: IpcMainInvokeEvent): void
+  assertTrustedSender: SenderCheck
   app: HostResolver
   /** The current settings; read on every use because each committed update replaces the object. */
   settings(): AppSettings
@@ -58,8 +58,7 @@ interface SecureDnsIpcHost {
  * and saves them together, putting the previous setting back when either step fails.
  */
 export function registerSecureDnsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host: SecureDnsIpcHost): void {
-  ipcMain.handle(SETTINGS_IPC.setSecureDns, async (event, mode: unknown, template: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setSecureDns, host.assertTrustedSender, async (_event, mode: unknown, template: unknown) => {
     if (!isSecureDnsMode(mode)) throw new TypeError('Unsupported secure DNS mode')
     if (typeof template !== 'string' || template.length > SECURE_DNS_TEMPLATE_MAX_LENGTH) {
       throw new TypeError('Secure DNS provider must be a string')

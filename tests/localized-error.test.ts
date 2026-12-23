@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { IpcMain, IpcMainInvokeEvent } from 'electron'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 vi.mock('electron', () => ({
   app: { isPackaged: false },
@@ -100,7 +101,7 @@ describe('isHronautPageSender', () => {
     const mainContents = {}
     const panelContents = {}
     const { isHronautPageSender } = createIpcGuards({
-      ipcMain: fakeIpcMain().ipcMain,
+      ipcMain: checkedIpc(() => undefined),
       workspaceStartup: { initialization: null, initialized: true, failure: undefined },
       mainWindowRefs: { window: { webContents: mainContents } as never },
       panelWindowRefs: { window: { webContents: panelContents } as never, url: 'http://127.0.0.1:5173/#panel' },
@@ -119,7 +120,7 @@ describe('isHronautPageSender', () => {
     const panelContents = {}
     const failure = new WorkspaceMetadataError('invalid-json')
     const { assertTrustedShellSender, isShellWindowSender, assertMainShellSender, isMainShellSender } = createIpcGuards({
-      ipcMain: fakeIpcMain().ipcMain,
+      ipcMain: checkedIpc(() => undefined),
       workspaceStartup: { initialization: null, initialized: false, failure },
       mainWindowRefs: { window: { webContents: mainContents } as never },
       panelWindowRefs: { window: { webContents: panelContents } as never, url: 'http://127.0.0.1:5173/#panel' },

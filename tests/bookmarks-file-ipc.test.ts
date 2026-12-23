@@ -8,6 +8,7 @@ import { registerBookmarksFileIpc } from '../src/main/bookmarks-history/bookmark
 import { MAX_IMPORTED_LINKS, type ImportedBookmark } from '../src/main/bookmarks-history/bookmarks-html.js'
 import { LocalizedError } from '../src/main/localized-error.js'
 import type { BookmarkImportResult } from '../src/shared/types.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 type Listener = Parameters<IpcMain['handle']>[1]
 const directories: string[] = []
@@ -33,7 +34,7 @@ async function fixture() {
     publishBookmarks: vi.fn(() => []),
     now: () => new Date(2026, 9, 4)
   }
-  registerBookmarksFileIpc({ handle: (channel, listener) => { listeners.set(channel, listener) } }, host)
+  registerBookmarksFileIpc(checkedIpc((channel, listener) => { listeners.set(channel, listener) }), host)
   const event = { sender: { id: 7 } } as unknown as IpcMainInvokeEvent
   const invoke = (channel: string) => Promise.resolve().then(() => listeners.get(channel)!(event))
   const failure = (channel: string) => invoke(channel).then(() => undefined, (error: unknown) => error as LocalizedError)

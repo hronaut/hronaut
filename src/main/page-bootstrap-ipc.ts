@@ -1,3 +1,4 @@
+import type { IpcMainEvent } from 'electron'
 import type { TypedIpcMain } from './typed-ipc.js'
 import type { PageBootstrap } from '../shared/page-bootstrap.js'
 import type { Browser } from './browser/browser.js'
@@ -5,8 +6,13 @@ import { reactInspectionBootstrap } from './browser/react-inspection/browser-rea
 import { PAGE_IPC } from '../shared/ipc/page.js'
 
 interface PageBootstrapIpcHost {
-  ipcMain: Pick<TypedIpcMain, 'on'>
+  ipcMain: Pick<TypedIpcMain, 'onSync'>
   tabs(): Browser
+}
+
+/** Any website may ask, but only from its tab's own document, never from a frame in it. */
+function fromTopLevelDocument(event: IpcMainEvent): boolean {
+  return event.senderFrame !== null && event.senderFrame === event.sender.mainFrame
 }
 
 /**
@@ -17,13 +23,12 @@ interface PageBootstrapIpcHost {
  * with many pages loading. Embedded frames are never answered with either.
  */
 export function registerPageBootstrapIpc(host: PageBootstrapIpcHost): void {
-  host.ipcMain.on(PAGE_IPC.bootstrap, event => {
+  const nothing: PageBootstrap = { reactInspection: { enabled: false }, fixedDate: { enabled: false } }
+  host.ipcMain.onSync(PAGE_IPC.bootstrap, fromTopLevelDocument, nothing, (event) => {
     const tabs = host.tabs()
-    event.returnValue = (event.senderFrame && event.senderFrame === event.sender.mainFrame
-      ? {
-          reactInspection: reactInspectionBootstrap(tabs, event.sender),
-          fixedDate: tabs.fixedDateController.bootstrap(event.sender, event.senderFrame.origin)
-        }
-      : { reactInspection: { enabled: false }, fixedDate: { enabled: false } }) satisfies PageBootstrap
+    return {
+      reactInspection: reactInspectionBootstrap(tabs, event.sender),
+      fixedDate: tabs.fixedDateController.bootstrap(event.sender, event.senderFrame!.origin)
+    }
   })
 }

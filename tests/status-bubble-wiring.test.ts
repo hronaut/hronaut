@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events'
 import type { IpcMainEvent } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import { statusBubblePane } from '../src/main/browser/page-geometry/page-geometry.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 vi.mock('electron', () => ({ session: {}, WebContentsView: class {}, nativeImage: {}, shell: {}, app: { getPath: () => '/tmp', isPackaged: true } }))
 const { Browser } = await import('../src/main/browser/browser.js')
 const { registerOverlayViewsIpc } = await import('../src/main/overlays/overlay-views-ipc.js')
@@ -15,9 +16,9 @@ describe('the status bubble view\'s reports', () => {
     const handlers = new Map<string, (event: IpcMainEvent, value?: unknown) => void>()
     const bubble = { measured: vi.fn() }
     const view = { webContents: {} }
-    registerOverlayViewsIpc({ on: (channel: string, handler: (event: IpcMainEvent, value?: unknown) => void) => { handlers.set(channel, handler) } } as never, {
+    registerOverlayViewsIpc(checkedIpc((channel: string, handler: (event: IpcMainEvent, value?: unknown) => void) => { handlers.set(channel, handler) }), {
       isMainShellSender: () => true,
-      assertMainShellSender: vi.fn(),
+      acceptMainShellMessage: vi.fn(() => true),
       workspaceStartupFailure: () => undefined,
       shellTooltips: () => ({}) as never,
       agentCards: () => ({}) as never,

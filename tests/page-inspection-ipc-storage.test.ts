@@ -1,6 +1,7 @@
 import type { IpcMainInvokeEvent } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import { registerPageInspectionIpc } from '../src/main/page-inspection-ipc.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 // The fake browser below stubs the functions the code under test calls; these reach its stubs.
 vi.mock('../src/main/browser/site-storage/manage-storage.js', async (importOriginal) => ({
@@ -13,7 +14,7 @@ function manageStorageHandler() {
   const manageStorage = vi.fn(async () => ({}))
   registerPageInspectionIpc({
     assertTrustedSender: () => undefined,
-    handleBrowserIpc: (channel, listener) => { handlers.set(channel, listener as never) },
+    handleBrowserIpc: checkedIpc((channel, listener) => { handlers.set(channel, listener as never) }).handle,
     tabs: () => ({ manageStorage }) as never,
     copyTextToClipboard: async () => undefined,
     copyPngToClipboard: async () => ({ width: 0, height: 0 })

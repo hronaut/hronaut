@@ -158,8 +158,9 @@ export function registerAppIpc(services: AppIpcServices): void {
   const { refreshHomeAfterCommittedChange } = services.homeDashboard
   const { applyLanguagePreferenceRuntime } = services.interfaceLanguage
   const {
-    assertTrustedShellSender, isShellWindowSender, isMainShellSender, assertMainShellSender, assertPanelShellSender,
-    assertInitializedMainShellSender, assertInitializedTrustedShellSender, runWorkspaceRead, handleBrowserIpc
+    assertTrustedShellSender, isShellWindowSender, isMainShellSender, assertMainShellSender, acceptMainShellMessage,
+    assertPanelShellSender, assertInitializedMainShellSender, assertInitializedTrustedShellSender, runWorkspaceRead,
+    handleBrowserIpc
   } = services.ipcGuards
   const { applyMainWindowTitleBarOverlay, applyMainWindowBackground } = services.mainWindow
   const { currentMcpControlState, setMcpPaused, acquireTemporaryMcpPause } = services.mcpControl
@@ -181,7 +182,7 @@ export function registerAppIpc(services: AppIpcServices): void {
 
   registerOverlayViewsIpc(ipc, {
     isMainShellSender,
-    assertMainShellSender,
+    acceptMainShellMessage,
     workspaceStartupFailure: () => workspaceStartup.failure,
     shellTooltips: () => shellTooltips,
     agentCards: () => agentCards,
@@ -195,7 +196,7 @@ export function registerAppIpc(services: AppIpcServices): void {
     statusBubbleView: () => statusBubbleView
   })
   registerAddressOverlayIpc(ipc, {
-    assertMainShellSender,
+    acceptMainShellMessage,
     workspaceStartupFailure: () => workspaceStartup.failure,
     addressOverlay: () => addressSuggestionOverlay
   })
@@ -265,10 +266,9 @@ export function registerAppIpc(services: AppIpcServices): void {
   })
   registerShellIpc(ipc, {
     assertTrustedSender: assertTrustedShellSender,
-    assertMainShellSender,
+    acceptMainShellMessage,
     isMainShellSender,
     handleBrowserIpc,
-    workspaceStartupFailure: () => workspaceStartup.failure,
     copyTextToClipboard,
     showWindow,
     quit: appQuitState,
@@ -373,6 +373,7 @@ export function registerAppIpc(services: AppIpcServices): void {
     copyPngToClipboard
   })
   registerCollectionIpc(ipc, {
+    assertReadSender: assertTrustedShellSender,
     runRead: (event, read) => runWorkspaceRead(event, assertTrustedShellSender, read),
     assertTrustedSender: assertInitializedTrustedShellSender,
     bookmarks: () => bookmarksAndHistory.bookmarks,

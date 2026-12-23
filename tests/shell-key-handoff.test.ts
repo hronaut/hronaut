@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events'
 import type { IpcMainEvent } from 'electron'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { BrowserShortcutAction } from '../src/shared/browser-shortcuts.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 // Keys typed right after Ctrl/Cmd+L from a page, while Hronaut's window was busy, reached the window before the
 // shortcut did: they went after the address's text, which the address field then selected along with them. Chrome
@@ -407,9 +408,9 @@ describe('the keys held for a shortcut', () => {
   it('go on once the main window answers for its hold, and only from the main window', () => {
     const { contents, type, request, typed } = shell()
     const listeners = new Map<string, (event: IpcMainEvent, ...args: unknown[]) => void>()
-    const assertMainShellSender = vi.fn()
-    registerShellIpc({ on: (channel: string, listener: never) => { listeners.set(channel, listener) }, handle: vi.fn() } as never,
-      { assertMainShellSender, handleBrowserIpc: vi.fn() } as never)
+    const acceptMainShellMessage = vi.fn(() => true)
+    registerShellIpc(checkedIpc((channel: string, listener: never) => { listeners.set(channel, listener) }),
+      { acceptMainShellMessage, handleBrowserIpc: vi.fn() } as never)
     const answer = (hold: unknown) => listeners.get('browser:shortcut-ran')!({ sender: contents } as never, hold)
     const hold = request('focus-address')
     type({ key: 'z', code: 'KeyZ' })
@@ -418,8 +419,8 @@ describe('the keys held for a shortcut', () => {
     expect(contents.sendInputEvent).not.toHaveBeenCalled()
     answer(hold)
     expect(typed()).toBe('z')
-    expect(assertMainShellSender).toHaveBeenCalledTimes(3)
-    assertMainShellSender.mockImplementation(() => { throw new Error('Untrusted sender') })
+    expect(acceptMainShellMessage).toHaveBeenCalledTimes(3)
+    acceptMainShellMessage.mockImplementation(() => { throw new Error('Untrusted sender') })
     const next = request('focus-address')
     type({ key: 'y', code: 'KeyY' })
     expect(() => answer(next)).toThrow('Untrusted sender')
@@ -430,24 +431,21 @@ describe('the keys held for a shortcut', () => {
   it('know from the main window only whether History is open', () => {
     const listeners = new Map<string, (event: IpcMainEvent, ...args: unknown[]) => void>()
     const browser = { shellHistoryShown: false }
-    const startup: { failure?: { message: string } } = {}
-    const assertMainShellSender = vi.fn()
-    registerShellIpc({ on: (channel: string, listener: never) => { listeners.set(channel, listener) }, handle: vi.fn() } as never,
-      { assertMainShellSender, handleBrowserIpc: vi.fn(), workspaceStartupFailure: () => startup.failure, tabs: () => browser } as never)
+    const acceptMainShellMessage = vi.fn(() => true)
+    registerShellIpc(checkedIpc((channel: string, listener: never) => { listeners.set(channel, listener) }),
+      { acceptMainShellMessage, handleBrowserIpc: vi.fn(), tabs: () => browser } as never)
     const say = (shown: unknown) => listeners.get('shell:history-shown')!({ sender: {} } as never, shown)
     say(true)
     expect(browser.shellHistoryShown).toBe(true)
     say(false)
     expect(browser.shellHistoryShown).toBe(false)
     expect(() => say('open')).toThrow('Invalid History state')
-    assertMainShellSender.mockImplementation(() => { throw new Error('Untrusted sender') })
+    acceptMainShellMessage.mockImplementation(() => { throw new Error('Untrusted sender') })
     expect(() => say(true)).toThrow('Untrusted sender')
     expect(browser.shellHistoryShown).toBe(false)
     // Once startup has stopped the window is not heard.
-    assertMainShellSender.mockReset()
-    startup.failure = { message: 'Workspace startup failed' }
+    acceptMainShellMessage.mockReturnValue(false)
     say(true)
     expect(browser.shellHistoryShown).toBe(false)
-    expect(assertMainShellSender).not.toHaveBeenCalled()
   })
 })

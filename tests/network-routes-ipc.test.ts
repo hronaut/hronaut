@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import type { IpcMain } from 'electron'
 import { registerNetworkRoutesIpc } from '../src/main/network-routes-ipc.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 // The fake browser below stubs the functions the code under test calls; these reach its stubs.
 vi.mock('../src/main/browser/network-conditions/network-conditions.js', async (importOriginal) => ({
@@ -15,7 +16,7 @@ function handlers() {
   const addNetworkRoute = vi.fn(async () => [])
   registerNetworkRoutesIpc({
     assertTrustedSender: () => {},
-    handleBrowserIpc: (channel, listener) => { registered.set(channel, listener) },
+    handleBrowserIpc: checkedIpc((channel, listener) => { registered.set(channel, listener) }).handle,
     tabs: () => ({ addNetworkRoute }) as never
   })
   const add = (value: unknown) => registered.get('browser:add-network-route')!({} as never, 'tab-1', value)

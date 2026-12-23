@@ -20,6 +20,7 @@ import {
   type SidebarOverlayState,
   type SidebarOverlayTab
 } from '../src/shared/sidebar-overlay.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 function tab(id: string, overrides: Partial<SidebarOverlayTab> = {}): SidebarOverlayTab {
   return {
@@ -721,14 +722,15 @@ describe('sidebar overlay IPC', () => {
     const tooltips = { show: vi.fn(), hide: vi.fn(), measured: vi.fn(), shownId: undefined as number | undefined }
     const view = { webContents: {} }
     const isMainShellSender = (event: IpcMainEvent) => (event as unknown as { shell?: boolean }).shell === true
-    // As the app's check does, it refuses every sender, the shell too, once startup has failed.
-    const assertMainShellSender = vi.fn((event: IpcMainEvent) => {
-      if (options.startupFailure) throw options.startupFailure
+    // As the app's check does, it drops every message, the shell's too, once startup has failed.
+    const acceptMainShellMessage = vi.fn((event: IpcMainEvent) => {
+      if (options.startupFailure) return false
       if (!isMainShellSender(event)) throw new Error('Rejected IPC from a non-shell renderer')
+      return true
     })
-    registerOverlayViewsIpc({ on: (channel: string, handler: (event: IpcMainEvent, value?: unknown) => void) => { handlers.set(channel, handler) } } as never, {
+    registerOverlayViewsIpc(checkedIpc((channel: string, handler: (event: IpcMainEvent, value?: unknown) => void) => { handlers.set(channel, handler) }), {
       isMainShellSender,
-      assertMainShellSender,
+      acceptMainShellMessage,
       workspaceStartupFailure: () => options.startupFailure,
       shellTooltips: () => tooltips as never,
       agentCards: () => ({}) as never,

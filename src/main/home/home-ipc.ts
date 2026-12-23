@@ -49,7 +49,7 @@ interface HomeIpcHost {
 
 /** Dependencies stay lazy because handlers are registered before the window loads. */
 export function registerHomeIpc(host: HomeIpcHost): void {
-  function assertHomePageSender(event: IpcMainInvokeEvent): void {
+  function assertHomePageSender(event: IpcMainInvokeEvent): undefined {
     if (host.workspaceStartupFailure()) throw host.workspaceStartupFailure()
     const actual = event.senderFrame?.url
     try {
@@ -62,7 +62,7 @@ export function registerHomeIpc(host: HomeIpcHost): void {
   }
 
   /** Home's own document, not a frame inside it: for actions that change files outside Hronaut. */
-  function assertHomeMainFrame(event: IpcMainInvokeEvent): void {
+  function assertHomeMainFrame(event: IpcMainInvokeEvent): undefined {
     assertHomePageSender(event)
     if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) throw new Error('Rejected IPC from a Home subframe')
   }
@@ -131,41 +131,34 @@ export function registerHomeIpc(host: HomeIpcHost): void {
     if (!claudeCodeSetupAllowed()) throw new Error('Claude Code setup is unavailable while the MCP token comes from HRONAUT_MCP_TOKEN. Use the command instead.')
   }
 
-  host.handleBrowserIpc(HOME_IPC.workspaces, (event) => {
-    assertHomePageSender(event)
+  host.handleBrowserIpc(HOME_IPC.workspaces, assertHomePageSender, () => {
     return homeWorkspaceState(host.tabs())
   })
-  host.handleBrowserIpc(HOME_IPC.workspaceAction, async (event, input: unknown) => {
-    assertHomePageSender(event)
+  host.handleBrowserIpc(HOME_IPC.workspaceAction, assertHomePageSender, async (event, input: unknown) => {
     return runHomeWorkspaceAction(host.tabs(), input, (request) => {
       const mainWindow = host.mainWindow()
       if (mainWindow) sendTo(mainWindow.webContents, SHELL_IPC.homeWorkspaceEditorRequested, request)
     }, () => assertHomePageSender(event))
   })
-  host.handleBrowserIpc(HOME_IPC.tabs, (event) => {
-    assertHomePageSender(event)
+  host.handleBrowserIpc(HOME_IPC.tabs, assertHomePageSender, () => {
     return homeTabsState(host.tabs())
   })
-  host.handleBrowserIpc(HOME_IPC.tabPreviews, (event, value: unknown) => {
-    assertHomePageSender(event)
+  host.handleBrowserIpc(HOME_IPC.tabPreviews, assertHomePageSender, (_event, value: unknown) => {
     const browser = host.tabs()
     // Home's own tab has no preview; the frames are of website tabs only.
     const tabIds = validateTabOverviewPreviewIds(value).filter(tabId => !isHronautHomeUrl(browser.tabs.get(tabId)?.url))
     return getTabOverviewPreviews(browser, tabIds)
   })
-  host.handleBrowserIpc(HOME_IPC.tabPagePreview, async (event, tabId: unknown) => {
-    assertHomePageSender(event)
+  host.handleBrowserIpc(HOME_IPC.tabPagePreview, assertHomePageSender, async (_event, tabId: unknown) => {
     const browser = host.tabs()
     const [valid] = validateTabOverviewPreviewIds([tabId])
     if (isHronautHomeUrl(browser.tabs.get(valid!)?.url)) throw new TypeError('Invalid tab ID')
     return getTabOverviewPagePreview(browser, valid!)
   })
-  host.handleBrowserIpc(HOME_IPC.tabAction, async (event, action: unknown) => {
-    assertHomePageSender(event)
+  host.handleBrowserIpc(HOME_IPC.tabAction, assertHomePageSender, async (_event, action: unknown) => {
     return runHomeTabAction(host.tabs(), action)
   })
-  host.handleBrowserIpc(HOME_IPC.copyText, async (event, value: unknown) => {
-    assertHomePageSender(event)
+  host.handleBrowserIpc(HOME_IPC.copyText, assertHomePageSender, async (_event, value: unknown) => {
     if (typeof value !== 'string') throw new TypeError('Clipboard text must be a string')
     try {
       await host.copyTextToClipboard(value)
@@ -174,32 +167,20 @@ export function registerHomeIpc(host: HomeIpcHost): void {
       throw error
     }
   })
-  host.handleBrowserIpc(HOME_IPC.openVsCodeInstall, async (event) => {
-    assertHomePageSender(event)
+  host.handleBrowserIpc(HOME_IPC.openVsCodeInstall, assertHomePageSender, async () => {
     await openVsCodeMcpInstall({
       endpoint: host.mcpUrl(),
       authenticationEnabled: host.settings().mcpAuthentication,
       openExternal: (url) => host.openExternal(url)
     })
   })
-  host.handleBrowserIpc(
-    HOME_IPC.openSetupHelp,
-    setupHelpHandler(assertHomePageSender, (url) => host.openExternal(url))
-  )
-  host.handleBrowserIpc(
-    HOME_IPC.openSetupFeedback,
-    setupFeedbackHandler(assertHomePageSender, (url) => host.openExternal(url))
-  )
-  host.handleBrowserIpc(
-    HOME_IPC.openAgentGuide,
-    agentGuideHandler(assertHomePageSender, (url) => host.openExternal(url))
-  )
-  host.handleBrowserIpc(HOME_IPC.useMcpPort, async (event, port: unknown): Promise<McpPortMoveResult> => {
-    assertHomeMainFrame(event)
+  host.handleBrowserIpc(HOME_IPC.openSetupHelp, assertHomePageSender, setupHelpHandler((url) => host.openExternal(url)))
+  host.handleBrowserIpc(HOME_IPC.openSetupFeedback, assertHomePageSender, setupFeedbackHandler((url) => host.openExternal(url)))
+  host.handleBrowserIpc(HOME_IPC.openAgentGuide, assertHomePageSender, agentGuideHandler((url) => host.openExternal(url)))
+  host.handleBrowserIpc(HOME_IPC.useMcpPort, assertHomeMainFrame, async (_event, port: unknown): Promise<McpPortMoveResult> => {
     return host.mcpPortRecovery().move(port)
   })
-  host.handleBrowserIpc(HOME_IPC.setupState, async (event): Promise<HomeSetupState> => {
-    assertHomeMainFrame(event)
+  host.handleBrowserIpc(HOME_IPC.setupState, assertHomeMainFrame, async (): Promise<HomeSetupState> => {
     const setup = claudeCodeSetupService()
     const [detected, claudeCode] = await Promise.all([
       detectAgentClients(undefined, { 'claude-code': [setup.path] }),
@@ -207,13 +188,11 @@ export function registerHomeIpc(host: HomeIpcHost): void {
     ])
     return { detected, ...(claudeCode ? { claudeCode } : {}) }
   })
-  host.handleBrowserIpc(HOME_IPC.claudeCodePrepare, (event) => {
-    assertHomeMainFrame(event)
+  host.handleBrowserIpc(HOME_IPC.claudeCodePrepare, assertHomeMainFrame, (event) => {
     assertClaudeCodeSetupAllowed()
     return claudeCodeSetupService().prepare(event.sender.id)
   })
-  host.handleBrowserIpc(HOME_IPC.claudeCodeApply, async (event, planId: unknown) => {
-    assertHomeMainFrame(event)
+  host.handleBrowserIpc(HOME_IPC.claudeCodeApply, assertHomeMainFrame, async (event, planId: unknown) => {
     assertClaudeCodeSetupAllowed()
     // Home going away while the dialog asks, such as its tab closing, takes the question with it and writes nothing.
     const closed = new AbortController()

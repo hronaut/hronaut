@@ -1,6 +1,5 @@
 import { videoOptionsSchema } from '../shared/video.js'
-import type { IpcMainInvokeEvent } from 'electron'
-import type { TypedIpcMain } from './typed-ipc.js'
+import type { SenderCheck, TypedIpcMain } from './typed-ipc.js'
 import type { Browser } from './browser/browser.js'
 import { LocalizedError } from './localized-error.js'
 import type {
@@ -34,7 +33,7 @@ import { codeCoverage } from './browser/profiling/browser-profiling.js'
 import { DIAGNOSTICS_IPC } from '../shared/ipc/diagnostics.js'
 
 interface DiagnosticsIpcHost {
-  assertTrustedSender(event: IpcMainInvokeEvent): void
+  assertTrustedSender: SenderCheck
   tabs(): Browser
   pngDataUrl(data: Buffer): string
   copyPng(data: Buffer): Promise<{ width: number; height: number }>
@@ -47,8 +46,7 @@ function isAllowedString(value: unknown, allowed: readonly string[]): value is s
 
 /** Keep services lazy: registration precedes browser-window initialization. */
 export function registerDiagnosticsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host: DiagnosticsIpcHost): void {
-  ipcMain.handle(DIAGNOSTICS_IPC.accessibilityAudit, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(DIAGNOSTICS_IPC.accessibilityAudit, host.assertTrustedSender, (_event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid accessibility audit options')
     const { tabId, action, selector, standard, maxViolations, maxNodesPerViolation } = value as Record<string, unknown>
     if (
@@ -63,13 +61,11 @@ export function registerDiagnosticsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, ho
     }
     return accessibilityAudit(host.tabs(), value as BrowserAccessibilityAuditOptions)
   })
-  ipcMain.handle(DIAGNOSTICS_IPC.qualityAudit, (event, tabId: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(DIAGNOSTICS_IPC.qualityAudit, host.assertTrustedSender, (_event, tabId: unknown) => {
     if (tabId !== undefined && typeof tabId !== 'string') throw new TypeError('Invalid quality audit tab')
     return qualityAudit(host.tabs(), tabId)
   })
-  ipcMain.handle(DIAGNOSTICS_IPC.performance, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(DIAGNOSTICS_IPC.performance, host.assertTrustedSender, (_event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid performance options')
     const { tabId, settleMs } = value as Record<string, unknown>
     if (
@@ -80,23 +76,19 @@ export function registerDiagnosticsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, ho
     }
     return performanceReport(host.tabs(), value as BrowserPerformanceOptions)
   })
-  ipcMain.handle(DIAGNOSTICS_IPC.designOverview, (event, tabId: unknown): Promise<BrowserDesignOverviewReport> => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(DIAGNOSTICS_IPC.designOverview, host.assertTrustedSender, (_event, tabId: unknown): Promise<BrowserDesignOverviewReport> => {
     if (tabId !== undefined && typeof tabId !== 'string') throw new TypeError('Invalid design overview tab')
     return designOverview(host.tabs(), tabId)
   })
-  ipcMain.handle(DIAGNOSTICS_IPC.pageMetadata, (event, tabId: unknown): Promise<BrowserPageMetadataReport> => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(DIAGNOSTICS_IPC.pageMetadata, host.assertTrustedSender, (_event, tabId: unknown): Promise<BrowserPageMetadataReport> => {
     if (tabId !== undefined && typeof tabId !== 'string') throw new TypeError('Invalid page metadata tab')
     return host.tabs().metadata.inspect(tabId)
   })
-  ipcMain.handle(DIAGNOSTICS_IPC.security, (event, tabId: unknown): BrowserSecurityReport => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(DIAGNOSTICS_IPC.security, host.assertTrustedSender, (_event, tabId: unknown): BrowserSecurityReport => {
     if (tabId !== undefined && typeof tabId !== 'string') throw new TypeError('Invalid security report tab')
     return securityReport(host.tabs(), tabId)
   })
-  ipcMain.handle(DIAGNOSTICS_IPC.codeCoverage, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(DIAGNOSTICS_IPC.codeCoverage, host.assertTrustedSender, (_event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid code coverage options')
     const { tabId, action, mode, reload } = value as Record<string, unknown>
     if (
@@ -109,8 +101,7 @@ export function registerDiagnosticsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, ho
     }
     return codeCoverage(host.tabs(), value as BrowserCodeCoverageOptions)
   })
-  ipcMain.handle(DIAGNOSTICS_IPC.cpuProfile, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(DIAGNOSTICS_IPC.cpuProfile, host.assertTrustedSender, (_event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid JavaScript CPU profile options')
     const { tabId, action } = value as Record<string, unknown>
     if (
@@ -121,8 +112,7 @@ export function registerDiagnosticsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, ho
     }
     return host.tabs().profiling.cpuProfile(value as BrowserCpuProfileOptions)
   })
-  ipcMain.handle(DIAGNOSTICS_IPC.memory, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(DIAGNOSTICS_IPC.memory, host.assertTrustedSender, (_event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid memory options')
     const { tabId, action, collectGarbage } = value as Record<string, unknown>
     if (
@@ -141,8 +131,7 @@ export function registerDiagnosticsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, ho
     }
     return host.tabs().profiling.memoryReport(value as BrowserMemoryOptions)
   })
-  ipcMain.handle(DIAGNOSTICS_IPC.debugReport, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(DIAGNOSTICS_IPC.debugReport, host.assertTrustedSender, (_event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid debug report options')
     const { tabId, maxConsoleMessages, maxNetworkRequests, includeSuccessfulRequests } = value as Record<string, unknown>
     if (
@@ -155,14 +144,12 @@ export function registerDiagnosticsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, ho
     }
     return debugReport(host.tabs(), value as BrowserDebugReportOptions)
   })
-  ipcMain.handle(DIAGNOSTICS_IPC.setDiagnosticLogPreservation, (event, tabId: unknown, preserve: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(DIAGNOSTICS_IPC.setDiagnosticLogPreservation, host.assertTrustedSender, (_event, tabId: unknown, preserve: unknown) => {
     if (typeof tabId !== 'string' || typeof preserve !== 'boolean') throw new TypeError('Invalid diagnostic log preservation state')
     setDiagnosticLogPreservation(host.tabs(), tabId, preserve)
     return browserState(host.tabs())
   })
-  ipcMain.handle(DIAGNOSTICS_IPC.video, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(DIAGNOSTICS_IPC.video, host.assertTrustedSender, (event, value: unknown) => {
     const options = videoOptionsSchema.parse(value)
     // The shell adds audio only through importVideoAudio, from a file the person picks; it never names a file itself.
     if (options.action === 'import-audio' || options.audioPath !== undefined) throw new TypeError('Audio is imported only from a file the person picks')
@@ -172,13 +159,11 @@ export function registerDiagnosticsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, ho
     // A recording the person exports asks where to save it when the download folder cannot be written to.
     return videoRecording(host.tabs(), options, stillShell, undefined, personExportFile(host.tabs(), event.sender))
   })
-  ipcMain.handle(DIAGNOSTICS_IPC.videoPreview, (event, tabId: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(DIAGNOSTICS_IPC.videoPreview, host.assertTrustedSender, (_event, tabId: unknown) => {
     if (typeof tabId !== 'string') throw new TypeError('Invalid video tab')
     return videoPreview(host.tabs(), tabId)
   })
-  ipcMain.handle(DIAGNOSTICS_IPC.importVideoAudio, async (event, tabId: unknown, provenance: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(DIAGNOSTICS_IPC.importVideoAudio, host.assertTrustedSender, async (event, tabId: unknown, provenance: unknown) => {
     if (typeof tabId !== 'string' || !tabId || typeof provenance !== 'string' || !provenance.trim() || provenance.length > 240) throw new TypeError('Audio import requires a tab and source/usage rights')
     const tabs = host.tabs()
     const before = await videoRecording(tabs, { tabId, action: 'get' })
@@ -191,8 +176,7 @@ export function registerDiagnosticsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, ho
     if (!path) return current
     return videoRecording(tabs, { tabId, action: 'import-audio', audioPath: path, audioProvenance: provenance.trim() }, () => host.assertTrustedSender(event))
   })
-  ipcMain.handle(DIAGNOSTICS_IPC.reproRecording, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(DIAGNOSTICS_IPC.reproRecording, host.assertTrustedSender, (_event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid repro recording options')
     const { action, tabId, checkpoint } = value as Record<string, unknown>
     if (
@@ -203,8 +187,7 @@ export function registerDiagnosticsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, ho
       ? reproRecording(host.tabs(), action, tabId as string | undefined, checkpoint)
       : reproRecording(host.tabs(), action as BrowserReproAction, tabId as string | undefined)
   })
-  ipcMain.handle(DIAGNOSTICS_IPC.domChanges, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(DIAGNOSTICS_IPC.domChanges, host.assertTrustedSender, (_event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid DOM changes options')
     const { action, tabId } = value as Record<string, unknown>
     if (
@@ -213,8 +196,7 @@ export function registerDiagnosticsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, ho
     ) throw new TypeError('Invalid DOM changes options')
     return domChanges(host.tabs(), action as BrowserDomChangesAction, tabId as string | undefined)
   })
-  ipcMain.handle(DIAGNOSTICS_IPC.visualCompare, async (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(DIAGNOSTICS_IPC.visualCompare, host.assertTrustedSender, async (_event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid visual comparison options')
     const { action, tabId, threshold, settleMs } = value as Record<string, unknown>
     if (
@@ -229,14 +211,12 @@ export function registerDiagnosticsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, ho
       ...(result.diffPng ? { diffPngDataUrl: host.pngDataUrl(result.diffPng) } : {})
     }
   })
-  ipcMain.handle(DIAGNOSTICS_IPC.copyVisualDiff, async (event, tabId: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(DIAGNOSTICS_IPC.copyVisualDiff, host.assertTrustedSender, async (_event, tabId: unknown) => {
     if (tabId !== undefined && typeof tabId !== 'string') throw new TypeError('Invalid visual comparison tab')
     const size = await host.copyPng(visualDiff(host.tabs(), tabId as string | undefined))
     return { copied: true, width: size.width, height: size.height }
   })
-  ipcMain.handle(DIAGNOSTICS_IPC.inspectorIssues, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(DIAGNOSTICS_IPC.inspectorIssues, host.assertTrustedSender, (_event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid inspector issue options')
     const { tabId, clear } = value as Record<string, unknown>
     if ((tabId !== undefined && typeof tabId !== 'string') || (clear !== undefined && typeof clear !== 'boolean')) {

@@ -1,9 +1,9 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import type { IpcMain } from 'electron'
+import { checkedIpc } from './helpers/checked-ipc.js'
 const state = vi.hoisted(() => ({ handlers: new Map<string, (event: unknown, ...args: unknown[]) => unknown>(), discover: vi.fn(), read: vi.fn() }))
 // The handlers register on the ipcMain index.ts passes, never on Electron's own, which Hronaut's pages would get English errors from.
 vi.mock('electron', () => ({}))
-const ipcMain = { handle: (name: string, handler: (event: unknown, ...args: unknown[]) => unknown) => { state.handlers.set(name, handler) } } as unknown as Pick<IpcMain, 'handle'>
+const ipcMain = checkedIpc((name: string, handler: (event: unknown, ...args: unknown[]) => unknown) => { state.handlers.set(name, handler) })
 vi.mock('../src/main/browser-import/source.js', async importOriginal => ({ ...await importOriginal<object>(), discoverImportProfiles: state.discover, readImportCookies: state.read }))
 import { registerBrowserImportIpc } from '../src/main/browser-import/ipc.js'
 beforeEach(() => { state.handlers.clear(); state.discover.mockReset(); state.read.mockReset() })
