@@ -5,6 +5,7 @@ import { shouldBlockHumanMouseInput, type AuthorizedAgentMouseInput } from '../s
 import type { Browser } from '../src/main/browser/browser.js'
 import type { BrowserTab } from '../src/main/browser/browser-tab.js'
 import { dispatchNativeClick } from '../src/main/browser/native-click/native-click.js'
+import { authorizedInputOf } from '../src/main/browser/agent-input-authorization/agent-input-authorization.js'
 
 // The commands a native click sends, recorded on the fake browser it sends them through.
 vi.mock('../src/main/browser/agent-input-authorization/agent-input-authorization.js', async (importOriginal) => ({
@@ -100,14 +101,13 @@ describe('locked tab input guard for modifier clicks', () => {
   const tab = { webContents: { id: 7 } } as unknown as BrowserTab
   const press: AuthorizedAgentMouseInput = { type: 'mouseDown', x: 10, y: 20, button: 'left', buttons: 0, clickCount: 1, modifiers: 8 }
   function guard(expected: AuthorizedAgentMouseInput | undefined) {
-    const mouse = new Map<number, AuthorizedAgentMouseInput>(expected ? [[7, expected]] : [])
     const browser = {
       tabs: new Map([['tab-1', tab]]),
       webContentsToTab: new Map([[7, 'tab-1']]),
-      isHumanInteractionLocked: () => true,
-      authorizedAgentMouseInput: mouse,
-      authorizedAgentKeyboardInput: new Map()
+      isHumanInteractionLocked: () => true
     } as never
+    const { mouse } = authorizedInputOf(browser)
+    if (expected) mouse.set(7, expected)
     return { browser, mouse }
   }
   const event = (change: Partial<Electron.MouseInputEvent> = {}): Electron.MouseInputEvent =>

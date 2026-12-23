@@ -16,6 +16,17 @@ import { withDebugger } from '../debugger-lease/debugger-lease.js'
 import { withAgentInput } from '../agent-input-scope/agent-input-scope.js'
 import { nativeInputAuthority } from '../native-input-authority/native-input-authority.js'
 import { inputLockChanging } from '../interaction-lock/input-lock-state.js'
+import { perBrowser } from '../per-browser.js'
+import type { BrowserTab } from '../browser-tab.js'
+
+interface KeyHolds {
+  /** Pages an agent holds a key on now. */
+  readonly active: WeakSet<BrowserTab['webContents']>
+  /** Pages where an agent's key may still be down: its release was not acknowledged. */
+  readonly unconfirmed: WeakSet<BrowserTab['webContents']>
+}
+
+export const keyHoldsOf = perBrowser((): KeyHolds => ({ active: new WeakSet(), unconfirmed: new WeakSet() }))
 
 /**
  * Holds one key down on the active, visible, awake page outside split view
@@ -29,8 +40,8 @@ export async function holdKey(browser: Browser, input: NativeKeyHoldInput, valid
   const options = nativeKeyHoldInput.parse(input)
   const tab = getTab(browser, options.tabId)
   const webContents = tab.webContents
-  if (browser.activeNativeKeyHolds.has(webContents)) throw new Error('A key hold is already active for this page')
-  if (browser.unconfirmedNativeKeyHolds.has(webContents)) throw new Error('Earlier key release is unconfirmed; close this tab before another hold. Navigation does not establish release.')
+  if (keyHoldsOf(browser).active.has(webContents)) throw new Error('A key hold is already active for this page')
+  if (keyHoldsOf(browser).unconfirmed.has(webContents)) throw new Error('Earlier key release is unconfirmed; close this tab before another hold. Navigation does not establish release.')
   const generation = tab.nativeInputEnvironmentGeneration
   const selectionGeneration = browser.tabSelectionGeneration
   const splitGeneration = browser.splitViewGeneration
@@ -70,7 +81,7 @@ export async function holdKey(browser: Browser, input: NativeKeyHoldInput, valid
     },
     emergencyReleaseStarted: () => { progress.releaseStarted = true; publish() }
   }
-  browser.activeNativeKeyHolds.add(webContents)
+  keyHoldsOf(browser).active.add(webContents)
   tab.view.on('bounds-changed', changed)
   webContents.on('frame-created', changed)
   webContents.on('devtools-opened', changed)
@@ -101,14 +112,14 @@ export async function holdKey(browser: Browser, input: NativeKeyHoldInput, valid
     throw error
   } finally {
     if (progress.downAttempted && !progress.releaseAcknowledged && !webContents.isDestroyed()) {
-      browser.unconfirmedNativeKeyHolds.add(webContents)
-      webContents.once('destroyed', () => { browser.unconfirmedNativeKeyHolds.delete(webContents) })
+      keyHoldsOf(browser).unconfirmed.add(webContents)
+      webContents.once('destroyed', () => { keyHoldsOf(browser).unconfirmed.delete(webContents) })
     }
     // The window and view first: a page destroyed meanwhile throws on reading its debugger.
     browser.window.removeListener('hide', changed)
     browser.window.removeListener('minimize', changed)
     tab.view.removeListener('bounds-changed', changed)
-    browser.activeNativeKeyHolds.delete(webContents)
+    keyHoldsOf(browser).active.delete(webContents)
     authority.dispose()
     if (!webContents.isDestroyed()) {
       webContents.removeListener('frame-created', changed)

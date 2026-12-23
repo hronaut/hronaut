@@ -15,6 +15,7 @@ import { pageScript } from '../../../shared/page-script.js'
 import { ISOLATED_WORLDS } from '../isolated-worlds.js'
 import { answerHangCheckInPage } from './hang-check.page.js'
 import { printDialogHolds } from '../print-dialog-guard.js'
+import { endedByPersonOf } from '../task-manager/task-manager.js'
 
 /** How long input may go unanswered before the page shows it is not responding, as long as Chrome's hang monitor waits. */
 export const HANG_DELAY_MS = 15_000
@@ -71,7 +72,7 @@ function rendererFailureProblem(locale: SupportedLocale, url: string, reason: st
 export function attachRendererHealthEvents(browser: Browser, tab: BrowserTab, webContents: WebContents): void {
   webContents.on('render-process-gone', (_event, details) => {
     // Ended from the Task manager, the page was terminated as the person asked rather than crashed, as Chrome says.
-    const reason = browser.endedByPerson.take(webContents) ? 'killed' : details.reason
+    const reason = endedByPersonOf(browser).take(webContents) ? 'killed' : details.reason
     if (tab.networkConditionApplication === 'pending') markNetworkConditionsUnknown(tab)
     tab.emulationContextGeneration++
     tab.emulationRevision++

@@ -38,7 +38,7 @@ vi.mock('../src/main/browser/agent-input-authorization/agent-input-authorization
 }))
 
 const { playKeySequence } = await import('../src/main/browser/agent-keys/key-sequence.js')
-const { holdKey } = await import('../src/main/browser/agent-keys/agent-keys.js')
+const { holdKey, keyHoldsOf } = await import('../src/main/browser/agent-keys/agent-keys.js')
 const { NativeKeyHoldOutcomeUnknownError } = await import('../src/main/browser/native-key-hold.js')
 const { guardPageCallsDuringWebsiteDialog } = await import('../src/main/browser/website-dialog-guard.js')
 
@@ -73,8 +73,7 @@ function shownTab() {
   const window = Object.assign(new EventEmitter(), { isVisible: () => true, isMinimized: () => false, contentView: { children: [view] } })
   const browser = {
     tabs: new Map([[tab.id, tab]]), activeTabId: tab.id, destroyed: false, window,
-    activeNativeKeyHolds: new Set<object>(), unconfirmedNativeKeyHolds: new WeakSet<object>(),
-    tabSelectionGeneration: 0, splitViewGeneration: 0, globalInputLockChanges: 0, splitView: false, browserContentOccluded: false,
+    tabSelectionGeneration: 0, splitViewGeneration: 0, splitView: false, browserContentOccluded: false,
     requireEmulationConfirmed: () => undefined,
     screenshotAreaSessions: new Set<number>(), elementPickerSessions: new Set<number>(), devToolsOpening: new Set<number>()
   }
@@ -83,7 +82,7 @@ function shownTab() {
     browser, webContents, view, window, progress,
     play: (events: Array<{ atMs: number; type: 'down' | 'up'; key: string }>) =>
       playKeySequence(browser as never, { tabId: tab.id, events }, () => undefined, next => progress.push(next)),
-    unconfirmed: () => browser.unconfirmedNativeKeyHolds.has(webContents),
+    unconfirmed: () => keyHoldsOf(browser as never).unconfirmed.has(webContents as never),
     /** The page's debugger reports an alert, and the guard holds the page from the next turn. */
     dialogReported: () => { pageDebugger.emit('message', {}, 'Page.javascriptDialogOpening', { type: 'alert', message: 'Paused' }) },
     dialogCloses: () => { pageDebugger.emit('message', {}, 'Page.javascriptDialogClosed', { result: true }) },
@@ -227,7 +226,7 @@ describe('a key sequence on a page', () => {
       : holdKey(tab.browser as never, { tabId: 'tab', key: 'a', durationMs: 10 }, () => undefined, () => undefined)
     await expect(call).rejects.toBeInstanceOf(NativeKeyHoldOutcomeUnknownError)
     expect(tab.window.listenerCount('hide') + tab.window.listenerCount('minimize') + tab.view.listenerCount('bounds-changed')).toBe(0)
-    expect(tab.browser.activeNativeKeyHolds.size).toBe(0)
+    expect(keyHoldsOf(tab.browser as never).active.has(tab.webContents as never)).toBe(false)
     expect(tab.unconfirmed()).toBe(false)
   })
 })

@@ -1,5 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
+import { agentFollowOf } from '../src/main/browser/agent-follow/published-agent-follow.js'
+import { followSuspensionOf } from '../src/main/browser/trusted-chrome-occlusion/trusted-chrome-occlusion.js'
 
 // The person puts an agent's tab beside their own in split view to watch it, with Follow agents on, and works in
 // their own pane. The agent's tab was already in view, yet each agent call on it (once the person paused for 3 s)
@@ -93,9 +95,7 @@ interface Manager {
   splitView: unknown
   tabSelectionGeneration: number
   window: { contentView: { addChildView: (view: { webContents: unknown }) => void } }
-  followAgentActivity: boolean
   browserContentOccluded: boolean
-  followAgentActivitySuspended: boolean
   mcpActivityFollower: InstanceType<typeof McpActivityFollowController>
   createTab(options: { url: string; mcpGroupId: string; active: boolean }): Promise<Tab>
   selectTab(tabId: string): unknown
@@ -113,7 +113,7 @@ function workspace(id: string, storageId: string) {
 function browser(): Manager {
   const manager = Object.assign(Object.create(Browser.prototype), {
     destroyed: false, initialized: true, restoringLayout: false,
-    options: { partition: 'persist:hronaut' },
+    options: { partition: 'persist:hronaut', followAgentActivity: true },
     window: {
       isDestroyed: () => false, isFocused: () => true, getContentBounds: () => ({ x: 0, y: 0, width: 1440, height: 900 }),
       webContents: { isDestroyed: () => false, getZoomFactor: () => 1, focus: () => { focused.push('shell'); electronFocus.id = 1 } },
@@ -123,8 +123,8 @@ function browser(): Manager {
     webContentsToTab: new Map(), openedTabObservations: new Map(), activeTabId: null, splitView: null, restingSplitViews: [], splitViewGeneration: 0,
     splitDivider: { persistedRatio: (ratio: number) => ratio },
     tabSelectionGeneration: 0, toolbarHeight: 60, allTabsMuted: false,
-    allHumanInteractionLocked: false, globallyUnlockedTabIds: new Set(), agentInputWebContents: new Map(),
-    browserContentOccluded: false, followAgentActivity: true, followAgentActivitySuspended: false, mcpActivitiesByTab: new Map(),
+    allHumanInteractionLocked: false, agentInputWebContents: new Map(),
+    browserContentOccluded: false, mcpActivitiesByTab: new Map(),
     pageFullscreenTabs: new Set(),
     mcpTabGroups: new Map([[PERSON, workspace(PERSON, '8e3da8ea-cba4-41c2-9619-a6e04a493a44')], [AGENT, workspace(AGENT, '9e3da8ea-cba4-41c2-9619-a6e04a493a45')]]),
     assertWorkspaceNavigationAllowed: vi.fn(), workspaceNavigationAllowed: () => true, workspaceObservationGeneration: () => 0,
@@ -133,8 +133,8 @@ function browser(): Manager {
   }) as Manager
   // Follow agents, wired as the manager's constructor wires it.
   manager.mcpActivityFollower = new McpActivityFollowController({
-    isEnabled: () => manager.followAgentActivity,
-    isOccluded: () => manager.browserContentOccluded || manager.followAgentActivitySuspended || pageFullscreenShown(manager as never),
+    isEnabled: () => agentFollowOf(manager as never).enabled,
+    isOccluded: () => manager.browserContentOccluded || followSuspensionOf(manager as never).suspended || pageFullscreenShown(manager as never),
     getSelectionGeneration: () => manager.tabSelectionGeneration,
     tabExists: (tabId) => manager.tabs.get(tabId)?.webContents.isDestroyed() === false,
     canSelectWithoutWake: (tabId) => manager.tabs.get(tabId)?.sleeping === false,

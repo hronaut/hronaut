@@ -121,7 +121,7 @@ function stateOf(shown: Partial<BrowserTab>) {
   }
   const own: Record<string, unknown> = {
     tabs: new Map([['tab', page]]), mcpTabGroups: new Map(), closedTabs: [], activeTabId: 'tab', splitView: null,
-    listMcpTabGroups: () => [], listSavedTabGroups: () => [], agentFollow: undefined, options: { profilePath: '/profile' },
+    listMcpTabGroups: () => [], listSavedTabGroups: () => [], options: { profilePath: '/profile' },
     isTabTakenOver: () => false
   }
   const fallback = anything() as Record<string | symbol, unknown>

@@ -5,6 +5,7 @@ import { watchCredentialSubmission } from '../src/main/browser/credential-captur
 import { imageState } from '../src/main/browser/element-inspection/element-inspection.js'
 import { waitForElement, waitForText } from '../src/main/browser/page-waits/page-waits.js'
 import { drainWorkspaceOperations } from '../src/main/browser/quit-flush/quit-flush.js'
+import { pendingOperationsOf } from '../src/main/browser/workspace-operations/workspace-operations.js'
 
 /** As a Linux clock kept in local time is corrected soon after login: the wall clock steps an hour back. */
 const stepWallClockBack = (): void => {
@@ -111,7 +112,8 @@ describe('deadlines when the wall clock steps back', () => {
   })
 
   it('stops waiting for workspace operations at quit after eight seconds', async () => {
-    const pending = new Set<Promise<unknown>>()
+    const browser = {} as Browser
+    const pending = pendingOperationsOf(browser)
     const first = new Promise<void>((resolve) => setTimeout(resolve, 1_000)).then(() => {
       pending.delete(first)
       // The operation that finishes after the clock stepped back starts another, which never finishes.
@@ -119,7 +121,7 @@ describe('deadlines when the wall clock steps back', () => {
       pending.add(new Promise(() => undefined))
     })
     pending.add(first)
-    const draining = track(drainWorkspaceOperations({ pendingWorkspaceOperationPromises: pending } as unknown as Browser))
+    const draining = track(drainWorkspaceOperations(browser))
     await vi.advanceTimersByTimeAsync(8_100)
     expect(draining.settled?.error).toEqual(new Error('Workspace operations did not finish within 8000 ms.'))
   })

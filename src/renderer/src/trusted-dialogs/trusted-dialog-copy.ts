@@ -201,13 +201,13 @@ function savePasswordCopy(variant: SavePasswordDialogVariant, t: Translate): Tru
 }
 
 /** Shows a new wallet's recovery phrase as a numbered list of its words, with what keeping it means. */
-function walletRecoveryCopy(variant: WalletRecoveryDialogVariant, t: Translate): TrustedDialogCopy {
+function walletRecoveryCopy(variant: WalletRecoveryDialogVariant, words: string[], t: Translate): TrustedDialogCopy {
   return {
     icon: IconAccountBalanceWalletOutlineRounded,
     tone: 'warning',
     eyebrow: t('trustedDialogs.walletRecovery.eyebrow'),
     headline: emphasized(t, 'trustedDialogs.walletRecovery.headline', variant.walletName, {}, 'wallet'),
-    phrase: { label: t('trustedDialogs.walletRecovery.phrase'), words: [...variant.words] },
+    phrase: { label: t('trustedDialogs.walletRecovery.phrase'), words },
     lines: [
       t('trustedDialogs.walletRecovery.keep'),
       t('native.dialog.walletRecoveryWarning'),
@@ -282,12 +282,15 @@ function certificateCopy(variant: CertificateDialogVariant, t: Translate): Trust
   }
 }
 
-/** The words and mark of a dialog: its own design for a known variant, or its message and detail as given. */
-export function trustedDialogCopy(request: TrustedDialogRequest, t: Translate): TrustedDialogCopy {
+/**
+ * The words and mark of a dialog: its own design for a known variant, or its message and detail as given. The words of
+ * a recovery phrase are not in the request, and are passed once they arrived.
+ */
+export function trustedDialogCopy(request: TrustedDialogRequest, t: Translate, phraseWords: string[] = []): TrustedDialogCopy {
   const { variant } = request
   if (variant.kind === 'site-permission') return sitePermissionCopy(variant, t)
   if (variant.kind === 'save-password') return savePasswordCopy(variant, t)
-  if (variant.kind === 'wallet-recovery') return walletRecoveryCopy(variant, t)
+  if (variant.kind === 'wallet-recovery') return walletRecoveryCopy(variant, phraseWords, t)
   if (variant.kind === 'claude-setup') return claudeSetupCopy(variant, t)
   if (variant.kind === 'http-auth') return httpAuthCopy(variant, t)
   if (variant.kind === 'certificate') return certificateCopy(variant, t)

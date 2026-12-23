@@ -7,6 +7,7 @@ import type { WalletSafeStorage } from './key-provider.js'
 import { launchWalletSigner } from './launch-signer.js'
 import { generateWalletWithRecoveryConfirmation } from './onboarding.js'
 import { WalletService } from './service.js'
+import type { WalletSecretPort } from './signer-rpc.js'
 import { walletStartupFailureStatus } from './startup-status.js'
 import type { Browser } from '../browser/browser.js'
 import type { CommercialLicenseStore } from '../license/commercial-license-store.js'
@@ -56,15 +57,15 @@ interface WalletRuntimeHost {
  * Wallets at runtime: starting the wallet service and its broker, which stay off with a reported reason when the
  * wallet data cannot be opened, admitting wallet requests from pages and agents for the page they came from, and
  * generating a wallet only after the person confirms in Hronaut's own dialog that they saved its recovery phrase. The
- * phrase is shown only in that dialog, which the main window's trusted shell draws over its pages, or in the system
- * dialog when the window cannot show it; no website, log or agent gets it. `agentWallets` is what the MCP server
+ * phrase goes from the signer process to that dialog, which the main window's trusted shell draws over its pages, past
+ * main; when the window cannot show it, the wallet is discarded. No website, log or agent gets it. `agentWallets` is what the MCP server
  * offers agents.
  */
 export function createWalletRuntime(host: WalletRuntimeHost): {
   startWallets(): Promise<void>
   assertWalletPageSender(event: IpcMainInvokeEvent): WalletBrokerContext
   currentWalletServiceStatus(): WalletServiceStatus
-  generateWallet(input: WalletCreateInput): Promise<WalletDescriptor>
+  generateWallet(input: WalletCreateInput, phraseId: string, phrase: WalletSecretPort): Promise<WalletDescriptor>
   agentWallets: WalletAgentOperations
 } {
   /**
@@ -175,11 +176,11 @@ export function createWalletRuntime(host: WalletRuntimeHost): {
     }
   }
 
-  async function generateWallet(input: WalletCreateInput): Promise<WalletDescriptor> {
+  async function generateWallet(input: WalletCreateInput, phraseId: string, phrase: WalletSecretPort): Promise<WalletDescriptor> {
     const service = requireWalletService()
     const owner = host.mainWindowRefs.window
     if (!owner || owner.isDestroyed()) throw new LocalizedError('appErrors.wallet.windowUnavailable')
-    return generateWalletWithRecoveryConfirmation(service, input, async (recoveryMaterial, wallet) => {
+    return generateWalletWithRecoveryConfirmation(service, input, phrase, async (wallet) => {
       if (owner.isDestroyed()) throw new Error('The Hronaut window is unavailable')
       const unprotect = protectWhileRecoveryShown(owner)
       try {
@@ -187,15 +188,14 @@ export function createWalletRuntime(host: WalletRuntimeHost): {
           type: 'warning',
           title: host.text('native.dialog.walletRecoveryTitle'),
           message: host.text('native.dialog.walletRecoveryMessage'),
-          // The phrase is joined here rather than passed to text(), so it never enters the message catalog's lookup.
-          detail: `${recoveryMaterial}\n\n${host.text('native.dialog.walletRecoveryWarning')}`,
+          detail: host.text('native.dialog.walletRecoveryWarning'),
           buttons: [host.text('native.dialog.walletRecoverySaved'), host.text('native.dialog.walletRecoveryNotYet')],
           defaultId: 1,
           cancelId: 1,
           primaryId: 0,
           noLink: true,
           window: owner,
-          variant: { kind: 'wallet-recovery', walletName: wallet.name, words: recoveryMaterial.trim().split(/\s+/u) }
+          variant: { kind: 'wallet-recovery', walletName: wallet.name, phraseId }
         })
         return response === 0
       } finally {

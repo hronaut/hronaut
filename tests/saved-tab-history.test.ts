@@ -8,6 +8,7 @@ import { historyAroundShownPage, savedTabHistories, savedTabHistory, TabHistoryS
 import type { NavigationHistorySnapshot } from '../src/main/browser/navigation-history.js'
 import type { BrowserWorkspaceNavigationPolicy } from '../src/shared/types.js'
 import { forgetHistoryPages } from '../src/main/browser/tab-history-pages/forget-history-pages.js'
+import { nextStartStoresOf } from '../src/main/browser/browser-lifecycle/next-start-stores.js'
 
 vi.mock('electron', () => ({
   session: {}, WebContentsView: class {}, nativeImage: {}, shell: {}, app: { getPath: () => tmpdir() }, powerMonitor: { on: () => undefined }
@@ -276,16 +277,19 @@ describe('the tab manager saving the tabs\' history', () => {
       mcpTabGroups: new Map([['workspace', { navigationPolicy: anywhere }]]),
       initialized: true,
       destroyed: false,
-      changed: vi.fn(),
-      tabHistoryStore: {
-        forgetPages: vi.fn(),
+      options: {},
+      changed: vi.fn()
+    }) as Browser
+    const forgetPages = vi.fn()
+    Object.assign(nextStartStoresOf(manager), {
+      tabHistory: {
+        forgetPages,
         save: async (histories: (previous: ReadonlyMap<string, NavigationHistorySnapshot>) => ReadonlyMap<string, NavigationHistorySnapshot> | undefined) => { saved.push(histories(new Map())) }
       }
-    }) as Browser
+    })
     forgetHistoryPages(manager, (url) => url === page('a'))
     await vi.waitFor(() => expect(saved).toHaveLength(1))
     expect(saved[0]).toEqual(new Map([[TAB_ID, history(['b'], 0)]]))
-    expect((manager as unknown as { tabHistoryStore: { forgetPages: ReturnType<typeof vi.fn> } }).tabHistoryStore.forgetPages)
-      .toHaveBeenCalledWith(expect.any(Function), undefined)
+    expect(forgetPages).toHaveBeenCalledWith(expect.any(Function), undefined)
   })
 })

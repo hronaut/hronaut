@@ -56,6 +56,7 @@ function walletsApi(workspaceIds = ['workspace-a'], holdPolicySaves = false) {
     unlock: vi.fn(),
     lock: vi.fn(),
     generate: vi.fn(),
+    onRecoveryPhrase: vi.fn(),
     prepareImport: vi.fn(),
     confirmImport: vi.fn(),
     cancelImport: vi.fn(async () => true),

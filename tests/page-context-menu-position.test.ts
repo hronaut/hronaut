@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ContextMenuParams, PopupOptions, WebContents } from 'electron'
+import { globalInputLockOf } from '../src/main/browser/interaction-lock/input-lock-state.js'
 
 const built = vi.hoisted(() => ({ popups: [] as PopupOptions[] }))
 
@@ -38,9 +39,9 @@ function pageWithMenu(locked = false, lockChange?: 'tab' | 'all') {
     options: { copyText: async () => undefined, copyImageAt: async () => undefined },
     text: (key: string) => key,
     isHumanInteractionLocked: () => locked,
-    globalInputLockChanges: lockChange === 'all' ? 1 : 0,
     mcpActivityFollower: { pageMenuOpened }
   }
+  if (lockChange === 'all') globalInputLockOf(browser as never).pendingChanges = 1
   attachPageContextMenuEvents(browser as unknown as MenuBrowser, tab as unknown as MenuTab, webContents as unknown as WebContents)
   const open = (params: Partial<ContextMenuParams>) => {
     const preventDefault = vi.fn()

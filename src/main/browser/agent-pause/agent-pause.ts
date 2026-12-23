@@ -6,6 +6,7 @@ import type { Browser } from '../browser.js'
 import { findTab, getTab } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
 import { browserState, publishChange } from '../browser-state/browser-state.js'
+import { agentPauseOf } from './agent-pause-state.js'
 
 /**
  * Pauses or resumes every agent, and whether a tab may still be resumed on its
@@ -15,13 +16,13 @@ import { browserState, publishChange } from '../browser-state/browser-state.js'
  */
 export function setAllAgentsPaused(browser: Browser, paused: boolean, allowTabOverrides = true): void {
   for (const tab of browser.tabs.values()) tab.nativeInputEnvironmentGeneration += 1
-  if (browser.allAgentsPaused !== paused || browser.agentPauseOverridesAllowed !== allowTabOverrides
-    || browser.globallyResumedAgentTabIds.size > 0) {
+  if (agentPauseOf(browser).all !== paused || agentPauseOf(browser).overridesAllowed !== allowTabOverrides
+    || agentPauseOf(browser).resumedTabIds.size > 0) {
     for (const tab of browser.tabs.values()) retireNetworkPriorityObservations(tab)
   }
-  browser.allAgentsPaused = paused
-  browser.agentPauseOverridesAllowed = allowTabOverrides
-  browser.globallyResumedAgentTabIds.clear()
+  agentPauseOf(browser).all = paused
+  agentPauseOf(browser).overridesAllowed = allowTabOverrides
+  agentPauseOf(browser).resumedTabIds.clear()
   if (paused) {
     for (const tab of browser.tabs.values()) {
       browser.liveRegionRecorder.release(tab)
@@ -46,11 +47,11 @@ export function setTabAgentPaused(browser: Browser, tabId: string, paused: boole
   const tab = getTab(browser, tabId)
   tab.nativeInputEnvironmentGeneration += 1
   if (isHronautHomeUrl(tab.url)) throw new Error('Agent control is only available for page tabs.')
-  if (browser.allAgentsPaused && !browser.agentPauseOverridesAllowed) throw new Error('Agents are temporarily paused for a protected operation.')
+  if (agentPauseOf(browser).all && !agentPauseOf(browser).overridesAllowed) throw new Error('Agents are temporarily paused for a protected operation.')
   if (isTabAgentPaused(browser, tab.id) !== paused) retireNetworkPriorityObservations(tab)
-  if (browser.allAgentsPaused) {
-    if (paused) browser.globallyResumedAgentTabIds.delete(tab.id)
-    else browser.globallyResumedAgentTabIds.add(tab.id)
+  if (agentPauseOf(browser).all) {
+    if (paused) agentPauseOf(browser).resumedTabIds.delete(tab.id)
+    else agentPauseOf(browser).resumedTabIds.add(tab.id)
   } else {
     tab.tabAgentPaused = paused
   }
@@ -104,8 +105,8 @@ export function isTabTakenOver(browser: Browser, tabId: string): boolean {
 export function isTabAgentPaused(browser: Browser, tabId: string): boolean {
   const tab = findTab(browser, tabId)
   if (!tab) return true
-  return browser.allAgentsPaused
-    ? !browser.agentPauseOverridesAllowed || !browser.globallyResumedAgentTabIds.has(tabId)
+  return agentPauseOf(browser).all
+    ? !agentPauseOf(browser).overridesAllowed || !agentPauseOf(browser).resumedTabIds.has(tabId)
     : tab.tabAgentPaused
 }
 
@@ -122,5 +123,5 @@ export function hasPausedAgentTab(browser: Browser): boolean {
 
 /** Whether any tab is resumed as an exception to a global pause. */
 export function hasAgentPauseExceptions(browser: Browser): boolean {
-  return browser.allAgentsPaused && browser.agentPauseOverridesAllowed && browser.globallyResumedAgentTabIds.size > 0
+  return agentPauseOf(browser).all && agentPauseOf(browser).overridesAllowed && agentPauseOf(browser).resumedTabIds.size > 0
 }

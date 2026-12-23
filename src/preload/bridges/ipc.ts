@@ -16,6 +16,11 @@ export function send<Args extends unknown[]>(channel: SendChannel<Args>, ...args
   ipcRenderer.send(channel, ...args)
 }
 
+/** Hands main one end of a message channel, with the channel's arguments. */
+export function sendPort<Args extends unknown[]>(channel: SendChannel<Args>, port: MessagePort, ...args: NoInfer<Args>): void {
+  ipcRenderer.postMessage(channel, ...args as unknown as [unknown], [port])
+}
+
 /**
  * Calls the listener with what main sends on the channel, without the event, until the returned function is called.
  * Bridges pass on only the arguments their API names, so anything else main adds never reaches the page, whether the

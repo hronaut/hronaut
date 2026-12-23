@@ -9,6 +9,7 @@ import { browserState, publishChange } from '../browser-state/browser-state.js'
 import { keepKeyboardFromLoadingPane } from '../split-view/loading-pane-keyboard.js'
 import { restingPartner, restSplitView, showRestingPair, takeRestingPair } from '../split-view/resting-split-views.js'
 import { markTabActiveInGroup, writeActiveTabId } from './active-tab.js'
+import { pickedFieldOf } from './picked-field.js'
 
 /** How a tab is selected. */
 export interface BrowserTabSelectionOptions {
@@ -39,13 +40,13 @@ export async function selectTabAndWait(browser: Browser, tabId: string, options:
         selectionGeneration !== browser.tabSelectionGeneration
         || findTab(browser, next.id) !== next
       ) return browserState(browser)
-      browser.fieldAsPicked = undefined
+      pickedFieldOf(browser).current = undefined
       throw error
     }
   }
   if (selectionGeneration !== browser.tabSelectionGeneration) return browserState(browser)
   if (findTab(browser, next.id) !== next) {
-    browser.fieldAsPicked = undefined
+    pickedFieldOf(browser).current = undefined
     return browserState(browser)
   }
   return selectTab(browser, next.id, options)
@@ -59,8 +60,8 @@ export async function selectTabAndWait(browser: Browser, tabId: string, options:
 function notePickedField(browser: Browser): void {
   const field = shellTabFieldWithKeyboard(browser)
   const shownId = browser.activeTabId
-  if (field && shownId) browser.fieldAsPicked = { tabId: shownId, field }
-  else if (browser.fieldAsPicked?.tabId !== shownId) browser.fieldAsPicked = undefined
+  if (field && shownId) pickedFieldOf(browser).current = { tabId: shownId, field }
+  else if (pickedFieldOf(browser).current?.tabId !== shownId) pickedFieldOf(browser).current = undefined
 }
 
 /**
@@ -106,8 +107,8 @@ export function selectTab(browser: Browser, tabId: string, options: BrowserTabSe
     throw new LocalizedError('appErrors.tabs.rendererUnavailable')
   }
   browser.tabSelectionGeneration += 1
-  const picked = browser.fieldAsPicked
-  browser.fieldAsPicked = undefined
+  const picked = pickedFieldOf(browser).current
+  pickedFieldOf(browser).current = undefined
   next.lastActiveAt = performance.now()
   if (next.sleeping) void browser.wakeTab(next.id).catch((error) => console.error('[browser] Could not wake selected tab:', error))
   if (browser.splitView && browser.splitViewContains(tabId)) {

@@ -20,6 +20,7 @@ import { NativeTouchOutcomeUnknownError, touch } from '../src/main/browser/agent
 import { nativeTouchInput, type NativeTouchProgress } from '../src/main/browser/agent-touch/touch-input.js'
 import { McpCapabilityAuthorizationError } from '../src/main/mcp/capability-profile-store.js'
 import { nativeTouchUnknownResult, touchSettlement } from '../src/main/mcp/tools/browser-touch/touch-settlement.js'
+import { globalInputLockOf } from '../src/main/browser/interaction-lock/input-lock-state.js'
 
 type Command = { method: string; params?: Record<string, unknown> }
 type TouchType = 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel'
@@ -75,7 +76,6 @@ function touchPage(options: {
   }
   const window = Object.assign(new EventEmitter(), { isVisible: () => true, isMinimized: () => false, contentView: { children: [view] } })
   let locked = false
-  let lockChanges = 0
   let authorityCurrent = true
   const browser = {
     tabs: new Map([[tab.id, tab]]),
@@ -85,7 +85,6 @@ function touchPage(options: {
     window,
     activeTabId: tab.id,
     browserContentOccluded: false,
-    get globalInputLockChanges() { return lockChanges },
     isHumanInteractionLocked: () => locked,
     screenshotAreaSessions: new Map(),
     elementPickerSessions: new Map(),
@@ -104,7 +103,7 @@ function touchPage(options: {
   const page = {
     browser, tab, view, window, webContents, debuggerEvents, commands,
     lock: () => { locked = true },
-    beginLockChange: () => { lockChanges += 1 },
+    beginLockChange: () => { globalInputLockOf(browser as never).pendingChanges += 1 },
     revokeAuthority: () => { authorityCurrent = false },
     restoreAuthority: () => { authorityCurrent = true },
     /** Whether Chromium still holds the finger down. */

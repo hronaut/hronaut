@@ -3,6 +3,7 @@ import type { IpcMainEvent } from 'electron'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { BrowserShortcutAction } from '../src/shared/browser-shortcuts.js'
 import { checkedIpc } from './helpers/checked-ipc.js'
+import { shellHistoryOf } from '../src/main/browser-shortcut-routing.js'
 
 // Keys typed right after Ctrl/Cmd+L from a page, while Hronaut's window was busy, reached the window before the
 // shortcut did: they went after the address's text, which the address field then selected along with them. Chrome
@@ -365,7 +366,7 @@ describe('the keys held for a shortcut', () => {
   it('are not held, and the page keeps the keyboard, when History\'s key closes History', () => {
     const { contents, type, ran } = shell()
     const tabs = {
-      activeTabId: 'shown', mcpTabGroups: new Map(), tabs: new Map([['shown', { url: 'https://site.example/' }]]), shellHistoryShown: false
+      activeTabId: 'shown', mcpTabGroups: new Map(), tabs: new Map([['shown', { url: 'https://site.example/' }]])
     }
     const { runPageShortcut } = createBrowserShortcutRouting({
       takeOvers: { available: () => undefined, takeOverFromPage: vi.fn() },
@@ -379,7 +380,7 @@ describe('the keys held for a shortcut', () => {
     const [, , hold] = contents.send.mock.calls.at(-1)!
     expect(typeof hold).toBe('number')
     ran(hold as number)
-    tabs.shellHistoryShown = true
+    shellHistoryOf(tabs as never).shown = true
     runPageShortcut('visit-history', { tabId: 'shown', workspaceId: undefined })
     expect(contents.focus).toHaveBeenCalledOnce()
     expect(contents.send).toHaveBeenLastCalledWith('browser:shortcut-requested', 'visit-history')
@@ -430,22 +431,22 @@ describe('the keys held for a shortcut', () => {
 
   it('know from the main window only whether History is open', () => {
     const listeners = new Map<string, (event: IpcMainEvent, ...args: unknown[]) => void>()
-    const browser = { shellHistoryShown: false }
+    const browser = {} as never
     const acceptMainShellMessage = vi.fn(() => true)
     registerShellIpc(checkedIpc((channel: string, listener: never) => { listeners.set(channel, listener) }),
       { acceptMainShellMessage, handleBrowserIpc: vi.fn(), tabs: () => browser } as never)
     const say = (shown: unknown) => listeners.get('shell:history-shown')!({ sender: {} } as never, shown)
     say(true)
-    expect(browser.shellHistoryShown).toBe(true)
+    expect(shellHistoryOf(browser).shown).toBe(true)
     say(false)
-    expect(browser.shellHistoryShown).toBe(false)
+    expect(shellHistoryOf(browser).shown).toBe(false)
     expect(() => say('open')).toThrow('Invalid History state')
     acceptMainShellMessage.mockImplementation(() => { throw new Error('Untrusted sender') })
     expect(() => say(true)).toThrow('Untrusted sender')
-    expect(browser.shellHistoryShown).toBe(false)
+    expect(shellHistoryOf(browser).shown).toBe(false)
     // Once startup has stopped the window is not heard.
     acceptMainShellMessage.mockReturnValue(false)
     say(true)
-    expect(browser.shellHistoryShown).toBe(false)
+    expect(shellHistoryOf(browser).shown).toBe(false)
   })
 })

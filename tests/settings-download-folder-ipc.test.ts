@@ -1,3 +1,4 @@
+import { SerialQueue } from '../src/main/serial-queue.js'
 import type { IpcMain, IpcMainInvokeEvent } from 'electron'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -33,7 +34,7 @@ function settingsIpc(options: { directory: string, openPath?: () => Promise<stri
   const settings = { ...DEFAULT_SETTINGS, saveDialogDirectory: options.saveDialogDirectory ?? null }
   // The real settings runtime, so choosing a folder creates it the way Hronaut does before saving the setting.
   const runtime = createSettingsRuntime({
-    state: { store: { save }, persisted: settings, current: settings, systemLocale: 'de-DE', resolvedLocale: 'de-DE', mutationQueue: Promise.resolve(), startupLaunchManager: null },
+    state: { store: { save }, persisted: settings, current: settings, systemLocale: 'de-DE', resolvedLocale: 'de-DE', updates: new SerialQueue(), startupLaunchManager: null },
     persistentSession: { setDownloadPath },
     tabs: () => ({ options: {} }),
     sendToShellWindows: () => undefined,

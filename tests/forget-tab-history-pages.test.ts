@@ -106,7 +106,7 @@ describe('forgetting cleared pages from open tabs\' Back and Forward lists', () 
     const changed = vi.fn()
     const open = tab(['a', 'b'].map(page), 1)
     const manager = Object.assign(Object.create(Browser.prototype), {
-      closedTabs: [], detachedClosedTabs: new Set(), tabs: new Map([['tab', open.tab]]), changed
+      closedTabs: [], detachedClosedTabs: new Set(), tabs: new Map([['tab', open.tab]]), changed, options: {}
     }) as Browser
     forgetHistoryPages(manager, matching('c'))
     expect(changed).not.toHaveBeenCalled()
@@ -125,7 +125,8 @@ describe('forgetting cleared pages from open tabs\' Back and Forward lists', () 
       closedTabs: [closed('agent-workspace'), closed('person-workspace')],
       detachedClosedTabs: new Set(),
       tabs: new Map([['agent', agentTab.tab], ['person', personTab.tab]]),
-      changed: vi.fn()
+      changed: vi.fn(),
+      options: {}
     }
     const manager = Object.assign(Object.create(Browser.prototype), internals) as Browser
     forgetHistoryPages(manager, matching('a'), 'agent-workspace')

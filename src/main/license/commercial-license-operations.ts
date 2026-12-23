@@ -1,7 +1,9 @@
+import { SerialQueue } from '../serial-queue.js'
+
 export type CommercialLicenseOperationCurrent = () => boolean
 
 export class CommercialLicenseOperationCoordinator {
-  private mutationQueue: Promise<void> = Promise.resolve()
+  private readonly mutations = new SerialQueue()
   private mutationRevision = 0
   private refreshRevision = 0
   private pendingMutations = 0
@@ -10,9 +12,7 @@ export class CommercialLicenseOperationCoordinator {
     this.pendingMutations += 1
     this.mutationRevision += 1
     this.refreshRevision += 1
-    const result = this.mutationQueue.then(operation)
-    this.mutationQueue = result.then(() => undefined, () => undefined)
-    return result.finally(() => {
+    return this.mutations.run(operation).finally(() => {
       this.pendingMutations -= 1
     })
   }

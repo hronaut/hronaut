@@ -28,7 +28,6 @@ async function copyWorkspace(sourcePolicy: BrowserWorkspaceNavigationPolicy, cho
     options: { partition: 'persist:test', configureSession: () => undefined },
     workspaceOperations: new Map(),
     workspaceStorageOperation: null,
-    pendingWorkspaceOperationPromises: new Set(),
     createTab: async () => ({}),
     changed: () => undefined
   }
@@ -81,7 +80,6 @@ describe('Site access of a public observer', () => {
       options: { partition: 'persist:test', configureSession: () => undefined },
       workspaceOperations: new Map(),
       workspaceStorageOperation: null,
-      pendingWorkspaceOperationPromises: new Set(),
       createTab: async () => ({}),
       changed: () => undefined
     }

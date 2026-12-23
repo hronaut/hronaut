@@ -2,7 +2,9 @@ import { session } from 'electron'
 import { flushBrowserSessionStorage, workspacePartition } from '../workspace-storage.js'
 import type { Browser } from '../browser.js'
 import { persistedState } from '../browser-state/persisted-state.js'
+import { tabsSaveOf } from '../browser-state/tabs-save.js'
 import { saveForNextStart } from '../browser-lifecycle/save-for-next-start.js'
+import { pendingOperationsOf } from '../workspace-operations/workspace-operations.js'
 
 /** How long quitting waits for workspace operations in progress to finish. */
 const WORKSPACE_OPERATION_DRAIN_TIMEOUT_MS = 8_000
@@ -12,10 +14,7 @@ const WORKSPACE_OPERATION_DRAIN_TIMEOUT_MS = 8_000
  * state now, unless the tabs were never restored.
  */
 export async function flushPersist(browser: Browser): Promise<void> {
-  if (browser.persistTimer) {
-    clearTimeout(browser.persistTimer)
-    browser.persistTimer = null
-  }
+  tabsSaveOf(browser).cancel()
   browser.downloadController.clearPendingNotification()
   // The manager exists before the shell finishes loading so IPC can be
   // registered early. A quit request during that window must not replace a
@@ -27,8 +26,8 @@ export async function flushPersist(browser: Browser): Promise<void> {
 /** Waits for the workspace operations in progress, including ones they start, for at most eight seconds. */
 export async function drainWorkspaceOperations(browser: Browser): Promise<void> {
   const deadline = performance.now() + WORKSPACE_OPERATION_DRAIN_TIMEOUT_MS
-  while (browser.pendingWorkspaceOperationPromises.size) {
-    const pending = [...browser.pendingWorkspaceOperationPromises]
+  while (pendingOperationsOf(browser).size) {
+    const pending = [...pendingOperationsOf(browser)]
     const remainingMs = deadline - performance.now()
     if (remainingMs <= 0) {
       throw new Error(`Workspace operations did not finish within ${WORKSPACE_OPERATION_DRAIN_TIMEOUT_MS} ms.`)

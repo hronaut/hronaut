@@ -8,6 +8,10 @@ import { exitPageFullscreen } from './browser/page-fullscreen/page-fullscreen.js
 import { listMcpTabGroups } from './browser/mcp-tab-groups/mcp-tab-groups.js'
 import { isHomeTab, shownTabIsHome } from './browser/home-tabs/home-tabs.js'
 import { requestShellShortcut } from './windows/shell-key-handoff.js'
+import { perBrowser } from './browser/per-browser.js'
+
+/** Whether History is open in the shell, as the shell last said: its key pressed in a page then closes it. */
+export const shellHistoryOf = perBrowser(() => ({ shown: false }))
 
 interface BrowserShortcutRoutingHost {
   /** The take over offers, which a page's take over key asks and acts on. */
@@ -61,7 +65,7 @@ export function createBrowserShortcutRouting(host: BrowserShortcutRoutingHost): 
     if (!action.startsWith('zoom-')) exitPageFullscreen(browser)
     if (host.mainWindowRefs.window && !host.mainWindowRefs.window.webContents.isDestroyed()) {
       // History's key closes History while it is open, and the page keeps the keyboard and the keys typed next.
-      const closesHistory = action === 'visit-history' && browser.shellHistoryShown
+      const closesHistory = action === 'visit-history' && shellHistoryOf(browser).shown
       // The page WebContentsView owns native focus when a website shortcut is
       // pressed. Move it to trusted chrome before the renderer focuses a
       // field, otherwise the DOM selection is visible while typed keys keep

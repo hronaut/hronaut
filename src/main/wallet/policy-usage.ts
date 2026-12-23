@@ -1,6 +1,7 @@
 import type { WalletPolicy } from '../../shared/wallet.js'
 import type { WalletAuthorityPersistence, WalletPolicyUsageEntry } from './authority-state.js'
 import { walletDecimalAdd, walletDecimalCompare } from './policy.js'
+import { fileQueue } from '../file-saves.js'
 
 interface SessionUsageEntry {
   operationCount: number
@@ -29,7 +30,7 @@ function freshPersisted(policyId: string, now: Date): WalletPolicyUsageEntry {
 export class WalletPolicyUsageStore {
   private readonly persisted = new Map<string, WalletPolicyUsageEntry>()
   private readonly session = new Map<string, SessionUsageEntry>()
-  private mutationQueue: Promise<void> = Promise.resolve()
+  private readonly queue = fileQueue()
 
   constructor(private readonly authority: WalletAuthorityPersistence) {}
 
@@ -59,7 +60,7 @@ export class WalletPolicyUsageStore {
   }
 
   reserve(policy: WalletPolicy, nativeAmount: string | undefined, now: Date): Promise<WalletPolicyReservation> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const amount = nativeAmount ?? '0'
       const persisted = this.currentPersisted(policy.id, now)
       const session = this.session.get(policy.id) ?? { operationCount: 0, spend: '0' }
@@ -90,7 +91,7 @@ export class WalletPolicyUsageStore {
   }
 
   remove(policyId: string): Promise<boolean> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       if (!this.persisted.has(policyId)) {
         this.session.delete(policyId)
         return false
@@ -120,11 +121,5 @@ export class WalletPolicyUsageStore {
     const entries = [...next.values()].map((entry) => structuredClone(entry))
       .sort((left, right) => left.policyId.localeCompare(right.policyId))
     return this.authority.mutate((state) => { state.policyUsage = entries })
-  }
-
-  private queueMutation<T>(mutation: () => Promise<T>): Promise<T> {
-    const operation = this.mutationQueue.then(mutation)
-    this.mutationQueue = operation.then(() => undefined, () => undefined)
-    return operation
   }
 }

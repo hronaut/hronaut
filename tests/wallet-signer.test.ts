@@ -8,6 +8,7 @@ import type { WalletSignerProcess } from '../src/main/wallet/signer-client.js'
 import { connectWalletSignerRpc, type WalletSignerPort } from '../src/main/wallet/signer-rpc.js'
 import type { WalletChainFamily, WalletNetwork } from '../src/shared/wallet.js'
 import { startInProcessSigner, type InProcessSigner } from './helpers/in-process-signer.js'
+import { generateWallet, secretChannel, secretPort } from './helpers/wallet-secrets.js'
 
 const PHRASE = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
 const network: WalletNetwork = { id: '31337', name: 'Local', environment: 'local', rpcUrl: 'http://127.0.0.1:8545' }
@@ -41,10 +42,10 @@ function storage(overrides: Partial<WalletSafeStorage> = {}): WalletSafeStorage 
   }
 }
 
-/** A started service, the signers it started and every message they sent to main. */
+/** A started service, the signers it started and every message between them and main. */
 async function start(path: string, safeStorage = storage()) {
   const signers: InProcessSigner[] = []
-  const received: unknown[] = []
+  const messages: unknown[] = []
   const onSignerStopped = vi.fn()
   const service = new WalletService({
     directory: path, platform: 'linux', safeStorage, onSignerStopped,
@@ -53,19 +54,24 @@ async function start(path: string, safeStorage = storage()) {
       signers.push(signer)
       const onMessage = signer.onMessage
       signer.onMessage = (listener) => onMessage((message) => {
-        received.push(message)
+        messages.push(message)
         listener(message)
       })
+      const { postMessage } = signer
+      signer.postMessage = (message, port) => {
+        messages.push(message)
+        postMessage(message, port)
+      }
       return signer
     }
   })
   services.push(service)
   await service.initialize()
-  return { service, signers, received, onSignerStopped }
+  return { service, signers, messages, onSignerStopped }
 }
 
 async function importWallet(service: WalletService, chainFamily: WalletChainFamily = 'evm') {
-  const prepared = await service.prepareImport(chainFamily, 'mnemonic', PHRASE)
+  const prepared = await service.prepareImport(chainFamily, 'mnemonic', secretPort(PHRASE))
   return service.confirmImport(prepared.token, details)
 }
 
@@ -83,7 +89,7 @@ describe('the wallet signer process', () => {
     expect(first.signers).toHaveLength(0)
 
     const [one, two] = await Promise.all([
-      first.service.generate(newWallet), first.service.generate({ ...newWallet, name: 'Second' })
+      generateWallet(first.service, newWallet), generateWallet(first.service, { ...newWallet, name: 'Second' })
     ])
     expect(first.signers).toHaveLength(1)
     await first.service.remove(one.wallet.id)
@@ -116,25 +122,45 @@ describe('the wallet signer process', () => {
     expect(restored.service.permissions.list()).toHaveLength(1)
   })
 
-  it('never sends main an imported secret or a private key, and a new recovery phrase only once', async () => {
-    const { service, received } = await start(await directory())
+  it('exchanges no imported secret, private key or new recovery phrase with main', async () => {
+    const { service, messages } = await start(await directory())
     const imported = await importWallet(service)
-    const generated = await service.generate(newWallet)
+    const generated = await generateWallet(service, newWallet)
     await service.confirmRecovery(generated.wallet.id)
     await sign(service, imported.id)
     await sign(service, generated.wallet.id)
-    const text = JSON.stringify(received, (_key, value: unknown) => (
+    const text = JSON.stringify(messages, (_key, value: unknown) => (
       value instanceof Uint8Array ? Buffer.from(value).toString('latin1') : value
     ))
     expect(text).not.toContain('abandon')
     // The private key of the phrase's first account, m/44'/60'/0'/0/0.
     expect(text.toLowerCase()).not.toContain('1ab42cc412b618bdea3a599e3c9bae199ebf030895b039e9db1e30dafb12b727')
-    expect(text.split(generated.recoveryMaterial)).toHaveLength(2)
+    expect(generated.recoveryMaterial.split(' ')).toHaveLength(12)
+    expect(text).not.toContain(generated.recoveryMaterial)
+  })
+
+  it('takes a passphrase from the window alone, and none that is cut short by a window that closes', async () => {
+    const path = await directory()
+    const { service, messages } = await start(path, storage({ getSelectedStorageBackend: () => 'basic_text' }))
+    const [window, signer] = secretChannel()
+    window.close()
+    await expect(service.setupPassphrase(signer)).rejects.toThrow('The window closed')
+    expect(service.status().managedWallets).toBe('passphrase-setup-required')
+    await service.setupPassphrase(secretPort('correct horse battery staple'))
+    const wallet = await importWallet(service)
+    service.lock()
+    await expect(service.unlock(secretPort('another horse battery staple'))).rejects.toThrow('unlock failed')
+    await service.unlock(secretPort('correct horse battery staple'))
+    await expect(sign(service, wallet.id)).resolves.toMatch(/^0x/)
+    const text = JSON.stringify(messages, (_key, value: unknown) => (
+      value instanceof Uint8Array ? Buffer.from(value).toString('latin1') : value
+    ))
+    expect(text).not.toContain('horse battery staple')
   })
 
   it('refuses by itself to sign with a wallet whose recovery phrase is not confirmed', async () => {
     const { service } = await start(await directory())
-    const { wallet } = await service.generate(newWallet)
+    const { wallet } = await generateWallet(service, newWallet)
     await expect(sign(service, wallet.id)).rejects.toThrow('recovery material must be confirmed')
   })
 
@@ -147,9 +173,9 @@ describe('the wallet signer process', () => {
     expect(onSignerStopped).toHaveBeenCalledOnce()
     expect(service.status()).toMatchObject({ managedWallets: 'locked' })
     expect(service.list()).toEqual([wallet])
-    await expect(service.generate(newWallet)).rejects.toThrow('locked')
+    await expect(generateWallet(service, newWallet)).rejects.toThrow('locked')
 
-    await service.unlock('')
+    await service.unlock(secretPort(''))
     expect(signers).toHaveLength(2)
     expect(service.status()).toMatchObject({ managedWallets: 'ready' })
     await expect(sign(service, wallet.id)).resolves.toMatch(/^0x/)
@@ -161,7 +187,7 @@ describe('the wallet signer process', () => {
     const wallet = await importWallet(service)
     signers[0]!.crash()
     await vi.waitFor(() => expect(service.status().managedWallets).toBe('locked'))
-    await Promise.all([service.unlock(''), service.unlock('')])
+    await Promise.all([service.unlock(secretPort('')), service.unlock(secretPort(''))])
     expect(signers).toHaveLength(2)
     expect(await sign(service, wallet.id)).toMatch(/^0x/)
     service.lock()
@@ -181,7 +207,7 @@ describe('the wallet signer process', () => {
     const wallet = await importWallet(service)
     service.lock()
     hold = true
-    const unlocking = service.unlock('')
+    const unlocking = service.unlock(secretPort(''))
     await vi.waitFor(() => expect(answer).toBeDefined())
     service.lock()
     answer!()
@@ -190,7 +216,7 @@ describe('the wallet signer process', () => {
     await expect((async () => sign(service, wallet.id))()).rejects.toThrow('locked')
 
     hold = false
-    await service.unlock('')
+    await service.unlock(secretPort(''))
     await expect(sign(service, wallet.id)).resolves.toMatch(/^0x/)
   })
 
@@ -198,11 +224,11 @@ describe('the wallet signer process', () => {
     const { service } = await start(await directory())
     await importWallet(service)
     const signer = service['signer']!
-    const cancelled = await service.prepareImport('evm', 'mnemonic', PHRASE)
+    const cancelled = await service.prepareImport('evm', 'mnemonic', secretPort(PHRASE))
     expect(service.cancelImport(cancelled.token)).toBe(true)
-    const locked = await service.prepareImport('evm', 'mnemonic', PHRASE)
+    const locked = await service.prepareImport('evm', 'mnemonic', secretPort(PHRASE))
     service.lock()
-    await service.unlock('')
+    await service.unlock(secretPort(''))
     const wallet = { ...service.list()[0]!, id: 'another' }
     for (const { token } of [cancelled, locked]) {
       await expect(signer.addImport(token, wallet)).rejects.toThrow('not waiting for confirmation')
@@ -214,7 +240,7 @@ describe('the wallet signer process', () => {
     const path = await directory()
     const { service } = await start(path)
     const wallet = await importWallet(service)
-    const prepared = await service.prepareImport('evm', 'mnemonic', PHRASE)
+    const prepared = await service.prepareImport('evm', 'mnemonic', secretPort(PHRASE))
     await expect(service['signer']!.addImport(prepared.token, {
       ...wallet, id: 'another', publicAddress: '0x0000000000000000000000000000000000000001'
     })).rejects.toThrow('does not match its recovery material')

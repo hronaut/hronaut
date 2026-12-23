@@ -9,6 +9,7 @@ import { WalletService } from '../src/main/wallet/service.js'
 import type { WalletSafeStorage } from '../src/main/wallet/key-provider.js'
 import { startInProcessSigner } from './helpers/in-process-signer.js'
 import type { WalletDescriptor } from '../src/shared/wallet.js'
+import { generateWallet } from './helpers/wallet-secrets.js'
 
 const directories: string[] = []
 const brokers: WalletBroker[] = []
@@ -47,7 +48,7 @@ async function connectedWallet() {
   directories.push(directory)
   const service = new WalletService({ directory, platform: 'linux', safeStorage: safeStorage(), startSigner: startInProcessSigner, now })
   await service.initialize()
-  const generated = await service.generate({
+  const generated = await generateWallet(service, {
     name: 'Wallet', chainFamily: 'evm',
     network: { id: '11155111', name: 'Sepolia', environment: 'testnet', rpcUrl: 'http://127.0.0.1:8545' },
     workspaceIds: ['workspace-1'], dedicatedAgent: false
@@ -272,7 +273,7 @@ describe('Sign-In with Solana text in the trusted approval', { timeout: 30_000 }
     directories.push(directory)
     const service = new WalletService({ directory, platform: 'linux', safeStorage: safeStorage(), startSigner: startInProcessSigner, now })
     await service.initialize()
-    const generated = await service.generate({
+    const generated = await generateWallet(service, {
       name: 'Solana wallet', chainFamily: 'solana',
       network: { id: 'devnet', name: 'Devnet', environment: 'testnet', rpcUrl: 'http://127.0.0.1:8899' },
       workspaceIds: ['workspace-1'], dedicatedAgent: false

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import type { CommercialLicenseProviderResult, CommercialLicenseState } from '../../shared/types.js'
 import { writeTextFileAtomically } from '../atomic-file.js'
+import { fileQueue } from '../file-saves.js'
 
 interface PersistedCommercialLicense {
   version: 1
@@ -58,8 +59,7 @@ function parsedState(value: unknown): PersistedCommercialLicense | null {
 
 export class CommercialLicenseStore {
   private value: PersistedCommercialLicense = { version: 1, installationId: randomUUID() }
-  private mutationQueue: Promise<void> = Promise.resolve()
-  private saveQueue: Promise<void> = Promise.resolve()
+  private readonly queue = fileQueue()
 
   constructor(
     private readonly path: string,
@@ -96,7 +96,7 @@ export class CommercialLicenseStore {
     if (!encryptedLicenseKey || !instanceId) return null
     const decrypted = await this.encryption.decrypt(Buffer.from(encryptedLicenseKey, 'base64'))
     if (decrypted.shouldReEncrypt) {
-      await this.queueMutation(async () => {
+      await this.queue.run(async () => {
         if (this.value.encryptedLicenseKey !== encryptedLicenseKey) return
         const nextValue = {
           ...this.value,
@@ -111,7 +111,7 @@ export class CommercialLicenseStore {
 
   async saveActivation(licenseKey: string, result: CommercialLicenseProviderResult): Promise<void> {
     if (!result.instanceId) throw new Error('License activation did not return an instance ID')
-    await this.queueMutation(async () => {
+    await this.queue.run(async () => {
       const nextValue = {
         ...this.value,
         encryptedLicenseKey: (await this.encryption.encrypt(licenseKey)).toString('base64'),
@@ -129,7 +129,7 @@ export class CommercialLicenseStore {
   }
 
   async saveValidation(result: CommercialLicenseProviderResult): Promise<void> {
-    await this.queueMutation(async () => {
+    await this.queue.run(async () => {
       const nextValue = {
         ...this.value,
         status: result.valid ? result.status : 'inactive',
@@ -144,7 +144,7 @@ export class CommercialLicenseStore {
   }
 
   async markInactive(): Promise<void> {
-    await this.queueMutation(async () => {
+    await this.queue.run(async () => {
       const nextValue = {
         ...this.value,
         status: 'inactive',
@@ -156,7 +156,7 @@ export class CommercialLicenseStore {
   }
 
   async clear(): Promise<void> {
-    await this.queueMutation(async () => {
+    await this.queue.run(async () => {
       const nextValue = {
         version: 1 as const, installationId: this.value.installationId,
         trialStartedAt: this.value.trialStartedAt, lastSeenAt: this.value.lastSeenAt,
@@ -195,7 +195,7 @@ export class CommercialLicenseStore {
   }
 
   async authorizeAutomation(): Promise<void> {
-    await this.queueMutation(async () => {
+    await this.queue.run(async () => {
       const now = Math.max(Date.now(), Date.parse(this.value.lastSeenAt ?? '') || 0)
       const nextValue = { ...this.value, lastSeenAt: new Date(now).toISOString() }
       if (!nextValue.trialStartedAt && !nextValue.trialInvalid && !this.hasActivation()) {
@@ -215,22 +215,12 @@ export class CommercialLicenseStore {
   }
 
   flush(): Promise<void> {
-    return this.mutationQueue
+    return this.queue.settled()
   }
 
-  private queueMutation<T>(mutation: () => Promise<T>): Promise<T> {
-    const operation = this.mutationQueue.then(mutation)
-    this.mutationQueue = operation.then(() => undefined, () => undefined)
-    return operation
-  }
-
-  private persist(value: PersistedCommercialLicense = this.value): Promise<void> {
+  private async persist(value: PersistedCommercialLicense = this.value): Promise<void> {
     const snapshot = { ...value }
-    const operation = this.saveQueue.then(async () => {
-      await writeTextFileAtomically(this.path, `${JSON.stringify(snapshot, null, 2)}\n`)
-    })
-    this.saveQueue = operation.catch(() => undefined)
-    return operation
+    await writeTextFileAtomically(this.path, `${JSON.stringify(snapshot, null, 2)}\n`)
   }
 }
 

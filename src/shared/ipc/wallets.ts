@@ -10,31 +10,37 @@ import type {
   WalletUpdateInput,
   WalletWatchOnlyInput
 } from '../wallet.js'
-import type { EventChannel, InvokeChannel } from './channel.js'
+import type { EventChannel, InvokeChannel, SendChannel } from './channel.js'
 
 /**
- * The agent wallets, for the main window only: main refuses every other sender. Main answers without wallet secrets;
- * a recovery phrase is shown only in the trusted overlay.
+ * The agent wallets, for the main window only: main refuses every other sender. No secret is ever an argument or
+ * an answer: one goes between the window and the signer process over a port of its own, which `secretPort` hands to main
+ * under an ID and the call that needs it names.
  */
 export const WALLETS_IPC = {
   /** Main window → main: whether managed wallets are ready, locked, need a passphrase or are off, and why. */
   status: 'wallets:status' as InvokeChannel<[], WalletServiceStatus>,
   /** Main window → main: every wallet. */
   list: 'wallets:list' as InvokeChannel<[], WalletDescriptor[]>,
+  /**
+   * Main window → main, with a message port: the port for the secret of the call that names this ID next. Main passes
+   * it on to the signer process, which reads what the person typed from it, or writes a new recovery phrase to it.
+   */
+  secretPort: 'wallets:secret-port' as SendChannel<[id: string]>,
   /** Main window → main: sets up the vault with the person's passphrase, answering with the status after. */
-  setupPassphrase: 'wallets:setup-passphrase' as InvokeChannel<[passphrase: string], WalletServiceStatus>,
+  setupPassphrase: 'wallets:setup-passphrase' as InvokeChannel<[passphraseId: string], WalletServiceStatus>,
   /** Main window → main: unlocks the vault with the person's passphrase, answering with the status after. */
-  unlock: 'wallets:unlock' as InvokeChannel<[passphrase: string], WalletServiceStatus>,
+  unlock: 'wallets:unlock' as InvokeChannel<[passphraseId: string], WalletServiceStatus>,
   /** Main window → main: locks the vault, answering with the status after. */
   lock: 'wallets:lock' as InvokeChannel<[], WalletServiceStatus>,
   /**
    * Main window → main: creates a wallet with a new key, answering once the person confirms in the trusted overlay that
    * they saved its recovery phrase; otherwise the wallet is discarded and the call fails.
    */
-  generate: 'wallets:generate' as InvokeChannel<[input: WalletCreateInput], WalletDescriptor>,
+  generate: 'wallets:generate' as InvokeChannel<[input: WalletCreateInput, phraseId: string], WalletDescriptor>,
   /** Main window → main: checks recovery material for an import, answering with the address it adds and a token. */
   prepareImport: 'wallets:prepare-import' as InvokeChannel<
-    [chainFamily: WalletDescriptor['chainFamily'], format: WalletSecretFormat, recoveryMaterial: string],
+    [chainFamily: WalletDescriptor['chainFamily'], format: WalletSecretFormat, materialId: string],
     WalletPreparedImport
   >,
   /** Main window → main: adds the wallet a prepared import's token names. */

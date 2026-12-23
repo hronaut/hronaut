@@ -27,11 +27,8 @@ function fixture() {
     activeTabId: tab.id,
     splitView: null,
     browserContentOccluded: true,
-    followAgentActivitySuspended: false,
     allHumanInteractionLocked: false,
-    globallyUnlockedTabIds: new Set(),
     agentInputWebContents: new Set(),
-    occludedEmulationFrames: [],
     mcpActivityFollower: { setOccluded: vi.fn() },
     occlusionSnapshot: { begin: vi.fn(), end: vi.fn(), confirmPagesHidden: vi.fn() },
     layout: vi.fn()

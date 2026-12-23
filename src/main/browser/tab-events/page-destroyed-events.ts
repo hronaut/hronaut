@@ -12,6 +12,7 @@ import { runWalletLifecycleAction } from '../background-action.js'
 import { closeWebsiteDialogBoxOfDestroyedPage } from '../website-dialogs/website-dialogs.js'
 import { forgetRestingSplitViews } from '../split-view/resting-split-views.js'
 import { PAGE_DESTROYED_REASON } from '../../../shared/types/page-problems.js'
+import { expectedClosuresOf } from '../tab-close/expected-closures.js'
 
 /** Hronaut Home, which a destroyed page's recovery opens when no live tab is left; the browser's Home address. */
 const HRONAUT_HOME_URL = 'hronaut://home/'
@@ -33,7 +34,7 @@ export function attachPageDestroyedEvents(browser: Browser, tab: BrowserTab, web
     browser.networkWaitController.reject(tab.id, 'The tab renderer became unavailable while waiting for network activity.')
     cancelNativeSelectionSessions(browser, tab)
     browser.debuggerQueue.forget(webContents.id)
-    if (browser.expectedTabClosures.has(webContents)) {
+    if (expectedClosuresOf(browser).has(webContents)) {
       browser.dialogMonitorAttachPromises.delete(webContents.id)
       browser.defaultExecutionContexts.delete(webContents.id)
       return

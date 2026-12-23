@@ -10,6 +10,18 @@ import { tabViewBounds } from '../emulation/tab-view-bounds.js'
 import { EMULATION_FRAME_IPC, PAGE_CARD_IPC } from '../../../shared/ipc/page-geometry.js'
 import { sendTo } from '../../typed-ipc.js'
 import { perBrowser } from '../per-browser.js'
+import type { WebContentsView } from 'electron'
+
+interface OccludedGeometry {
+  emulationFrames: EmulationFrameGeometry[]
+  pageCards: PageCardGeometry[]
+}
+
+/** Where the pages were as trusted chrome covered them, which their still pictures keep showing. */
+export const occludedGeometryOf = perBrowser((): OccludedGeometry => ({ emulationFrames: [], pageCards: [] }))
+
+/** The corner radius each page view has now, so layout does not repeat the native call. */
+export const pageCornersOf = perBrowser(() => new WeakMap<WebContentsView, number>())
 
 interface PageGeometryState {
   lastEmulationFrames: string
@@ -25,7 +37,7 @@ const pageGeometryOf = perBrowser((): PageGeometryState => ({ lastEmulationFrame
 export function getEmulationFrames(browser: Browser): EmulationFrameGeometry[] {
   if (browser.destroyed || browser.window.isDestroyed() || browser.window.webContents.isDestroyed() || !browser.activeTabId
     || browser.toolbarHeight >= browser.window.getContentBounds().height - 1) return []
-  if (browser.browserContentOccluded) return browser.occlusionSnapshot.active ? browser.occludedEmulationFrames : []
+  if (browser.browserContentOccluded) return browser.occlusionSnapshot.active ? occludedGeometryOf(browser).emulationFrames : []
   const area = browserViewBounds(browser)
   const scale = browser.window.webContents.getZoomFactor?.() ?? 1
   const first = browser.splitView ? findTab(browser, browser.splitView!.firstTabId) : undefined
@@ -64,7 +76,7 @@ export function getPageCards(browser: Browser): PageCardGeometry[] {
     || browser.toolbarHeight >= browser.window.getContentBounds().height - 1) return []
   // While a picture stands in for the pages, their cards name no tab: the edge light waits for the live page.
   if (browser.browserContentOccluded) {
-    return browser.occlusionSnapshot.active ? browser.occludedPageCards.map(({ x, y, width, height }) => ({ x, y, width, height })) : []
+    return browser.occlusionSnapshot.active ? occludedGeometryOf(browser).pageCards.map(({ x, y, width, height }) => ({ x, y, width, height })) : []
   }
   const area = browserViewBounds(browser)
   const scale = browser.window.webContents.getZoomFactor?.() ?? 1
@@ -112,5 +124,5 @@ export function statusBubblePane(browser: Browser, tabId: string): { bounds: Rec
   if (!tab.view.getVisible() || !browser.window.contentView.children.includes(tab.view)) return null
   const bounds = tab.view.getBounds()
   if (bounds.width < 1 || bounds.height < 1) return null
-  return { bounds, corner: browser.pageCornerRadii.get(tab.view) ?? 0 }
+  return { bounds, corner: pageCornersOf(browser).get(tab.view) ?? 0 }
 }

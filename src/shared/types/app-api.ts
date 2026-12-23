@@ -322,6 +322,11 @@ export interface HronautWalletsApi {
   unlock(passphrase: string): Promise<WalletServiceStatus>
   lock(): Promise<WalletServiceStatus>
   generate(input: WalletCreateInput): Promise<WalletDescriptor>
+  /**
+   * Hears a new wallet's recovery phrase, under the ID its dialog names it by, straight from the signer process; and
+   * null once the wallet is kept or discarded.
+   */
+  onRecoveryPhrase(listener: (phraseId: string, phrase: string | null) => void): () => void
   prepareImport(chainFamily: WalletDescriptor['chainFamily'], format: WalletSecretFormat, recoveryMaterial: string): Promise<WalletPreparedImport>
   confirmImport(token: string, details: WalletImportDetails): Promise<WalletDescriptor>
   cancelImport(token: string): Promise<boolean>

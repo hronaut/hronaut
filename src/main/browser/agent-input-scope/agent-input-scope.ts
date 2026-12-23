@@ -6,6 +6,15 @@ import type { Browser } from '../browser.js'
 import { findTab } from '../browser-core.js'
 import { beginAgentFocusIsolation, restoreHumanFocusAfterAgentInput } from './focus-isolation.js'
 import { syncHumanInteractionInputGuard } from '../interaction-lock/human-input-guard.js'
+import { perBrowser } from '../per-browser.js'
+
+interface AgentInputFocus {
+  /** What had the keyboard as an agent's input began, by page. */
+  readonly snapshots: Map<number, { mainWindowFocused: boolean; focusedWebContentsId: number | null }>
+  readonly guardReleases: Map<number, () => void>
+}
+
+export const agentInputFocusOf = perBrowser((): AgentInputFocus => ({ snapshots: new Map(), guardReleases: new Map() }))
 
 /**
  * Runs an agent's input to a page, refused unsent while a website dialog
@@ -27,8 +36,8 @@ export async function withAgentInput<T>(
   if (depth === 1 && websiteDialogHolds(webContents)) throw new WebsiteDialogOpenError(false)
   if (depth === 1) {
     const mainWindowFocused = browser.window.isFocused()
-    browser.agentInputFocusGuardReleases.set(webContents.id, beginAgentFocusIsolation(browser))
-    browser.agentInputFocusSnapshots.set(webContents.id, {
+    agentInputFocusOf(browser).guardReleases.set(webContents.id, beginAgentFocusIsolation(browser))
+    agentInputFocusOf(browser).snapshots.set(webContents.id, {
       mainWindowFocused,
       focusedWebContentsId: electronWebContents.getFocusedWebContents()?.id ?? null
     })
@@ -57,8 +66,8 @@ export async function withAgentInput<T>(
         browser.agentInputWebContents.set(webContents.id, remaining)
       } else {
         browser.agentInputWebContents.delete(webContents.id)
-        const focusSnapshot = browser.agentInputFocusSnapshots.get(webContents.id)
-        browser.agentInputFocusSnapshots.delete(webContents.id)
+        const focusSnapshot = agentInputFocusOf(browser).snapshots.get(webContents.id)
+        agentInputFocusOf(browser).snapshots.delete(webContents.id)
         try {
           if (!webContents.isDestroyed()) {
             await interceptFileChoosers(webContents, false)
@@ -93,8 +102,8 @@ export async function withAgentInput<T>(
           try {
             restoreHumanFocusAfterAgentInput(browser, webContents, focusSnapshot)
           } finally {
-            const releaseFocusGuard = browser.agentInputFocusGuardReleases.get(webContents.id)
-            browser.agentInputFocusGuardReleases.delete(webContents.id)
+            const releaseFocusGuard = agentInputFocusOf(browser).guardReleases.get(webContents.id)
+            agentInputFocusOf(browser).guardReleases.delete(webContents.id)
             releaseFocusGuard?.()
           }
         }

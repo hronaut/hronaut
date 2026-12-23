@@ -1,9 +1,10 @@
 import { WalletPolicySchema, type WalletPolicy } from '../../shared/wallet.js'
 import type { WalletAuthorityPersistence } from './authority-state.js'
+import { fileQueue } from '../file-saves.js'
 
 export class WalletPolicyStore {
   private readonly policies = new Map<string, WalletPolicy>()
-  private mutationQueue: Promise<void> = Promise.resolve()
+  private readonly queue = fileQueue()
 
   constructor(private readonly authority: WalletAuthorityPersistence) {}
 
@@ -28,7 +29,7 @@ export class WalletPolicyStore {
   }
 
   set(input: WalletPolicy): Promise<WalletPolicy> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const policy = WalletPolicySchema.parse(input)
       if (policy.mode === 'bounded-auto' && !policy.requireSuccessfulSimulation) {
         throw new Error('Automatic wallet policies must require successful simulation')
@@ -42,7 +43,7 @@ export class WalletPolicyStore {
   }
 
   remove(policyId: string): Promise<boolean> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       if (!this.policies.has(policyId)) return false
       const next = new Map(this.policies)
       next.delete(policyId)
@@ -53,7 +54,7 @@ export class WalletPolicyStore {
   }
 
   removeForWallet(walletId: string): Promise<number> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const next = new Map(this.policies)
       let removed = 0
       for (const [id, policy] of next) {
@@ -78,11 +79,5 @@ export class WalletPolicyStore {
   private persist(next: ReadonlyMap<string, WalletPolicy>): Promise<void> {
     const policies = [...next.values()].map((policy) => structuredClone(policy)).sort((a, b) => a.id.localeCompare(b.id))
     return this.authority.mutate((state) => { state.policies = policies })
-  }
-
-  private queueMutation<T>(mutation: () => Promise<T>): Promise<T> {
-    const operation = this.mutationQueue.then(mutation)
-    this.mutationQueue = operation.then(() => undefined, () => undefined)
-    return operation
   }
 }

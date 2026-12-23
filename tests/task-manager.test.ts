@@ -3,7 +3,7 @@ import type { ProcessMetric, WebContents } from 'electron'
 import type { Browser } from '../src/main/browser/browser.js'
 import type { BrowserTab } from '../src/main/browser/browser-tab.js'
 import { LocalizedError } from '../src/main/localized-error.js'
-import { ENDED_BY_PERSON_MS, EndedByPersonMarks, endTaskManagerProcess, taskManagerProcesses } from '../src/main/browser/task-manager/task-manager.js'
+import { ENDED_BY_PERSON_MS, endedByPersonOf, EndedByPersonMarks, endTaskManagerProcess, taskManagerProcesses } from '../src/main/browser/task-manager/task-manager.js'
 
 // Electron's process readings and every page it runs, as each test sets them.
 const electron = vi.hoisted(() => ({ metrics: [] as ProcessMetric[], all: [] as WebContents[] }))
@@ -57,9 +57,9 @@ function harness(options: { tabs: Array<TaskManagerTab>; metrics: ProcessMetric[
     tabs: new Map(options.tabs.map((tab) => [tab.id, { url: tab.webContents.getURL(), pinned: false, ...tab }])),
     mcpTabGroups: new Map(),
     options: { isInterfacePage: (url: string) => url.startsWith('file:///app/renderer/') },
-    rendererRecovery: { isRecovering: (page: WebContents) => options.recovering?.includes(page) === true },
-    endedByPerson: { note: (page: WebContents) => { ended.push(page) } }
+    rendererRecovery: { isRecovering: (page: WebContents) => options.recovering?.includes(page) === true }
   } as unknown as Browser
+  vi.spyOn(endedByPersonOf(browser), 'note').mockImplementation((page) => { ended.push(page) })
   return { browser, ended }
 }
 

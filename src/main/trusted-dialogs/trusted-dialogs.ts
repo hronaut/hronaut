@@ -128,7 +128,8 @@ export interface TrustedDialogs<Window extends TrustedDialogWindow = TrustedDial
    * opened, such as the page whose navigation it asks about. A window in view whose shell document is still starting,
    * as while Hronaut starts, shows it once the document listens. When no shell window can show it, because it is
    * closed or hidden, its document is gone, or it did not start within a few seconds, the question goes to the system
-   * dialog instead, so it is always answered; a website's sign-in, which no system dialog can take, is cancelled then.
+   * dialog instead, so it is always answered; a website's sign-in and a new wallet's recovery phrase, which no system dialog
+   * can take or show, are cancelled then.
    */
   show(options: TrustedDialogOptions<Window>): Promise<TrustedDialogAnswer>
   /**
@@ -223,8 +224,11 @@ export function createTrustedDialogs<Window extends TrustedDialogWindow>(host: T
 
   function askNatively(options: Options, window: Window | null): Promise<TrustedDialogAnswer> {
     // No system dialog takes a username and password, so a sign-in no shell window can show is cancelled, as Escape
-    // would; the website shows the page it sends without them.
-    if (options.variant?.kind === 'http-auth') return Promise.resolve({ response: cancelResponse(options), checkboxChecked: false, unanswered: true })
+    // would; the website shows the page it sends without them. Nor can one show a recovery phrase, which only the shell
+    // window has, so the new wallet is discarded.
+    if (options.variant?.kind === 'http-auth' || options.variant?.kind === 'wallet-recovery') {
+      return Promise.resolve({ response: cancelResponse(options), checkboxChecked: false, unanswered: true })
+    }
     const asked = nativeChain.then(async (): Promise<TrustedDialogAnswer> => {
       if (options.signal?.aborted || host.quitting?.()) return { response: cancelResponse(options), checkboxChecked: false, unanswered: true }
       const parent = window && !window.isDestroyed() ? window : null

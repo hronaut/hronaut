@@ -1,4 +1,9 @@
-import { isMemorySaverTimeoutMinutes, memorySaverCutoff, type MemorySaverTimeoutMinutes } from '../../../shared/memory-saver.js'
+import {
+  DEFAULT_MEMORY_SAVER_TIMEOUT_MINUTES,
+  isMemorySaverTimeoutMinutes,
+  memorySaverCutoff,
+  type MemorySaverTimeoutMinutes
+} from '../../../shared/memory-saver.js'
 import type { BrowserState } from '../../../shared/types.js'
 import type { Browser } from '../browser.js'
 import { putTabToSleep } from './tab-sleep.js'
@@ -8,11 +13,20 @@ import { MemorySaverSweepQueue } from '../../memory-saver-sweep.js'
 import { perBrowser } from '../per-browser.js'
 
 interface MemorySaverState {
+  enabled: boolean
+  timeoutMinutes: MemorySaverTimeoutMinutes
   readonly sweeps: MemorySaverSweepQueue
   settingsGeneration: number
 }
 
-const memorySaverOf = perBrowser((): MemorySaverState => ({ sweeps: new MemorySaverSweepQueue(), settingsGeneration: 0 }))
+const memorySaverOf = perBrowser(({ options }): MemorySaverState => ({
+  enabled: options.memorySaverEnabled !== false,
+  timeoutMinutes: isMemorySaverTimeoutMinutes(options.memorySaverTimeoutMinutes)
+    ? options.memorySaverTimeoutMinutes
+    : DEFAULT_MEMORY_SAVER_TIMEOUT_MINUTES,
+  sweeps: new MemorySaverSweepQueue(),
+  settingsGeneration: 0
+}))
 
 /**
  * Turns Memory Saver on or off and sets its timeout. A change ends any sweep
@@ -22,11 +36,11 @@ const memorySaverOf = perBrowser((): MemorySaverState => ({ sweeps: new MemorySa
  */
 export function setMemorySaverSettings(browser: Browser, enabled: boolean, timeoutMinutes: MemorySaverTimeoutMinutes): void {
   if (!isMemorySaverTimeoutMinutes(timeoutMinutes)) throw new TypeError('Unsupported Memory Saver timeout')
-  if (browser.memorySaverEnabled !== enabled || browser.memorySaverTimeoutMinutes !== timeoutMinutes) {
+  if (memorySaverOf(browser).enabled !== enabled || memorySaverOf(browser).timeoutMinutes !== timeoutMinutes) {
     memorySaverOf(browser).settingsGeneration += 1
   }
-  browser.memorySaverEnabled = enabled
-  browser.memorySaverTimeoutMinutes = timeoutMinutes
+  memorySaverOf(browser).enabled = enabled
+  memorySaverOf(browser).timeoutMinutes = timeoutMinutes
 }
 
 /** Puts every tab that may sleep to sleep now, whatever its last activity, after any sweep already running. */
@@ -48,10 +62,10 @@ export async function sweepMemorySaver(browser: Browser, force: boolean): Promis
  * settings unchanged and the tab manager alive.
  */
 async function runMemorySaverSweep(browser: Browser, force: boolean): Promise<void> {
-  if (!browser.memorySaverEnabled) return
+  if (!memorySaverOf(browser).enabled) return
   const generation = memorySaverOf(browser).settingsGeneration
-  const isCurrent = () => !browser.destroyed && browser.memorySaverEnabled && generation === memorySaverOf(browser).settingsGeneration
-  const cutoff = memorySaverCutoff(performance.now(), browser.memorySaverTimeoutMinutes)
+  const isCurrent = () => !browser.destroyed && memorySaverOf(browser).enabled && generation === memorySaverOf(browser).settingsGeneration
+  const cutoff = memorySaverCutoff(performance.now(), memorySaverOf(browser).timeoutMinutes)
   // A copy, since a page can open a tab beside another while one goes to sleep, which puts the tabs in a new order.
   for (const tab of [...browser.tabs.values()]) {
     if (!isCurrent()) return

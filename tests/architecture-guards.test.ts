@@ -352,6 +352,25 @@ describe('the code the e2e tests load', { timeout: SCAN_TIMEOUT }, () => {
     expect(problems).toEqual([])
   })
 
+  it('saves every file Hronaut keeps through the shared queue, which quitting waits for', () => {
+    // These write a file once, as asked, or have a wait of their own when Hronaut quits.
+    const others = [
+      'src/main/atomic-file.ts',
+      'src/main/bookmarks-history/bookmarks-file-ipc.ts',
+      'src/main/browser/session-cookies/saved-session-cookies.ts',
+      'src/main/browser/workspace-storage-deletion.ts',
+      'src/main/incident/incident-package-ipc.ts',
+      'src/main/startup-launch.ts',
+      'src/main/wallet/signer/vault.ts',
+      'src/main/workspace-template-file.ts'
+    ]
+    const unqueued = files.filter((file) => {
+      const code = readFileSync(join(ROOT, file), 'utf8')
+      return code.includes('writeTextFileAtomically') && !code.includes('fileQueue()')
+    })
+    expect(unqueued.sort(), 'save through fileQueue() of src/main/file-saves.ts').toEqual(others)
+  })
+
   it('counts the names a module takes from a package for its code, and leaves out types, its default and other packages', () => {
     const code = [
       "import { app, type App, BrowserWindow as Window } from 'electron'",

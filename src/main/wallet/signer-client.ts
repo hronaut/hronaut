@@ -2,7 +2,7 @@ import type { WalletDescriptor } from '../../shared/wallet.js'
 import { LocalizedError } from '../localized-error.js'
 import type { WalletSafeStorage } from './key-provider.js'
 import type { WalletSignerHostOperations, WalletSignerOperations, WalletVaultLocation } from './signer-protocol.js'
-import { connectWalletSignerRpc, type RemoteFailure, type WalletSignerPort, type WalletSignerRpc } from './signer-rpc.js'
+import { connectWalletSignerRpc, type RemoteFailure, type WalletSecretPort, type WalletSignerPort, type WalletSignerRpc } from './signer-rpc.js'
 
 export interface WalletSignerProcess extends WalletSignerPort {
   onExit(listener: () => void): void
@@ -22,7 +22,8 @@ interface WalletSignerClientOptions {
 
 /**
  * Main's side of the wallet signer: it starts the process when the vault is first opened, passes it what to do and
- * keeps the wallets' public descriptors. Main never holds a wallet's stored secret.
+ * keeps the wallets' public descriptors. Main never holds a wallet's secret: it passes on the port that
+ * carries one.
  */
 export class WalletSignerClient {
   private process: WalletSignerProcess | undefined
@@ -44,16 +45,16 @@ export class WalletSignerClient {
     return !this.unlocked
   }
 
-  initialize(authority: Uint8Array, passphrase?: Uint8Array): Promise<void> {
+  initialize(authority: Uint8Array, passphrase?: WalletSecretPort): Promise<void> {
     return this.unlocking(async (rpc) => {
-      await rpc.call('initialize', { ...this.location(passphrase), authority })
+      await rpc.call('initialize', { ...this.location(), authority }, passphrase)
       this.wallets.clear()
     })
   }
 
-  unlock(passphrase?: Uint8Array): Promise<void> {
+  unlock(passphrase?: WalletSecretPort): Promise<void> {
     return this.unlocking(async (rpc) => {
-      const wallets = await rpc.call('unlock', this.location(passphrase))
+      const wallets = await rpc.call('unlock', this.location(), passphrase)
       this.wallets = new Map(wallets.map((wallet) => [wallet.id, wallet]))
     })
   }
@@ -73,14 +74,12 @@ export class WalletSignerClient {
     ended?.kill()
   }
 
-  async generate(draft: Omit<WalletDescriptor, 'publicAddress'>): Promise<{ wallet: WalletDescriptor; recoveryMaterial: string }> {
-    const generated = await this.opened().call('generate', draft)
-    this.remember(generated.wallet)
-    return generated
+  async generate(draft: Omit<WalletDescriptor, 'publicAddress'>, phrase: WalletSecretPort): Promise<WalletDescriptor> {
+    return this.remember(await this.opened().call('generate', draft, phrase))
   }
 
-  prepareImport(input: Parameters<WalletSignerOperations['prepareImport']>[0]): Promise<{ publicAddress: string }> {
-    return this.opened().call('prepareImport', input)
+  prepareImport(...input: Parameters<WalletSignerOperations['prepareImport']>): Promise<{ publicAddress: string }> {
+    return this.opened().call('prepareImport', ...input)
   }
 
   async addImport(token: string, wallet: WalletDescriptor): Promise<WalletDescriptor> {
@@ -124,8 +123,8 @@ export class WalletSignerClient {
     return this.opened().call('signTransaction', input)
   }
 
-  private location(passphrase?: Uint8Array): WalletVaultLocation {
-    return { path: this.options.path, mode: this.options.mode, ...(passphrase ? { passphrase } : {}) }
+  private location(): WalletVaultLocation {
+    return { path: this.options.path, mode: this.options.mode }
   }
 
   private remember(wallet: WalletDescriptor): WalletDescriptor {

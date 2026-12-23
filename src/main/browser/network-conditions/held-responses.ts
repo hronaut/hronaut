@@ -5,6 +5,9 @@ import { findTab, getTab } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
 import type { BrowserNetworkRouteRecord } from './network-conditions.js'
 import { publishChange } from '../browser-state/browser-state.js'
+import { perBrowser } from '../per-browser.js'
+
+export const heldResponsesOf = perBrowser(() => new Map<number, HeldResponses>())
 
 /** How many requests one tab can hold, counting hold rules that have not matched yet. */
 export const MAX_HELD_RESPONSES = 4
@@ -62,7 +65,7 @@ const guarded = new WeakSet<WebContents>()
 
 /** The page's held-request state, created with its listeners on first use. */
 function heldResponsesFor(browser: Browser, webContents: WebContents): HeldResponses {
-  const all = browser.heldNetworkResponseStates
+  const all = heldResponsesOf(browser)
   let state = all.get(webContents.id)
   if (state) return state
   state = { held: new Map(), ended: new Map() }
@@ -82,7 +85,7 @@ function heldResponsesFor(browser: Browser, webContents: WebContents): HeldRespo
     webContents.on('render-process-gone', () => endHeldResponses(browser, webContents, 'renderer-gone', false))
     webContents.once('destroyed', () => {
       endHeldResponses(browser, webContents, 'closed', false)
-      browser.heldNetworkResponseStates.delete(webContents.id)
+      heldResponsesOf(browser).delete(webContents.id)
     })
   }
   return state
@@ -105,7 +108,7 @@ function forget(state: HeldResponses, held: HeldResponse, ending: HoldEnding): v
 
 /** Ends every hold of the page, failing their requests when asked and the session can still send. */
 export function endHeldResponses(browser: Browser, webContents: WebContents, ending: HoldEnding, fail: boolean): void {
-  const state = browser.heldNetworkResponseStates.get(webContents.id)
+  const state = heldResponsesOf(browser).get(webContents.id)
   if (!state?.held.size) return
   for (const held of [...state.held.values()]) {
     forget(state, held, ending)
@@ -116,7 +119,7 @@ export function endHeldResponses(browser: Browser, webContents: WebContents, end
 
 /** How many requests the page holds now. */
 export function heldResponseCount(browser: Browser, webContents: WebContents): number {
-  return browser.heldNetworkResponseStates.get(webContents.id)?.held.size ?? 0
+  return heldResponsesOf(browser).get(webContents.id)?.held.size ?? 0
 }
 
 /**
@@ -153,7 +156,7 @@ export function holdNetworkResponse(browser: Browser, tab: BrowserTab, route: Br
 /** The tab's held requests, without their URLs, headers, bodies or Chromium ids. */
 export function heldResponseSummaries(browser: Browser, tabId?: string): BrowserHeldNetworkResponse[] {
   const tab = getTab(browser, tabId)
-  const state = browser.heldNetworkResponseStates.get(tab.webContents.id)
+  const state = heldResponsesOf(browser).get(tab.webContents.id)
   return [...(state?.held.values() ?? [])].map(held => ({ routeId: held.routeId, urlPattern: held.urlPattern, heldAt: held.heldAt, expiresAt: held.expiresAt }))
 }
 
@@ -163,7 +166,7 @@ export function heldResponseSummaries(browser: Browser, tabId?: string): Browser
  * answer the request twice.
  */
 function takeHeldResponse(browser: Browser, tab: BrowserTab, routeId: string, validate: () => void): { state: HeldResponses; held: HeldResponse } {
-  const state = browser.heldNetworkResponseStates.get(tab.webContents.id)
+  const state = heldResponsesOf(browser).get(tab.webContents.id)
   const held = state?.held.get(routeId)
   if (!state || !held) {
     const ending = state?.ended.get(routeId)

@@ -15,10 +15,12 @@ vi.mock('../src/main/browser/browser-state/browser-state.js', async (importOrigi
   publishChange: (browser: { changed: (persist?: boolean) => void }, persist?: boolean) => browser.changed(persist)
 }))
 import type { WebContents } from 'electron'
-import { cancelHeldResponse, failAllHeldResponses, heldResponseSummaries, releaseHeldResponse, type HeldResponses } from '../src/main/browser/network-conditions/held-responses.js'
+import { cancelHeldResponse, failAllHeldResponses, heldResponseSummaries, releaseHeldResponse } from '../src/main/browser/network-conditions/held-responses.js'
 import { addNetworkRoute, applyNetworkRoutes, clearNetworkRoutes, queueNetworkRouteRequest, removeNetworkRoute } from '../src/main/browser/network-conditions/network-conditions.js'
 import type { Browser } from '../src/main/browser/browser.js'
 import type { BrowserTab } from '../src/main/browser/browser-tab.js'
+import { routeChangesOf } from '../src/main/browser/network-conditions/network-conditions.js'
+import { heldResponsesOf } from '../src/main/browser/network-conditions/held-responses.js'
 
 type Sent = { method: string; params?: Record<string, unknown> }
 
@@ -48,20 +50,16 @@ function fixture() {
     mainFrameId: 'main',
     emulation: { network: 'none' as never }
   } as unknown as BrowserTab
-  const held = new Map<number, HeldResponses>()
-  const queues = new Map<number, Promise<void>>()
-  const refreshTimers = new Map<number, NodeJS.Timeout>()
   applyNetworkEmulation.mockImplementation(async () => {})
   const browser = {
     tabs: new Map([[tab.id, tab]]),
     activeTabId: tab.id,
     destroyed: false,
     withDebugger: async <T>(_contents: unknown, operation: () => Promise<T>, admission?: () => void): Promise<T> => { admission?.(); return operation() },
-    networkRouteQueues: queues,
-    networkRouteRefreshTimers: refreshTimers,
-    heldNetworkResponseStates: held,
     changed: () => {}
   } as unknown as Browser
+  const { queues } = routeChangesOf(browser)
+  const held = heldResponsesOf(browser)
   const pause = async (requestId: string, details: Record<string, unknown> = {}): Promise<void> => {
     queueNetworkRouteRequest(browser, tab, { requestId, request: { url: 'https://app.test/api/items', method: 'GET' }, frameId: 'main', resourceType: 'Fetch', ...details })
     await queues.get(contents.id)

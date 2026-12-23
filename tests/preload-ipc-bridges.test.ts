@@ -1,8 +1,9 @@
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 import type { EventChannel, InvokeChannel, SendChannel, SyncChannel } from '../src/shared/ipc/channel.js'
+import type { HronautWalletsApi } from '../src/shared/types.js'
 import { DEFAULT_BROWSER_ENVIRONMENT } from '../src/shared/browser-environment.js'
 
-const electron = vi.hoisted(() => ({ exposeInMainWorld: vi.fn(), invoke: vi.fn(), on: vi.fn(), removeListener: vi.fn(), send: vi.fn() }))
+const electron = vi.hoisted(() => ({ exposeInMainWorld: vi.fn(), invoke: vi.fn(), on: vi.fn(), removeListener: vi.fn(), send: vi.fn(), postMessage: vi.fn() }))
 vi.mock('electron', () => ({ contextBridge: { exposeInMainWorld: electron.exposeInMainWorld }, ipcRenderer: electron }))
 afterEach(() => { vi.resetModules(); vi.clearAllMocks() })
 
@@ -291,11 +292,7 @@ const invokes: Array<[api: string, method: string, args: unknown[], channel: str
   ['hronautMcp', 'moveToSuggestedPort', [9334], 'mcp:move-to-suggested-port', [9334]],
   ['hronautWallets', 'status', [], 'wallets:status', []],
   ['hronautWallets', 'list', [], 'wallets:list', []],
-  ['hronautWallets', 'setupPassphrase', ['correct horse'], 'wallets:setup-passphrase', ['correct horse']],
-  ['hronautWallets', 'unlock', ['correct horse'], 'wallets:unlock', ['correct horse']],
   ['hronautWallets', 'lock', [], 'wallets:lock', []],
-  ['hronautWallets', 'generate', [{ chainFamily: 'evm', name: 'Test' }], 'wallets:generate', [{ chainFamily: 'evm', name: 'Test' }]],
-  ['hronautWallets', 'prepareImport', ['evm', 'mnemonic', 'words'], 'wallets:prepare-import', ['evm', 'mnemonic', 'words']],
   ['hronautWallets', 'confirmImport', ['token-1', { name: 'Imported' }], 'wallets:confirm-import', ['token-1', { name: 'Imported' }]],
   ['hronautWallets', 'cancelImport', ['token-1'], 'wallets:cancel-import', ['token-1']],
   ['hronautWallets', 'addWatchOnly', [{ chainFamily: 'evm', publicAddress: '0x1' }], 'wallets:add-watch-only', [{ chainFamily: 'evm', publicAddress: '0x1' }]],
@@ -638,6 +635,49 @@ it('hronautShell.windowChrome describes the window the preload runs in', async (
   const shell = electron.exposeInMainWorld.mock.calls.find(([name]) => name === 'hronautShell')?.[1] as { windowChrome: unknown }
   const platform = process.platform === 'darwin' || process.platform === 'win32' ? process.platform : 'linux'
   expect(shell.windowChrome).toEqual({ platform, mode: 'system', mainWindow: true })
+})
+
+/** The ID and the port the bridge handed main for a wallet secret, before the call that names them. */
+function secretPortSent(): { id: string; port: MessagePort } {
+  expect(electron.postMessage).toHaveBeenCalledOnce()
+  const [channel, id, [port]] = electron.postMessage.mock.calls[0] as [string, string, [MessagePort]]
+  expect(channel).toBe('wallets:secret-port')
+  expect(electron.postMessage.mock.invocationCallOrder[0]).toBeLessThan(electron.invoke.mock.invocationCallOrder[0]!)
+  return { id, port }
+}
+
+it.each([
+  ['setupPassphrase', ['correct horse'], 'wallets:setup-passphrase', []],
+  ['unlock', ['correct horse'], 'wallets:unlock', []],
+  ['prepareImport', ['evm', 'mnemonic', 'correct horse'], 'wallets:prepare-import', ['evm', 'mnemonic']]
+])('hronautWallets.%s sends what the person typed only over the port it names in the call', async (method, args, channel, sent) => {
+  let answer!: (value: string) => void
+  electron.invoke.mockReturnValueOnce(new Promise<string>((resolve) => { answer = resolve }))
+  const called = (await exposed('hronautWallets', method))(...args)
+  const { id, port } = secretPortSent()
+  expect(electron.invoke.mock.calls).toStrictEqual([[channel, ...sent, id]])
+  const secret = await new Promise<Uint8Array>((resolve) => { port.onmessage = ({ data }) => resolve(data as Uint8Array) })
+  expect(Buffer.from(secret).toString('utf8')).toBe('correct horse')
+  answer('answer')
+  await expect(called).resolves.toBe('answer')
+})
+
+it('hronautWallets.generate passes a recovery phrase from its port to the shell, and null once main answers', async () => {
+  let answer!: (value: string) => void
+  electron.invoke.mockReturnValueOnce(new Promise<string>((resolve) => { answer = resolve }))
+  const generate = await exposed('hronautWallets', 'generate')
+  const wallets = electron.exposeInMainWorld.mock.calls.find(([name]) => name === 'hronautWallets')![1] as HronautWalletsApi
+  const heard = vi.fn()
+  const stop = wallets.onRecoveryPhrase(heard)
+  const generated = generate({ name: 'Test' })
+  const { id, port } = secretPortSent()
+  expect(electron.invoke.mock.calls).toStrictEqual([['wallets:generate', { name: 'Test' }, id]])
+  port.postMessage('twelve words')
+  await vi.waitFor(() => expect(heard.mock.calls).toEqual([[id, 'twelve words']]))
+  answer('wallet')
+  await expect(generated).resolves.toBe('wallet')
+  expect(heard).toHaveBeenLastCalledWith(id, null)
+  stop()
 })
 
 it('hronautShell.confirm is true only when main answers true', async () => {

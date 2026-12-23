@@ -2,6 +2,7 @@ import { constants } from 'node:fs'
 import { open } from 'node:fs/promises'
 import { writeTextFileAtomically } from '../atomic-file.js'
 import { taskRunSnapshotSchema, type TaskRunStore } from './task-run-store.js'
+import { fileQueue } from '../file-saves.js'
 
 const MAX_HISTORY_BYTES = 524_288
 type Snapshot = ReturnType<TaskRunStore['snapshot']>
@@ -11,6 +12,8 @@ type Snapshot = ReturnType<TaskRunStore['snapshot']>
  * contents are outside this file.
  */
 export class TaskRunPersistence {
+  private readonly saves = fileQueue()
+
   constructor(private readonly path: string) {}
 
   async load(): Promise<Snapshot | null> {
@@ -37,6 +40,6 @@ export class TaskRunPersistence {
   async save(snapshot: Snapshot): Promise<void> {
     const data = JSON.stringify(taskRunSnapshotSchema.parse(snapshot))
     if (Buffer.byteLength(data) > MAX_HISTORY_BYTES) throw new Error('Task-run history exceeds its size limit')
-    await writeTextFileAtomically(this.path, data)
+    await this.saves.run(() => writeTextFileAtomically(this.path, data))
   }
 }

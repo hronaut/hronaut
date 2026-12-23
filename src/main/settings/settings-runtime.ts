@@ -13,6 +13,8 @@ import type { AppSettings, RendererSettingsState, SupportedLocale } from '../../
 import { setDownloadPreferences } from '../browser/downloads/browser-downloads.js'
 import type { EventSender } from '../../shared/ipc/channel.js'
 import { SETTINGS_IPC } from '../../shared/ipc/settings.js'
+import { fileQueue } from '../file-saves.js'
+import type { SerialQueue } from '../serial-queue.js'
 
 /**
  * The settings the app runs with, the interface language and the operating system's launch at login setting. index.ts
@@ -32,7 +34,7 @@ export interface SettingsState {
   /** The interface language: the preferred one, or the system's while the preference follows the system. */
   resolvedLocale: SupportedLocale
   /** The settings updates still running, chained so each starts from the one before; shutdown waits for them. */
-  mutationQueue: Promise<void>
+  readonly updates: SerialQueue
   /** The operating system's launch at login setting; settings IPC changes it too. */
   startupLaunchManager: StartupLaunchManager
 }
@@ -45,7 +47,7 @@ export function createSettingsState(): SettingsState {
     current: { ...DEFAULT_SETTINGS },
     systemLocale: 'en-US',
     resolvedLocale: 'en-US',
-    mutationQueue: Promise.resolve(),
+    updates: fileQueue(),
     startupLaunchManager: new StartupLaunchManager({
       platform: process.platform,
       isPackaged: app.isPackaged,
@@ -96,8 +98,7 @@ function commitSettings(
   updates: Partial<AppSettings>,
   applyRuntime?: (value: AppSettings) => void | Promise<void>
 ): Promise<AppSettings> {
-  let committed: AppSettings | undefined
-  const operation = state.mutationQueue.then(async () => {
+  return state.updates.run(async () => {
     const previous = state.current
     const next = { ...state.current, ...updates }
     const nextPersisted = { ...state.persisted, ...updates }
@@ -113,10 +114,8 @@ function commitSettings(
     }
     state.persisted = nextPersisted
     state.current = next
-    committed = { ...state.current }
+    return { ...state.current }
   })
-  state.mutationQueue = operation.catch(() => undefined)
-  return operation.then(() => committed!)
 }
 
 interface SettingsRuntimeHost {

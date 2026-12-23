@@ -323,7 +323,8 @@ describe('the tab manager forgetting recently closed tabs', () => {
       closedTabs: [closedTab('https://news.example/'), closedTab('https://bank.example/')],
       detachedClosedTabs: new Set([reopening]),
       tabs: new Map(),
-      changed
+      changed,
+      options: {}
     }
     const manager = Object.assign(Object.create(Browser.prototype), internals) as Browser
     forgetHistoryPages(manager, (url) => url.startsWith('https://mail.example/'))

@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { globalInputLockOf } from '../src/main/browser/interaction-lock/input-lock-state.js'
 
 // Lock and Unlock sometimes did nothing: a lock change waited for each page's native guard, which waits behind the
 // page's queued debugger work and never ended on a page that stopped answering, or failed while the page's Developer
@@ -35,14 +36,12 @@ function fakeBrowser(send: Send, devToolsOpen = false) {
     destroyed: false,
     tabs: new Map([[tab.id, tab]]),
     mcpTabGroups: new Map(),
-    globallyUnlockedTabIds: new Set<string>(),
     allHumanInteractionLocked: false,
-    globalInputLockChanges: 0,
     screenshotAreaSessions: new Map(),
     elementPickerSessions: new Map(),
     layout: () => undefined,
-    isHumanInteractionLocked(this: { allHumanInteractionLocked: boolean; globallyUnlockedTabIds: Set<string> }, candidate: typeof tab) {
-      return !this.globallyUnlockedTabIds.has(candidate.id) && (this.allHumanInteractionLocked || candidate.humanInteractionLocked)
+    isHumanInteractionLocked(this: { allHumanInteractionLocked: boolean }, candidate: typeof tab) {
+      return !globalInputLockOf(this as never).unlockedTabIds.has(candidate.id) && (this.allHumanInteractionLocked || candidate.humanInteractionLocked)
     },
     withDebugger: vi.fn(async (_webContents: unknown, operation: () => Promise<unknown>) => {
       if (devToolsOpen) {
@@ -101,7 +100,7 @@ describe('input lock queue', () => {
 
   it('locks and unlocks every tab while one has Developer Tools open, and guards it once they close', async () => {
     const { browser, tab, webContents } = fakeBrowser(answering, true)
-    browser.globallyUnlockedTabIds.add(tab.id)
+    globalInputLockOf(browser as never).unlockedTabIds.add(tab.id)
     await expect(setAllHumanInteractionLocked(browser as never, true)).resolves.toMatchObject({ allHumanInteractionLocked: true })
     expect(webContents.closeDevTools).toHaveBeenCalled()
     expect(webContents.debugger.sendCommand).not.toHaveBeenCalled()

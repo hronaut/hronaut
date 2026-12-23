@@ -150,7 +150,7 @@ function createHarness(updateState: Promise<AppUpdateState> = Promise.resolve({
       wallets: {
         status: vi.fn(async () => ({ managedWallets: 'ready' as const, backend: 'test', watchOnlyAvailable: true as const })),
         list: vi.fn(async () => []),
-        setupPassphrase: vi.fn(), unlock: vi.fn(), lock: vi.fn(), generate: vi.fn(), prepareImport: vi.fn(),
+        setupPassphrase: vi.fn(), unlock: vi.fn(), lock: vi.fn(), generate: vi.fn(), onRecoveryPhrase: vi.fn(), prepareImport: vi.fn(),
         confirmImport: vi.fn(), cancelImport: vi.fn(), addWatchOnly: vi.fn(), update: vi.fn(), remove: vi.fn(),
         listPolicies: vi.fn(async () => []), setPolicy: vi.fn(), removePolicy: vi.fn(),
         listPermissions: vi.fn(async () => []), revokePermission: vi.fn(),

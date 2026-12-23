@@ -61,7 +61,7 @@ function browser() {
   const manager = Object.assign(Object.create(Browser.prototype), {
     destroyed: false, tabs, mcpTabGroups: new Map(),
     activeTabId: null, splitView: null, restingSplitViews: [], tabSelectionGeneration: 0, splitViewGeneration: 0,
-    memorySaverEnabled: true, memorySaverTimeoutMinutes: 60,
+    options: { memorySaverEnabled: true, memorySaverTimeoutMinutes: 60 },
     window: { contentView: { addChildView: vi.fn(), removeChildView: vi.fn() } },
     splitDivider: { cancel: vi.fn() },
     putTabToSleep, wakeTab: vi.fn(async () => ({})),

@@ -8,6 +8,7 @@ import {
   type WalletCapability,
   type WalletRequester
 } from '../../shared/wallet.js'
+import { fileQueue } from '../file-saves.js'
 
 const NormalizedOriginSchema = z.url().refine((value) => {
   const url = new URL(value)
@@ -88,7 +89,7 @@ export interface WalletAuthorityVault {
 
 export class WalletAuthorityPersistence {
   private state: WalletAuthorityState | undefined
-  private mutationQueue: Promise<void> = Promise.resolve()
+  private readonly queue = fileQueue()
 
   constructor(
     private readonly vaultProvider: () => WalletAuthorityVault
@@ -119,7 +120,7 @@ export class WalletAuthorityPersistence {
   }
 
   mutate<T>(mutation: (draft: WalletAuthorityState) => T): Promise<T> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const draft = this.snapshot()
       const result = mutation(draft)
       draft.revision += 1
@@ -132,11 +133,5 @@ export class WalletAuthorityPersistence {
 
   clear(): void {
     this.state = undefined
-  }
-
-  private queueMutation<T>(mutation: () => Promise<T>): Promise<T> {
-    const operation = this.mutationQueue.then(mutation)
-    this.mutationQueue = operation.then(() => undefined, () => undefined)
-    return operation
   }
 }

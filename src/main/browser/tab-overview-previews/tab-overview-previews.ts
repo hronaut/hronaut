@@ -17,6 +17,8 @@ import { HOME_IPC } from '../../../shared/ipc/home.js'
 import { sendTo } from '../../typed-ipc.js'
 import { perBrowser } from '../per-browser.js'
 
+export const previewTimersOf = perBrowser(() => new Map<string, NodeJS.Timeout>())
+
 const pageCaptures = perBrowser(() => new Map<string, Promise<BrowserTabOverviewPreview>>())
 
 /** One queued capture of the frame in view of a tab, superseded by a newer sequence. */
@@ -202,11 +204,11 @@ export function scheduleTabOverviewPreview(browser: Browser, tab: BrowserTab, se
     || (tab.id !== browser.activeTabId && !browser.splitViewContains(tab.id))
   ) return
   const sequence = ++tab.overviewPreviewSequence
-  const existing = browser.tabOverviewPreviewTimers.get(tab.id)
+  const existing = previewTimersOf(browser).get(tab.id)
   if (existing) clearTimeout(existing)
   const timer = setTimeout(() => {
-    if (browser.tabOverviewPreviewTimers.get(tab.id) === timer) {
-      browser.tabOverviewPreviewTimers.delete(tab.id)
+    if (previewTimersOf(browser).get(tab.id) === timer) {
+      previewTimersOf(browser).delete(tab.id)
     }
     void captureTabOverviewPreview(browser, tab, sequence).catch((error) => {
       // A crashed page has no preview; its crash already dropped the old one. A page its print dialog or a website dialog
@@ -218,7 +220,7 @@ export function scheduleTabOverviewPreview(browser: Browser, tab: BrowserTab, se
     })
   }, settleMs)
   timer.unref()
-  browser.tabOverviewPreviewTimers.set(tab.id, timer)
+  previewTimersOf(browser).set(tab.id, timer)
 }
 
 /**
@@ -325,9 +327,9 @@ export function storeTabOverviewPreview(
 
 /** Drops the tab's overview preview and pending refresh, and supersedes any capture already under way. */
 export function invalidateTabOverviewPreview(browser: Browser, tab: BrowserTab): void {
-  const timer = browser.tabOverviewPreviewTimers.get(tab.id)
+  const timer = previewTimersOf(browser).get(tab.id)
   if (timer) clearTimeout(timer)
-  browser.tabOverviewPreviewTimers.delete(tab.id)
+  previewTimersOf(browser).delete(tab.id)
   browser.tabOverviewPreviews.delete(tab.id)
   tab.overviewPreviewSequence += 1
 }

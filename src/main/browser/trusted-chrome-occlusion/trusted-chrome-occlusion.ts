@@ -5,6 +5,11 @@ import { dismissWebsiteDialogForTrustedChrome } from '../website-dialogs/website
 import { findTab } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
 import { getEmulationFrames, getPageCards } from '../page-geometry/page-geometry.js'
+import { occludedGeometryOf } from '../page-geometry/page-geometry.js'
+import { perBrowser } from '../per-browser.js'
+
+/** Whether the shell asked following to wait, as while a menu or a card of its own is open. */
+export const followSuspensionOf = perBrowser(() => ({ suspended: false }))
 
 /**
  * Covers the pages with trusted chrome, or uncovers them. Covering keeps the
@@ -26,11 +31,11 @@ export function setBrowserContentOccluded(
   const leavingTrustedChrome = !occluded && browser.browserContentOccluded
   // The frames around emulated pages, and the cards under all pages, stay where the snapshot shows those pages.
   if (enteringTrustedChrome) {
-    browser.occludedEmulationFrames = getEmulationFrames(browser)
-    browser.occludedPageCards = getPageCards(browser)
+    occludedGeometryOf(browser).emulationFrames = getEmulationFrames(browser)
+    occludedGeometryOf(browser).pageCards = getPageCards(browser)
   }
   browser.browserContentOccluded = occluded
-  browser.mcpActivityFollower.setOccluded(occluded || browser.followAgentActivitySuspended)
+  browser.mcpActivityFollower.setOccluded(occluded || followSuspensionOf(browser).suspended)
   if (enteringTrustedChrome) {
     for (const tab of browser.tabs.values()) {
       if (tab.dialog) void dismissWebsiteDialogForTrustedChrome(browser, tab)
@@ -87,7 +92,7 @@ export function occlusionLayout(browser: Browser): string {
 /** Suspends following agent activity, or resumes it unless trusted chrome covers the pages. */
 export function setFollowAgentActivitySuspended(browser: Browser, suspended: boolean): void {
   if (browser.destroyed || browser.window.isDestroyed()) return
-  if (browser.followAgentActivitySuspended === suspended) return
-  browser.followAgentActivitySuspended = suspended
+  if (followSuspensionOf(browser).suspended === suspended) return
+  followSuspensionOf(browser).suspended = suspended
   browser.mcpActivityFollower.setOccluded(browser.browserContentOccluded || suspended)
 }

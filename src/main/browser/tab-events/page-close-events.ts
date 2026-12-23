@@ -3,6 +3,7 @@ import type { Browser } from '../browser.js'
 import { findTab } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
 import { recoverFromDestroyedPage } from './page-destroyed-events.js'
+import { expectedClosuresOf } from '../tab-close/expected-closures.js'
 
 /**
  * Closes the tab of a page that closes itself with window.close(), as a
@@ -16,9 +17,9 @@ import { recoverFromDestroyedPage } from './page-destroyed-events.js'
 export function attachPageCloseEvents(browser: Browser, tab: BrowserTab, webContents: WebContents): void {
   // Electron emits 'close', which its typings leave out, when the page closes itself, just before destroying it.
   ;(webContents as unknown as NodeJS.EventEmitter).on('close', () => {
-    if (browser.destroyed || findTab(browser, tab.id) !== tab || browser.expectedTabClosures.has(webContents)) return
+    if (browser.destroyed || findTab(browser, tab.id) !== tab || expectedClosuresOf(browser).has(webContents)) return
     // The tab closes with its page, so the page's destruction is not shown as a problem.
-    browser.expectedTabClosures.add(webContents)
+    expectedClosuresOf(browser).add(webContents)
     tab.closedItself = true
     void browser.closeTab(tab.id).catch((error: unknown) => {
       // Another close, such as the person's, may have closed it meanwhile.

@@ -5,11 +5,29 @@ import { deriveWalletAccount, generateWalletRecovery, signWalletMessage, signWal
 import { PassphraseWalletKeyWrapper, SafeStorageWalletKeyWrapper } from './key-wrappers.js'
 import { WalletVault, type WalletSecret } from './vault.js'
 import { DEFAULT_WALLET_ARGON2_PARAMETERS } from './crypto.js'
+import { receiveSecret } from './secret-port.js'
+import { WalletSignerError } from './signer-error.js'
+import type { WalletSecretPort } from '../signer-rpc.js'
 
 interface WalletSignerDependencies {
   safeStorage: Pick<WalletSafeStorage, 'encryptStringAsync' | 'decryptStringAsync'>
   /** A test passes its own. */
   signTransaction?: typeof signWalletTransaction
+}
+
+const MAX_RECOVERY_MATERIAL_BYTES = 65_536
+
+/** Runs what needs the passphrase the person typed, if it needs one, and overwrites it after. */
+async function withPassphrase<Result>(port: WalletSecretPort | undefined, use: (passphrase?: Buffer) => Promise<Result>): Promise<Result> {
+  if (!port) return use()
+  const passphrase = await receiveSecret(port)
+  try {
+    const { length } = passphrase.toString('utf8')
+    if (length < 12 || length > 1024) throw new WalletSignerError('appErrors.wallet.passphraseLength')
+    return await use(passphrase)
+  } finally {
+    passphrase.fill(0)
+  }
 }
 
 /**
@@ -63,64 +81,55 @@ export function createWalletSigner({ safeStorage, signTransaction = signWalletTr
   }
 
   return {
-    async initialize({ authority, passphrase, ...location }) {
+    initialize: ({ authority, ...location }, passphrasePort) => unlocking(() => withPassphrase(passphrasePort, async (passphrase) => {
+      const created = newVault(location)
+      vault = created
       try {
-        await unlocking(async () => {
-          const created = newVault(location)
-          vault = created
-          try {
-            await created.initialize(passphrase, authority)
-          } catch (error) {
-            vault = undefined
-            throw error
-          }
-        })
-      } finally {
-        passphrase?.fill(0)
+        await created.initialize(passphrase, authority)
+      } catch (error) {
+        vault = undefined
+        throw error
       }
-    },
-    async unlock({ passphrase, ...location }) {
+    })),
+    unlock: (location, passphrasePort) => unlocking(() => withPassphrase(passphrasePort, async (passphrase) => {
+      const known = vault
+      const opening = known ?? newVault(location)
+      vault = opening
       try {
-        return await unlocking(async () => {
-          const known = vault
-          const opening = known ?? newVault(location)
-          vault = opening
-          try {
-            // Loading a vault that secure storage protects unlocks it too.
-            if (!known) await opening.load()
-            if (opening.isLocked()) await opening.unlock(passphrase)
-          } catch (error) {
-            // The next unlock reads the file again.
-            if (!known) vault = undefined
-            throw error
-          }
-          return opening.list()
-        })
-      } finally {
-        passphrase?.fill(0)
+        // Loading a vault that secure storage protects unlocks it too.
+        if (!known) await opening.load()
+        if (opening.isLocked()) await opening.unlock(passphrase)
+      } catch (error) {
+        // The next unlock reads the file again.
+        if (!known) vault = undefined
+        throw error
       }
-    },
+      return opening.list()
+    })),
     async lock() {
       lockGeneration += 1
       vault?.lock()
       for (const token of [...imports.keys()]) discardImport(token)
     },
-    async generate(draft) {
+    async generate(draft, phrasePort) {
       const opened = openVault()
       const { publicAddress, secret } = await generateWalletRecovery(draft.chainFamily)
       try {
         const wallet = await opened.add({ ...draft, publicAddress }, secret)
-        return { wallet, recoveryMaterial: secret.material.toString('utf8') }
+        phrasePort.postMessage(secret.material.toString('utf8'))
+        return wallet
       } finally {
         secret.material.fill(0)
+        phrasePort.close()
       }
     },
-    async prepareImport({ token, chainFamily, format, material }) {
+    async prepareImport({ token, chainFamily, format }, materialPort) {
       openVault()
       const generation = lockGeneration
-      const secret = { format, material: Buffer.from(material) }
-      material.fill(0)
+      const secret = { format, material: await receiveSecret(materialPort) }
       try {
+        const { length } = secret.material
+        if (!length || length > MAX_RECOVERY_MATERIAL_BYTES) throw new WalletSignerError('appErrors.wallet.recoveryMaterialInvalid')
         const { publicAddress, privateKey } = await deriveWalletAccount(chainFamily, secret)
         privateKey.fill(0)
         if (generation !== lockGeneration) throw new Error('Wallet vault is locked')

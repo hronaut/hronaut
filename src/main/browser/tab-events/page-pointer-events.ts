@@ -9,6 +9,8 @@ import { scheduleTabOverviewPreview } from '../tab-overview-previews/tab-overvie
 import { publishChange } from '../browser-state/browser-state.js'
 import { markTabActiveInGroup, writeActiveTabId } from '../tab-selection/active-tab.js'
 import { personHoldsTab } from '../person-typed-text/person-typed-text.js'
+import { agentWheelsOf } from '../agent-wheel/agent-wheel.js'
+import { agentFollowOf } from '../agent-follow/published-agent-follow.js'
 
 /** After a click, key or scroll on the page in view, its overview preview waits this long for the page to settle. The keyboard listener keeps its own copy. */
 const TAB_OVERVIEW_INPUT_SETTLE_MS = 1_000
@@ -36,7 +38,7 @@ export function attachPagePointerEvents(browser: Browser, tab: BrowserTab, webCo
     // click does, unless trusted chrome covers the pages; under the human input lock too, which only keeps it from the page.
     if (input.type === 'touchStart' && !browser.browserContentOccluded) selectOtherPane(browser, tab)
   })
-  webContents.once('destroyed', () => browser.agentWheel.delete(webContentsId))
+  webContents.once('destroyed', () => agentWheelsOf(browser).delete(webContentsId))
   webContents.on('before-mouse-event', (event, mouse) => {
     if (browser.browserContentOccluded && !browser.agentInputWebContents.has(webContents.id)) {
       // Trusted chrome is open; a click must not give the page focus, activation or the active split pane.
@@ -98,7 +100,7 @@ export function attachPagePointerEvents(browser: Browser, tab: BrowserTab, webCo
  */
 function selectOtherPane(browser: Browser, tab: BrowserTab): void {
   if (!browser.splitViewContains(tab.id) || browser.activeTabId === tab.id) return
-  browser.agentFollow = undefined
+  agentFollowOf(browser).current = undefined
   browser.tabSelectionGeneration += 1
   writeActiveTabId(browser, tab.id)
   markTabActiveInGroup(browser, tab)

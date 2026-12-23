@@ -4,6 +4,7 @@ import { basename, dirname, join } from 'node:path'
 import type { CredentialSummary } from '../../shared/types.js'
 import { writeTextFileAtomically } from '../atomic-file.js'
 import { LocalizedError } from '../localized-error.js'
+import { fileQueue } from '../file-saves.js'
 
 interface PersistedCredential extends CredentialSummary {
   encryptedPassword: string
@@ -106,8 +107,7 @@ async function removeKeptCredentials(path: string): Promise<void> {
 
 export class CredentialStore {
   private readonly entries = new Map<string, PersistedCredential>()
-  private mutationQueue: Promise<void> = Promise.resolve()
-  private saveQueue: Promise<void> = Promise.resolve()
+  private readonly queue = fileQueue()
   /** Set when loading found a file it cannot read, which the next save moves aside first. */
   private unreadableFile = false
 
@@ -182,7 +182,7 @@ export class CredentialStore {
     if (!normalized) throw new TypeError('Credential origin must be an HTTP or HTTPS origin')
     if (username.length > 512) throw new TypeError('Credential username is too long')
     if (!password || password.length > 16_384) throw new TypeError('Credential password must be between 1 and 16384 characters')
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const nextEntries = new Map(this.entries)
       const existing = [...nextEntries.values()].find((entry) => entry.origin === normalized && entry.username === username)
       const now = new Date().toISOString()
@@ -214,7 +214,7 @@ export class CredentialStore {
       const normalized = { origin, username: entry.username, password: entry.password }
       uniqueEntries.set(credentialIdentity(normalized), normalized)
     }
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const nextEntries = new Map(this.entries)
       const existingByIdentity = new Map(
         [...nextEntries.values()].map((entry) => [credentialIdentity(entry), entry] as const)
@@ -259,7 +259,7 @@ export class CredentialStore {
       })
     }
     if (decrypted.shouldReEncrypt) {
-      await this.queueMutation(async () => {
+      await this.queue.run(async () => {
         if (this.entries.get(id) !== expectedEntry) return
         // Re-encrypting with the secure storage's newer key only upgrades a password that already decrypted. If the
         // storage or the disk refuses it, the saved entry keeps its previous encryption and is tried again next time,
@@ -287,7 +287,7 @@ export class CredentialStore {
   }
 
   async remove(id: string): Promise<boolean> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       if (!this.entries.has(id)) return false
       const nextEntries = new Map(this.entries)
       nextEntries.delete(id)
@@ -298,7 +298,7 @@ export class CredentialStore {
   }
 
   async clear(): Promise<void> {
-    await this.queueMutation(async () => {
+    await this.queue.run(async () => {
       // Removing every saved password also removes the ones in a file Hronaut could not read: the save keeps that file
       // aside like any other, and then every kept file is deleted.
       if (this.entries.size || this.unreadableFile) {
@@ -310,13 +310,7 @@ export class CredentialStore {
   }
 
   flush(): Promise<void> {
-    return this.mutationQueue
-  }
-
-  private queueMutation<T>(mutation: () => Promise<T>): Promise<T> {
-    const operation = this.mutationQueue.then(mutation)
-    this.mutationQueue = operation.then(() => undefined, () => undefined)
-    return operation
+    return this.queue.settled()
   }
 
   private replaceEntries(entries: ReadonlyMap<string, PersistedCredential>): void {
@@ -324,20 +318,16 @@ export class CredentialStore {
     for (const [id, entry] of entries) this.entries.set(id, entry)
   }
 
-  private persist(entries: Iterable<PersistedCredential> = this.entries.values()): Promise<void> {
+  private async persist(entries: Iterable<PersistedCredential> = this.entries.values()): Promise<void> {
     const value: PersistedCredentialVault = {
       version: 1,
       credentials: [...entries].map((entry) => ({ ...entry }))
     }
-    const operation = this.saveQueue.then(async () => {
-      // The file counts as kept only once the new one replaces it, so a save that fails before then tries to keep it aside
-      // again, and one that fails after (flushing the folder) does not move the new file aside as well.
-      if (this.unreadableFile) await keepUnreadableCredentials(this.path)
-      await writeTextFileAtomically(this.path, `${JSON.stringify(value, null, 2)}\n`, 0o600, undefined, () => {
-        this.unreadableFile = false
-      })
+    // The file counts as kept only once the new one replaces it, so a save that fails before then tries to keep it aside
+    // again, and one that fails after (flushing the folder) does not move the new file aside as well.
+    if (this.unreadableFile) await keepUnreadableCredentials(this.path)
+    await writeTextFileAtomically(this.path, `${JSON.stringify(value, null, 2)}\n`, 0o600, undefined, () => {
+      this.unreadableFile = false
     })
-    this.saveQueue = operation.catch(() => undefined)
-    return operation
   }
 }

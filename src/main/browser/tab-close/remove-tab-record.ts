@@ -6,6 +6,9 @@ import { deleteSnapshotBaselineForTab } from '../page-snapshots/page-snapshots.j
 import { invalidateTabOverviewPreview } from '../tab-overview-previews/tab-overview-previews.js'
 import { runWalletLifecycleAction } from '../background-action.js'
 import { forgetRestingSplitViews } from '../split-view/resting-split-views.js'
+import { globalInputLockOf } from '../interaction-lock/input-lock-state.js'
+import { agentPauseOf } from '../agent-pause/agent-pause-state.js'
+import { sessionCookiesOf } from '../session-hooks/session-hooks.js'
 
 /**
  * Forgets a closed tab: what each feature keeps for it, its record, and its browser session's cookie hook once no open
@@ -33,14 +36,14 @@ export function removeTabRecord(browser: Browser, tab: BrowserTab): void {
   // Its split view put aside ends, as in Chrome.
   forgetRestingSplitViews(browser, tab.id)
   handOverTabsOpenedFrom(browser.tabs.values(), tab)
-  browser.globallyUnlockedTabIds.delete(tab.id)
-  browser.globallyResumedAgentTabIds.delete(tab.id)
+  globalInputLockOf(browser).unlockedTabIds.delete(tab.id)
+  agentPauseOf(browser).resumedTabIds.delete(tab.id)
   if (![...browser.tabs.values()].some((candidate) => (
     !candidate.webContents.isDestroyed() && candidate.browserSession === browserSession
   ))) {
-    const listener = browser.browserSessionAuthorityHooks.get(browserSession)
+    const listener = sessionCookiesOf(browser).listeners.get(browserSession)
     if (listener) browserSession.cookies.removeListener('changed', listener)
-    browser.browserSessionAuthorityHooks.delete(browserSession)
+    sessionCookiesOf(browser).listeners.delete(browserSession)
   }
   browser.mcpActivitiesByTab.delete(tab.id)
   browser.mcpActivityFollower.removeTab(tab.id)

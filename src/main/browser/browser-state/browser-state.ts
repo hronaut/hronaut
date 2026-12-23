@@ -4,9 +4,10 @@ import { orderedTabs } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
 import { showsUntrustedCertificate } from '../certificate-errors/certificate-errors.js'
 import { elementCommentsState } from '../element-comments/element-comments-state.js'
-import { persistedState } from './persisted-state.js'
+import { tabsSaveOf } from './tabs-save.js'
 import { publishedAgentFollow } from '../agent-follow/published-agent-follow.js'
 import { navigationButtons } from '../navigation-history.js'
+import { agentPauseOf } from '../agent-pause/agent-pause-state.js'
 
 /** How many times main read the browser state, over every Browser of this run: a window's shell outlives none of them. */
 let readings = 0
@@ -30,12 +31,7 @@ export function publishChange(browser: Browser, persist = true): void {
   if (browser.destroyed || browser.window.isDestroyed() || browser.restoringLayout) return
   browser.options.onChanged?.()
   browser.statePublication.changed()
-  if (!persist) return
-  if (browser.persistTimer) clearTimeout(browser.persistTimer)
-  browser.persistTimer = setTimeout(() => {
-    browser.persistTimer = null
-    void browser.store.save(() => persistedState(browser)).catch((error) => console.error('[browser] Failed to persist tabs:', error))
-  }, 250)
+  if (persist) tabsSaveOf(browser).request()
 }
 
 /**
@@ -56,7 +52,7 @@ export function buildBrowserState(browser: Browser, workspaceId?: string): Brows
     ...(browser.restingSplitViews.length ? { restingSplitViews: browser.restingSplitViews.map((split) => ({ ...split })) } : {}),
     allTabsMuted: browser.allTabsMuted,
     allHumanInteractionLocked: browser.allHumanInteractionLocked,
-    agentControlLocked: browser.allAgentsPaused && !browser.agentPauseOverridesAllowed,
+    agentControlLocked: agentPauseOf(browser).all && !agentPauseOf(browser).overridesAllowed,
     mcpUrl: browser.mcpUrl,
     profilePath: browser.options.profilePath,
     mcpTabGroups: browser.listMcpTabGroups(),

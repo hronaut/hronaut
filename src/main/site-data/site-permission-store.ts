@@ -4,6 +4,7 @@ import type { SitePermissionDecision, SitePermissionEntry, SitePermissionScope }
 import { writeTextFileAtomically } from '../atomic-file.js'
 import { isUuidV7 } from '../uuid-v7.js'
 import { SITE_PERMISSIONS_ALLOWED_WITHOUT_ASKING, sitePermissionsWithDefault } from '../../shared/site-permission-defaults.js'
+import { fileQueue } from '../file-saves.js'
 
 /**
  * The saved decisions, each with the workspace it was made in and, for a website embedded in a page of another website,
@@ -131,8 +132,7 @@ export class SitePermissionStore {
   private readonly entries = new Map<string, SitePermissionEntry>()
   /** Workspaces forgotten while Hronaut runs: a decision that arrives for one afterwards, such as a late change, is not saved. */
   private readonly forgottenWorkspaces = new Set<string>()
-  private mutationQueue: Promise<void> = Promise.resolve()
-  private saveQueue: Promise<void> = Promise.resolve()
+  private readonly queue = fileQueue()
 
   /**
    * `blockedByDefault` gives the permissions the person blocked for every website in Settings, read whenever a
@@ -218,7 +218,7 @@ export class SitePermissionStore {
     if (!isSitePermissionDecision(decision)) throw new TypeError('Invalid site permission decision')
     const normalizedScope = normalizeSitePermissionScope(normalizedOrigin, scope)
     if (!normalizedScope || !rememberableIn(permission, normalizedScope)) throw new TypeError('Invalid site permission scope')
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       if (this.forgottenWorkspaces.has(normalizedScope.workspaceId)) {
         throw new Error('The workspace of this site permission was removed')
       }
@@ -235,7 +235,7 @@ export class SitePermissionStore {
   async remove(origin: string, permission: string, scope: SitePermissionScope): Promise<boolean> {
     const key = this.keyOf(origin, permission, scope)
     if (key === null) return false
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       if (!this.entries.has(key)) return false
       const nextEntries = new Map(this.entries)
       nextEntries.delete(key)
@@ -252,7 +252,7 @@ export class SitePermissionStore {
   async removeWorkspace(workspaceId: string): Promise<number> {
     if (!isUuidV7(workspaceId)) return 0
     this.forgottenWorkspaces.add(workspaceId)
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const nextEntries = new Map([...this.entries].filter(([, entry]) => entry.workspaceId !== workspaceId))
       const removed = this.entries.size - nextEntries.size
       if (!removed) return 0
@@ -269,7 +269,7 @@ export class SitePermissionStore {
    * Returns how many it forgot.
    */
   async retainWorkspaces(currentWorkspaces: () => Iterable<string> | null): Promise<number> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const workspaces = currentWorkspaces()
       if (!workspaces) return 0
       const current = new Set(workspaces)
@@ -283,14 +283,14 @@ export class SitePermissionStore {
   }
 
   async clear(): Promise<void> {
-    await this.queueMutation(async () => {
+    await this.queue.run(async () => {
       await this.persist([])
       this.entries.clear()
     })
   }
 
   flush(): Promise<void> {
-    return this.mutationQueue
+    return this.queue.settled()
   }
 
   private keyOf(origin: string, permission: string, scope: SitePermissionScope): string | null {
@@ -300,23 +300,13 @@ export class SitePermissionStore {
     return normalizedScope ? sitePermissionKey({ origin: normalizedOrigin, permission, ...normalizedScope }) : null
   }
 
-  private queueMutation<T>(mutation: () => Promise<T>): Promise<T> {
-    const operation = this.mutationQueue.then(mutation)
-    this.mutationQueue = operation.then(() => undefined, () => undefined)
-    return operation
-  }
-
   private replaceEntries(entries: ReadonlyMap<string, SitePermissionEntry>): void {
     this.entries.clear()
     for (const [key, entry] of entries) this.entries.set(key, entry)
   }
 
-  private persist(entries: Iterable<SitePermissionEntry> = this.entries.values()): Promise<void> {
+  private async persist(entries: Iterable<SitePermissionEntry> = this.entries.values()): Promise<void> {
     const value: PersistedSitePermissions = { version: 2, permissions: sortedPermissions(entries) }
-    const operation = this.saveQueue.then(async () => {
-      await writeTextFileAtomically(this.path, `${JSON.stringify(value, null, 2)}\n`)
-    })
-    this.saveQueue = operation.catch(() => undefined)
-    return operation
+    await writeTextFileAtomically(this.path, `${JSON.stringify(value, null, 2)}\n`)
   }
 }

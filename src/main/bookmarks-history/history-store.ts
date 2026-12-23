@@ -5,6 +5,7 @@ import type { BrowserHistoryChanges, BrowserHistoryEntry } from '../../shared/ty
 import { compareHistoryEntries, normalizeHistoryUrl } from '../../shared/visit-history.js'
 import { normalizeCollectionTitle } from './collection-title.js'
 import { writeTextFileAtomically } from '../atomic-file.js'
+import { DelayedSave, fileQueue } from '../file-saves.js'
 
 const HISTORY_VERSION = 1
 const MAX_HISTORY_ENTRIES = 2_000
@@ -185,13 +186,14 @@ async function removeKeptHistory(path: string, picks: (writtenAt: number) => boo
 
 export class HistoryStore {
   private readonly entries = new Map<string, StoredHistoryEntry>()
-  private mutationQueue: Promise<void> = Promise.resolve()
-  private saveQueue: Promise<void> = Promise.resolve()
-  private saveTimer: NodeJS.Timeout | undefined
-  /** Visits or new titles are not saved yet. */
-  private unsaved = false
-  /** The timed saves that failed in a row. */
-  private failedSaves = 0
+  private readonly queue = fileQueue()
+  /** Visits and new titles, saved together a moment later. */
+  private readonly visits = new DelayedSave({
+    save: () => this.queue.run(() => this.persist()),
+    delayMs: SAVE_DELAY_MS,
+    retryUpToMs: MAX_SAVE_RETRY_MS,
+    onError: (error) => console.error('[history] Failed to save visits:', error)
+  })
   /** The pages visited or retitled, and those that left the history, since the windows last heard. */
   private readonly changedIds = new Set<string>()
   private readonly removedIds = new Set<string>()
@@ -309,9 +311,8 @@ export class HistoryStore {
 
   /** Resolves once the changes made so far are saved, saving now the visits that wait for their save. */
   async flush(): Promise<void> {
-    if (this.saveTimer) clearTimeout(this.saveTimer)
-    this.saveTimer = undefined
-    await this.queueMutation(() => this.saveUnsaved())
+    await this.visits.flush()
+    await this.queue.settled()
   }
 
   /** Stops the timers; visits not saved yet wait for flush. */
@@ -319,8 +320,7 @@ export class HistoryStore {
     this.disposed = true
     if (this.expiryTimer) clearTimeout(this.expiryTimer)
     this.expiryTimer = undefined
-    if (this.saveTimer) clearTimeout(this.saveTimer)
-    this.saveTimer = undefined
+    this.visits.stop()
   }
 
   /**
@@ -341,7 +341,7 @@ export class HistoryStore {
   }
 
   async pruneExpired(): Promise<number> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const nextEntries = new Map(this.entries)
       const before = nextEntries.size
       this.prune(nextEntries)
@@ -364,7 +364,7 @@ export class HistoryStore {
   async record(value: { url: string; title: string; samePage?: boolean }): Promise<BrowserHistoryEntry | null> {
     const url = normalizeHistoryUrl(value.url)
     if (!url) return null
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const removed = this.prune(this.entries)
       const existing = this.entryAt(url)
       const now = this.now()
@@ -385,7 +385,7 @@ export class HistoryStore {
         this.removedIds.add(id)
       }
       this.changedIds.add(entry.id)
-      this.scheduleSave()
+      this.visits.request()
       // A visit expires after the visits before it, so only a history that was empty has no expiry to wait for yet.
       if (!this.expiryTimer) this.scheduleExpiry()
       return listedEntry(entry)
@@ -395,7 +395,7 @@ export class HistoryStore {
   async updateTitle(value: { url: string; title: string }): Promise<BrowserHistoryEntry | null> {
     const url = normalizeHistoryUrl(value.url)
     if (!url) return null
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const existing = this.entryAt(url)
       if (!existing) return null
       const title = normalizeTitle(value.title, url, value.url)
@@ -403,14 +403,14 @@ export class HistoryStore {
       const updated = { ...existing, title }
       this.entries.set(existing.id, updated)
       this.changedIds.add(existing.id)
-      this.scheduleSave()
+      this.visits.request()
       return listedEntry(updated)
     })
   }
 
   /** Removes the visit with this id; the removed visit, or null when there was none. */
   async remove(id: string): Promise<BrowserHistoryEntry | null> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const removed = this.entries.get(id)
       if (!removed) return null
       const nextEntries = new Map(this.entries)
@@ -422,7 +422,7 @@ export class HistoryStore {
   }
 
   async clear(): Promise<void> {
-    await this.queueMutation(async () => {
+    await this.queue.run(async () => {
       // A file Hronaut could not read, or one kept aside, still holds its visits, though none are listed.
       if (!this.entries.size && !this.unreadableFile && !this.keptFiles) return
       await this.persist([], () => true)
@@ -436,7 +436,7 @@ export class HistoryStore {
    */
   async clearSince(since: number): Promise<string[]> {
     if (!Number.isFinite(since)) throw new TypeError('Invalid history time range')
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const nextEntries = new Map(this.entries)
       const cleared: string[] = []
       for (const entry of nextEntries.values()) {
@@ -469,7 +469,7 @@ export class HistoryStore {
   }
 
   async clearOrigin(origin: string): Promise<number> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const nextEntries = new Map(this.entries)
       let removed = 0
       for (const entry of nextEntries.values()) {
@@ -519,39 +519,6 @@ export class HistoryStore {
     return removed
   }
 
-  /** Saves the visits and new titles of the next second together; ones a failed save left are saved again later. */
-  private scheduleSave(delay = SAVE_DELAY_MS): void {
-    this.unsaved = true
-    if (this.saveTimer || this.disposed) return
-    this.saveTimer = setTimeout(() => {
-      this.saveTimer = undefined
-      void this.queueMutation(() => this.saveUnsaved()).then(() => { this.failedSaves = 0 }, (error: unknown) => {
-        console.error('[history] Failed to save visits:', error)
-        this.failedSaves += 1
-        if (this.unsaved) this.scheduleSave(Math.min(SAVE_DELAY_MS * 2 ** this.failedSaves, MAX_SAVE_RETRY_MS))
-      })
-    }, delay)
-    this.saveTimer.unref()
-  }
-
-  /** Saves the history when visits or new titles wait for their save; one that fails leaves them for the next. */
-  private async saveUnsaved(): Promise<void> {
-    if (!this.unsaved) return
-    this.unsaved = false
-    try {
-      await this.persist()
-    } catch (error) {
-      this.unsaved = true
-      throw error
-    }
-  }
-
-  private queueMutation<T>(mutation: () => Promise<T>): Promise<T> {
-    const operation = this.mutationQueue.then(mutation)
-    this.mutationQueue = operation.then(() => undefined, () => undefined)
-    return operation
-  }
-
   private replaceEntries(entries: ReadonlyMap<string, StoredHistoryEntry>): void {
     this.entries.clear()
     for (const [id, entry] of entries) this.entries.set(id, entry)
@@ -579,20 +546,16 @@ export class HistoryStore {
    * them. It first removes the history files kept aside that may hold such visits, as Hronaut cannot tell which visits
    * they hold, and replaces an unreadable file that may. Any other save first keeps an unreadable file aside.
    */
-  private persist(entries: Iterable<StoredHistoryEntry> = this.entries.values(), clears?: (writtenAt: number) => boolean): Promise<void> {
+  private async persist(entries: Iterable<StoredHistoryEntry> = this.entries.values(), clears?: (writtenAt: number) => boolean): Promise<void> {
     const value: PersistedHistory = { version: HISTORY_VERSION, entries: sortedHistory(entries) }
-    const operation = this.saveQueue.then(async () => {
-      if (clears && this.keptFiles) this.keptFiles = await removeKeptHistory(this.path, clears)
-      // Until the new file replaces it, the unreadable file waits, so a save that fails before then keeps it next time.
-      if (this.unreadableFile && !(clears?.(await writtenAt(this.path)))) {
-        if (await keepUnreadableHistory(this.path)) this.keptFiles = true
-      }
+    if (clears && this.keptFiles) this.keptFiles = await removeKeptHistory(this.path, clears)
+    // Until the new file replaces it, the unreadable file waits, so a save that fails before then keeps it next time.
+    if (this.unreadableFile && !(clears?.(await writtenAt(this.path)))) {
+      if (await keepUnreadableHistory(this.path)) this.keptFiles = true
+    }
     // Without indenting: the file is Hronaut's own, and indenting only made it larger to write.
-      await writeTextFileAtomically(this.path, `${JSON.stringify(value)}\n`, 0o600, undefined, () => {
-        this.unreadableFile = false
-      })
+    await writeTextFileAtomically(this.path, `${JSON.stringify(value)}\n`, 0o600, undefined, () => {
+      this.unreadableFile = false
     })
-    this.saveQueue = operation.catch(() => undefined)
-    return operation
   }
 }

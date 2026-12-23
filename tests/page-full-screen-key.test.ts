@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { attachPageKeyboardEvents } from '../src/main/browser/tab-events/page-keyboard-events.js'
 import { PersonTypedText } from '../src/main/browser/person-typed-text/person-typed-text-store.js'
+import { authorizedInputOf } from '../src/main/browser/agent-input-authorization/agent-input-authorization.js'
 
 // A page that kept F11 held the person in full screen: the key never reached the View menu, so it could not leave by
 // the key it came in with. Chrome makes the key the browser's while the window is in full screen.
@@ -32,7 +33,6 @@ function pageWith(state: { fullScreen: boolean, locked?: boolean, occluded?: boo
     agentInputWebContents: new Map(),
     screenshotAreaSessions: new Map(),
     elementPickerSessions: new Map(),
-    authorizedAgentKeyboardInput: new Map<number, unknown>(),
     isHumanInteractionLocked: () => state.locked === true,
     shellHeldKeys: new Set<string>(),
     tabs: new Map(),
@@ -97,9 +97,9 @@ describe('the full screen key in a page', () => {
 
   it('leaves the full screen key an agent sends with the page', () => {
     const { contents, window, browser } = pageWith({ fullScreen: true })
-    browser.authorizedAgentKeyboardInput.set(1, { type: 'keyDown', key: 'F11', code: 'F11', modifiers: 0, autoRepeat: false })
+    authorizedInputOf(browser as never).keyboard.set(1, { type: 'keyDown', key: 'F11', code: 'F11', modifiers: 0, autoRepeat: false })
     expect(press(contents, f11)).toBe(false)
-    expect(browser.authorizedAgentKeyboardInput.has(1)).toBe(false)
+    expect(authorizedInputOf(browser as never).keyboard.has(1)).toBe(false)
     expect(window.setFullScreen).not.toHaveBeenCalled()
   })
 

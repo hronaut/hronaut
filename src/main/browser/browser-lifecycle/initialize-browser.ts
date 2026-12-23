@@ -15,6 +15,24 @@ import { normalizeWorkspaceNavigationPolicy } from '../workspace-navigation-poli
 import { cleanExplicitlyDeletedWorkspaceStorage } from '../workspace-storage-deletion.js'
 import { saveForNextStart } from './save-for-next-start.js'
 import { showRestoredTab } from './show-restored-tab.js'
+import { nextStartStoresOf } from './next-start-stores.js'
+import { perBrowser } from '../per-browser.js'
+
+interface BackgroundWork {
+  tabHistoryTimer?: NodeJS.Timeout
+  memorySaverTimer?: NodeJS.Timeout
+  stopPresentationWatcher?: () => void
+}
+
+const backgroundWorkOf = perBrowser((): BackgroundWork => ({}))
+
+/** Ends the saving and Memory Saver that initializeBrowser started. */
+export function stopBackgroundWork(browser: Browser): void {
+  const work = backgroundWorkOf(browser)
+  work.stopPresentationWatcher?.()
+  clearInterval(work.tabHistoryTimer)
+  clearInterval(work.memorySaverTimer)
+}
 
 const HRONAUT_HOME_URL = 'hronaut://home/'
 const MAX_TABS = MAX_BROWSER_TABS
@@ -31,8 +49,8 @@ export async function initializeBrowser(browser: Browser): Promise<void> {
   browser.restoringLayout = true
   // The tabs' saved history and Recently closed are read meanwhile: neither waits for the workspaces' storage. Neither
   // read fails; one that cannot read its file starts empty.
-  const historiesRead = browser.tabHistoryStore?.load()
-  const closedRead = browser.closedTabsStore?.load()
+  const historiesRead = nextStartStoresOf(browser).tabHistory?.load()
+  const closedRead = nextStartStoresOf(browser).closedTabs?.load()
   // Full, nonmutating validation precedes both deletion and normalization.
   const accepted = await browser.store.load({ persistRepairs: false, requireExisting: browser.options.requireExistingMetadata })
   const cleanup = accepted && browser.options.sessionDataPath
@@ -134,13 +152,14 @@ export async function initializeBrowser(browser: Browser): Promise<void> {
   // The saved history leaves out tabs that did not come back; from then on it is saved every few seconds, with
   // Recently closed.
   void saveForNextStart(browser)
-  browser.tabHistoryTimer = setInterval(() => { void saveForNextStart(browser) }, TAB_HISTORY_SAVE_MS)
-  browser.tabHistoryTimer.unref()
+  const work = backgroundWorkOf(browser)
+  work.tabHistoryTimer = setInterval(() => { void saveForNextStart(browser) }, TAB_HISTORY_SAVE_MS)
+  work.tabHistoryTimer.unref()
   if (browser.activeTabId) {
     const activeTab = browser.tabs.get(browser.activeTabId)
     if (activeTab) focusTabOrTrustedChrome(browser, activeTab)
   }
-  browser.stopPresentationWatcher = watchPresentedViewVisibility(browser.window, () => {
+  work.stopPresentationWatcher = watchPresentedViewVisibility(browser.window, () => {
     const ids = browser.splitView
       ? [browser.splitView.firstTabId, browser.splitView.secondTabId]
       : browser.activeTabId ? [browser.activeTabId] : []
@@ -151,8 +170,8 @@ export async function initializeBrowser(browser: Browser): Promise<void> {
         : []
     })
   })
-  browser.memorySaverTimer = setInterval(() => {
+  work.memorySaverTimer = setInterval(() => {
     void sweepMemorySaver(browser, false).catch((error) => console.error('[browser] Memory Saver sweep failed:', error))
   }, MEMORY_SAVER_SWEEP_MS)
-  browser.memorySaverTimer.unref()
+  work.memorySaverTimer.unref()
 }

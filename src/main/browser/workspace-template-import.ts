@@ -1,6 +1,7 @@
 import { previewWorkspaceTemplate, type WorkspaceTemplateEntry, type WorkspaceTemplateImportResult } from '../../shared/workspace-template.js'
 import { LocalizedError } from '../localized-error.js'
 import { RetainedBrowserWorkspaceError } from './workspace-errors.js'
+import { SerialQueue } from '../serial-queue.js'
 
 export interface WorkspaceTemplateImportPort {
   existingWorkspaces(): { id: string; name: string }[]
@@ -14,16 +15,14 @@ export interface WorkspaceTemplateImportPort {
 
 /** Owns only this batch's newly allocated profiles. Never accepts imported IDs. */
 export class WorkspaceTemplateImporter {
-  private tail: Promise<void> = Promise.resolve()
+  private readonly imports = new SerialQueue()
 
   constructor(private readonly port: WorkspaceTemplateImportPort) {}
 
   import(text: string): Promise<WorkspaceTemplateImportResult> {
     // Serialize commits, not just their previews. A second import must observe
     // the names and profiles created by the first before making any changes.
-    const operation = this.tail.then(() => this.commit(text))
-    this.tail = operation.then(() => undefined, () => undefined)
-    return operation
+    return this.imports.run(() => this.commit(text))
   }
 
   private async commit(text: string): Promise<WorkspaceTemplateImportResult> {

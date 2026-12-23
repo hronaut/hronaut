@@ -76,6 +76,8 @@ import { newLabeledAgentTab } from '../src/main/browser/new-tabs/new-tabs.js'
 import { newAgentTab } from '../src/main/browser/new-tabs/open-new-tab.js'
 import { selectAgentTabAndWait } from '../src/main/browser/tab-selection/tab-selection.js'
 import { pageFullscreenShown } from '../src/main/browser/page-fullscreen/page-fullscreen.js'
+import { agentFollowOf } from '../src/main/browser/agent-follow/published-agent-follow.js'
+import { followSuspensionOf } from '../src/main/browser/trusted-chrome-occlusion/trusted-chrome-occlusion.js'
 
 /** The manager's private state these cases set up and read. */
 interface ManagerInternals {
@@ -85,9 +87,7 @@ interface ManagerInternals {
   agentInputWebContents: Map<number, number>
   window: { isFocused(): boolean }
   tabSelectionGeneration: number
-  followAgentActivity: boolean
   browserContentOccluded: boolean
-  followAgentActivitySuspended: boolean
   mcpActivityFollower: McpActivityFollowController
   statePublication: { beforeTabActivity: ReturnType<typeof vi.fn> }
   focusTabOrTrustedChrome: ReturnType<typeof vi.fn>
@@ -123,7 +123,7 @@ function fixture(options: { pageFullscreen?: boolean; followAgentActivitySuspend
     destroyed: false,
     initialized: true,
     restoringLayout: false,
-    options: { partition: 'persist:hronaut', getLocale: () => 'en-US' },
+    options: { partition: 'persist:hronaut', followAgentActivity: true, getLocale: () => 'en-US' },
     window: {
       isDestroyed: () => false,
       isFocused: () => true,
@@ -143,9 +143,7 @@ function fixture(options: { pageFullscreen?: boolean; followAgentActivitySuspend
     tabSelectionGeneration: 0,
     toolbarHeight: 60,
     allTabsMuted: false,
-    followAgentActivity: true,
     browserContentOccluded: options.browserContentOccluded ?? false,
-    followAgentActivitySuspended: options.followAgentActivitySuspended ?? false,
     assertWorkspaceNavigationAllowed: vi.fn(),
     workspaceNavigationAllowed: () => true,
     workspaceObservationGeneration: () => 0,
@@ -159,6 +157,7 @@ function fixture(options: { pageFullscreen?: boolean; followAgentActivitySuspend
     statePublication: { beforeTabActivity: vi.fn() },
     getState: () => ({ activeTabId: internals.activeTabId })
   }) as Browser
+  followSuspensionOf(manager).suspended = options.followAgentActivitySuspended ?? false
   contentAreaOf(manager).insets = { top: 0, right: 10, bottom: 10, left: 280 }
   const internals = manager as unknown as ManagerInternals
   return { manager, internals, agentTab }
@@ -167,8 +166,8 @@ function fixture(options: { pageFullscreen?: boolean; followAgentActivitySuspend
 /** Follow agents as the manager's constructor wires it, for the cases that drive an agent's call through it. */
 function followAgents(internals: ManagerInternals): McpActivityFollowController {
   internals.mcpActivityFollower = new McpActivityFollowController({
-    isEnabled: () => internals.followAgentActivity,
-    isOccluded: () => internals.browserContentOccluded || internals.followAgentActivitySuspended || pageFullscreenShown(internals as never),
+    isEnabled: () => agentFollowOf(internals as never).enabled,
+    isOccluded: () => internals.browserContentOccluded || followSuspensionOf(internals as never).suspended || pageFullscreenShown(internals as never),
     getSelectionGeneration: () => internals.tabSelectionGeneration,
     tabExists: (tabId) => internals.tabs.get(tabId)?.webContents.isDestroyed() === false,
     canSelectWithoutWake: (tabId) => internals.tabs.get(tabId)?.sleeping === false,

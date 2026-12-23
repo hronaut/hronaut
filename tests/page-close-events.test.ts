@@ -7,6 +7,7 @@ vi.mock('../src/main/browser/tab-events/page-destroyed-events.js', async (import
   recoverFromDestroyedPage: (browser: { recoverFromDestroyedPage: (...args: unknown[]) => unknown }, ...args: unknown[]) => browser.recoverFromDestroyedPage(...args)
 }))
 import { attachPageCloseEvents } from '../src/main/browser/tab-events/page-close-events.js'
+import { expectedClosuresOf } from '../src/main/browser/tab-close/expected-closures.js'
 
 // A sign-in popup that closed itself with window.close() left a tab saying its page was no longer available.
 
@@ -14,14 +15,13 @@ function fixture(options: { closeTab?: () => Promise<never> } = {}) {
   const tab = { id: 'popup' }
   const page = new EventEmitter() as EventEmitter & WebContents
   const tabs = new Map([[tab.id, tab]])
-  const expectedTabClosures = new WeakSet<WebContents>()
   const browser = {
     destroyed: false,
     tabs,
-    expectedTabClosures,
     closeTab: vi.fn(options.closeTab ?? (async () => ({}) as never)),
     recoverFromDestroyedPage: vi.fn()
   }
+  const expectedTabClosures = expectedClosuresOf(browser as never)
   attachPageCloseEvents(browser as never, tab as never, page)
   return { tab, page, tabs, expectedTabClosures, browser, closeBrowser: () => { browser.destroyed = true } }
 }

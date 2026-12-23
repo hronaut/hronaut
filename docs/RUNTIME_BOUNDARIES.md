@@ -105,6 +105,10 @@ than the entire browser runtime.
   wallet to protect, `wallet/signer-client.ts` calls it over the typed messages of
   `wallet/signer-protocol.ts`, and `WalletService` locks the wallets when it
   ends. The process asks main only for the operating system's secure storage.
+  What the person types and a new recovery phrase go between the main window and
+  the signer over a message port of their own: `preload/bridges/wallets.ts` opens
+  the channel, `wallet/ipc.ts` passes its other end on with the call, and main
+  never listens on it.
 - `browser/diagnostics/page-metadata-controller.ts` owns one read-only diagnostic
   domain through tab lookup and isolated-world evaluation ports. It retains no
   listeners or debugger session. Closed, replaced, or navigated tabs invalidate

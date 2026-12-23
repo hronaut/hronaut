@@ -14,6 +14,7 @@ import { Browser } from '../src/main/browser/browser.js'
 import { contentAreaOf } from '../src/main/browser/window-layout/content-area.js'
 import { PAGE_CARD_GUTTER, PAGE_CARD_RADIUS, pageCardInsets } from '../src/shared/page-card.js'
 import { getPageCards } from '../src/main/browser/page-geometry/page-geometry.js'
+import { occludedGeometryOf } from '../src/main/browser/page-geometry/page-geometry.js'
 
 // The fake browser stubs these, which are functions now; the mock reaches its stubs.
 vi.mock('../src/main/browser/presented-view-visibility.js', async (importOriginal) => ({
@@ -44,8 +45,6 @@ function fixture(zoom: number, split = false) {
     splitViewGeneration: 0,
     browserContentOccluded: false,
     toolbarHeight: 60,
-    pageCornerRadii: new WeakMap(),
-    occludedPageCards: [],
     occlusionSnapshot: { reconcile: vi.fn(), holdingPages: false, active: false },
     splitDivider: { reconcile: vi.fn() },
     reconcileTabPresentation: vi.fn(),
@@ -91,7 +90,7 @@ it('places a card under each pane in shell pixels, keeps it under a dialog only 
   expect(right!.x + right!.width).toBe(1430)
 
   const internals = split as unknown as {
-    browserContentOccluded: boolean; occludedPageCards: unknown[]; occlusionSnapshot: { active: boolean }; toolbarHeight: number; activeTabId?: string
+    browserContentOccluded: boolean; occlusionSnapshot: { active: boolean }; toolbarHeight: number; activeTabId?: string
     window: { contentView: { children: unknown[] } }; tabs: Map<string, { view: unknown }>
   }
   // A page out of the window, such as one closing behind its beforeunload check, leaves its card without a tab.
@@ -99,7 +98,7 @@ it('places a card under each pane in shell pixels, keeps it under a dialog only 
   expect(getPageCards(split).map((card) => card.tabId)).toEqual(['first', undefined])
   internals.window.contentView.children = [internals.tabs.get('first')!.view, internals.tabs.get('second')!.view]
   internals.browserContentOccluded = true
-  internals.occludedPageCards = [left]
+  occludedGeometryOf(split).pageCards = [left!]
   expect(getPageCards(split)).toEqual([])
   // Under a dialog's picture of the page the card stays, naming no tab, so the edge light waits for the live page.
   internals.occlusionSnapshot.active = true

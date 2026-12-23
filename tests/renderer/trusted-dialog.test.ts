@@ -41,11 +41,22 @@ function mountDialog(locale: SupportedLocale = 'en-US') {
       return () => undefined
     }
   }
-  const controller = useTrustedDialogController(api)
+  let sendPhrase: (phraseId: string, phrase: string | null) => void = () => undefined
+  const controller = useTrustedDialogController(api, {
+    onRecoveryPhrase: (listener) => {
+      sendPhrase = listener
+      return () => undefined
+    }
+  })
   render(TrustedDialog, { props: { controller }, global: { plugins: [createHronautI18n(locale)] } })
   return {
     api: { ready, respond, dismiss },
     controller,
+    /** The signer process sends a new wallet's recovery phrase, or its wallet is kept or discarded. */
+    sendPhrase: async (phraseId: string, phrase: string | null) => {
+      sendPhrase(phraseId, phrase)
+      await nextTick()
+    },
     /** Main shows the request, or none, and says whether a sign-in closed unanswered moments ago. */
     show: async (request: TrustedDialogRequest | null, state: TrustedDialogShellState = { afterInterruptedSignIn: false }) => {
       publish(request, state)
@@ -494,18 +505,19 @@ function walletRecovery(id: string): TrustedDialogRequest {
     type: 'warning',
     title: 'Save wallet recovery material',
     message: 'Write down this recovery phrase and store it offline.',
-    detail: `${RECOVERY_WORDS.join(' ')}\n\nHronaut cannot recover this phrase. Never share it with a website or coding agent.`,
+    detail: 'Hronaut cannot recover this phrase. Never share it with a website or coding agent.',
     buttons: ['I saved it', 'Not yet'],
     defaultId: 1,
     cancelId: 1,
     primaryId: 0,
-    variant: { kind: 'wallet-recovery', walletName: 'Treasury', words: [...RECOVERY_WORDS] }
+    variant: { kind: 'wallet-recovery', walletName: 'Treasury', phraseId: id }
   }
 }
 
 describe('Hronaut’s wallet recovery phrase dialog', () => {
   it('lists the phrase as numbered words under the wallet’s name, with Not yet focused and I saved it as the main action', async () => {
-    const { api, show, settle } = mountDialog()
+    const { api, show, settle, sendPhrase } = mountDialog()
+    await sendPhrase('recovery', RECOVERY_WORDS.join(' '))
     await show(walletRecovery('recovery'))
     const dialog = screen.getByRole('alertdialog', { name: 'Write down the recovery phrase for Treasury' })
     expect(dialog).toHaveAttribute('data-variant', 'wallet-recovery')
@@ -531,7 +543,8 @@ describe('Hronaut’s wallet recovery phrase dialog', () => {
   })
 
   it('takes the phrase off the screen as soon as the person answers, before main closes the dialog', async () => {
-    const { api, show, settle } = mountDialog()
+    const { api, show, settle, sendPhrase } = mountDialog()
+    await sendPhrase('recovery', RECOVERY_WORDS.join(' '))
     await show(walletRecovery('recovery'))
     await settle()
     await fireEvent.click(screen.getByRole('button', { name: 'I saved it' }))
@@ -542,7 +555,8 @@ describe('Hronaut’s wallet recovery phrase dialog', () => {
   })
 
   it('never answers I saved it from an Enter held since before it opened, and closes on Escape as Not yet does', async () => {
-    const { api, show, settle } = mountDialog()
+    const { api, show, settle, sendPhrase } = mountDialog()
+    await sendPhrase('recovery', RECOVERY_WORDS.join(' '))
     await show(walletRecovery('recovery'))
     await settle()
     const notYet = screen.getByRole('button', { name: 'Not yet' })
@@ -556,11 +570,30 @@ describe('Hronaut’s wallet recovery phrase dialog', () => {
   })
 
   it('speaks the interface language', async () => {
-    const { show } = mountDialog('uk-UA')
+    const { show, sendPhrase } = mountDialog('uk-UA')
+    await sendPhrase('uk', RECOVERY_WORDS.join(' '))
     await show(walletRecovery('uk'))
     const dialog = screen.getByRole('alertdialog', { name: 'Запишіть фразу відновлення для Treasury' })
     within(dialog).getByRole('list', { name: 'Фраза відновлення' })
     expect(dialog).toHaveTextContent('Новий гаманець')
+  })
+
+  it('takes no answer until the phrase is there, and forgets it once the wallet is kept or discarded', async () => {
+    const { api, show, settle, sendPhrase } = mountDialog()
+    await show(walletRecovery('recovery'))
+    await settle()
+    await sendPhrase('another', 'words of another wallet')
+    await fireEvent.click(screen.getByRole('button', { name: 'I saved it' }))
+    expect(api.respond).not.toHaveBeenCalled()
+    expect(screen.queryByRole('list', { name: 'Recovery phrase' })).toBeNull()
+    await sendPhrase('recovery', RECOVERY_WORDS.join(' '))
+    expect(within(screen.getByRole('list', { name: 'Recovery phrase' })).getAllByRole('listitem')).toHaveLength(12)
+    await sendPhrase('recovery', null)
+    expect(screen.queryByRole('list', { name: 'Recovery phrase' })).toBeNull()
+    await sendPhrase('recovery', RECOVERY_WORDS.join(' '))
+    await settle()
+    await fireEvent.click(screen.getByRole('button', { name: 'I saved it' }))
+    expect(api.respond).toHaveBeenCalledExactlyOnceWith('recovery', 0)
   })
 })
 

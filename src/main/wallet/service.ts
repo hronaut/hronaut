@@ -32,6 +32,7 @@ import { WalletPolicyStore } from './policy-store.js'
 import { WalletPolicyUsageStore } from './policy-usage.js'
 import { WalletSignerClient, type WalletSignerProcess } from './signer-client.js'
 import type { WalletMessageSigningInput } from './signer-protocol.js'
+import type { WalletSecretPort } from './signer-rpc.js'
 import { readWalletVaultOutline } from './vault-file.js'
 import { validateWatchOnlyWalletAddress } from './watch-only-address.js'
 import { WalletWatchOnlyStore } from './watch-only-store.js'
@@ -50,11 +51,6 @@ export interface WalletPreparedImport {
   chainFamily: WalletDescriptor['chainFamily']
   publicAddress: string
   expiresAt: string
-}
-
-export interface WalletGeneratedResult {
-  wallet: WalletDescriptor
-  recoveryMaterial: string
 }
 
 declare const signingAuthorizationBrand: unique symbol
@@ -180,33 +176,23 @@ export class WalletService {
       .sort((left, right) => left.name.localeCompare(right.name) || left.id.localeCompare(right.id))
   }
 
-  async setupPassphrase(passphrase: string): Promise<WalletServiceStatus> {
+  /** Sets the vault up with the passphrase the person typed, which the signer reads from the port. */
+  async setupPassphrase(passphrase: WalletSecretPort): Promise<WalletServiceStatus> {
     if (this.statusValue.managedWallets !== 'passphrase-setup-required' || !this.signer) throw new LocalizedError('appErrors.wallet.passphraseSetupUnavailable')
-    const bytes = this.passphraseBytes(passphrase)
-    try {
-      await this.openVault(bytes)
-      this.statusValue = { managedWallets: 'ready', backend: this.statusValue.backend, watchOnlyAvailable: true }
-      await this.audit.append('vault-configured', { protection: 'argon2id-passphrase' }, this.now().toISOString())
-      this.publish()
-      return this.status()
-    } finally {
-      bytes.fill(0)
-    }
+    await this.openVault(passphrase)
+    this.statusValue = { managedWallets: 'ready', backend: this.statusValue.backend, watchOnlyAvailable: true }
+    await this.audit.append('vault-configured', { protection: 'argon2id-passphrase' }, this.now().toISOString())
+    this.publish()
+    return this.status()
   }
 
-  async unlock(passphrase: string): Promise<WalletServiceStatus> {
+  /** Unlocks the vault; the signer reads the passphrase from the port when one protects it. */
+  async unlock(passphrase: WalletSecretPort): Promise<WalletServiceStatus> {
     if (this.statusValue.managedWallets !== 'locked' || !this.signer) throw new LocalizedError('appErrors.wallet.vaultNotLocked')
-    const bytes = this.protection?.mode === 'passphrase-required'
-      ? this.passphraseBytes(passphrase)
-      : undefined
-    try {
-      await this.openVault(bytes)
-      this.statusValue = { managedWallets: 'ready', backend: this.statusValue.backend, watchOnlyAvailable: true }
-      this.publish()
-      return this.status()
-    } finally {
-      bytes?.fill(0)
-    }
+    await this.openVault(this.protection?.mode === 'passphrase-required' ? passphrase : undefined)
+    this.statusValue = { managedWallets: 'ready', backend: this.statusValue.backend, watchOnlyAvailable: true }
+    this.publish()
+    return this.status()
   }
 
   lock(): void {
@@ -221,23 +207,24 @@ export class WalletService {
     this.publish()
   }
 
-  async generate(input: WalletCreateInput): Promise<WalletGeneratedResult> {
+  /** Adds a wallet with a new key; the signer sends its recovery phrase to the port, once. */
+  async generate(input: WalletCreateInput, phrase: WalletSecretPort): Promise<WalletDescriptor> {
     const validated = WalletCreateInputSchema.parse(input)
     assertWalletNetworkForChainFamily(validated.chainFamily, validated.network)
     const signer = await this.readySigner()
     const now = this.now().toISOString()
-    const { wallet, recoveryMaterial } = await signer.generate({
+    const wallet = await signer.generate({
       id: randomUUID(), name: validated.name, kind: validated.dedicatedAgent ? 'agent' : 'managed',
       chainFamily: validated.chainFamily, network: validated.network,
       capabilities: ['read', 'sign', 'send'], workspaceIds: uniqueWorkspaceIds(validated.workspaceIds), policyIds: [],
       ...(validated.availableInAllWorkspaces ? { availableInAllWorkspaces: true } : {}),
       recoveryConfirmed: false, createdAt: now, updatedAt: now
-    })
+    }, phrase)
     await this.audit.append('wallet-created', {
       walletId: wallet.id, kind: wallet.kind, chainFamily: wallet.chainFamily, publicAddress: wallet.publicAddress
     }, now)
     this.publish()
-    return { wallet, recoveryMaterial }
+    return wallet
   }
 
   async confirmRecovery(walletId: string): Promise<WalletDescriptor> {
@@ -249,23 +236,23 @@ export class WalletService {
     return wallet
   }
 
-  async prepareImport(chainFamily: WalletDescriptor['chainFamily'], format: WalletSecretFormat, recoveryMaterial: string): Promise<WalletPreparedImport> {
+  /** Has the signer check the recovery material the person typed, which it reads from the port. */
+  async prepareImport(
+    chainFamily: WalletDescriptor['chainFamily'], format: WalletSecretFormat, material: WalletSecretPort
+  ): Promise<WalletPreparedImport> {
     const signer = await this.readySigner()
-    if (!recoveryMaterial || recoveryMaterial.length > 65_536) throw new LocalizedError('appErrors.wallet.recoveryMaterialInvalid')
-    const material = Buffer.from(recoveryMaterial, 'utf8')
     const token = randomUUID()
     try {
-      const { publicAddress } = await signer.prepareImport({ token, chainFamily, format, material })
+      const { publicAddress } = await signer.prepareImport({ token, chainFamily, format }, material)
       const expiresAt = this.now().getTime() + IMPORT_CONFIRMATION_TTL_MS
       this.imports.set(token, { chainFamily, publicAddress, expiresAt })
       const expiryTimer = setTimeout(() => this.removePendingImport(token), IMPORT_CONFIRMATION_TTL_MS)
       expiryTimer.unref()
       this.importExpiryTimers.set(token, expiryTimer)
       return { token, chainFamily, publicAddress, expiresAt: new Date(expiresAt).toISOString() }
-    } catch {
-      throw new LocalizedError('appErrors.wallet.recoveryMaterialMismatch')
+    } catch (error) {
+      throw error instanceof LocalizedError ? error : new LocalizedError('appErrors.wallet.recoveryMaterialMismatch')
     } finally {
-      material.fill(0)
       this.expireImports()
     }
   }
@@ -680,7 +667,7 @@ export class WalletService {
   }
 
   /** Has the signer open the vault, or create it when there is none, and reads what it keeps for main. */
-  private async openVault(passphrase?: Uint8Array): Promise<void> {
+  private async openVault(passphrase?: WalletSecretPort): Promise<void> {
     const signer = this.signer!
     const epoch = this.vaultEpoch
     if (existsSync(this.vaultPath)) await signer.unlock(passphrase)
@@ -727,11 +714,6 @@ export class WalletService {
     const wallet = this.list().find((entry) => entry.id === walletId)
     if (!wallet) throw new LocalizedError('appErrors.wallet.notFound')
     return wallet
-  }
-
-  private passphraseBytes(passphrase: string): Buffer {
-    if (typeof passphrase !== 'string' || passphrase.length < 12 || passphrase.length > 1024) throw new LocalizedError('appErrors.wallet.passphraseLength')
-    return Buffer.from(passphrase, 'utf8')
   }
 
   private expireImports(): void {

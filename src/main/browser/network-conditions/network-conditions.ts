@@ -18,6 +18,15 @@ import type { BrowserTab } from '../browser-tab.js'
 import { applyNetworkEmulation } from '../emulation/network-emulation.js'
 import { publishChange } from '../browser-state/browser-state.js'
 import { withDebugger } from '../debugger-lease/debugger-lease.js'
+import { perBrowser } from '../per-browser.js'
+
+interface RouteChanges {
+  readonly queues: Map<number, Promise<void>>
+  readonly refreshTimers: Map<number, NodeJS.Timeout>
+}
+
+/** Each page's rule changes under way, one at a time, and the refresh that waits for them. */
+export const routeChangesOf = perBrowser((): RouteChanges => ({ queues: new Map(), refreshTimers: new Map() }))
 
 /** A retained request-condition rule, with the response it fulfills requests with. */
 export interface BrowserNetworkRouteRecord extends BrowserNetworkRouteSummary {
@@ -258,9 +267,9 @@ export async function applyNetworkRoutes(browser: Browser, tab: BrowserTab, vali
     const previousRoutes = tab.networkRoutes
     mutate?.()
     // This application settles the rules a scheduled refresh would have applied.
-    const scheduled = browser.networkRouteRefreshTimers.get(contents.id)
+    const scheduled = routeChangesOf(browser).refreshTimers.get(contents.id)
     if (scheduled) clearTimeout(scheduled)
-    browser.networkRouteRefreshTimers.delete(contents.id)
+    routeChangesOf(browser).refreshTimers.delete(contents.id)
     let epoch = tab.networkConditionEpoch
     const routes = tab.networkRoutes
     // One immutable projection for Fetch and throttling, never reread between phases.
@@ -417,15 +426,15 @@ async function handleNetworkRouteRequest(browser: Browser, tab: BrowserTab, para
 export function queueNetworkRouteRequest(browser: Browser, tab: BrowserTab, params: unknown): void {
   const webContentsId = tab.webContents.id
   const requestEpoch = tab.networkConditionEpoch
-  const previous = browser.networkRouteQueues.get(webContentsId) ?? Promise.resolve()
+  const previous = routeChangesOf(browser).queues.get(webContentsId) ?? Promise.resolve()
   const queued = previous
     .catch(() => undefined)
     .then(() => handleNetworkRouteRequest(browser, tab, params, requestEpoch))
     .catch((error: unknown) => console.error('[browser] Network route queue failed:', error))
-  browser.networkRouteQueues.set(webContentsId, queued)
+  routeChangesOf(browser).queues.set(webContentsId, queued)
   void queued.finally(() => {
-    if (browser.networkRouteQueues.get(webContentsId) !== queued) return
-    browser.networkRouteQueues.delete(webContentsId)
+    if (routeChangesOf(browser).queues.get(webContentsId) !== queued) return
+    routeChangesOf(browser).queues.delete(webContentsId)
     scheduleNetworkRouteRefresh(browser, tab)
   })
 }
@@ -440,13 +449,13 @@ export function queueNetworkRouteRequest(browser: Browser, tab: BrowserTab, para
  */
 function scheduleNetworkRouteRefresh(browser: Browser, tab: BrowserTab): void {
   const webContentsId = tab.webContents.id
-  const previous = browser.networkRouteRefreshTimers.get(webContentsId)
+  const previous = routeChangesOf(browser).refreshTimers.get(webContentsId)
   if (previous) clearTimeout(previous)
   const timer = setTimeout(() => {
-    browser.networkRouteRefreshTimers.delete(webContentsId)
+    routeChangesOf(browser).refreshTimers.delete(webContentsId)
     if (browser.destroyed || tab.webContents.isDestroyed()) return
     if (tab.networkConditionApplication !== 'pending' && !(tab.networkConditionApplication === 'confirmed' && interceptionLeftOver(browser, tab))) return
-    if (browser.networkRouteQueues.has(webContentsId)) {
+    if (routeChangesOf(browser).queues.has(webContentsId)) {
       scheduleNetworkRouteRefresh(browser, tab)
       return
     }
@@ -458,5 +467,5 @@ function scheduleNetworkRouteRefresh(browser: Browser, tab: BrowserTab): void {
     })
   }, 250)
   timer.unref()
-  browser.networkRouteRefreshTimers.set(webContentsId, timer)
+  routeChangesOf(browser).refreshTimers.set(webContentsId, timer)
 }

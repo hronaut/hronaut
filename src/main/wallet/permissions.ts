@@ -6,6 +6,7 @@ import {
   type WalletPermissionCheck,
   type WalletPermissionGrant
 } from './authority-state.js'
+import { fileQueue } from '../file-saves.js'
 
 export type { WalletPermission, WalletPermissionCheck, WalletPermissionGrant } from './authority-state.js'
 
@@ -26,7 +27,7 @@ function keyFor(permission: Pick<WalletPermission, 'walletId' | 'workspaceId' | 
 
 export class WalletPermissionStore {
   private readonly permissions = new Map<string, WalletPermission>()
-  private mutationQueue: Promise<void> = Promise.resolve()
+  private readonly queue = fileQueue()
 
   constructor(private readonly authority: WalletAuthorityPersistence) {}
 
@@ -60,7 +61,7 @@ export class WalletPermissionStore {
     if (!origin) throw new TypeError('Wallet permission origin must be HTTP or HTTPS')
     const frameOrigin = input.frameOrigin ? normalizeOrigin(input.frameOrigin) : origin
     if (!frameOrigin || frameOrigin !== origin) throw new Error('Cross-origin iframe wallet grants are not allowed')
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const now = new Date().toISOString()
       const candidate = WalletPermissionSchema.parse({
         id: randomUUID(),
@@ -119,7 +120,7 @@ export class WalletPermissionStore {
   }
 
   revoke(permissionId: string): Promise<boolean> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const entry = [...this.permissions].find(([, permission]) => permission.id === permissionId)
       if (!entry) return false
       const next = new Map(this.permissions)
@@ -131,7 +132,7 @@ export class WalletPermissionStore {
   }
 
   private revokeMatching(predicate: (permission: WalletPermission) => boolean): Promise<number> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const next = new Map(this.permissions)
       let removed = 0
       for (const [key, permission] of next) {
@@ -156,11 +157,5 @@ export class WalletPermissionStore {
   private persist(permissions: Iterable<WalletPermission>): Promise<void> {
     const next = [...permissions].map((permission) => structuredClone(permission)).sort((left, right) => left.id.localeCompare(right.id))
     return this.authority.mutate((state) => { state.permissions = next })
-  }
-
-  private queueMutation<T>(mutation: () => Promise<T>): Promise<T> {
-    const operation = this.mutationQueue.then(mutation)
-    this.mutationQueue = operation.then(() => undefined, () => undefined)
-    return operation
   }
 }
