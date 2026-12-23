@@ -1,7 +1,5 @@
 {
-  "oversizedFiles": {
-    "src/renderer/src/App.vue": 959
-  },
+  "oversizedFiles": {},
   "accessFiles": [],
   "longLines": {
     "src/main/agents/claude-code-setup.ts": 1,

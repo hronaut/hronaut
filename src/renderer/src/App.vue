@@ -4,26 +4,20 @@ import { isHronautHomeUrl } from '../../shared/home-url.js'
 import { bind as bindFoley } from '@foleyjs/core'
 import { computed, nextTick, ref } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useI18n } from 'vue-i18n'
 import AppToastRegion from './components/AppToastRegion.vue'
 import PageProblemBar from './components/PageProblemBar.vue'
-import PanelResizeHandle from './features/panels/PanelResizeHandle.vue'
-import SplitViewDivider from './features/split-view/SplitViewDivider.vue'
+import PanelDockResizer from './features/panels/PanelDockResizer.vue'
 import DetachedPanelUnavailableState from './features/panels/DetachedPanelUnavailableState.vue'
 import AppBrowserChromeLayer from './components/AppBrowserChromeLayer.vue'
 import AppPageToolsLayer from './components/AppPageToolsLayer.vue'
-import EmulationFrame from './features/emulation/EmulationFrame.vue'
-import PageSnapshot from './features/page-tools/PageSnapshot.vue'
-import PageCard from './features/page-tools/PageCard.vue'
+import AppPageBacking from './components/AppPageBacking.vue'
 import AppTrustedDialogsLayer from './components/AppTrustedDialogsLayer.vue'
 import AppTransientShellLayer from './components/AppTransientShellLayer.vue'
-import { useBrowserStore } from './stores/browser'
-import { useSettingsStore } from './stores/settings'
+import { useAppBase } from './composables/useAppBase'
 import { useAppLifecycleController } from './composables/useAppLifecycleController'
 import { useAppEmulationFeatureController } from './composables/useAppEmulationFeatureController'
 import { useAppPageToolsPanelFeatureController } from './composables/useAppPageToolsPanelFeatureController'
 import { useAppSettingsFeatureController } from './composables/useAppSettingsFeatureController'
-import { useAppShellPresentationFeatureController } from './composables/useAppShellPresentationFeatureController'
 import { useHelpDialogController } from './features/help/useHelpDialogController'
 import { useAppEventsController } from './composables/useAppEventsController'
 import { useAppBrowserCollectionsFeatureController } from './composables/useAppBrowserCollectionsFeatureController'
@@ -32,11 +26,7 @@ import { useAppSiteNavigationFeatureController } from './composables/useAppSiteN
 import { useAppStartupFeatureController } from './composables/useAppStartupFeatureController'
 import { friendlyUiError } from './composables/useAppToastController'
 import { useAppDialogsFeatureController } from './composables/useAppDialogsFeatureController'
-import { useAppFeedbackFeatureController } from './composables/useAppFeedbackFeatureController'
-import { resolveDetachedPanelId } from './detached-panel-window'
-import { useLocaleFormatters } from './composables/useLocaleFormatters'
 import { useAppShellLayoutFeatureController } from './composables/useAppShellLayoutFeatureController'
-import { useAppTabRuntimeFeatureController } from './composables/useAppTabRuntimeFeatureController'
 import { useAppActiveTabFeatureController } from './composables/useAppActiveTabFeatureController'
 import { useAppTransientShellLayerController } from './composables/useAppTransientShellLayerController'
 import { useSettingsWorkspaceActionsController } from './features/settings/useSettingsWorkspaceActionsController'
@@ -46,94 +36,27 @@ import { createInWindowTooltipPort } from './composables/in-window-tooltips'
 import { useShellTooltips } from './composables/shell-tooltips'
 import { useWorkspaceShellTint } from './features/workspaces/useWorkspaceShellTint'
 import { useFullPageView } from './composables/useFullPageView'
-import { useUserAttention } from './composables/useUserAttention'
 import { useSettingsWorkspaceLists } from './features/settings/useSettingsWorkspaceLists'
 import { confirmAction } from './confirm-action.js'
 
-const { t } = useI18n({ useScope: 'global' })
-// The translation most features take: named values, and a count when the text has plural forms.
-const translate = (key: string, parameters?: Record<string, unknown>, plural?: number): string => plural === undefined
-  ? t(key, parameters ?? {})
-  : t(key, parameters ?? {}, plural)
-const browserStore = useBrowserStore()
-const settingsStore = useSettingsStore()
+const { browser, browserStore, settingsStore, translate, formatters, attention, feedback, tabRuntime, presentation } = useAppBase()
 const { state, initialized: browserStateInitialized, allHumanInteractionLocked } = storeToRefs(browserStore)
-const { settings, systemTheme, windowMaterial, resolvedLocale, effectiveTheme } = storeToRefs(settingsStore)
+const { settings, resolvedLocale, effectiveTheme } = storeToRefs(settingsStore)
 const { sync: syncState, readState, readTabs } = browserStore
-const {
-  formatBytes,
-  formatNumber: localNumber,
-  formatDateTime: localDateTime,
-  formatTime: localTime,
-  formatPercent: localPercent
-} = useLocaleFormatters(resolvedLocale)
-const browser = window.hronaut
-const { request: userAttention, dispose: disposeAttention } = useUserAttention(browser)
-const {
-  toasts: appToasts,
-  toastsMirrored,
-  toastHandlers,
-  showToast: showAppToast,
-  reportActionError: reportShellActionError,
-  reportStartupFailure: reportAppBootstrapFailure,
-  reportStartupRecovered,
-  reportSearchError: showErrorToast,
-  copyText: copyAppText,
-  reportSettingError: handleExtractedSettingError,
-  reportSplitViewError,
-  reportWorkspaceError,
-  reportShortcutError,
-  reportClipboardFailure,
-  reportBrowserActionFailure,
-  dispose: disposeAppFeedbackFeatureController
-} = useAppFeedbackFeatureController({
-  browser,
-  toastOverlay: resolveDetachedPanelId(window.location.search) ? undefined : window.hronautToastOverlay,
-  theme: () => effectiveTheme.value,
-  translate
-})
-const appTabRuntimeFeatureController = useAppTabRuntimeFeatureController({
-  state,
-  hydrated: browserStateInitialized,
-  browser,
-  syncState: browserStore.syncOperation,
-  onDiagnosticError: handleExtractedSettingError
-})
-const {
-  activeTab,
-  diagnosticLogPreservationBusy,
-  updateDiagnosticLogPreservation,
-  dispose: disposeAppTabRuntimeFeatureController
-} = appTabRuntimeFeatureController
-const appShellPresentationFeatureController = useAppShellPresentationFeatureController({
-  settings,
-  systemTheme,
-  windowMaterial,
-  search: window.location.search,
-  translate,
-  targetDocument: document,
-  windowChrome: window.hronautShell.windowChrome
-})
+const { request: userAttention } = attention
+const { toasts, toastsMirrored, toastHandlers } = feedback
+const { activeTab, diagnosticLogPreservationBusy } = tabRuntime
 const {
   detachedPanelId,
   isDetachedPanelWindow,
-  panelLabel: detachedPanelLabel,
-  setActivePanelTitle: setDetachedPanelTitle,
   overlayEnabled: customTitleBar,
-  syncGeometry: syncTitleBarGeometry,
   tabRailWidth,
   expandedTabRailWidth,
   tabOrientation,
   compactVerticalTabRail,
   verticalTabRailCollapsed,
-  applySettings: applyTheme,
-  playAttentionSound: testAttentionSound,
-  updateViewportWidth,
-  panelDock,
-  keepsSeparatePanelOpen,
-  panelsInOwnWindow,
-  persistDock: persistPanelDock
-} = appShellPresentationFeatureController
+  panelDock
+} = presentation
 const shell = ref<HTMLElement | null>(null)
 const appTransientShellLayerController = useAppTransientShellLayerController()
 const {
@@ -159,9 +82,9 @@ const appEmulationFeatureController = useAppEmulationFeatureController({
   syncState,
   closeTransientPanels,
   translate,
-  formatNumber: localNumber,
-  formatPercent: localPercent,
-  showToast: showAppToast
+  formatNumber: formatters.formatNumber,
+  formatPercent: formatters.formatPercent,
+  showToast: feedback.showToast
 })
 const {
   responsivePanelOpen,
@@ -171,8 +94,7 @@ const {
   environmentState,
   activeEnvironmentOverrideCount,
   loadResponsiveDraft,
-  loadEnvironmentDraft,
-  dispose: disposeAppEmulationFeatureController
+  loadEnvironmentDraft
 } = appEmulationFeatureController
 const browserChromeLayer = ref<InstanceType<typeof AppBrowserChromeLayer> | null>(null)
 const helpDialogController = useHelpDialogController({
@@ -180,11 +102,7 @@ const helpDialogController = useHelpDialogController({
   translate,
   platform: window.hronautShell?.windowChrome.platform
 })
-const {
-  open: helpDialogOpen,
-  close: closeHelpDialog,
-  dispose: disposeHelpDialogController
-} = helpDialogController
+const { open: helpDialogOpen } = helpDialogController
 const appSettingsFeatureController = useAppSettingsFeatureController({
   detachedWindow: isDetachedPanelWindow,
   settings,
@@ -204,15 +122,15 @@ const appSettingsFeatureController = useAppSettingsFeatureController({
     wallets: window.hronautWallets
   },
   commandPaletteOpen,
-  closeHelpDialog,
+  closeHelpDialog: helpDialogController.close,
   closeTransientPanels,
-  applyTheme,
-  copyText: copyAppText,
+  applyTheme: presentation.applySettings,
+  copyText: feedback.copyText,
   translate,
-  formatNumber: localNumber,
+  formatNumber: formatters.formatNumber,
   confirm: confirmAction,
-  showToast: showAppToast,
-  onSettingError: handleExtractedSettingError
+  showToast: feedback.showToast,
+  onSettingError: feedback.reportSettingError
 })
 const {
   updateNoticeOpen,
@@ -221,9 +139,7 @@ const {
   privacySettingsController,
   mcpStatusController,
   settingsDialogController,
-  walletsController,
-  bootstrapTasks: settingsFeatureBootstrapTasks,
-  dispose: disposeAppSettingsFeatureController
+  walletsController
 } = appSettingsFeatureController
 const { open: releaseHistoryOpen } = appSettingsFeatureController.releaseHistoryController
 const appDialogsFeatureController = useAppDialogsFeatureController({
@@ -238,21 +154,7 @@ const appDialogsFeatureController = useAppDialogsFeatureController({
   translate
 })
 const { taskManagerController, qrCodeController, trustedDialogController } = appDialogsFeatureController
-const {
-  entries: sitePermissions,
-  replace: replaceSitePermissions
-} = sitePermissionsController
-const {
-  entries: credentials,
-  storage: credentialStorage,
-  replace: replaceCredentials,
-  acceptStorage: acceptCredentialStorage
-} = credentialsController
-const {
-  search: janitorSearch,
-  refresh: refreshPrivacySettings
-} = privacySettingsController
-const { togglePaused: toggleMcpPaused } = mcpStatusController
+const { entries: credentials, storage: credentialStorage } = credentialsController
 const {
   open: settingsOpen,
   section: settingsSection,
@@ -280,7 +182,7 @@ const {
   openExisting: openTabGroupEditor,
   openNew: openNewWorkspaceEditor,
   openTransfer: appTransientShellLayerController.openWorkspaceTransfer,
-  onError: reportShellActionError
+  onError: feedback.reportActionError
 })
 const browserCollectionsFeatureController = useAppBrowserCollectionsFeatureController({
   browser,
@@ -292,7 +194,7 @@ const browserCollectionsFeatureController = useAppBrowserCollectionsFeatureContr
   browserState: () => state.value,
   // The startup tasks read the browser state once the shell has mounted, so its panels are there by then too.
   browserStateReady: isDetachedPanelWindow ? browserStore.whenInitialized : undefined,
-  bookmarksInOwnWindow: panelsInOwnWindow,
+  bookmarksInOwnWindow: presentation.panelsInOwnWindow,
   panelWindow: window.hronautPanelWindow, historyShown: isDetachedPanelWindow ? undefined : window.hronautShell
 })
 const {
@@ -301,8 +203,7 @@ const {
   visitHistory,
   downloadsOpen,
   bookmarksOpen,
-  historyOpen,
-  dispose: disposeAppBrowserCollectionsFeatureController
+  historyOpen
 } = browserCollectionsFeatureController
 const appSiteNavigationFeatureController = useAppSiteNavigationFeatureController({
   state,
@@ -328,7 +229,7 @@ const appSiteNavigationFeatureController = useAppSiteNavigationFeatureController
     findFocused
   },
   site: {
-    keepsSeparatePanelOpen,
+    keepsSeparatePanelOpen: presentation.keepsSeparatePanelOpen,
     activeUrl: () => activeWebUrl.value,
     activeOrigin: () => activeOrigin.value,
     settingsEntryBlocked: () => workspaceEditorOpen.value || credentialPickerOpen.value
@@ -339,19 +240,19 @@ const appSiteNavigationFeatureController = useAppSiteNavigationFeatureController
     theme: () => effectiveTheme.value,
     locale: () => resolvedLocale.value,
     translate,
-    formatNumber: localNumber
+    formatNumber: formatters.formatNumber
   },
-  privacy: { janitorSearch, refresh: refreshPrivacySettings },
+  privacy: { janitorSearch: privacySettingsController.search, refresh: privacySettingsController.refresh },
   actions: {
     closeTransientPanels,
-    closeHelp: closeHelpDialog,
+    closeHelp: helpDialogController.close,
     closeFind,
     returnFindFocus,
     openSettingsSection,
     loadSiteSummary: ({ url, tabId }) => window.hronautBrowsingData.siteSummary(url, tabId),
     clearSiteData: ({ url, tabId }) => window.hronautBrowsingData.clearSite(url, tabId),
-    onActionError: reportShellActionError,
-    showToast: showAppToast
+    onActionError: feedback.reportActionError,
+    showToast: feedback.showToast
   }
 })
 const {
@@ -361,8 +262,7 @@ const {
   browserTabActionsController,
   addressBarController,
   siteManagementController: appSiteManagementFeatureController,
-  setSiteStoragePanel,
-  dispose: disposeAppSiteNavigationFeatureController
+  setSiteStoragePanel
 } = appSiteNavigationFeatureController
 const {
   selectBrowserTab,
@@ -399,14 +299,14 @@ const {
     emulation: emulationController,
     environmentState,
     environmentOverrideCount: activeEnvironmentOverrideCount,
-    copyText: copyAppText,
+    copyText: feedback.copyText,
     closeTransientPanels,
-    keepsSeparatePanelOpen,
+    keepsSeparatePanelOpen: presentation.keepsSeparatePanelOpen,
     translate,
-    formatNumber: localNumber,
-    formatPercent: localPercent,
-    formatBytes,
-    showToast: showAppToast
+    formatNumber: formatters.formatNumber,
+    formatPercent: formatters.formatPercent,
+    formatBytes: formatters.formatBytes,
+    showToast: feedback.showToast
   },
   panel: {
     registry: {
@@ -415,10 +315,10 @@ const {
       responsivePanelOpen,
       environmentPanelOpen,
       bookmarksOpen,
-      onActivate: setDetachedPanelTitle
+      onActivate: presentation.setActivePanelTitle
     },
     transient: {
-      shouldCloseDockedPanels: () => !panelsInOwnWindow(),
+      shouldCloseDockedPanels: () => !presentation.panelsInOwnWindow(),
       addressSuggestionsOpen,
       zoomOpen,
       downloadsOpen,
@@ -427,7 +327,7 @@ const {
       findOpen,
       closeFind
     },
-    developer: { keepsSeparatePanelOpen },
+    developer: { keepsSeparatePanelOpen: presentation.keepsSeparatePanelOpen },
     detached: {
       panelId: detachedPanelId,
       detachedWindow: isDetachedPanelWindow,
@@ -442,8 +342,8 @@ const {
       loadResponsiveDraft,
       loadEnvironmentDraft
     },
-    dock: { panelDock, persistDock: persistPanelDock },
-    onError: reportShellActionError
+    dock: { panelDock, persistDock: presentation.persistDock },
+    onError: feedback.reportActionError
   },
   setResponsivePanel: appEmulationFeatureController.setResponsivePanel,
   setSiteStoragePanel
@@ -455,29 +355,7 @@ const {
   closeDockedPanels,
   closeDockedPanelsExcept
 } = appPanelFeatureController
-const {
-  splitMenuOpen,
-  prepareSplitViewMenu,
-  handleSplitViewError,
-  openFind,
-  openHomeTabs,
-  toggleZoom,
-  runShellAction,
-  openSupportSettings,
-  handleHelpRequested,
-  openSupport,
-  purchaseCommercialLicense, openTrialFeedback,
-  openApplicationHome,
-  rememberWebsiteTab,
-  newTabInWorkspace,
-  toggleCommandPalette,
-  toggleWorkspaceSwitcher,
-  runCommandPaletteCommand,
-  runBrowserShortcut,
-  guardShellInteraction,
-  handleKeyDown,
-  dispose: disposeAppShellInteractionFeatureController
-} = useAppShellInteractionFeatureController({
+const shellInteraction = useAppShellInteractionFeatureController({
   state,
   activeTab,
   browser,
@@ -498,7 +376,7 @@ const {
     pageTools: pageToolsOpen,
     console: consolePanelOpen,
     network: networkMonitorOpen,
-    panelsInOwnWindow
+    panelsInOwnWindow: presentation.panelsInOwnWindow
   },
   features: {
     collections: browserCollectionsFeatureController,
@@ -524,48 +402,46 @@ const {
   },
   actions: {
     closeTransientPanels,
-    toggleMcpPaused,
+    toggleMcpPaused: mcpStatusController.togglePaused,
     license: window.hronautLicense,
-    reportActionError: reportShellActionError,
-    reportSplitViewError,
-    reportWorkspaceError,
-    reportShortcutError
+    reportActionError: feedback.reportActionError,
+    reportSplitViewError: feedback.reportSplitViewError,
+    reportWorkspaceError: feedback.reportWorkspaceError,
+    reportShortcutError: feedback.reportShortcutError
   }
 })
-const {
-  start: startAppStartupRecovery,
-  dispose: disposeAppStartupFeatureController
-} = useAppStartupFeatureController({
+const { splitMenuOpen, runShellAction, openSupportSettings, guardShellInteraction } = shellInteraction
+const startup = useAppStartupFeatureController({
   tasks: [
     { id: 'settings', run: () => settingsStore.initialize() },
     { id: 'browser', run: () => browserStore.initialize() },
-    ...settingsFeatureBootstrapTasks,
+    ...appSettingsFeatureController.bootstrapTasks,
     { id: 'collections', run: browserCollectionsFeatureController.initialize }
   ],
-  onFailure: reportAppBootstrapFailure,
+  onFailure: feedback.reportStartupFailure,
   onAttemptSettled: () => {
     void nextTick().then(reportShellHeight)
   },
-  onRecovered: reportStartupRecovered
+  onRecovered: feedback.reportStartupRecovered
 })
 // A panel window has no page views over the shell, so it draws its tooltips itself.
 const shellTooltips = useShellTooltips(isDetachedPanelWindow ? createInWindowTooltipPort() : window.hronautShell)
-const { dispose: disposeAppEventsController } = useAppEventsController({
+const appEvents = useAppEventsController({
   browserApi: browser,
   permissionsApi: window.hronautPermissions,
   credentialsApi: window.hronautCredentials,
   updatesApi: window.hronautUpdates,
   shellApi: window.hronautShell,
-  onUserAttention: testAttentionSound,
+  onUserAttention: presentation.playAttentionSound,
   // Main runs a shortcut pressed in a page or another view here; like a key pressed here, it keeps tooltips away from
   // a panel it opens under the resting pointer.
   onShortcut: (action) => {
     shellTooltips.hold()
-    return runBrowserShortcut(action)
+    return shellInteraction.runBrowserShortcut(action)
   },
   onTabGroupEdit: openTabGroupEditor,
   // New Tab in a tab's or workspace's menu opens the tab as the + button does, with the cursor in the address field.
-  onNewTab: newTabInWorkspace,
+  onNewTab: shellInteraction.newTabInWorkspace,
   onVisitHistory: browserCollectionsFeatureController.openVisitHistory,
   onBookmarkAllTabs: browserCollectionsFeatureController.bookmarkAllTabs,
   // A page's menu can still be open when another dialog comes up, so the QR code waits for none to be open.
@@ -573,29 +449,16 @@ const { dispose: disposeAppEventsController } = useAppEventsController({
     if (!shellFullModalOpen.value) qrCodeController.openFor(request)
   },
   onAddressPasteAndGo: addressBarController.pasteAndGo,
-  onPermissionsChanged: replaceSitePermissions,
-  onCredentialsChanged: replaceCredentials,
-  onCredentialStorageChanged: acceptCredentialStorage,
+  onPermissionsChanged: sitePermissionsController.replace,
+  onCredentialsChanged: credentialsController.replace,
+  onCredentialStorageChanged: credentialsController.acceptStorage,
   onUpdateOpen: openUpdateSettings,
-  onHelp: handleHelpRequested,
-  onClipboardFailure: reportClipboardFailure,
-  onActionFailure: reportBrowserActionFailure,
-  onError: reportShellActionError
+  onHelp: shellInteraction.handleHelpRequested,
+  onClipboardFailure: feedback.reportClipboardFailure,
+  onActionFailure: feedback.reportBrowserActionFailure,
+  onError: feedback.reportActionError
 })
-const {
-  size: panelDockSize,
-  shellContentTop,
-  resizeGesture: panelResizeGesture,
-  reportShellHeight,
-  maximumSize: panelDockMaximumSize,
-  minimumSize: panelDockMinimumSize,
-  startResize: startPanelResize,
-  resizeWithKeyboard: resizePanelWithKeyboard,
-  resetSize: resetPanelDockSize,
-  dispose: disposeAppShellLayoutFeatureController,
-  fullModalOpen: shellFullModalOpen,
-  surfaceBesideFindOpen
-} = useAppShellLayoutFeatureController({
+const shellLayout = useAppShellLayoutFeatureController({
   layout: {
     dock: panelDock,
     shell,
@@ -631,10 +494,11 @@ const {
     siteStorage: siteStorageOpen,
     bookmarks: bookmarksOpen
   },
-  keepsSeparatePanelOpen,
+  keepsSeparatePanelOpen: presentation.keepsSeparatePanelOpen,
   closePanelsExcept: closeDockedPanelsExcept,
   closeAddressSuggestions
 })
+const { size: panelDockSize, shellContentTop, reportShellHeight, fullModalOpen: shellFullModalOpen, surfaceBesideFindOpen } = shellLayout
 // What opens from the tabs and the toolbar keeps them in view while it is open, and so does a bar shown
 // under the toolbar (Find, Zoom, a shown page that failed, in either pane, or the license card), so it does not move.
 fullPageView.holdWhile(() => [
@@ -646,27 +510,27 @@ const appActiveTabFeatureController = useAppActiveTabFeatureController({
   presentation: {
     state,
     activeTab,
-    sitePermissions,
+    sitePermissions: sitePermissionsController.entries,
     credentials,
     downloads,
     bookmarks,
     translate,
-    formatNumber: localNumber,
+    formatNumber: formatters.formatNumber,
     describeEmulation: emulationDescription
   },
   credentialFill: {
     pickerOpen: credentialPickerOpen,
     openPicker: openCredentialPicker,
     fillCredential: (tabId, credentialId) => window.hronautCredentials.fill(tabId, credentialId),
-    showToast: showAppToast
+    showToast: feedback.showToast
   },
   detachedPanel: {
     window: isDetachedPanelWindow,
     activePanelId,
-    label: detachedPanelLabel
+    label: presentation.panelLabel
   },
   context: {
-    keepsSeparatePanelOpen,
+    keepsSeparatePanelOpen: presentation.keepsSeparatePanelOpen,
     siteControlsOpen,
     pageToolsOpen,
     responsivePanelOpen,
@@ -675,7 +539,7 @@ const appActiveTabFeatureController = useAppActiveTabFeatureController({
     siteData: siteDataController,
     resetSiteStorage: resetSiteStorageView,
     panels: appPanelFeatureController,
-    rememberWebsiteTab
+    rememberWebsiteTab: shellInteraction.rememberWebsiteTab
   }
 })
 const {
@@ -686,88 +550,78 @@ const {
   pageProblemDetails, shownPageProblems,
   fillSelectedCredential,
   detachedPanelUnavailable,
-  detachedPanelLabelText,
-  dispose: disposeAppActiveTabFeatureController
+  detachedPanelLabelText
 } = appActiveTabFeatureController
 const appBrowserChromeFeatureController = useAppBrowserChromeFeatureController({
   browserChromeLayer,
   resize: {
-    syncTitleBarGeometry,
-    updateViewportWidth,
+    syncTitleBarGeometry: presentation.syncGeometry,
+    updateViewportWidth: presentation.updateViewportWidth,
     reportShellHeight,
     resizeAddressSuggestions
   },
   actions: {
-    openHome: openApplicationHome,
-    newTabInWorkspace,
+    openHome: shellInteraction.openApplicationHome,
+    newTabInWorkspace: shellInteraction.newTabInWorkspace,
     openNewWorkspaceEditor,
     reviewDecisions: openWorkspaceDecisions,
     showAgentSteps,
-    toggleCommandPalette,
-    toggleWorkspaceSwitcher,
-    openHomeTabs,
-    openFind,
-    toggleZoom,
+    toggleCommandPalette: shellInteraction.toggleCommandPalette,
+    toggleWorkspaceSwitcher: shellInteraction.toggleWorkspaceSwitcher,
+    openHomeTabs: shellInteraction.openHomeTabs,
+    openFind: shellInteraction.openFind,
+    toggleZoom: shellInteraction.toggleZoom,
     togglePageTools,
     openLicenseSettings: openSupportSettings,
-    prepareSplitViewMenu,
-    handleSplitViewError
+    prepareSplitViewMenu: shellInteraction.prepareSplitViewMenu,
+    handleSplitViewError: shellInteraction.handleSplitViewError
   }
 })
-const {
-  expandTabGroupForTab,
-  handleWindowResize,
-  browserChromeActions
-} = appBrowserChromeFeatureController
+const { expandTabGroupForTab, handleWindowResize, browserChromeActions } = appBrowserChromeFeatureController
 function closeTransientPanels(options?: TransientPanelsCloseOptions): void {
   transientPanelsController.close(options)
 }
 
 useAppLifecycleController({
   shell,
-  onKeyDown: handleKeyDown,
+  onKeyDown: shellInteraction.handleKeyDown,
   onWindowResize: handleWindowResize,
   onShellResize: reportShellHeight,
   start: () => {
     bindFoley()
-    startAppStartupRecovery()
+    startup.start()
   },
   disposers: [
-    disposeAppStartupFeatureController,
-    disposeAppTabRuntimeFeatureController,
-    disposeAppShellLayoutFeatureController,
-    disposeAppActiveTabFeatureController,
-    disposeAppEmulationFeatureController,
-    disposeAppShellInteractionFeatureController,
+    startup.dispose,
+    tabRuntime.dispose,
+    shellLayout.dispose,
+    appActiveTabFeatureController.dispose,
+    appEmulationFeatureController.dispose,
+    shellInteraction.dispose,
     browserStore.dispose,
     settingsStore.dispose,
-    disposeAppEventsController,
-    disposeAttention,
+    appEvents.dispose,
+    attention.dispose,
     disposeAppPageToolsPanelFeatureController,
-    disposeHelpDialogController,
-    disposeAppSiteNavigationFeatureController,
-    disposeAppSettingsFeatureController,
-    disposeAppBrowserCollectionsFeatureController,
-    disposeAppFeedbackFeatureController,
+    helpDialogController.dispose,
+    appSiteNavigationFeatureController.dispose,
+    appSettingsFeatureController.dispose,
+    browserCollectionsFeatureController.dispose,
+    feedback.dispose,
     appDialogsFeatureController.dispose
   ]
 })
 </script>
 
 <template>
-  <!-- With a material behind the rail, the window is clear: this paints the shell's surface beside the rail. -->
-  <div v-if="!isDetachedPanelWindow" class="window-material-surface" :style="{ left: `${pageRailWidth}px` }" aria-hidden="true" />
-  <PageCard v-if="!isDetachedPanelWindow" :user-attention="userAttention" :read-tabs="readTabs" />
-  <SplitViewDivider v-if="!isDetachedPanelWindow" />
-  <EmulationFrame
+  <AppPageBacking
     v-if="!isDetachedPanelWindow"
-    :set-tab-viewport="appEmulationFeatureController.setResponsiveTabViewport"
+    :rail-width="pageRailWidth"
+    :user-attention="userAttention"
+    :read-tabs="readTabs"
     :sync-state="syncState"
-    :begin-mutation="appEmulationFeatureController.beginEmulationMutation"
-    :is-mutation-current="appEmulationFeatureController.isEmulationMutationSequenceCurrent"
-    :on-applied="appEmulationFeatureController.frameViewportApplied"
+    :emulation="appEmulationFeatureController"
   />
-  <PageSnapshot v-if="!isDetachedPanelWindow" />
   <header
     ref="shell"
     class="shell"
@@ -812,8 +666,8 @@ useAppLifecycleController({
       :hydrated="browserStateInitialized"
       :locale="resolvedLocale"
       :browser="browser"
-      :shell-controller="appShellPresentationFeatureController"
-      :runtime-controller="appTabRuntimeFeatureController"
+      :shell-controller="presentation"
+      :runtime-controller="tabRuntime"
       :active-tab-controller="appActiveTabFeatureController"
       :settings-controller="appSettingsFeatureController"
       :collections-controller="browserCollectionsFeatureController"
@@ -824,8 +678,8 @@ useAppLifecycleController({
       :tab-actions-controller="browserTabActionsController"
       :address-controller="addressBarController"
       :site-data-controller="siteDataController"
-      :format-number="localNumber"
-      :format-percent="localPercent"
+      :format-number="formatters.formatNumber"
+      :format-percent="formatters.formatPercent"
       :run-action="runShellAction"
       :sync-state="syncState"
       :actions="browserChromeActions"
@@ -834,7 +688,7 @@ useAppLifecycleController({
       v-if="!isDetachedPanelWindow"
       :reason="appSettingsFeatureController.licenseAskController.cardReason.value"
       @manage="openSupportSettings"
-      @purchase="purchaseCommercialLicense" @feedback="openTrialFeedback"
+      @purchase="shellInteraction.purchaseCommercialLicense" @feedback="shellInteraction.openTrialFeedback"
       @dismiss="appSettingsFeatureController.licenseAskController.dismiss"
     />
     <AppPageToolsLayer
@@ -856,12 +710,12 @@ useAppLifecycleController({
       :site-management-controller="appSiteManagementFeatureController"
       :credential-storage-available="credentialStorage.available"
       :sync-state="syncState"
-      :copy-text="copyAppText"
+      :copy-text="feedback.copyText"
       :close-transient-panels="closeTransientPanels"
-      :open-support="openSupport"
+      :open-support="shellInteraction.openSupport"
       :preservation-busy="diagnosticLogPreservationBusy"
-      :update-preservation="updateDiagnosticLogPreservation"
-      :keeps-separate-panel-open="keepsSeparatePanelOpen"
+      :update-preservation="tabRuntime.updateDiagnosticLogPreservation"
+      :keeps-separate-panel-open="presentation.keepsSeparatePanelOpen"
     />
     <PageProblemBar
       v-for="problem in shownPageProblems" :key="problem.tab.id"
@@ -899,19 +753,15 @@ useAppLifecycleController({
       :sync-state="syncState"
       :select-tab="selectBrowserTab"
       :expand-tab-group="expandTabGroupForTab"
-      :format-bytes="formatBytes"
-      :format-number="localNumber"
-      :format-time="localTime"
-      :format-percent="localPercent"
-      :format-date-time="localDateTime"
+      v-bind="formatters"
       :format-error="friendlyUiError"
-      :show-error="showErrorToast"
+      :show-error="feedback.reportSearchError"
       :fill-credential="fillSelectedCredential"
-      :run-command="runCommandPaletteCommand"
-      :report-command-error="reportShellActionError"
+      :run-command="shellInteraction.runCommandPaletteCommand"
+      :report-command-error="feedback.reportActionError"
       :open-settings-section="openSettingsSection"
-      :report-zoom-error="reportShellActionError"
-      @search-tabs="runBrowserShortcut('search-tabs')"
+      :report-zoom-error="feedback.reportActionError"
+      @search-tabs="shellInteraction.runBrowserShortcut('search-tabs')"
       @create-workspace="openNewWorkspaceEditor"
     />
     <AppTrustedDialogsLayer
@@ -922,13 +772,13 @@ useAppLifecycleController({
       :read-tabs="readTabs"
       :workspaces="walletWorkspaces"
       :data-workspaces="dataWorkspaces"
-      :format-bytes="formatBytes"
-      :format-number="localNumber"
-      :format-date-time="localDateTime"
-      :test-sound="testAttentionSound"
-      :report-setting-error="handleExtractedSettingError"
-      :open-url="openSupport"
-      :purchase-commercial-license="purchaseCommercialLicense"
+      :format-bytes="formatters.formatBytes"
+      :format-number="formatters.formatNumber"
+      :format-date-time="formatters.formatDateTime"
+      :test-sound="presentation.playAttentionSound"
+      :report-setting-error="feedback.reportSettingError"
+      :open-url="shellInteraction.openSupport"
+      :purchase-commercial-license="shellInteraction.purchaseCommercialLicense"
       :open-support-settings="openSupportSettings"
       :report-layout="reportShellHeight"
       @manage-workspace="openWorkspaceFromSettings"
@@ -941,19 +791,7 @@ useAppLifecycleController({
       :label="detachedPanelLabelText"
       @close="closeDockedPanels"
     />
-    <PanelResizeHandle
-      v-if="dockedPanelOpen && panelDock !== 'window'"
-      :dock="panelDock"
-      :active="panelResizeGesture !== null"
-      :minimum="panelDockMinimumSize()"
-      :maximum="panelDockMaximumSize()"
-      :value="panelDockSize"
-      :label="t('panels.resize')"
-      :title="t('panels.resizeHelp')"
-      @pointerdown="startPanelResize"
-      @keydown="resizePanelWithKeyboard"
-      @reset="resetPanelDockSize"
-    />
+    <PanelDockResizer v-if="dockedPanelOpen && panelDock !== 'window'" :dock="panelDock" :layout="shellLayout" />
   </header>
-  <AppToastRegion :toasts="appToasts" :home="activeIsHome" :rail-width="pageRailWidth" :mirrored="toastsMirrored" v-on="toastHandlers" />
+  <AppToastRegion :toasts="toasts" :home="activeIsHome" :rail-width="pageRailWidth" :mirrored="toastsMirrored" v-on="toastHandlers" />
 </template>
