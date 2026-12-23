@@ -129,15 +129,25 @@ it('sends an equal state again once the state was read, as an action reply may s
   expect(shell.titles()).toEqual(['Same', 'Same'])
 })
 
+it('publishes a waiting change before the state is read, so the shell knows of it no later than the reader', async () => {
+  const shell = publication()
+  shell.change({ title: 'First' })
+  await advance(5)
+  shell.change({ title: 'Second' })
+  shell.states.beforeRead()
+  expect(shell.titles()).toEqual(['First', 'Second'])
+  await advance(STATE_PUBLISH_MS)
+  expect(shell.titles()).toEqual(['First', 'Second'])
+})
+
 // Four agents each read the state after every navigation, and each read sent the shell a waiting change at once:
 // about 18 states a second instead of 10, each with every tab.
-it('leaves a waiting change to its time when the state is read, by an agent\'s tool call or for the shell', async () => {
+it('leaves a waiting change to its time when an agent\'s tool call reads the state, which goes to the agent', async () => {
   const shell = publication()
   shell.change({ title: 'First' })
   await advance(5)
   shell.change({ title: 'Second' })
   await runAgentCall(async () => { shell.states.beforeRead() })
-  shell.states.beforeRead()
   expect(shell.titles()).toEqual(['First'])
   await advance(STATE_PUBLISH_MS)
   expect(shell.titles()).toEqual(['First', 'Second'])

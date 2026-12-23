@@ -90,10 +90,14 @@ export class StatePublication {
 
   /**
    * The state is about to be read, perhaps for an action's reply: the shell may then show another state than the last
-   * one sent, so the next change is sent even when it is equal to that one. An agent's tool call reads for the agent.
+   * one sent, so the next change is sent even when it is equal to that one. A change waiting for its time goes out now,
+   * so the shell knows of it no later than the reader. An agent's tool call reads for the agent, so its reads change
+   * nothing here: four agents each reading after every navigation sent the shell about 18 states a second.
    */
   beforeRead(): void {
-    if (!inAgentCall()) this.lastSent = undefined
+    if (inAgentCall()) return
+    if (this.timer) this.publishNow()
+    this.lastSent = undefined
   }
 
   /**
