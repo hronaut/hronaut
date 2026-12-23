@@ -19,6 +19,7 @@ import {
 } from '../vault-file.js'
 import type { WalletKeyWrapper } from './key-wrappers.js'
 import { WalletSignerError } from './signer-error.js'
+import { SerialQueue } from '../../serial-queue.js'
 
 export interface WalletSecret {
   format: WalletSecretFormat
@@ -51,7 +52,7 @@ export class WalletVault {
   private dataEncryptionKey: Buffer | undefined
   private authorityState: Buffer | undefined
   private encryptedAuthority: EncryptedWalletSecret | undefined
-  private mutationQueue: Promise<void> = Promise.resolve()
+  private readonly queue = new SerialQueue()
   private lockGeneration = 0
 
   constructor(
@@ -61,7 +62,7 @@ export class WalletVault {
 
   async initialize(passphrase?: Uint8Array, initialAuthorityState: Uint8Array = Buffer.from('{}', 'utf8')): Promise<void> {
     const generation = this.lockGeneration
-    await this.queueMutation(async () => {
+    await this.queue.run(async () => {
       if (this.keyProtection || this.wallets.size || this.records.size) throw new Error('Wallet vault is already initialized')
       const key = generateWalletDataEncryptionKey()
       try {
@@ -156,7 +157,7 @@ export class WalletVault {
   }
 
   async add(descriptor: WalletDescriptor, secret?: WalletSecret): Promise<WalletDescriptor> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       if (!this.keyProtection) throw new Error('Wallet vault is not initialized')
       const validated = WalletDescriptorSchema.parse(descriptor)
       if (this.wallets.has(validated.id)) throw new Error('Wallet already exists')
@@ -191,7 +192,7 @@ export class WalletVault {
   }
 
   async updateDescriptor(walletId: string, update: (descriptor: WalletDescriptor) => WalletDescriptor): Promise<WalletDescriptor> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       if (!this.keyProtection) throw new Error('Wallet vault is not initialized')
       const current = this.wallets.get(walletId)
       if (!current) throw new Error('Wallet not found')
@@ -212,7 +213,7 @@ export class WalletVault {
   }
 
   async remove(walletId: string): Promise<boolean> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       if (!this.keyProtection) throw new Error('Wallet vault is not initialized')
       if (!this.wallets.has(walletId)) return false
       const nextWallets = new Map(this.wallets)
@@ -246,7 +247,7 @@ export class WalletVault {
   }
 
   async rotateDataEncryptionKey(passphrase?: Uint8Array): Promise<void> {
-    await this.queueMutation(async () => {
+    await this.queue.run(async () => {
       if (!this.keyProtection) throw new Error('Wallet vault is not initialized')
       const currentKey = this.requireDataEncryptionKey()
       const currentAuthority = this.requireAuthorityState()
@@ -282,7 +283,7 @@ export class WalletVault {
   }
 
   replaceEncryptedAuthorityState(next: Uint8Array): Promise<void> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const key = this.requireDataEncryptionKey()
       if (!next.length || next.length > 16 * 1024 * 1024) throw new TypeError('Wallet authority state is invalid')
       const authority = this.encryptAuthorityStateWithKey(
@@ -425,11 +426,5 @@ export class WalletVault {
 
   private assertLockGeneration(generation: number, operation: 'initialization' | 'unlock'): void {
     if (generation !== this.lockGeneration) throw new Error(`Wallet vault ${operation} was cancelled`)
-  }
-
-  private queueMutation<T>(mutation: () => Promise<T>): Promise<T> {
-    const operation = this.mutationQueue.then(mutation)
-    this.mutationQueue = operation.then(() => undefined, () => undefined)
-    return operation
   }
 }

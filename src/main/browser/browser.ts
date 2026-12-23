@@ -344,7 +344,6 @@ export class Browser {
   readonly expectedTabClosures = new WeakSet<WebContents>()
   destroyed = false
   restoringLayout = false
-  persistTimer: NodeJS.Timeout | null = null
   readonly statePublication = createStatePublication(this)
   tabHistoryStore: TabHistoryStore | undefined
   closedTabsStore: ClosedTabsStore | undefined

@@ -66,7 +66,7 @@ tab access.
 ## Architecture rules
 
 These hold for new code and for code you move; `tests/architecture-guards.test.ts`
-checks the first eight.
+checks the first eight and the rule about saved files.
 
 - Files stay within 800 lines, locale files aside. The few larger today, with
   their budgets in `tests/architecture/budgets.json`, may only shrink: move code
@@ -112,6 +112,10 @@ checks the first eight.
 - A feature keeps the state it has for a browser in its own module, made with
   `perBrowser` (`src/main/browser/per-browser.ts`). `Browser` holds only what
   several features share; do not add a field to it for one feature.
+- A store saves its file through a `fileQueue()` and, when a change is saved a
+  while later, a `DelayedSave` (`src/main/file-saves.ts`). Quitting saves and
+  waits for all of them, so a new store is not named in the shutdown; other
+  work that runs one at a time uses `SerialQueue`.
 - Every `BrowserState` carries a `revision` that grows with each reading. The
   renderer keeps the highest it has seen, so an action's reply and an event may
   arrive in either order; do not add rules about which comes first.

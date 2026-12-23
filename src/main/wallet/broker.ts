@@ -100,6 +100,7 @@ import type { WalletBrokerContext, WalletBrokerOptions, WalletPageCallFailure } 
 import { messageBytes } from './broker/message-bytes.js'
 import { atNextPermissionExpiry } from './broker/permission-expiry.js'
 import { WorkspaceWallets } from './broker/workspace-wallets.js'
+import { SerialQueue } from '../serial-queue.js'
 
 /** Failed wallet calls remembered per tab for `wallet_page_requests`; the oldest is dropped first. */
 const MAX_PAGE_CALL_FAILURES_PER_TAB = 20
@@ -136,7 +137,7 @@ export class WalletBroker {
   private readonly pageCallsInProgress = new Map<string, number>()
   private readonly closedTabs = new Set<string>()
   private readonly confirmationShutdown = new AbortController()
-  private lifecycleQueue: Promise<void> = Promise.resolve()
+  private readonly lifecycleQueue = new SerialQueue()
   private lockGeneration = 0
   private shutdownPromise: Promise<void> | null = null
   private shuttingDown = false
@@ -162,7 +163,7 @@ export class WalletBroker {
     this.permissionExpiryCancellation = null
 
     this.shutdownPromise = (async () => {
-      await this.lifecycleQueue
+      await this.lifecycleQueue.settled()
       try {
         await this.service.approvals.cancelAll()
       } finally {
@@ -779,9 +780,7 @@ export class WalletBroker {
 
   private queueLifecycle<T>(operation: () => Promise<T>): Promise<T> {
     if (this.shuttingDown) return Promise.reject(new Error('Wallet broker is shutting down'))
-    const result = this.lifecycleQueue.then(operation)
-    this.lifecycleQueue = result.then(() => undefined, () => undefined)
-    return result
+    return this.lifecycleQueue.run(operation)
   }
 
   private now(): Date {

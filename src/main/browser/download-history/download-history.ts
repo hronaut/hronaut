@@ -3,6 +3,7 @@ import { basename, isAbsolute } from 'node:path'
 import { isActiveDownload } from '../../../shared/download-state.js'
 import type { BrowserDownloadState } from '../../../shared/types.js'
 import { writeTextFileAtomically } from '../../atomic-file.js'
+import { fileQueue } from '../../file-saves.js'
 
 /** As many downloads as the Downloads panel keeps. */
 const MAX_SAVED_DOWNLOADS = 200
@@ -116,7 +117,7 @@ function parsedDownload(value: unknown, now: number): SavedDownload | undefined 
  * be read only loses it, and the next save replaces it.
  */
 export class DownloadHistoryStore {
-  private saveQueue: Promise<void> = Promise.resolve()
+  private readonly saves = fileQueue()
   private written: string | undefined
   /** What the last save could not write, so a save of the same downloads every second does not try again. */
   private failed: string | undefined
@@ -161,7 +162,7 @@ export class DownloadHistoryStore {
    * start, as Recently closed does.
    */
   save(downloads: () => readonly SavedDownload[] | undefined, retryFailedWrite = true): Promise<void> {
-    const operation = this.saveQueue.then(async () => {
+    return this.saves.run(async () => {
       const current = downloads()
       if (!current) return
       const contents = `${JSON.stringify({ version: DOWNLOAD_HISTORY_VERSION, downloads: current })}\n`
@@ -177,7 +178,5 @@ export class DownloadHistoryStore {
       this.written = contents
       this.failed = undefined
     })
-    this.saveQueue = operation.catch(() => undefined)
-    return operation
   }
 }

@@ -1,4 +1,5 @@
 import { screen, type BrowserWindow } from 'electron'
+import { DelayedSave } from '../file-saves.js'
 import type { SavedWindowState, WindowStateStore } from '../window-state.js'
 
 interface WindowStatePersistenceHost {
@@ -26,7 +27,12 @@ export function createWindowStatePersistence(host: WindowStatePersistenceHost): 
   scheduleSave(): void
   flush(): Promise<void>
 } {
-  let timer: NodeJS.Timeout | null = null
+  const changes = new DelayedSave({
+    save: saveState,
+    delayMs: 300,
+    untilQuiet: true,
+    onError: (error) => console.error(`${host.logPrefix} Failed to persist state:`, error)
+  })
 
   function currentState(): SavedWindowState | null {
     if (!host.window() || host.window()!.isDestroyed()) return null
@@ -42,19 +48,15 @@ export function createWindowStatePersistence(host: WindowStatePersistenceHost): 
 
   function scheduleSave(): void {
     host.setLastState(currentState() ?? host.lastState())
-    if (timer) clearTimeout(timer)
-    timer = setTimeout(() => {
-      timer = null
-      const state = currentState() ?? host.lastState()
-      if (state) void host.store.save(state).catch((error) => console.error(`${host.logPrefix} Failed to persist state:`, error))
-    }, 300)
+    changes.request()
   }
 
   async function flush(): Promise<void> {
-    if (timer) {
-      clearTimeout(timer)
-      timer = null
-    }
+    changes.cancel()
+    await saveState()
+  }
+
+  async function saveState(): Promise<void> {
     const state = currentState() ?? host.lastState()
     if (state) await host.store.save(state)
   }

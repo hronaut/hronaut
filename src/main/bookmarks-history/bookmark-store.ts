@@ -6,6 +6,7 @@ import type { ImportedBookmark } from './bookmarks-html.js'
 import { normalizeCollectionTitle } from './collection-title.js'
 import { writeTextFileAtomically } from '../atomic-file.js'
 import { LocalizedError } from '../localized-error.js'
+import { fileQueue } from '../file-saves.js'
 
 const MAX_BOOKMARKS = 500
 const MAX_BOOKMARK_TITLE = 200
@@ -142,8 +143,7 @@ export class BookmarkStore {
   private readonly entries = new Map<string, BrowserBookmark>()
   private collections: BrowserBookmarkCollection[] = []
   private revision = 0
-  private mutationQueue: Promise<void> = Promise.resolve()
-  private saveQueue: Promise<void> = Promise.resolve()
+  private readonly queue = fileQueue()
   /** Set when loading found a file it cannot read, which the next save moves aside first. */
   private unreadableFile = false
 
@@ -235,7 +235,7 @@ export class BookmarkStore {
   private async saveBookmark(value: { url: string; title: string; collectionId?: string }, onlyIfMissing: boolean): Promise<BrowserBookmark> {
     const url = normalizeBookmarkUrl(value.url)
     if (!url) throw new LocalizedError('appErrors.bookmarks.invalidUrl')
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const nextEntries = new Map(this.entries)
       const existing = [...nextEntries.values()].find((entry) => entry.url === url)
       if (existing && onlyIfMissing) return { ...existing }
@@ -262,7 +262,7 @@ export class BookmarkStore {
   }
 
   async rename(id: string, title: string): Promise<BrowserBookmark> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const existing = this.entries.get(id)
       if (!existing) throw bookmarkNotFound(id)
       const nextTitle = normalizeBookmarkTitle(title, existing.url)
@@ -284,7 +284,7 @@ export class BookmarkStore {
   async updateDestination(id: string, value: string): Promise<BrowserBookmark> {
     const url = normalizeBookmarkUrl(value)
     if (!url) throw new LocalizedError('appErrors.bookmarks.invalidUrl')
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const existing = this.entries.get(id)
       if (!existing) throw bookmarkNotFound(id)
       if ([...this.entries.values()].some(entry => entry.id !== id && entry.url === url)) {
@@ -306,7 +306,7 @@ export class BookmarkStore {
 
   /** Removes a bookmark and returns it with its place in each collection, so `restore` can put it back as it was. */
   async removeRestorably(id: string): Promise<RemovedBookmark | undefined> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const bookmark = this.entries.get(id)
       if (!bookmark) return undefined
       const collections = this.collections.flatMap((collection) => {
@@ -326,7 +326,7 @@ export class BookmarkStore {
    * address was bookmarked again meanwhile.
    */
   async restore(removed: RemovedBookmark): Promise<boolean> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const { bookmark } = removed
       if (this.entries.has(bookmark.id) || [...this.entries.values()].some((entry) => entry.url === bookmark.url)) return false
       if (this.entries.size >= MAX_BOOKMARKS) throw new LocalizedError('appErrors.bookmarks.limit', { max: MAX_BOOKMARKS })
@@ -352,7 +352,7 @@ export class BookmarkStore {
    * fails adds none.
    */
   importBookmarks(items: readonly ImportedBookmark[]): Promise<BookmarkImportResult> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const result: BookmarkImportResult = { added: 0, alreadySaved: 0, notWebPages: 0, overLimit: 0, limit: MAX_BOOKMARKS }
       const nextEntries = new Map(this.entries)
       const urls = new Set([...nextEntries.values()].map(entry => entry.url))
@@ -396,7 +396,7 @@ export class BookmarkStore {
    */
   bookmarkTabs(value: string, tabs: readonly { url: string; title: string }[]): Promise<BookmarkTabsResult> {
     const name = collectionName(value)
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       if (this.collections.length >= 50) throw new LocalizedError('appErrors.bookmarks.collectionLimit')
       this.assertCollectionNameAvailable(name)
       const collection = { id: randomUUID(), name, bookmarkIds: [] as string[] }
@@ -452,7 +452,7 @@ export class BookmarkStore {
 
   createCollection(value: string): Promise<BrowserBookmarkCollection> {
     const name = collectionName(value)
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       if (this.collections.length >= 50) throw new LocalizedError('appErrors.bookmarks.collectionLimit')
       this.assertCollectionNameAvailable(name)
       const collection = { id: randomUUID(), name, bookmarkIds: [] as string[] }
@@ -463,7 +463,7 @@ export class BookmarkStore {
 
   renameCollection(id: string, value: string): Promise<void> {
     const name = collectionName(value)
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       this.requireCollection(id)
       this.assertCollectionNameAvailable(name, id)
       await this.commitCollections(this.collections.map(collection => collection.id === id ? { ...collection, name } : collection))
@@ -472,7 +472,7 @@ export class BookmarkStore {
 
   /** Removes a collection; its bookmarks stay, in no collection. What it returns lets Undo put the collection back. */
   removeCollection(id: string): Promise<RemovedCollection> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const index = this.collections.findIndex(collection => collection.id === id)
       if (index < 0) throw new LocalizedError('appErrors.bookmarks.collectionMissing')
       const collection = this.collections[index]!
@@ -486,7 +486,7 @@ export class BookmarkStore {
    * and in no other collection. False when it is already back; a collection that took its name meanwhile refuses it.
    */
   restoreCollection(removed: RemovedCollection): Promise<boolean> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const { collection } = removed
       if (this.collections.some(existing => existing.id === collection.id)) return false
       this.assertCollectionNameAvailable(collection.name)
@@ -501,7 +501,7 @@ export class BookmarkStore {
   }
 
   assignCollection(bookmarkId: string, collectionId: string | null): Promise<void> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       if (!this.entries.has(bookmarkId)) throw bookmarkNotFound(bookmarkId)
       if (collectionId !== null) this.requireCollection(collectionId)
       await this.commitCollections(this.collections.map(collection => ({
@@ -528,13 +528,7 @@ export class BookmarkStore {
   }
 
   flush(): Promise<void> {
-    return this.mutationQueue
-  }
-
-  private queueMutation<T>(mutation: () => Promise<T>): Promise<T> {
-    const operation = this.mutationQueue.then(mutation)
-    this.mutationQueue = operation.then(() => undefined, () => undefined)
-    return operation
+    return this.queue.settled()
   }
 
   private replaceEntries(entries: ReadonlyMap<string, BrowserBookmark>): void {
@@ -544,21 +538,17 @@ export class BookmarkStore {
     this.revision += 1
   }
 
-  private persist(entries: Iterable<BrowserBookmark> = this.entries.values(), collections = this.collections): Promise<void> {
+  private async persist(entries: Iterable<BrowserBookmark> = this.entries.values(), collections = this.collections): Promise<void> {
     const bookmarks = sortedBookmarks(entries)
     const value: PersistedBookmarks = {
       version: 1, bookmarks,
       collections: normalizeCollections(collections, new Set(bookmarks.map(bookmark => bookmark.id)))
     }
-    const operation = this.saveQueue.then(async () => {
-      // The file counts as kept only once the new one replaces it, so a save that fails before then tries to keep it aside
-      // again, and one that fails after (flushing the folder) does not move the new file aside as well.
-      if (this.unreadableFile) await keepUnreadableBookmarks(this.path)
-      await writeTextFileAtomically(this.path, `${JSON.stringify(value, null, 2)}\n`, 0o600, undefined, () => {
-        this.unreadableFile = false
-      })
+    // The file counts as kept only once the new one replaces it, so a save that fails before then tries to keep it aside
+    // again, and one that fails after (flushing the folder) does not move the new file aside as well.
+    if (this.unreadableFile) await keepUnreadableBookmarks(this.path)
+    await writeTextFileAtomically(this.path, `${JSON.stringify(value, null, 2)}\n`, 0o600, undefined, () => {
+      this.unreadableFile = false
     })
-    this.saveQueue = operation.catch(() => undefined)
-    return operation
   }
 }

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createBookmarksAndHistory, openBookmarksAndHistory } from '../src/main/bookmarks-history/bookmarks-and-history.js'
 import { MAX_SITE_ICON_PAGES, MAX_UNLISTED_SITE_ICONS, SiteIconStore } from '../src/main/bookmarks-history/site-icon-store.js'
+import { DelayedSave } from '../src/main/file-saves.js'
 import { HISTORY_IPC } from '../src/shared/ipc/history.js'
 import { SiteIconIndex, siteIconOrigin, withSiteIconChanges, type SiteIconChanges, type SiteIcons } from '../src/shared/site-icons.js'
 import { normalizeHistoryUrl } from '../src/shared/visit-history.js'
@@ -163,12 +164,12 @@ describe('the icons kept for pages', () => {
     const icons = await openStore(path)
     icons.remember('https://docs.example/guide', icon('docs'))
     icons.listPages(['https://docs.example/guide'])
-    await icons.flush()
-    expect(error).toHaveBeenCalledWith('[site icons] Failed to save site icons:', expect.anything())
+    await vi.advanceTimersByTimeAsync(5_000)
+    await vi.waitFor(() => expect(error).toHaveBeenCalledWith('[site icons] Failed to save site icons:', expect.anything()))
 
     // With no change after it, the save is tried again a while later.
     await rmdir(path)
-    await vi.advanceTimersByTimeAsync(5_000)
+    await vi.advanceTimersByTimeAsync(10_000)
     await vi.waitFor(async () => expect(JSON.parse(await readFile(path, 'utf8'))).toMatchObject({ icons: [icon('docs')] }))
     expect(error).toHaveBeenCalledOnce()
     vi.useRealTimers()
@@ -317,7 +318,7 @@ describe('the icons the history and bookmarks keep', () => {
       ]
     }))
 
-    const saves = vi.spyOn(SiteIconStore.prototype as unknown as { saveNow(): void }, 'saveNow')
+    const saves = vi.spyOn(DelayedSave.prototype, 'requestAtOnce')
     const second = await openRuntime(folder)
     expect(second.kept()).toEqual({ 'https://kept.example/': 'https://kept.example/' })
     // A page that grew too old is no removal, so it leaves the file with the next timed save.
@@ -338,7 +339,7 @@ describe('the icons the history and bookmarks keep', () => {
     runtime.pageHistoryCallbacks.onPageVisited({ url: 'https://old.example/', title: 'Old', samePage: false })
     runtime.pageHistoryCallbacks.onSiteIcon({ url: 'https://old.example/', icon: icon('old') })
     await vi.waitFor(() => expect(kept()).toEqual({ 'https://old.example/': 'old' }))
-    const saves = vi.spyOn(SiteIconStore.prototype as unknown as { saveNow(): void }, 'saveNow')
+    const saves = vi.spyOn(DelayedSave.prototype, 'requestAtOnce')
 
     vi.setSystemTime(Date.now() + 91 * 24 * 60 * 60 * 1000)
     await state.history.pruneExpired()

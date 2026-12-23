@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { writeTextFileAtomically } from '../atomic-file.js'
+import { DelayedSave, fileQueue } from '../file-saves.js'
 import { hasSiteIconChanges, isSiteIcon, setChange, type SiteIconChanges, type SiteIcons } from '../../shared/site-icons.js'
 import { normalizeHistoryUrl } from '../../shared/visit-history.js'
 
@@ -59,12 +60,14 @@ export class SiteIconStore {
    * with a bookmark the person may bring back with Undo. Each joins the pages once the history or bookmarks hold its page.
    */
   private readonly unlisted = new Map<string, string>()
-  private saveQueue: Promise<void> = Promise.resolve()
-  private saveTimer: NodeJS.Timeout | undefined
-  /** Changes are not saved yet, or their save failed. */
-  private unsaved = false
-  /** The saves that failed in a row. */
-  private failedSaves = 0
+  private readonly queue = fileQueue()
+  /** Tries a failed save again, so icons let go do not stay in the file until the next change. */
+  private readonly saves = new DelayedSave({
+    save: () => this.queue.run(() => this.persist()),
+    delayMs: SAVE_DELAY_MS,
+    retryUpToMs: MAX_SAVE_RETRY_DELAY_MS,
+    onError: (error) => console.error('[site icons] Failed to save site icons:', error)
+  })
   private disposed = false
 
   constructor(private readonly path: string) {}
@@ -92,7 +95,6 @@ export class SiteIconStore {
       if (typeof url !== 'string' || normalizeHistoryUrl(url) !== url || !id) continue
       this.setPage(url, icons[index as number] as string, noChanges(), id)
     }
-    this.unsaved = false
   }
 
   /** The icons kept and the pages that show them. */
@@ -128,7 +130,7 @@ export class SiteIconStore {
     const changes = noChanges()
     this.setPage(page, icon, changes)
     if (!hasSiteIconChanges(changes)) return null
-    this.scheduleSave()
+    this.saves.request()
     return changes
   }
 
@@ -143,7 +145,7 @@ export class SiteIconStore {
       this.setPage(page, icon, changes)
     }
     if (!hasSiteIconChanges(changes)) return null
-    this.scheduleSave()
+    this.saves.request()
     return changes
   }
 
@@ -170,29 +172,21 @@ export class SiteIconStore {
       this.unlisted.delete(oldest)
     }
     if (!hasSiteIconChanges(changes)) return null
-    if (letGo.length && (options.saveAtOnce || this.disposed)) this.saveNow()
-    else this.scheduleSave()
+    if (letGo.length && (options.saveAtOnce || this.disposed)) this.saves.requestAtOnce()
+    else this.saves.request()
     return changes
   }
 
-  /**
-   * Saves the changes not saved yet, including any whose save failed, and resolves once no save is left, also one a
-   * change made meanwhile started, such as a clear that ends as Hronaut quits.
-   */
+  /** Resolves once the changes made so far are saved, including any whose save failed. */
   async flush(): Promise<void> {
-    let saving: Promise<void>
-    do {
-      if (this.unsaved) this.saveNow()
-      saving = this.saveQueue
-      await saving
-    } while (saving !== this.saveQueue || (this.unsaved && this.failedSaves === 0))
+    await this.saves.flush()
+    await this.queue.settled()
   }
 
   /** Stops keeping new icons and the timed save; flush still saves what changed before. */
   dispose(): void {
     this.disposed = true
-    if (this.saveTimer) clearTimeout(this.saveTimer)
-    this.saveTimer = undefined
+    this.saves.stop()
   }
 
   /** Gives the page this icon, last in the order, and lets go of the icon it showed before when no other page shows it. */
@@ -213,7 +207,6 @@ export class SiteIconStore {
       if (this.pages.size <= MAX_SITE_ICON_PAGES) break
       this.removePage(oldest, changes)
     }
-    this.unsaved = true
   }
 
   /** Lets go of a page's icon; answers the icon it showed. */
@@ -224,7 +217,6 @@ export class SiteIconStore {
     this.pages.delete(page)
     setChange(changes.pages, page, null)
     this.releaseIcon(id, changes)
-    this.unsaved = true
     return icon
   }
 
@@ -237,20 +229,8 @@ export class SiteIconStore {
     setChange(changes.icons, id, null)
   }
 
-  private scheduleSave(delay = SAVE_DELAY_MS): void {
-    if (this.saveTimer || this.disposed) return
-    this.saveTimer = setTimeout(() => this.saveNow(), delay)
-    this.saveTimer.unref()
-  }
-
-  /**
-   * Saves the icons as they are now, after any save under way. A save that fails is tried again later, and by flush,
-   * so icons let go do not stay in the file until the next change.
-   */
-  private saveNow(): void {
-    if (this.saveTimer) clearTimeout(this.saveTimer)
-    this.saveTimer = undefined
-    this.unsaved = false
+  /** Writes the icons as they are when the save's turn comes. */
+  private persist(): Promise<void> {
     const ids = [...this.icons.keys()]
     const indexes = new Map(ids.map((id, index) => [id, index]))
     const value: PersistedSiteIcons = {
@@ -258,13 +238,6 @@ export class SiteIconStore {
       icons: ids.map((id) => this.icons.get(id)!.icon),
       pages: [...this.pages].map(([page, id]) => [page, indexes.get(id)!])
     }
-    this.saveQueue = this.saveQueue
-      .then(() => writeTextFileAtomically(this.path, `${JSON.stringify(value)}\n`, 0o600))
-      .then(() => { this.failedSaves = 0 }, (error: unknown) => {
-        this.unsaved = true
-        this.failedSaves += 1
-        console.error('[site icons] Failed to save site icons:', error)
-        this.scheduleSave(Math.min(SAVE_DELAY_MS * 2 ** (this.failedSaves - 1), MAX_SAVE_RETRY_DELAY_MS))
-      })
+    return writeTextFileAtomically(this.path, `${JSON.stringify(value)}\n`, 0o600)
   }
 }

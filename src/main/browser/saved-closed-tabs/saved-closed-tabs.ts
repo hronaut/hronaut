@@ -12,6 +12,7 @@ import { isAgentWorkspaceNavigationUrl } from '../url.js'
 import { evaluateWorkspaceNavigation } from '../workspace-navigation-policy.js'
 import type { Browser } from '../browser.js'
 import { closedTabHistory } from '../tab-reopening/tab-reopening.js'
+import { fileQueue } from '../../file-saves.js'
 
 /** As many as Recently closed remembers. */
 const MAX_SAVED_CLOSED_TABS = MAX_BROWSER_TABS
@@ -145,7 +146,7 @@ function parsedClosedTab(value: unknown): SavedClosedTab | undefined {
  * cleared since does not come back.
  */
 export class ClosedTabsStore {
-  private saveQueue: Promise<void> = Promise.resolve()
+  private readonly saves = fileQueue()
   private written: string | undefined
   /** The closed tabs the file holds, as last saved, which a save of the same ones does not write again. */
   private savedTabs: readonly SavedClosedTab[] | undefined
@@ -225,9 +226,7 @@ export class ClosedTabsStore {
   }
 
   private queue(task: () => Promise<void>): Promise<void> {
-    const operation = this.saveQueue.then(task)
-    this.saveQueue = operation.catch(() => undefined)
-    return operation
+    return this.saves.run(task)
   }
 }
 

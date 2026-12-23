@@ -3,6 +3,7 @@ import { mkdir, open, readFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { z } from 'zod'
 import { scanWalletPayload } from '../../shared/wallet.js'
+import { fileQueue } from '../file-saves.js'
 
 export interface WalletAuditEntry {
   sequence: number
@@ -37,12 +38,12 @@ function entryHash(entry: Omit<WalletAuditEntry, 'hash'>): string {
 }
 
 export class WalletAuditStore {
-  private mutationQueue: Promise<void> = Promise.resolve()
+  private readonly queue = fileQueue()
 
   constructor(private readonly path: string) {}
 
   append(type: string, payload: Record<string, unknown>, timestamp = new Date().toISOString()): Promise<WalletAuditEntry> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       if (scanWalletPayload(payload) !== 'safe') throw new Error('Wallet audit events must not contain secret material')
       const existing = await this.verify()
       const body = {
@@ -93,11 +94,5 @@ export class WalletAuditStore {
     } catch {
       throw new Error('Wallet audit history verification failed')
     }
-  }
-
-  private queueMutation<T>(mutation: () => Promise<T>): Promise<T> {
-    const operation = this.mutationQueue.then(mutation)
-    this.mutationQueue = operation.then(() => undefined, () => undefined)
-    return operation
   }
 }

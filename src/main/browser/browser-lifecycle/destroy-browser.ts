@@ -1,5 +1,6 @@
 import { powerMonitor } from 'electron'
 import type { Browser } from '../browser.js'
+import { tabsSaveOf } from '../browser-state/tabs-save.js'
 import { disposeHeldResponses } from '../network-conditions/held-responses.js'
 import { cancelFocusAfterTrustedChrome } from '../trusted-chrome-focus/trusted-chrome-focus.js'
 import { detachDialogMonitoring } from '../website-dialogs/website-dialogs.js'
@@ -16,7 +17,7 @@ export function destroyBrowser(browser: Browser): void {
   browser.faviconDecoder.dispose()
   browser.mcpActivityFollower.dispose()
   browser.stopPresentationWatcher?.()
-  if (browser.persistTimer) clearTimeout(browser.persistTimer)
+  tabsSaveOf(browser).cancel()
   browser.statePublication.dispose()
   if (browser.tabHistoryTimer) clearInterval(browser.tabHistoryTimer)
   if (browser.memorySaverTimer) clearInterval(browser.memorySaverTimer)

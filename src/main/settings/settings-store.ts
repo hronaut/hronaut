@@ -19,6 +19,7 @@ import {
   isMcpToolSet
 } from '../../shared/mcp-tool-sets.js'
 import { writeTextFileAtomically } from '../atomic-file.js'
+import { fileQueue } from '../file-saves.js'
 
 export const DEFAULT_SETTINGS: AppSettings = {
   // New profiles start in the look hronaut.dev shows; a saved theme, System included, stays as it is.
@@ -78,7 +79,7 @@ export function isSpellCheckLanguageList(value: unknown): value is string[] {
 }
 
 export class SettingsStore {
-  private saveQueue: Promise<void> = Promise.resolve()
+  private readonly saves = fileQueue()
 
   constructor(private readonly path: string) {}
 
@@ -165,10 +166,8 @@ export class SettingsStore {
 
   save(settings: AppSettings): Promise<void> {
     const contents = `${JSON.stringify(settings, null, 2)}\n`
-    const operation = this.saveQueue.then(async () => {
+    return this.saves.run(async () => {
       await writeTextFileAtomically(this.path, contents)
     })
-    this.saveQueue = operation.catch(() => undefined)
-    return operation
   }
 }

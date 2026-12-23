@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { WalletDescriptorSchema, type WalletDescriptor } from '../../shared/wallet.js'
 import { writeTextFileAtomically } from '../atomic-file.js'
 import { LocalizedError } from '../localized-error.js'
+import { fileQueue } from '../file-saves.js'
 
 const MAX_WATCH_ONLY_WALLETS = 10_000
 
@@ -20,7 +21,7 @@ const WatchOnlyDocumentSchema = z.object({
 
 export class WalletWatchOnlyStore {
   private readonly wallets = new Map<string, WalletDescriptor>()
-  private mutationQueue: Promise<void> = Promise.resolve()
+  private readonly queue = fileQueue()
 
   constructor(private readonly path: string) {}
 
@@ -40,7 +41,7 @@ export class WalletWatchOnlyStore {
   }
 
   add(descriptor: WalletDescriptor): Promise<WalletDescriptor> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const wallet = WalletDescriptorSchema.parse(descriptor)
       if (wallet.kind !== 'watch-only') throw new Error('Only watch-only wallets may use this store')
       if (this.wallets.has(wallet.id)) throw new Error('Wallet already exists')
@@ -54,7 +55,7 @@ export class WalletWatchOnlyStore {
   }
 
   update(walletId: string, update: (descriptor: WalletDescriptor) => WalletDescriptor): Promise<WalletDescriptor> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const current = this.wallets.get(walletId)
       if (!current) throw new Error('Wallet not found')
       const wallet = WalletDescriptorSchema.parse(update(structuredClone(current)))
@@ -70,7 +71,7 @@ export class WalletWatchOnlyStore {
   }
 
   remove(walletId: string): Promise<boolean> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       if (!this.wallets.has(walletId)) return false
       const next = new Map(this.wallets)
       next.delete(walletId)
@@ -87,11 +88,5 @@ export class WalletWatchOnlyStore {
 
   private persist(wallets: ReadonlyMap<string, WalletDescriptor>): Promise<void> {
     return writeTextFileAtomically(this.path, `${JSON.stringify({ version: 1, wallets: [...wallets.values()].sort((a, b) => a.id.localeCompare(b.id)) }, null, 2)}\n`)
-  }
-
-  private queueMutation<T>(mutation: () => Promise<T>): Promise<T> {
-    const operation = this.mutationQueue.then(mutation)
-    this.mutationQueue = operation.then(() => undefined, () => undefined)
-    return operation
   }
 }

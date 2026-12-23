@@ -1,3 +1,5 @@
+import { SerialQueue } from '../serial-queue.js'
+
 interface CaptureEntry<Request> {
   completion: Promise<void>
   pending?: Request
@@ -6,7 +8,7 @@ interface CaptureEntry<Request> {
 /** Serialize thumbnails globally while retaining only the newest queued frame per tab. */
 export class PreviewCaptureQueue<Request extends { sequence: number }> {
   private readonly active = new Map<string, CaptureEntry<Request>>()
-  private tail: Promise<void> = Promise.resolve()
+  private readonly captures = new SerialQueue()
 
   constructor(private readonly capture: (request: Request) => Promise<void>) {}
 
@@ -42,12 +44,10 @@ export class PreviewCaptureQueue<Request extends { sequence: number }> {
     let request: Request | undefined = initial
     while (request) {
       const current = request
-      const queued = this.tail.then(() => this.capture(current))
-      this.tail = queued.then(() => undefined, () => undefined)
       let failed = false
       let failure: unknown
       try {
-        await queued
+        await this.captures.run(() => this.capture(current))
       } catch (error) {
         failed = true
         failure = error

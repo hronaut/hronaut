@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import type { Browser } from '../src/main/browser/browser.js'
+import { DelayedSave, fileQueue } from '../src/main/file-saves.js'
 import { createRuntimeShutdown } from '../src/main/runtime-shutdown.js'
 
 // What the shutdown does to the fake browser below runs on its stubs.
@@ -23,12 +24,12 @@ const idleBrowser = {
 it('saves the visits of the last second as soon as shutdown starts, and those recorded meanwhile at the end', async () => {
   const calls: string[] = []
   let stopServer!: () => void
+  const meanwhile = new DelayedSave({ save: async () => { calls.push('visits meanwhile saved') }, delayMs: 60_000, onError: () => undefined })
   const history = {
     flush: vi.fn(async () => { calls.push('history saved') }),
     dispose: vi.fn(() => { calls.push('history timers stopped') })
   }
   const siteIcons = {
-    flush: vi.fn(async () => { calls.push('site icons saved') }),
     dispose: vi.fn(() => { calls.push('site icons timers stopped') })
   }
   const shutdown = createRuntimeShutdown({
@@ -36,13 +37,9 @@ it('saves the visits of the last second as soon as shutdown starts, and those re
     workspaceStartup: { initialized: true },
     mcpRuntime: { server: { stop: () => new Promise<void>((resolve) => { stopServer = () => { calls.push('MCP stopped'); resolve() } }) } as never },
     walletRuntime: { service: null, broker: null } as never,
-    bookmarksAndHistory: { bookmarks: idleStore, history, siteIcons } as never,
+    bookmarksAndHistory: { history, siteIcons } as never,
     agentServices: { auditReceipts: { stopAll: async () => undefined } } as never,
     undoOffers: { close: async () => undefined },
-    credentialRuntime: { store: null } as never,
-    browserSessionState: { sitePermissionStore: idleStore } as never,
-    commercialLicenseRuntime: { store: idleStore } as never,
-    settingsState: { mutationQueue: Promise.resolve() } as never,
     flushWindowState: async () => undefined,
     flushPanelWindowState: async () => undefined,
     flushBrowserProfile: async () => undefined
@@ -50,10 +47,10 @@ it('saves the visits of the last second as soon as shutdown starts, and those re
   const done = shutdown.releaseRuntimeResources()
   await new Promise((resolve) => setImmediate(resolve))
   expect(calls).toEqual(['history saved', 'history timers stopped', 'site icons timers stopped'])
+  meanwhile.request()
   stopServer()
   await done
-  // The pages' icons are saved with the other stores.
-  expect(calls).toEqual(['history saved', 'history timers stopped', 'site icons timers stopped', 'MCP stopped', 'history saved', 'site icons saved'])
+  expect(calls).toEqual(['history saved', 'history timers stopped', 'site icons timers stopped', 'MCP stopped', 'visits meanwhile saved'])
 })
 
 // Tabs are saved a quarter of a second after a change and their history every five, but quitting saved them only after
@@ -73,13 +70,9 @@ it('saves the tabs and the windows\' places before it waits for workspace operat
     workspaceStartup,
     mcpRuntime: { server: null },
     walletRuntime: { service: null, broker: null } as never,
-    bookmarksAndHistory: { bookmarks: idleStore, history: idleStore, siteIcons: idleStore } as never,
+    bookmarksAndHistory: { history: idleStore, siteIcons: idleStore } as never,
     agentServices: { auditReceipts: { stopAll: async () => undefined } } as never,
     undoOffers: { close: async () => undefined },
-    credentialRuntime: { store: null } as never,
-    browserSessionState: { sitePermissionStore: idleStore } as never,
-    commercialLicenseRuntime: { store: idleStore } as never,
-    settingsState: { mutationQueue: Promise.resolve() } as never,
     flushWindowState: async () => { calls.push('window saved') },
     flushPanelWindowState: async () => { calls.push('panel saved') },
     flushBrowserProfile: async () => undefined
@@ -94,60 +87,43 @@ it('saves the tabs and the windows\' places before it waits for workspace operat
 })
 
 // A clear of the history or a bookmark removal that ends as Hronaut quits lets go of its pages' icons once its file is
-// saved, so the icons are saved only after both files, and a failed save of either is still logged.
-it.each(['bookmarks', 'history'] as const)('saves the pages\' icons after the bookmarks and the history, the %s saved last', async (last) => {
-  const saving: { bookmarks?: () => void; history?: (error: Error) => void } = {}
-  // A bookmark removal lets go of its page's icon a few steps after its bookmarks are saved.
-  let removalPublished = false
-  const bookmarks = {
-    flush: vi.fn(() => {
-      const saved = new Promise<void>((resolve) => { saving.bookmarks = resolve })
-      void (async () => {
-        await saved
-        await Promise.resolve()
-        await Promise.resolve()
-        removalPublished = true
-      })()
-      return saved
-    })
-  }
-  const history = {
-    flush: vi.fn<() => Promise<void>>()
-      .mockImplementationOnce(async () => undefined)
-      .mockImplementationOnce(() => new Promise<void>((_resolve, reject) => { saving.history = reject })),
-    dispose: vi.fn()
-  }
-  const savedAfterRemoval: boolean[] = []
-  const siteIcons = { flush: vi.fn(async () => { savedAfterRemoval.push(removalPublished) }), dispose: vi.fn() }
+// saved, so files changed by a save that ends meanwhile are saved too, and a failed save is logged. No store is named to
+// the shutdown: a new one is waited for as soon as it saves through the shared queue.
+it('saves every file with changes, also those another file\'s save changes, and logs the ones that fail', async () => {
+  const calls: string[] = []
+  let bookmarksWritten!: () => void
+  const icons = new DelayedSave({ save: async () => { calls.push('icons saved') }, delayMs: 60_000, onError: () => undefined })
+  const visits = new DelayedSave({ save: async () => { throw new Error('disk full') }, delayMs: 60_000, onError: () => undefined })
+  void fileQueue().run(() => new Promise<void>((resolve) => { bookmarksWritten = resolve })).then(async () => {
+    calls.push('bookmarks saved')
+    await Promise.resolve()
+    await Promise.resolve()
+    icons.request()
+  })
+  icons.stop()
+  visits.request()
   const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
   try {
     const done = createRuntimeShutdown({
-      browser: idleBrowser,
+      browser: { ...idleBrowser, destroy: () => { calls.push('browser closed') } } as unknown as Browser,
       workspaceStartup: { initialized: true },
       mcpRuntime: { server: null },
       walletRuntime: { service: null, broker: null } as never,
-      bookmarksAndHistory: { bookmarks, history, siteIcons } as never,
+      bookmarksAndHistory: { history: idleStore, siteIcons: idleStore } as never,
       agentServices: { auditReceipts: { stopAll: async () => undefined } } as never,
       undoOffers: { close: async () => undefined },
-      credentialRuntime: { store: null } as never,
-      browserSessionState: { sitePermissionStore: idleStore } as never,
-      commercialLicenseRuntime: { store: idleStore } as never,
-      settingsState: { mutationQueue: Promise.resolve() } as never,
       flushWindowState: async () => undefined,
       flushPanelWindowState: async () => undefined,
       flushBrowserProfile: async () => undefined
     }).releaseRuntimeResources()
-    await vi.waitFor(() => expect(saving.history && saving.bookmarks).toBeDefined())
-    const saves = { bookmarks: () => saving.bookmarks!(), history: () => saving.history!(new Error('disk full')) }
-    saves[last === 'bookmarks' ? 'history' : 'bookmarks']()
-    // Long enough for the icons' save to start, had it waited for one file only.
     await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(siteIcons.flush).not.toHaveBeenCalled()
-    saves[last]()
+    expect(calls).toEqual([])
+    bookmarksWritten()
     await done
-    expect(savedAfterRemoval).toEqual([true])
+    expect(calls).toEqual(['bookmarks saved', 'icons saved', 'browser closed'])
     expect(logged).toHaveBeenCalledWith('[shutdown] Runtime cleanup failed:', new Error('disk full'))
   } finally {
     logged.mockRestore()
+    visits.cancel()
   }
 })

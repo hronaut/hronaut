@@ -4,7 +4,7 @@ import { orderedTabs } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
 import { showsUntrustedCertificate } from '../certificate-errors/certificate-errors.js'
 import { elementCommentsState } from '../element-comments/element-comments-state.js'
-import { persistedState } from './persisted-state.js'
+import { tabsSaveOf } from './tabs-save.js'
 import { publishedAgentFollow } from '../agent-follow/published-agent-follow.js'
 import { navigationButtons } from '../navigation-history.js'
 
@@ -30,12 +30,7 @@ export function publishChange(browser: Browser, persist = true): void {
   if (browser.destroyed || browser.window.isDestroyed() || browser.restoringLayout) return
   browser.options.onChanged?.()
   browser.statePublication.changed()
-  if (!persist) return
-  if (browser.persistTimer) clearTimeout(browser.persistTimer)
-  browser.persistTimer = setTimeout(() => {
-    browser.persistTimer = null
-    void browser.store.save(() => persistedState(browser)).catch((error) => console.error('[browser] Failed to persist tabs:', error))
-  }, 250)
+  if (persist) tabsSaveOf(browser).request()
 }
 
 /**

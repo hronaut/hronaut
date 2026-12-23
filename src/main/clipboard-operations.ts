@@ -5,6 +5,7 @@ import type { MessageKey, MessageParameters } from '../shared/i18n.js'
 import { SHELL_IPC } from '../shared/ipc/shell.js'
 import { sendTo } from './typed-ipc.js'
 import { canvasAtPointIsTainted } from './browser/canvas-copy.js'
+import { SerialQueue } from './serial-queue.js'
 
 type ClipboardRecord = ConstructorParameters<typeof ClipboardItem>[0]
 
@@ -26,16 +27,10 @@ export function createClipboardOperations(host: ClipboardOperationsHost): {
   copyPageImageToClipboard(webContents: WebContents, x: number, y: number, picture?: 'image' | 'canvas'): Promise<void>
   copyVideoFrameToClipboard(frame: WebFrameMain, x: number, y: number): Promise<void>
 } {
-  let clipboardOperationQueue: Promise<void> = Promise.resolve()
-
-  function queueClipboardOperation<T>(operation: () => Promise<T>): Promise<T> {
-    const result = clipboardOperationQueue.then(operation)
-    clipboardOperationQueue = result.then(() => undefined, () => undefined)
-    return result
-  }
+  const clipboardOperations = new SerialQueue()
 
   async function copyTextToClipboard(text: string): Promise<void> {
-    await queueClipboardOperation(async () => {
+    await clipboardOperations.run(async () => {
       await writeVerifiedClipboardText(text, clipboard)
     })
   }
@@ -97,7 +92,7 @@ export function createClipboardOperations(host: ClipboardOperationsHost): {
   }
 
   async function copyPngToClipboard(data: Buffer): Promise<{ width: number; height: number }> {
-    return queueClipboardOperation(() => writePngToClipboard(data))
+    return clipboardOperations.run(() => writePngToClipboard(data))
   }
 
   /** What the clipboard holds, by media type, so a failed copy can put it back. */
@@ -130,7 +125,7 @@ export function createClipboardOperations(host: ClipboardOperationsHost): {
     copy: () => void,
     rejected: 'appErrors.clipboard.imageRejected' | 'appErrors.clipboard.canvasRejected' | 'appErrors.clipboard.videoFrameRejected'
   ): Promise<void> {
-    await queueClipboardOperation(async () => {
+    await clipboardOperations.run(async () => {
       if (pageGone()) throw new LocalizedError('appErrors.clipboard.pageClosed')
       const before = await clipboardContents()
       for (let attempt = 0; attempt < 3; attempt += 1) {

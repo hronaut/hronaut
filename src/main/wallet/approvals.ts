@@ -10,6 +10,7 @@ import {
 } from '../../shared/wallet.js'
 import { writeTextFileAtomically } from '../atomic-file.js'
 import type { WalletTransactionSimulation } from './adapters/types.js'
+import { fileQueue } from '../file-saves.js'
 
 export interface WalletApprovalRecord {
   id: string
@@ -98,7 +99,7 @@ function clone(record: WalletApprovalRecord): WalletApprovalRecord {
 export class WalletApprovalStore {
   private readonly requests = new Map<string, WalletApprovalRecord>()
   private readonly idempotency = new Map<string, string>()
-  private mutationQueue: Promise<void> = Promise.resolve()
+  private readonly queue = fileQueue()
 
   constructor(private readonly path: string) {}
 
@@ -154,7 +155,7 @@ export class WalletApprovalStore {
     idempotencyKey: string,
     now = new Date()
   ): Promise<WalletApprovalRecord> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       if (!idempotencyKey || idempotencyKey.length > 256) throw new TypeError('Invalid wallet idempotency key')
       const request = WalletOperationRequestSchema.parse(input)
       const requestHash = walletApprovalHash(request)
@@ -187,11 +188,11 @@ export class WalletApprovalStore {
   }
 
   transition(id: string, nextStatus: WalletRequestStatus, now = new Date()): Promise<WalletApprovalRecord> {
-    return this.queueMutation(() => this.transitionUnlocked(id, nextStatus, now))
+    return this.queue.run(() => this.transitionUnlocked(id, nextStatus, now))
   }
 
   recordSimulation(id: string, simulation: WalletTransactionSimulation, now = new Date()): Promise<WalletApprovalRecord> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const record = this.require(id)
       if (record.status !== 'validated') throw new Error('Wallet simulation can only be recorded for a validated request')
       const parsed = ApprovalRecordSchema.shape.simulation.unwrap().parse(simulation)
@@ -203,7 +204,7 @@ export class WalletApprovalStore {
   }
 
   approve(id: string, exactRequest: WalletOperationRequest, now = new Date()): Promise<WalletApprovalRecord> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const record = this.require(id)
       this.assertRequestHash(record, exactRequest)
       if (record.status !== 'awaiting-human' && record.status !== 'policy-decision') {
@@ -233,7 +234,7 @@ export class WalletApprovalStore {
   }
 
   markSigning(id: string, exactRequest: WalletOperationRequest, now = new Date()): Promise<WalletApprovalRecord> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const record = this.require(id)
       if (record.status !== 'approved' || !record.approvalHash) throw new Error('Wallet request is not approved')
       if (Date.parse(record.request.expiresAt) <= now.getTime()) {
@@ -251,7 +252,7 @@ export class WalletApprovalStore {
   }
 
   markSubmitted(id: string, transactionHash: string, now = new Date()): Promise<WalletApprovalRecord> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       if (!transactionHash || transactionHash.length > 256) throw new TypeError('Invalid transaction hash')
       const record = this.require(id)
       if (!TRANSITIONS[record.status].includes('submitted')) {
@@ -336,7 +337,7 @@ export class WalletApprovalStore {
   }
 
   cancel(id: string, now = new Date()): Promise<WalletApprovalRecord> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const record = this.require(id)
       if (!CANCELLABLE.has(record.status)) throw new Error(`Wallet request cannot be cancelled from ${record.status}`)
       const updated = { ...record, status: 'cancelled' as const, updatedAt: now.toISOString() }
@@ -358,7 +359,7 @@ export class WalletApprovalStore {
   }
 
   private cancelMatching(predicate: (record: WalletApprovalRecord) => boolean): Promise<number> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       let cancelled = 0
       const now = new Date().toISOString()
       const previousRecords = new Map<string, WalletApprovalRecord>()
@@ -407,11 +408,5 @@ export class WalletApprovalStore {
   private restoreRequests(previousRequests: ReadonlyMap<string, WalletApprovalRecord>): void {
     this.requests.clear()
     for (const [id, record] of previousRequests) this.requests.set(id, record)
-  }
-
-  private queueMutation<T>(mutation: () => Promise<T>): Promise<T> {
-    const operation = this.mutationQueue.then(mutation)
-    this.mutationQueue = operation.then(() => undefined, () => undefined)
-    return operation
   }
 }

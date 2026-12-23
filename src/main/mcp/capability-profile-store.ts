@@ -24,6 +24,7 @@ import {
   type PersistedMcpCapabilityProfile,
   type PersistedMcpCapabilityProfiles
 } from './capability-profile-records.js'
+import { fileQueue } from '../file-saves.js'
 
 // The store is the entry other modules and tests import the capability contracts from.
 export * from './capability-profile-contracts.js'
@@ -31,7 +32,7 @@ export { mcpCapabilityArgumentValueDigest } from './capability-profile-records.j
 
 export class McpCapabilityProfileStore {
   private readonly profiles = new Map<string, PersistedMcpCapabilityProfile>()
-  private mutationQueue: Promise<void> = Promise.resolve()
+  private readonly queue = fileQueue()
   private onAuthorityChanged: (() => void) | undefined
 
   constructor(
@@ -74,7 +75,7 @@ export class McpCapabilityProfileStore {
   }
 
   async create(input: McpCapabilityProfileInput): Promise<{ profile: McpCapabilityProfile; credential: string }> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const timestamp = this.now()
       const normalized = normalizeProfileInput(input, timestamp)
       const credential = this.generateCredential()
@@ -100,7 +101,7 @@ export class McpCapabilityProfileStore {
     parentGrant: McpCapabilityGrant,
     input: McpCapabilityProfileInput
   ): Promise<{ profile: McpCapabilityProfile; credential: string }> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const timestamp = this.now()
       const parent = this.profiles.get(parentGrant.profileId)
       if (!parent || parent.revision !== parentGrant.revision || parent.credentialId !== parentGrant.credentialId
@@ -128,7 +129,7 @@ export class McpCapabilityProfileStore {
   }
 
   async update(id: string, input: McpCapabilityProfileInput): Promise<{ profile: McpCapabilityProfile; credential: string }> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const existing = this.requireProfile(id)
       if (existing.revokedAt) throw new McpCapabilityAuthorizationError()
       const timestamp = this.now()
@@ -163,7 +164,7 @@ export class McpCapabilityProfileStore {
   }
 
   async rotate(id: string): Promise<{ profile: McpCapabilityProfile; credential: string }> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const existing = this.requireProfile(id)
       if (existing.revokedAt) throw new McpCapabilityAuthorizationError()
       const timestamp = this.now()
@@ -186,7 +187,7 @@ export class McpCapabilityProfileStore {
   }
 
   async revoke(id: string): Promise<McpCapabilityProfile> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const existing = this.requireProfile(id)
       if (existing.revokedAt) return publicProfile(existing, false)
       const timestamp = this.now().toISOString()
@@ -245,7 +246,7 @@ export class McpCapabilityProfileStore {
   }
 
   async authorizeAndConsume(grant: McpCapabilityGrant, request: McpCapabilityRequest): Promise<McpCapabilityProfile> {
-    return this.queueMutation(async () => {
+    return this.queue.run(async () => {
       const decision = this.evaluate(grant, request, 'consume')
       if (decision.decision === 'denied') throw new McpCapabilityAuthorizationError(decision)
       const profile = this.profiles.get(grant.profileId)!
@@ -284,7 +285,7 @@ export class McpCapabilityProfileStore {
   }
 
   flush(): Promise<void> {
-    return this.mutationQueue
+    return this.queue.settled()
   }
 
   private profileActive(profile: PersistedMcpCapabilityProfile, allowConsumed: boolean): boolean {
@@ -322,12 +323,6 @@ export class McpCapabilityProfileStore {
     const profile = this.profiles.get(id)
     if (!profile) throw new Error('Capability profile not found')
     return profile
-  }
-
-  private queueMutation<T>(mutation: () => Promise<T>): Promise<T> {
-    const operation = this.mutationQueue.then(mutation)
-    this.mutationQueue = operation.then(() => undefined, () => undefined)
-    return operation
   }
 
   private replaceProfiles(profiles: ReadonlyMap<string, PersistedMcpCapabilityProfile>): void {

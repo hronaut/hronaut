@@ -26,6 +26,7 @@ import type {
   BrowserWorkspaceNavigationPolicy
 } from '../../shared/types.js'
 import type { BrowserElementComment } from '../../shared/types/element-comments.js'
+import { fileQueue } from '../file-saves.js'
 
 export const TAB_STATE_VERSION = 3 as const
 
@@ -357,7 +358,7 @@ export class WorkspaceMetadataError extends LocalizedError {
 }
 
 export class TabStateStore {
-  private saveQueue: Promise<void> = Promise.resolve()
+  private readonly saves = fileQueue()
   private failure: WorkspaceMetadataError | undefined
 
   constructor(private readonly path: string) {}
@@ -693,9 +694,7 @@ export class TabStateStore {
   }
 
   withStableSnapshot<T>(operation: () => Promise<T>): Promise<T> {
-    const result = this.saveQueue.then(operation)
-    this.saveQueue = result.then(() => undefined, () => undefined)
-    return result
+    return this.saves.run(operation)
   }
 
   save(state: PersistedBrowserState | (() => PersistedBrowserState), hooks?: {
@@ -707,7 +706,7 @@ export class TabStateStore {
     if (this.failure) return Promise.reject(this.failure)
     const encode = (value: PersistedBrowserState): string => `${JSON.stringify(sanitizePersistedStateUrls(value), null, 2)}\n`
     const captured = typeof state === 'function' ? undefined : encode(state)
-    const operation = this.saveQueue.then(async () => {
+    return this.saves.run(async () => {
       this.assertWritable()
       const contents = captured ?? encode((state as () => PersistedBrowserState)())
       await writeTextFileAtomically(this.path, contents, 0o600, () => {
@@ -716,7 +715,5 @@ export class TabStateStore {
         this.assertWritable()
       }, hooks?.onCommitted)
     })
-    this.saveQueue = operation.catch(() => undefined)
-    return operation
   }
 }

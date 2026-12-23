@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { safeStorage, type Cookie, type CookiesSetDetails, type Session } from 'electron'
 import { writeTextFileAtomically } from '../../atomic-file.js'
 import { encryptsWithKeyringKey } from '../../keyring-key.js'
+import { SerialQueue } from '../../serial-queue.js'
 
 /** The file in a workspace's own browser storage that keeps its session cookies for the next start. */
 const SESSION_COOKIES_FILE = 'Hronaut Session Cookies.json'
@@ -37,7 +38,7 @@ interface WatchedSession {
   /** Whether the saved cookies are being set again, which the tab manager does not publish cookie by cookie. */
   restoring: boolean
   saveTimer?: NodeJS.Timeout
-  saveQueue: Promise<void>
+  readonly saves: SerialQueue
   /** The cookies the file holds, as last written. */
   written?: string
   /** Whether the workspace was deleted, which saves nothing until it is kept again. */
@@ -224,17 +225,15 @@ async function writeSessionCookies(browserSession: Session, state: WatchedSessio
 function queueSave(browserSession: Session, state: WatchedSession): Promise<void> {
   if (state.saveTimer) clearTimeout(state.saveTimer)
   state.saveTimer = undefined
-  const operation = state.saveQueue.then(() => state.restored).then(() => writeSessionCookies(browserSession, state))
-  state.saveQueue = operation.catch(() => {
+  return state.saves.run(() => state.restored.then(() => writeSessionCookies(browserSession, state))).catch(() => {
     console.warn('[browser] A workspace\'s session cookies could not be saved; its sites may ask to sign in again after a restart.')
   })
-  return state.saveQueue
 }
 
 function watchedSession(browserSession: Session, path: string): WatchedSession {
   const existing = watched.get(browserSession)
   if (existing) return existing
-  const state: WatchedSession = { restored: Promise.resolve(), restoring: false, saveQueue: Promise.resolve(), forgotten: false }
+  const state: WatchedSession = { restored: Promise.resolve(), restoring: false, saves: new SerialQueue(), forgotten: false }
   watched.set(browserSession, state)
   state.restored = restoreSavedCookies(browserSession, path, state).catch(() => {
     console.warn('[browser] A workspace\'s saved session cookies could not be set again; its sites ask to sign in again.')
@@ -288,7 +287,7 @@ export async function forgetSessionCookies(browserSession: Session): Promise<voi
     state.forgotten = true
     if (state.saveTimer) clearTimeout(state.saveTimer)
     state.saveTimer = undefined
-    await settledWithinWait(state.saveQueue)
+    await settledWithinWait(state.saves.settled())
   }
   const path = savedCookiesPath(browserSession)
   if (path) await rm(path, { force: true })

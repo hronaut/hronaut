@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { mkdir, open } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { z } from 'zod'
+import { fileQueue } from '../file-saves.js'
 
 // This is an internal storage contract, not an MCP input schema. Callers must
 // supply only registered tool names and generated identifiers, never page text.
@@ -221,7 +222,7 @@ function transition(actions: Map<string, AuditReceiptEvent>, event: AuditReceipt
  * rather than silently discard earlier evidence or retry an agent action.
  */
 export class AuditReceiptStore {
-  private queue: Promise<void> = Promise.resolve()
+  private readonly queue = fileQueue()
   private readonly options: AuditReceiptStoreOptions
   private readonly maxEntries: number
   private readonly maxBytes: number
@@ -398,8 +399,6 @@ export class AuditReceiptStore {
   }
 
   private exclusive<T>(operation: () => Promise<T>): Promise<T> {
-    const result = this.queue.then(operation)
-    this.queue = result.then(() => undefined, () => undefined)
-    return result
+    return this.queue.run(operation)
   }
 }

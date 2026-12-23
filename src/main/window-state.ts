@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import type { Rectangle } from 'electron'
 import { writeTextFileAtomically } from './atomic-file.js'
+import { fileQueue } from './file-saves.js'
 
 export interface SavedWindowState {
   bounds: Rectangle
@@ -21,7 +22,7 @@ const isRectangle = (value: unknown): value is Rectangle => {
 }
 
 export class WindowStateStore {
-  private saveQueue: Promise<void> = Promise.resolve()
+  private readonly saves = fileQueue()
 
   constructor(private readonly path: string) {}
 
@@ -46,11 +47,9 @@ export class WindowStateStore {
 
   save(state: SavedWindowState): Promise<void> {
     const contents = `${JSON.stringify(state, null, 2)}\n`
-    const operation = this.saveQueue.then(async () => {
+    return this.saves.run(async () => {
       await writeTextFileAtomically(this.path, contents)
     })
-    this.saveQueue = operation.catch(() => undefined)
-    return operation
   }
 }
 

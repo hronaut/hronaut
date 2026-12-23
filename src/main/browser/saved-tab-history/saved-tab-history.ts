@@ -7,6 +7,7 @@ import type { NavigationHistorySnapshot } from '../navigation-history.js'
 import { MAX_TAB_TITLE_CHARS } from '../tab-metadata.js'
 import { isAgentWorkspaceNavigationUrl } from '../url.js'
 import { evaluateWorkspaceNavigation } from '../workspace-navigation-policy.js'
+import { fileQueue } from '../../file-saves.js'
 
 /** As in Chrome, a restart keeps up to six pages on each side of the page a tab shows. */
 const MAX_SAVED_PAGES_EACH_SIDE = 6
@@ -209,7 +210,7 @@ function parsedTabHistory(value: unknown): NavigationHistorySnapshot | undefined
  * it in its session. A file that is missing or cannot be read only loses that history: the tabs open their addresses.
  */
 export class TabHistoryStore {
-  private saveQueue: Promise<void> = Promise.resolve()
+  private readonly saves = fileQueue()
   private written: string | undefined
   /** The file holds `saved`, so a save that keeps every tab's saved history has nothing to write. */
   private holdsSaved = false
@@ -275,7 +276,7 @@ export class TabHistoryStore {
    * the file holds already. Nothing is saved when no history is given, as once the browser closes.
    */
   save(histories: (previous: ReadonlyMap<string, NavigationHistorySnapshot>) => ReadonlyMap<string, NavigationHistorySnapshot> | undefined): Promise<void> {
-    const operation = this.saveQueue.then(async () => {
+    return this.saves.run(async () => {
       const current = histories(this.saved)
       if (!current) return
       if (this.holdsSaved && current.size === this.saved.size && [...current].every(([tabId, history]) => this.saved.get(tabId) === history)) return
@@ -289,8 +290,6 @@ export class TabHistoryStore {
       }
       this.holdsSaved = this.forgets === forgets
     })
-    this.saveQueue = operation.catch(() => undefined)
-    return operation
   }
 
   /**
