@@ -1,9 +1,10 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { IpcMain, IpcMainInvokeEvent } from 'electron'
+import type { IpcMainInvokeEvent } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppSettings } from '../src/shared/types.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 vi.mock('electron', () => ({ app: { getPath: () => '' }, nativeTheme: {} }))
 
@@ -31,7 +32,7 @@ afterEach(async () => {
 
 function graphicsAccelerationIpc(inUse: boolean) {
   const handlers = new Map<string, Handler>()
-  const ipcMain = { handle: (channel: string, handler: Handler) => { handlers.set(channel, handler) } } as unknown as IpcMain
+  const ipcMain = checkedIpc((channel: string, handler: Handler) => { handlers.set(channel, handler) })
   let settings: AppSettings = { ...DEFAULT_SETTINGS }
   const host = {
     assertTrustedSender: vi.fn(),

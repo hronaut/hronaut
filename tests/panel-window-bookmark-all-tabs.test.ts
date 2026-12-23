@@ -1,13 +1,14 @@
 import type { IpcMainInvokeEvent } from 'electron'
 import { expect, it, vi } from 'vitest'
 import { registerPanelWindowIpc } from '../src/main/panel-window-ipc.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 function register() {
   const handlers = new Map<string, (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown>()
   const steps: string[] = []
   const mainShell = {} as IpcMainInvokeEvent
   const host = {
-    assertMainShellSender: vi.fn((event: IpcMainInvokeEvent) => {
+    assertMainShellSender: vi.fn((event: IpcMainInvokeEvent): undefined => {
       if (event !== mainShell) throw new Error('Untrusted sender')
     }),
     assertTrustedSender: vi.fn(),
@@ -22,7 +23,7 @@ function register() {
     mainWindow: () => null,
     sendToPanelWindow: vi.fn((channel: string, ...args: unknown[]) => { steps.push(`send ${channel} ${JSON.stringify(args)}`) })
   }
-  registerPanelWindowIpc({ handle: (channel, handler) => { handlers.set(channel, handler) } }, host)
+  registerPanelWindowIpc(checkedIpc((channel, handler) => { handlers.set(channel, handler) }), host)
   const invoke = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise.resolve().then(() => handlers.get('panel-window:bookmark-all-tabs')!(event, ...args))
   return { host, steps, mainShell, invoke }
 }

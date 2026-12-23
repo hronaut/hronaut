@@ -15,8 +15,8 @@ than the entire browser runtime.
   the password store and the wallets wait for the operating system's secure storage, the MCP listener stops and starts,
   and windows close. A quit before `createRuntime` has nothing to release.
 - `main/app-ipc.ts` registers trusted IPC through
-  per-feature `main/**/*-ipc.ts` modules, which keep each handler's sender check
-  with the handler and read runtime state through a small host object. The checks
+  per-feature `main/**/*-ipc.ts` modules, which name each channel's sender check
+  when they register its handler, so none is left out, and read runtime state through a small host object. The checks
   themselves, which shell document sent a message and whether saved workspaces are
   ready, come from `main/ipc-guards.ts`. Home's dashboard state comes from
   `main/home/home-dashboard.ts`, and `createRuntime` supplies it through

@@ -1,5 +1,5 @@
-import type { IpcMainInvokeEvent, OpenDialogReturnValue } from 'electron'
-import type { TypedIpcMain } from '../typed-ipc.js'
+import type { OpenDialogReturnValue } from 'electron'
+import type { SenderCheck, TypedIpcMain } from '../typed-ipc.js'
 import { resolve } from 'node:path'
 import type { Browser } from '../browser/browser.js'
 import type { McpCapabilityProfileStore } from '../mcp/capability-profile-store.js'
@@ -36,7 +36,7 @@ import { personNeededWebhook, registerPersonNeededWebhookIpc } from '../attentio
 type SettingsIpcCapabilityProfiles = Pick<McpCapabilityProfileStore, 'list' | 'create' | 'derive' | 'update' | 'rotate' | 'revoke'>
 
 interface SettingsIpcHost {
-  assertTrustedSender(event: IpcMainInvokeEvent): void
+  assertTrustedSender: SenderCheck
   /** Registers a handler that is refused while saved workspaces are still initializing or failed to start. */
   handleBrowserIpc: TypedIpcMain['handle']
   /** The current settings; read on every use because each committed update replaces the object. */
@@ -123,18 +123,15 @@ export function registerSettingsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host:
   const followAgentActivity = (enabled: boolean): void => {
     setFollowAgentActivity(host.tabs(), enabled)
   }
-  ipcMain.handle(SETTINGS_IPC.get, (event) => { host.assertTrustedSender(event); return { ...host.settings() } })
-  ipcMain.handle(SETTINGS_IPC.getRendererState, (event) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.get, host.assertTrustedSender, () => { return { ...host.settings() } })
+  ipcMain.handle(SETTINGS_IPC.getRendererState, host.assertTrustedSender, () => {
     return host.currentRendererSettingsState()
   })
-  ipcMain.handle(SETTINGS_IPC.getSystemTheme, (event) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.getSystemTheme, host.assertTrustedSender, () => {
     return host.shouldUseDarkColors() ? 'dark' : 'light'
   })
   // Reset to default in Settings → Appearance: how Hronaut looks.
-  ipcMain.handle(SETTINGS_IPC.resetAppearance, async (event) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.resetAppearance, host.assertTrustedSender, async () => {
     await host.updateSettings({
       theme: DEFAULT_SETTINGS.theme,
       interfaceScale: DEFAULT_SETTINGS.interfaceScale,
@@ -147,8 +144,7 @@ export function registerSettingsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host:
     return host.currentRendererSettingsState()
   })
   // Reset to default in Settings → General: language and spell check, startup and tray, and how agent activity shows.
-  ipcMain.handle(SETTINGS_IPC.resetGeneral, async (event) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.resetGeneral, host.assertTrustedSender, async () => {
     const startupLaunch = host.isPackaged() ? host.startupLaunchManager() : null
     await host.updateSettings({
       hideInTray: DEFAULT_SETTINGS.hideInTray,
@@ -172,24 +168,21 @@ export function registerSettingsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host:
     await host.applyLanguagePreferenceRuntime(host.settings().languagePreference)
     return host.currentRendererSettingsState()
   })
-  ipcMain.handle(SETTINGS_IPC.setTheme, async (event, theme: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setTheme, host.assertTrustedSender, async (_event, theme: unknown) => {
     if (!isThemeName(theme)) throw new TypeError('Unsupported theme')
     await host.updateSettings({ theme })
     host.applyTheme(theme)
     host.publishSettings()
     return { ...host.settings() }
   })
-  ipcMain.handle(SETTINGS_IPC.setInterfaceScale, async (event, scale: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setInterfaceScale, host.assertTrustedSender, async (_event, scale: unknown) => {
     if (!isInterfaceScale(scale)) throw new TypeError('Unsupported interface size')
     await host.updateSettings({ interfaceScale: scale })
     host.applyInterfaceScale(scale)
     host.publishSettings()
     return { ...host.settings() }
   })
-  ipcMain.handle(SETTINGS_IPC.setTabPosition, async (event, position: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setTabPosition, host.assertTrustedSender, async (_event, position: unknown) => {
     if (!isTabPosition(position)) throw new TypeError('Invalid tab position')
     await host.updateSettings({ tabPosition: position })
     host.applyMainWindowTitleBarOverlay()
@@ -197,26 +190,22 @@ export function registerSettingsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host:
     host.publishSettings()
     return { ...host.settings() }
   })
-  ipcMain.handle(SETTINGS_IPC.setUseSystemTitleBar, async (event, enabled: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setUseSystemTitleBar, host.assertTrustedSender, async (_event, enabled: unknown) => {
     if (typeof enabled !== 'boolean') throw new TypeError('System title bar preference must be a boolean')
     await host.updateSettings({ useSystemTitleBar: enabled })
     host.publishSettings()
     return { ...host.settings() }
   })
-  ipcMain.handle(SETTINGS_IPC.setSearchEngine, async (event, searchEngine: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setSearchEngine, host.assertTrustedSender, async (_event, searchEngine: unknown) => {
     if (!isSearchEngineName(searchEngine)) throw new TypeError('Unsupported search engine')
     await host.updateSettings({ searchEngine })
     host.publishSettings()
     return { ...host.settings() }
   })
-  ipcMain.handle(SETTINGS_IPC.getDefaultDownloadDirectory, (event) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.getDefaultDownloadDirectory, host.assertTrustedSender, () => {
     return host.defaultDownloadDirectory()
   })
-  ipcMain.handle(SETTINGS_IPC.chooseDownloadDirectory, async (event) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.chooseDownloadDirectory, host.assertTrustedSender, async () => {
     const result = await host.chooseDownloadDirectory()
     const directory = result.filePaths[0]
     if (result.canceled || !directory) return { settings: { ...host.settings() }, canceled: true }
@@ -226,40 +215,34 @@ export function registerSettingsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host:
       canceled: false
     }
   })
-  ipcMain.handle(SETTINGS_IPC.setAskWhereToSaveDownloads, (event, enabled: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setAskWhereToSaveDownloads, host.assertTrustedSender, (_event, enabled: unknown) => {
     if (typeof enabled !== 'boolean') throw new TypeError('Ask-before-saving must be a boolean')
     return host.applyDownloadSettings({ askWhereToSaveDownloads: enabled })
   })
-  ipcMain.handle(SETTINGS_IPC.resetDownloads, (event) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.resetDownloads, host.assertTrustedSender, () => {
     return host.applyDownloadSettings({ downloadDirectory: null, askWhereToSaveDownloads: false, saveDialogDirectory: null })
   })
-  ipcMain.handle(SETTINGS_IPC.openDownloadDirectory, async (event) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.openDownloadDirectory, host.assertTrustedSender, async () => {
     const directory = host.effectiveDownloadDirectory()
     await createDownloadFolder(directory)
     const error = await host.openPath(directory)
     if (error) throw new LocalizedError('appErrors.settings.downloadFolderOpenFailed', undefined, { message: error })
   })
-  host.handleBrowserIpc(SETTINGS_IPC.setMemorySaverEnabled, async (event, enabled: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(SETTINGS_IPC.setMemorySaverEnabled, host.assertTrustedSender, async (_event, enabled: unknown) => {
     if (typeof enabled !== 'boolean') throw new TypeError('Memory Saver state must be a boolean')
     await host.updateSettings({ memorySaverEnabled: enabled })
     setMemorySaverSettings(host.tabs(), host.settings().memorySaverEnabled, host.settings().memorySaverTimeoutMinutes)
     host.publishSettings()
     return { ...host.settings() }
   })
-  host.handleBrowserIpc(SETTINGS_IPC.setMemorySaverTimeoutMinutes, async (event, timeoutMinutes: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(SETTINGS_IPC.setMemorySaverTimeoutMinutes, host.assertTrustedSender, async (_event, timeoutMinutes: unknown) => {
     if (!isMemorySaverTimeoutMinutes(timeoutMinutes)) throw new TypeError('Unsupported Memory Saver timeout')
     await host.updateSettings({ memorySaverTimeoutMinutes: timeoutMinutes })
     setMemorySaverSettings(host.tabs(), host.settings().memorySaverEnabled, host.settings().memorySaverTimeoutMinutes)
     host.publishSettings()
     return { ...host.settings() }
   })
-  host.handleBrowserIpc(SETTINGS_IPC.resetMemorySaver, async (event) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(SETTINGS_IPC.resetMemorySaver, host.assertTrustedSender, async () => {
     // Reset to default in Settings → Performance: Memory Saver, and graphics acceleration from the next start.
     await host.updateSettings({
       memorySaverEnabled: true,
@@ -270,15 +253,13 @@ export function registerSettingsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host:
     host.publishSettings()
     return { ...host.settings() }
   })
-  ipcMain.handle(SETTINGS_IPC.setHideInTray, async (event, enabled: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setHideInTray, host.assertTrustedSender, async (_event, enabled: unknown) => {
     if (typeof enabled !== 'boolean') throw new TypeError('Hide in tray must be a boolean')
     await host.updateSettings({ hideInTray: enabled })
     host.publishSettings()
     return { ...host.settings() }
   })
-  ipcMain.handle(SETTINGS_IPC.setLaunchAtStartup, async (event, enabled: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setLaunchAtStartup, host.assertTrustedSender, async (_event, enabled: unknown) => {
     if (typeof enabled !== 'boolean') throw new TypeError('Launch-at-startup preference must be a boolean')
     await host.updateSettings(
       { launchAtStartup: enabled },
@@ -287,44 +268,38 @@ export function registerSettingsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host:
     host.publishSettings()
     return { ...host.settings() }
   })
-  ipcMain.handle(SETTINGS_IPC.setLaunchMinimized, async (event, enabled: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setLaunchMinimized, host.assertTrustedSender, async (_event, enabled: unknown) => {
     if (typeof enabled !== 'boolean') throw new TypeError('Launch-minimized preference must be a boolean')
     await host.updateSettings({ launchMinimized: enabled })
     host.publishSettings()
     return { ...host.settings() }
   })
-  ipcMain.handle(SETTINGS_IPC.setAttentionSound, async (event, enabled: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setAttentionSound, host.assertTrustedSender, async (_event, enabled: unknown) => {
     if (typeof enabled !== 'boolean') throw new TypeError('Attention sound must be a boolean')
     await host.updateSettings({ attentionSound: enabled })
     host.publishSettings()
     return { ...host.settings() }
   })
   registerPersonNeededWebhookIpc(ipcMain, (event) => host.assertTrustedSender(event))
-  ipcMain.handle(SETTINGS_IPC.setAttentionSoundCue, async (event, cue: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setAttentionSoundCue, host.assertTrustedSender, async (_event, cue: unknown) => {
     if (!isAttentionSoundCue(cue)) throw new TypeError('Unsupported attention sound')
     await host.updateSettings({ attentionSoundCue: cue })
     host.publishSettings()
     return { ...host.settings() }
   })
-  ipcMain.handle(SETTINGS_IPC.setShowAgentCursor, async (event, enabled: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setShowAgentCursor, host.assertTrustedSender, async (_event, enabled: unknown) => {
     if (typeof enabled !== 'boolean') throw new TypeError('Show agent cursor must be a boolean')
     await host.updateSettings({ showAgentCursor: enabled })
     host.publishSettings()
     return { ...host.settings() }
   })
-  ipcMain.handle(SETTINGS_IPC.setPinAgentLiveStatus, async (event, enabled: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setPinAgentLiveStatus, host.assertTrustedSender, async (_event, enabled: unknown) => {
     if (typeof enabled !== 'boolean') throw new TypeError('Pin agent live status must be a boolean')
     await host.updateSettings({ pinAgentLiveStatus: enabled })
     host.publishSettings()
     return { ...host.settings() }
   })
-  ipcMain.handle(SETTINGS_IPC.setFollowAgentActivity, async (event, enabled: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setFollowAgentActivity, host.assertTrustedSender, async (_event, enabled: unknown) => {
     if (typeof enabled !== 'boolean') throw new TypeError('Follow agent activity must be a boolean')
     // Applied at once, in the order asked, so following cannot move the view after the person
     // turned it off, such as with Stay here, while the setting is still being saved.
@@ -339,38 +314,33 @@ export function registerSettingsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host:
     host.publishSettings()
     return { ...host.settings() }
   })
-  ipcMain.handle(SETTINGS_IPC.setChallengeDetectionEnabled, async (event, enabled: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setChallengeDetectionEnabled, host.assertTrustedSender, async (_event, enabled: unknown) => {
     if (typeof enabled !== 'boolean') throw new TypeError('Challenge detection must be a boolean')
     await host.updateSettings({ challengeDetectionEnabled: enabled })
     host.publishSettings()
     return { ...host.settings() }
   })
-  ipcMain.handle(SETTINGS_IPC.setOmitAgentUrlDetail, async (event, enabled: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setOmitAgentUrlDetail, host.assertTrustedSender, async (_event, enabled: unknown) => {
     if (typeof enabled !== 'boolean') throw new TypeError('Omitting URL detail must be a boolean')
     await host.updateSettings({ omitAgentUrlDetail: enabled })
     host.publishSettings()
     return { ...host.settings() }
   })
-  ipcMain.handle(SETTINGS_IPC.setAllowWebsiteFileSaving, async (event, enabled: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setAllowWebsiteFileSaving, host.assertTrustedSender, async (_event, enabled: unknown) => {
     if (typeof enabled !== 'boolean') throw new TypeError('Website file saving must be a boolean')
     await host.updateSettings({ allowWebsiteFileSaving: enabled })
     host.publishSettings()
     return { ...host.settings() }
   })
   // Requests and checks read the defaults when they come; open tabs follow a change of the Sound default at once.
-  ipcMain.handle(SETTINGS_IPC.setSitePermissionsBlockedByDefault, async (event, permissions: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setSitePermissionsBlockedByDefault, host.assertTrustedSender, async (_event, permissions: unknown) => {
     if (!isSitePermissionsBlockedByDefault(permissions)) throw new TypeError('Invalid default site permissions')
     await host.updateSettings({ sitePermissionsBlockedByDefault: readSitePermissionsBlockedByDefault(permissions) })
     applySiteMutingToTabs(host.tabs())
     host.publishSettings()
     return { ...host.settings() }
   })
-  ipcMain.handle(SETTINGS_IPC.setMcpRemoteAccess, async (event, enabled: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setMcpRemoteAccess, host.assertTrustedSender, async (_event, enabled: unknown) => {
     if (typeof enabled !== 'boolean') throw new TypeError('Remote MCP access must be a boolean')
     const next = await host.updateSettings({ mcpRemoteAccess: enabled })
     host.mcpServer()?.setAuthenticationToken(next.mcpAuthentication ? host.mcpTokenConfiguration().token : undefined)
@@ -378,8 +348,7 @@ export function registerSettingsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host:
     host.refreshHomeAfterCommittedChange('mcp')
     return next
   })
-  ipcMain.handle(SETTINGS_IPC.setMcpAuthentication, async (event, enabled: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setMcpAuthentication, host.assertTrustedSender, async (_event, enabled: unknown) => {
     if (typeof enabled !== 'boolean') throw new TypeError('MCP authentication must be a boolean')
     const next = await host.updateSettings({ mcpAuthentication: enabled })
     host.mcpServer()?.setAuthenticationToken(next.mcpAuthentication ? host.mcpTokenConfiguration().token : undefined)
@@ -390,12 +359,10 @@ export function registerSettingsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host:
       : '[mcp] Authentication disabled in Settings. Anyone who can reach the listener can control this profile.')
     return { ...host.settings() }
   })
-  host.handleBrowserIpc(SETTINGS_IPC.setMcpPort, async (event, port: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(SETTINGS_IPC.setMcpPort, host.assertTrustedSender, async (_event, port: unknown) => {
     return host.setMcpPort(port as number)
   })
-  ipcMain.handle(SETTINGS_IPC.setMcpToolSet, async (event, toolSet: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setMcpToolSet, host.assertTrustedSender, async (_event, toolSet: unknown) => {
     if (!isMcpToolSet(toolSet)) throw new TypeError('Unsupported MCP tool set')
     await host.updateSettings(
       { mcpToolSet: toolSet },
@@ -405,16 +372,13 @@ export function registerSettingsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host:
     host.refreshHomeAfterCommittedChange('mcp')
     return { ...host.settings() }
   })
-  host.handleBrowserIpc(SETTINGS_IPC.resetMcp, async (event) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(SETTINGS_IPC.resetMcp, host.assertTrustedSender, async () => {
     return host.resetMcpSettings()
   })
-  ipcMain.handle(SETTINGS_IPC.listMcpCapabilityProfiles, (event) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.listMcpCapabilityProfiles, host.assertTrustedSender, () => {
     return host.mcpCapabilityProfiles().list()
   })
-  ipcMain.handle(SETTINGS_IPC.createMcpCapabilityProfile, async (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.createMcpCapabilityProfile, host.assertTrustedSender, async (_event, value: unknown) => {
     const input = capabilityProfileInput(value)
     const profiles = host.mcpCapabilityProfiles()
     const normalized = mcpCapabilityProfileInputFromPreset(input)
@@ -427,35 +391,30 @@ export function registerSettingsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host:
       credentialId: parent.credentialId
     }, normalized)
   })
-  ipcMain.handle(SETTINGS_IPC.updateMcpCapabilityProfile, async (event, id: unknown, value: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.updateMcpCapabilityProfile, host.assertTrustedSender, async (_event, id: unknown, value: unknown) => {
     if (typeof id !== 'string') throw new TypeError('MCP capability profile ID is invalid')
     const input = capabilityProfileInput(value)
     if (input.parentProfileId !== undefined) throw new TypeError('An existing MCP capability profile cannot be reparented')
     const result = await host.mcpCapabilityProfiles().update(id, mcpCapabilityProfileInputFromPreset(input))
     return result
   })
-  ipcMain.handle(SETTINGS_IPC.rotateMcpCapabilityProfile, async (event, id: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.rotateMcpCapabilityProfile, host.assertTrustedSender, async (_event, id: unknown) => {
     if (typeof id !== 'string') throw new TypeError('MCP capability profile ID is invalid')
     const result = await host.mcpCapabilityProfiles().rotate(id)
     return result
   })
-  ipcMain.handle(SETTINGS_IPC.revokeMcpCapabilityProfile, async (event, id: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.revokeMcpCapabilityProfile, host.assertTrustedSender, async (_event, id: unknown) => {
     if (typeof id !== 'string') throw new TypeError('MCP capability profile ID is invalid')
     const profile = await host.mcpCapabilityProfiles().revoke(id)
     return profile
   })
-  ipcMain.handle(SETTINGS_IPC.setCheckForUpdatesOnStartup, async (event, enabled: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setCheckForUpdatesOnStartup, host.assertTrustedSender, async (_event, enabled: unknown) => {
     if (typeof enabled !== 'boolean') throw new TypeError('Startup update check must be a boolean')
     await host.updateSettings({ checkForUpdatesOnStartup: enabled })
     host.publishSettings()
     return { ...host.settings() }
   })
-  ipcMain.handle(SETTINGS_IPC.setLanguagePreference, async (event, preference: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setLanguagePreference, host.assertTrustedSender, async (_event, preference: unknown) => {
     if (!isLanguagePreference(preference)) throw new TypeError('Invalid language preference')
     await host.updateSettings({ languagePreference: preference })
     await host.applyLanguagePreferenceRuntime(preference)

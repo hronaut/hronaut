@@ -1,6 +1,7 @@
 import type { IpcMainInvokeEvent } from 'electron'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { registerNavigationIpc } from '../src/main/navigation-ipc.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 const electron = vi.hoisted(() => ({ exposeInMainWorld: vi.fn(), invoke: vi.fn(), on: vi.fn(), removeListener: vi.fn(), send: vi.fn() }))
 vi.mock('electron', () => ({ contextBridge: { exposeInMainWorld: electron.exposeInMainWorld }, ipcRenderer: electron }))
@@ -17,7 +18,7 @@ function newTabHandler() {
   const assertTrustedSender = vi.fn()
   registerNavigationIpc({
     assertTrustedSender,
-    handleBrowserIpc: (channel, listener) => { handlers.set(channel, listener as never) },
+    handleBrowserIpc: checkedIpc((channel, listener) => { handlers.set(channel, listener as never) }).handle,
     tabs: () => ({ openNavigationInNewTab }) as never,
     defaultPdfPageSize: () => 'A4'
   })

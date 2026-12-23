@@ -1,10 +1,9 @@
 import type {
   BrowserWindow,
-  IpcMainInvokeEvent,
   OpenDialogOptions,
   OpenDialogReturnValue
 } from 'electron'
-import type { TypedIpcMain } from '../typed-ipc.js'
+import type { SenderCheck, TypedIpcMain } from '../typed-ipc.js'
 import { CredentialImportError, parseCredentialImportCsv } from './credential-import.js'
 import { readCredentialImportFile } from './credential-import-file.js'
 import { fillCredentialWhileMcpPaused } from './credential-fill-pause.js'
@@ -19,7 +18,7 @@ import { credentialContext, fillCredential } from '../browser/credential-fill/cr
 import { CREDENTIALS_IPC } from '../../shared/ipc/credentials.js'
 
 interface CredentialsIpcHost {
-  assertTrustedSender(event: IpcMainInvokeEvent): void
+  assertTrustedSender: SenderCheck
   /** Registers a handler that is refused while saved workspaces are still initializing or failed to start. */
   handleBrowserIpc: TypedIpcMain['handle']
   /** Whether secure storage is available; read on every use because it is replaced once storage is configured. */
@@ -119,20 +118,16 @@ export function registerCredentialsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, ho
     }
   }
 
-  ipcMain.handle(CREDENTIALS_IPC.status, (event) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(CREDENTIALS_IPC.status, host.assertTrustedSender, () => {
     return { ...host.credentialStorageStatus() }
   })
-  ipcMain.handle(CREDENTIALS_IPC.list, (event) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(CREDENTIALS_IPC.list, host.assertTrustedSender, () => {
     return host.credentialStore()?.list() ?? []
   })
-  ipcMain.handle(CREDENTIALS_IPC.importCsv, async (event) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(CREDENTIALS_IPC.importCsv, host.assertTrustedSender, async () => {
     return importCredentialsFromCsv()
   })
-  host.handleBrowserIpc(CREDENTIALS_IPC.fill, async (event, tabId: unknown, credentialId: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(CREDENTIALS_IPC.fill, host.assertTrustedSender, async (_event, tabId: unknown, credentialId: unknown) => {
     if (typeof tabId !== 'string') throw new TypeError('Invalid tab ID')
     if (typeof credentialId !== 'string') throw new TypeError('Invalid credential ID')
     const activeCredentialStore = host.credentialStore()
@@ -151,15 +146,13 @@ export function registerCredentialsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, ho
       }
     })
   })
-  ipcMain.handle(CREDENTIALS_IPC.remove, async (event, id: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(CREDENTIALS_IPC.remove, host.assertTrustedSender, async (_event, id: unknown) => {
     if (typeof id !== 'string') throw new TypeError('Invalid credential ID')
     const removed = await host.credentialStore()?.remove(id) ?? false
     if (removed) host.publishCredentials()
     return removed
   })
-  ipcMain.handle(CREDENTIALS_IPC.clear, async (event) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(CREDENTIALS_IPC.clear, host.assertTrustedSender, async () => {
     await host.credentialStore()?.clear()
     host.publishCredentials()
   })

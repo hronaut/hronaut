@@ -1,5 +1,5 @@
-import type { IpcMainInvokeEvent, Session } from 'electron'
-import type { TypedIpcMain } from '../typed-ipc.js'
+import type { Session } from 'electron'
+import type { SenderCheck, TypedIpcMain } from '../typed-ipc.js'
 import { buildBrowsingDataWebsiteInventory } from './browsing-data-websites.js'
 import { LocalizedError } from '../localized-error.js'
 import type { BookmarkStore } from '../bookmarks-history/bookmark-store.js'
@@ -33,7 +33,7 @@ const TIME_RANGE_MS: Record<Exclude<HistoryTimeRange, 'allTime'>, number> = {
 }
 
 interface BrowsingDataIpcHost {
-  assertTrustedSender(event: IpcMainInvokeEvent): void
+  assertTrustedSender: SenderCheck
   /** Registers a handler that is refused while saved workspaces are still initializing or failed to start. */
   handleBrowserIpc: TypedIpcMain['handle']
   tabs(): Browser
@@ -135,8 +135,7 @@ export function registerBrowsingDataIpc(host: BrowsingDataIpcHost): void {
     return currentBrowsingDataSummary()
   }
 
-  host.handleBrowserIpc(BROWSING_DATA_IPC.summary, (event) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(BROWSING_DATA_IPC.summary, host.assertTrustedSender, () => {
     return currentBrowsingDataSummary()
   })
   /** The workspace of the tab a site's data request is for. */
@@ -149,21 +148,17 @@ export function registerBrowsingDataIpc(host: BrowsingDataIpcHost): void {
     return tab.mcpGroupId
   }
 
-  host.handleBrowserIpc(BROWSING_DATA_IPC.siteSummary, (event, url: unknown, tabId: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(BROWSING_DATA_IPC.siteSummary, host.assertTrustedSender, (_event, url: unknown, tabId: unknown) => {
     const workspaceId = siteTabWorkspace(url, tabId)
     return host.currentBrowsingDataSiteSummary(url as string, workspaceSession(host.tabs(), workspaceId))
   })
-  host.handleBrowserIpc(BROWSING_DATA_IPC.clearSite, (event, url: unknown, tabId: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(BROWSING_DATA_IPC.clearSite, host.assertTrustedSender, (_event, url: unknown, tabId: unknown) => {
     return host.clearWebsiteData(siteTabWorkspace(url, tabId), url as string)
   })
-  host.handleBrowserIpc(BROWSING_DATA_IPC.websites, (event) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(BROWSING_DATA_IPC.websites, host.assertTrustedSender, () => {
     return currentBrowsingDataWebsites()
   })
-  host.handleBrowserIpc(BROWSING_DATA_IPC.clear, (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(BROWSING_DATA_IPC.clear, host.assertTrustedSender, (_event, value: unknown) => {
     if (!value || typeof value !== 'object') throw new TypeError('Invalid browsing-data options')
     const { history, origin, timeRange } = value as Record<string, unknown>
     if (typeof history !== 'boolean' || (origin !== undefined && typeof origin !== 'string')

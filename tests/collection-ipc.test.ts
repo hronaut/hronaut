@@ -2,6 +2,7 @@ import type { IpcMain, IpcMainInvokeEvent } from 'electron'
 import { expect, it, vi } from 'vitest'
 import { registerCollectionIpc } from '../src/main/collection-ipc.js'
 import type { SiteIcons } from '../src/shared/site-icons.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 type Listener = Parameters<IpcMain['handle']>[1]
 const channels = [
@@ -18,7 +19,8 @@ function fixture() {
   const downloads = { removeFinishedDownload: vi.fn(() => []), listDownloads: vi.fn(() => []), listDownloadsCheckingFiles: vi.fn(() => []), manageDownloads: vi.fn(() => []), showDownloadInFolder: vi.fn(), startDownloadDrag: vi.fn() }
   const host = {
     assertTrustedSender: vi.fn(),
-    async runRead<T>(event: IpcMainInvokeEvent, read: () => T): Promise<T> { host.assertTrustedSender(event); return read() },
+    assertReadSender: vi.fn(),
+    async runRead<T>(_event: IpcMainInvokeEvent, read: () => T): Promise<T> { return read() },
     bookmarks: vi.fn(() => bookmarks),
     history: vi.fn(() => history),
     siteIcons: vi.fn((): SiteIcons => ({ pages: {}, icons: {} })),
@@ -27,7 +29,7 @@ function fixture() {
     publishBookmarks: vi.fn(() => []),
     publishVisitHistory: vi.fn(() => [])
   }
-  registerCollectionIpc({ handle: (channel, listener) => { listeners.set(channel, listener) } }, host)
+  registerCollectionIpc(checkedIpc((channel, listener) => { listeners.set(channel, listener) }), host)
   const event = {} as IpcMainInvokeEvent
   const invoke = (channel: string, ...args: unknown[]) => Promise.resolve().then(() => listeners.get(channel)!(event, ...args))
   return { listeners, host, bookmarks, history, downloads, event, invoke }
@@ -35,9 +37,12 @@ function fixture() {
 
 it.each(channels)('rejects untrusted %s calls before looking up services', async channel => {
   const { host, invoke, event } = fixture()
-  host.assertTrustedSender.mockImplementation(() => { throw new Error('Untrusted') })
+  // The reads wait for saved workspaces, so they are admitted by a check of their own.
+  const reads = ['downloads:list', 'bookmarks:list', 'bookmark-collections:list', 'visit-history:list', 'visit-history:site-icons']
+  const check = reads.includes(channel) ? host.assertReadSender : host.assertTrustedSender
+  check.mockImplementation(() => { throw new Error('Untrusted') })
   await expect(invoke(channel)).rejects.toThrow('Untrusted')
-  expect(host.assertTrustedSender).toHaveBeenCalledWith(event)
+  expect(check).toHaveBeenCalledWith(event)
   expect(host.bookmarks).not.toHaveBeenCalled()
   expect(host.history).not.toHaveBeenCalled()
   expect(host.downloads).not.toHaveBeenCalled()
@@ -227,5 +232,5 @@ it('gives a trusted window the pages\' icons main keeps', async () => {
   const icons = { pages: { 'https://docs.example/guide': 'a' }, icons: { a: 'data:image/png;base64,AAAA' } }
   host.siteIcons.mockReturnValue(icons)
   await expect(invoke('visit-history:site-icons')).resolves.toEqual(icons)
-  expect(host.assertTrustedSender).toHaveBeenCalledWith(event)
+  expect(host.assertReadSender).toHaveBeenCalledWith(event)
 })

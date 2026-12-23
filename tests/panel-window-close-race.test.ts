@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DetachablePanelId } from '../src/shared/types.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 const created: FakeWindow[] = []
 
@@ -133,7 +134,7 @@ function panelWindowHandlers(initialization: Promise<void> | null = null) {
     flushPanelWindowState: async () => undefined
   })
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
-  registerPanelWindowIpc({ handle: (channel: string, handler: never) => handlers.set(channel, handler) } as never, {
+  registerPanelWindowIpc(checkedIpc((channel: string, handler: never) => handlers.set(channel, handler)), {
     assertMainShellSender: () => undefined,
     assertTrustedSender: () => undefined,
     assertPanelShellSender: () => undefined,

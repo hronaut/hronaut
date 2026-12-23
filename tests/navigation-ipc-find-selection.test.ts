@@ -1,6 +1,7 @@
 import type { IpcMainInvokeEvent } from 'electron'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { registerNavigationIpc } from '../src/main/navigation-ipc.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 vi.mock('electron', () => ({}))
 // The handler reads the selected text with the browser; that runs on the fake browser's stub.
@@ -15,7 +16,7 @@ function selectionHandler() {
   const assertTrustedSender = vi.fn()
   registerNavigationIpc({
     assertTrustedSender,
-    handleBrowserIpc: (channel, listener) => { handlers.set(channel, listener as never) },
+    handleBrowserIpc: checkedIpc((channel, listener) => { handlers.set(channel, listener as never) }).handle,
     tabs: () => ({ findSelectionText }) as never,
     defaultPdfPageSize: () => 'A4'
   })

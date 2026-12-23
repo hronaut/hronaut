@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { IpcMain, IpcMainInvokeEvent } from 'electron'
+import type { TypedIpcMain } from '../src/main/typed-ipc.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 import { mkdtemp, open, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -257,9 +259,9 @@ afterEach(async () => {
 })
 
 /** The handler a module registers for a channel, called as the shell calls it. */
-async function invokeRegistered(register: (handle: (channel: string, listener: Parameters<IpcMain['handle']>[1]) => void) => void, channel: string, ...args: unknown[]): Promise<unknown> {
+async function invokeRegistered(register: (handle: TypedIpcMain['handle']) => void, channel: string, ...args: unknown[]): Promise<unknown> {
   const handlers = new Map<string, Parameters<IpcMain['handle']>[1]>()
-  register((name, listener) => { handlers.set(name, listener) })
+  register(checkedIpc((name, listener) => { handlers.set(name, listener) }).handle)
   return handlers.get(channel)!({ senderFrame: { url: SHELL_URL } } as unknown as IpcMainInvokeEvent, ...args)
 }
 

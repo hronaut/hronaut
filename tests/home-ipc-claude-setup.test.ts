@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerHomeIpc } from '../src/main/home/home-ipc.js'
 import { DEFAULT_SETTINGS } from '../src/main/settings/settings-store.js'
 import type { HomeSetupState } from '../src/shared/claude-code-setup.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 const endpoint = 'http://127.0.0.1:47812/mcp'
 const TOKEN = 'home-ipc-test-token'
@@ -36,7 +37,7 @@ function home(source: 'profile' | 'environment', response = 1, options: { authen
   const showDialog = vi.fn(options.answer ?? (async (_options: DialogOptions) => ({ response })))
   const focusAskingPage = vi.fn()
   registerHomeIpc({
-    handleBrowserIpc: (channel, listener) => { handlers.set(channel, listener as never) },
+    handleBrowserIpc: checkedIpc((channel, listener) => { handlers.set(channel, listener as never) }).handle,
     workspaceStartupFailure: () => undefined,
     tabs: () => null as never,
     mainWindow: () => null,

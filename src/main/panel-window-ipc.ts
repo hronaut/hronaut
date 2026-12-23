@@ -1,5 +1,5 @@
-import type { BrowserWindow, IpcMainInvokeEvent } from 'electron'
-import { sendTo, type TypedIpcMain } from './typed-ipc.js'
+import type { BrowserWindow } from 'electron'
+import { sendTo, type SenderCheck, type TypedIpcMain } from './typed-ipc.js'
 import type { PanelWindowRefs } from './windows/panel-window.js'
 import { DETACHABLE_PANEL_IDS, PANEL_DOCKS, type DetachablePanelId, type PanelDock } from '../shared/types.js'
 import { PANEL_WINDOW_IPC } from '../shared/ipc/panel-window.js'
@@ -7,10 +7,10 @@ import { SHELL_IPC } from '../shared/ipc/shell.js'
 
 interface PanelWindowIpcHost {
   /** Admits only the main window's shell document, not a detached panel window. */
-  assertMainShellSender(event: IpcMainInvokeEvent): void
-  assertTrustedSender(event: IpcMainInvokeEvent): void
+  assertMainShellSender: SenderCheck
+  assertTrustedSender: SenderCheck
   /** Admits only the detached panel window's shell document. */
-  assertPanelShellSender(event: IpcMainInvokeEvent): void
+  assertPanelShellSender: SenderCheck
   /** Opens the panel in its own window, or shows it in the one already open. */
   openPanelWindow(panel: DetachablePanelId): Promise<void>
   /** Closes the panel window, or keeps one that is still being opened from opening. */
@@ -38,17 +38,14 @@ function isPanelDock(value: unknown): value is PanelDock {
  * lazy because handlers are registered before the window loads.
  */
 export function registerPanelWindowIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host: PanelWindowIpcHost): void {
-  ipcMain.handle(PANEL_WINDOW_IPC.open, async (event, panel: unknown) => {
-    host.assertMainShellSender(event)
+  ipcMain.handle(PANEL_WINDOW_IPC.open, host.assertMainShellSender, async (_event, panel: unknown) => {
     if (!isDetachablePanelId(panel)) throw new TypeError('Invalid detachable panel')
     await host.openPanelWindow(panel)
   })
-  ipcMain.handle(PANEL_WINDOW_IPC.close, (event) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(PANEL_WINDOW_IPC.close, host.assertTrustedSender, () => {
     host.closePanelWindow()
   })
-  ipcMain.handle(PANEL_WINDOW_IPC.setActive, (event, panel: unknown) => {
-    host.assertPanelShellSender(event)
+  ipcMain.handle(PANEL_WINDOW_IPC.setActive, host.assertPanelShellSender, (_event, panel: unknown) => {
     if (!isDetachablePanelId(panel)) throw new TypeError('Invalid detachable panel')
     host.panelWindowRefs.panel = panel
     host.panelWindowRefs.window?.setTitle(host.detachedPanelTitle(panel))
@@ -58,14 +55,12 @@ export function registerPanelWindowIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, ho
   })
   // Bookmark all tabs with Bookmarks in its own window: the name is asked for there, once it shows Bookmarks. Main
   // sends the request after the window has loaded and been told to show Bookmarks, on the same channel as a tab's menu.
-  ipcMain.handle(PANEL_WINDOW_IPC.bookmarkAllTabs, async (event, workspaceId: unknown) => {
-    host.assertMainShellSender(event)
+  ipcMain.handle(PANEL_WINDOW_IPC.bookmarkAllTabs, host.assertMainShellSender, async (_event, workspaceId: unknown) => {
     if (workspaceId !== null && typeof workspaceId !== 'string') throw new TypeError('Invalid workspace')
     await host.openPanelWindow('bookmarks')
     host.sendToPanelWindow(SHELL_IPC.bookmarkAllTabsRequested, workspaceId)
   })
-  ipcMain.handle(PANEL_WINDOW_IPC.redock, (event, panel: unknown, dock: unknown) => {
-    host.assertPanelShellSender(event)
+  ipcMain.handle(PANEL_WINDOW_IPC.redock, host.assertPanelShellSender, (_event, panel: unknown, dock: unknown) => {
     if (!isDetachablePanelId(panel) || !isPanelDock(dock) || dock === 'window') throw new TypeError('Invalid panel redock request')
     host.panelWindowRefs.redocking = true
     if (host.mainWindow() && !host.mainWindow()!.isDestroyed() && !host.mainWindow()!.webContents.isDestroyed()) {

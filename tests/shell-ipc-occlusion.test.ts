@@ -1,6 +1,7 @@
 import type { IpcMainEvent } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import { registerShellIpc } from '../src/main/shell-ipc.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 // The fake browser below stubs the functions the code under test calls; these reach its stubs.
 vi.mock('../src/main/browser/trusted-chrome-occlusion/trusted-chrome-occlusion.js', async (importOriginal) => ({
@@ -12,11 +13,10 @@ type Listener = (event: IpcMainEvent, ...args: unknown[]) => void
 
 function shellIpc(tabs: { setBrowserContentOccluded: ReturnType<typeof vi.fn> }) {
   const listeners = new Map<string, Listener>()
-  const ipcMain = { on: (channel: string, listener: Listener) => { listeners.set(channel, listener) }, handle: vi.fn() }
+  const ipcMain = checkedIpc((channel: string, listener: Listener) => { listeners.set(channel, listener) })
   const host = {
     handleBrowserIpc: vi.fn(),
-    assertMainShellSender: vi.fn(),
-    workspaceStartupFailure: () => undefined,
+    acceptMainShellMessage: vi.fn(() => true),
     tabs: () => tabs,
     sidebarOverlay: () => ({ occlusionChanged: vi.fn() })
   }

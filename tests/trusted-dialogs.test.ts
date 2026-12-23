@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ANSWERED_ELSEWHERE, createTrustedDialogs, type TrustedDialogWindow } from '../src/main/trusted-dialogs/trusted-dialogs.js'
 import { TRUSTED_DIALOGS_IPC } from '../src/shared/ipc/trusted-dialogs.js'
 import type { TrustedDialogRequest, TrustedDialogShellState } from '../src/shared/trusted-dialogs.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 type Listener = (event: IpcMainEvent, ...args: unknown[]) => void
 
@@ -57,7 +58,7 @@ function harness() {
     withholdKeyboard
   })
   dialogs.registerIpc({
-    ipcMain: { on: (channel: string, listener: Listener) => { listeners.set(channel, listener) } } as never,
+    ipcMain: checkedIpc((channel: string, listener: Listener) => { listeners.set(channel, listener) }),
     isTrustedShellSender: (event) => {
       const sender = event.sender as unknown
       return sender === main.contents || sender === panel.contents

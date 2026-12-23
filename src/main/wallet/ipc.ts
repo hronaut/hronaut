@@ -1,5 +1,5 @@
 import type { IpcMainInvokeEvent } from 'electron'
-import type { TypedIpcMain } from '../typed-ipc.js'
+import type { SenderCheck, TypedIpcMain } from '../typed-ipc.js'
 import {
   WalletChainFamilySchema, WalletCreateInputSchema, WalletImportDetailsSchema, WalletPolicySchema,
   WalletSecretFormatSchema, WalletUpdateInputSchema, WalletWatchOnlyInputSchema,
@@ -25,7 +25,7 @@ type WalletIpcBroker = Pick<WalletBroker,
 >
 
 interface WalletIpcHost {
-  assertMainShellSender(event: IpcMainInvokeEvent): void
+  assertMainShellSender: SenderCheck
   assertWalletPageSender(event: IpcMainInvokeEvent): WalletBrokerContext
   service(): WalletIpcService | null
   broker(): WalletIpcBroker | null
@@ -54,37 +54,30 @@ export function registerWalletIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host: W
     return broker
   }
   // The broker parses the request itself, so a website's malformed one gets the broker's sanitized error.
-  ipcMain.handle(WALLET_PROVIDER_IPC.request, (event, input: unknown) => (
+  ipcMain.handle(WALLET_PROVIDER_IPC.request, (event) => { host.assertWalletPageSender(event) }, (event, input: unknown) => (
     requireWalletBroker().providerRequest(host.assertWalletPageSender(event), input as WalletProviderRequest)
   ))
-  ipcMain.handle(WALLETS_IPC.status, (event) => {
-    host.assertMainShellSender(event)
+  ipcMain.handle(WALLETS_IPC.status, host.assertMainShellSender, () => {
     return host.status()
   })
-  ipcMain.handle(WALLETS_IPC.list, (event) => {
-    host.assertMainShellSender(event)
+  ipcMain.handle(WALLETS_IPC.list, host.assertMainShellSender, () => {
     return host.service()?.list() ?? []
   })
-  ipcMain.handle(WALLETS_IPC.setupPassphrase, async (event, passphrase: unknown) => {
-    host.assertMainShellSender(event)
+  ipcMain.handle(WALLETS_IPC.setupPassphrase, host.assertMainShellSender, async (_event, passphrase: unknown) => {
     if (typeof passphrase !== 'string') throw new TypeError('Wallet passphrase must be a string')
     return requireWalletService().setupPassphrase(passphrase)
   })
-  ipcMain.handle(WALLETS_IPC.unlock, async (event, passphrase: unknown) => {
-    host.assertMainShellSender(event)
+  ipcMain.handle(WALLETS_IPC.unlock, host.assertMainShellSender, async (_event, passphrase: unknown) => {
     if (typeof passphrase !== 'string') throw new TypeError('Wallet passphrase must be a string')
     return requireWalletService().unlock(passphrase)
   })
-  ipcMain.handle(WALLETS_IPC.lock, async (event) => {
-    host.assertMainShellSender(event)
+  ipcMain.handle(WALLETS_IPC.lock, host.assertMainShellSender, async () => {
     return requireWalletBroker().lock()
   })
-  ipcMain.handle(WALLETS_IPC.generate, (event, input: unknown) => {
-    host.assertMainShellSender(event)
+  ipcMain.handle(WALLETS_IPC.generate, host.assertMainShellSender, (_event, input: unknown) => {
     return host.generateWallet(WalletCreateInputSchema.parse(input))
   })
-  ipcMain.handle(WALLETS_IPC.prepareImport, (event, chainFamily: unknown, format: unknown, recoveryMaterial: unknown) => {
-    host.assertMainShellSender(event)
+  ipcMain.handle(WALLETS_IPC.prepareImport, host.assertMainShellSender, (_event, chainFamily: unknown, format: unknown, recoveryMaterial: unknown) => {
     if (typeof recoveryMaterial !== 'string') throw new TypeError('Wallet recovery material must be a string')
     return requireWalletService().prepareImport(
       WalletChainFamilySchema.parse(chainFamily),
@@ -92,60 +85,46 @@ export function registerWalletIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host: W
       recoveryMaterial
     )
   })
-  ipcMain.handle(WALLETS_IPC.confirmImport, (event, token: unknown, details: unknown) => {
-    host.assertMainShellSender(event)
+  ipcMain.handle(WALLETS_IPC.confirmImport, host.assertMainShellSender, (_event, token: unknown, details: unknown) => {
     return requireWalletService().confirmImport(walletIdentifier(token, 'wallet import token'), WalletImportDetailsSchema.parse(details))
   })
-  ipcMain.handle(WALLETS_IPC.cancelImport, (event, token: unknown) => {
-    host.assertMainShellSender(event)
+  ipcMain.handle(WALLETS_IPC.cancelImport, host.assertMainShellSender, (_event, token: unknown) => {
     return requireWalletService().cancelImport(walletIdentifier(token, 'wallet import token'))
   })
-  ipcMain.handle(WALLETS_IPC.addWatchOnly, (event, input: unknown) => {
-    host.assertMainShellSender(event)
+  ipcMain.handle(WALLETS_IPC.addWatchOnly, host.assertMainShellSender, (_event, input: unknown) => {
     return requireWalletService().addWatchOnly(WalletWatchOnlyInputSchema.parse(input))
   })
-  ipcMain.handle(WALLETS_IPC.update, (event, walletId: unknown, changes: unknown) => {
-    host.assertMainShellSender(event)
+  ipcMain.handle(WALLETS_IPC.update, host.assertMainShellSender, (_event, walletId: unknown, changes: unknown) => {
     return requireWalletBroker().updateWallet(walletIdentifier(walletId, 'wallet identifier'), WalletUpdateInputSchema.parse(changes))
   })
-  ipcMain.handle(WALLETS_IPC.remove, (event, walletId: unknown) => {
-    host.assertMainShellSender(event)
+  ipcMain.handle(WALLETS_IPC.remove, host.assertMainShellSender, (_event, walletId: unknown) => {
     return requireWalletBroker().removeWallet(walletIdentifier(walletId, 'wallet identifier'))
   })
-  ipcMain.handle(WALLETS_IPC.listPolicies, (event, walletId?: unknown) => {
-    host.assertMainShellSender(event)
+  ipcMain.handle(WALLETS_IPC.listPolicies, host.assertMainShellSender, (_event, walletId?: unknown) => {
     return host.service()?.policies.list(walletId === undefined ? undefined : walletIdentifier(walletId, 'wallet identifier')) ?? []
   })
-  ipcMain.handle(WALLETS_IPC.setPolicy, (event, input: unknown) => {
-    host.assertMainShellSender(event)
+  ipcMain.handle(WALLETS_IPC.setPolicy, host.assertMainShellSender, (_event, input: unknown) => {
     return requireWalletBroker().setPolicy(WalletPolicySchema.parse(input))
   })
-  ipcMain.handle(WALLETS_IPC.removePolicy, (event, policyId: unknown) => {
-    host.assertMainShellSender(event)
+  ipcMain.handle(WALLETS_IPC.removePolicy, host.assertMainShellSender, (_event, policyId: unknown) => {
     return requireWalletBroker().removePolicy(walletIdentifier(policyId, 'wallet policy identifier'))
   })
-  ipcMain.handle(WALLETS_IPC.listPermissions, (event) => {
-    host.assertMainShellSender(event)
+  ipcMain.handle(WALLETS_IPC.listPermissions, host.assertMainShellSender, () => {
     return host.service()?.permissions.list() ?? []
   })
-  ipcMain.handle(WALLETS_IPC.revokePermission, (event, permissionId: unknown) => {
-    host.assertMainShellSender(event)
+  ipcMain.handle(WALLETS_IPC.revokePermission, host.assertMainShellSender, (_event, permissionId: unknown) => {
     return requireWalletBroker().revokePermission(walletIdentifier(permissionId, 'wallet permission identifier'))
   })
-  ipcMain.handle(WALLETS_IPC.listRequests, (event) => {
-    host.assertMainShellSender(event)
+  ipcMain.handle(WALLETS_IPC.listRequests, host.assertMainShellSender, () => {
     return host.broker()?.listPending() ?? []
   })
-  ipcMain.handle(WALLETS_IPC.approveRequest, (event, requestId: unknown) => {
-    host.assertMainShellSender(event)
+  ipcMain.handle(WALLETS_IPC.approveRequest, host.assertMainShellSender, (_event, requestId: unknown) => {
     return requireWalletBroker().approve(walletIdentifier(requestId, 'wallet request identifier'))
   })
-  ipcMain.handle(WALLETS_IPC.rejectRequest, (event, requestId: unknown) => {
-    host.assertMainShellSender(event)
+  ipcMain.handle(WALLETS_IPC.rejectRequest, host.assertMainShellSender, (_event, requestId: unknown) => {
     return requireWalletBroker().reject(walletIdentifier(requestId, 'wallet request identifier'))
   })
-  ipcMain.handle(WALLETS_IPC.auditHistory, (event) => {
-    host.assertMainShellSender(event)
+  ipcMain.handle(WALLETS_IPC.auditHistory, host.assertMainShellSender, () => {
     return host.service()?.auditHistory() ?? []
   })
 }

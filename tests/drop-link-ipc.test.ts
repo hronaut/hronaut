@@ -2,6 +2,7 @@ import type { IpcMainInvokeEvent } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import { registerTabsIpc } from '../src/main/tabs-ipc.js'
 import type { BrowserState } from '../src/shared/types.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 // The handler opens the link with the browser; that runs on the fake browser's stub.
 vi.mock('../src/main/browser/dropped-links/dropped-links.js', async (importOriginal) => ({
@@ -18,7 +19,7 @@ function dropLinkIpc(options: { trusted?: boolean } = {}) {
   registerTabsIpc({
     assertTrustedSender: () => { if (options.trusted === false) throw new Error('Untrusted sender') },
     assertMainShellSender: () => undefined,
-    handleBrowserIpc: (channel: string, listener: unknown) => { handlers.set(channel, listener as Handler) },
+    handleBrowserIpc: checkedIpc((channel: string, listener: unknown) => { handlers.set(channel, listener as Handler) }).handle,
     runWorkspaceRead: async <T>(_event: IpcMainInvokeEvent, _assert: unknown, read: () => T) => read(),
     tabs: () => tabs as never,
     mcpServer: () => null,

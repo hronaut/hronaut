@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { IpcMainEvent } from 'electron'
 import { registerAddressOverlayIpc } from '../src/main/overlays/address-overlay-ipc.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 // A middle-click on a row of the suggestions view now opens it in a new tab behind, and gives the address field the
 // keyboard back afterwards.
@@ -8,9 +9,9 @@ import { registerAddressOverlayIpc } from '../src/main/overlays/address-overlay-
 function registered() {
   const handlers = new Map<string, (event: IpcMainEvent, value?: unknown) => void>()
   const overlay = { isAddressOverlaySender: vi.fn(() => true), show: vi.fn(), hide: vi.fn(), measured: vi.fn(), select: vi.fn(), returnFocus: vi.fn() }
-  const assertMainShellSender = vi.fn()
-  registerAddressOverlayIpc({ on: (channel: string, handler: (event: IpcMainEvent, value?: unknown) => void) => { handlers.set(channel, handler) } } as never, {
-    assertMainShellSender,
+  const acceptMainShellMessage = vi.fn(() => true)
+  registerAddressOverlayIpc(checkedIpc((channel: string, handler: (event: IpcMainEvent, value?: unknown) => void) => { handlers.set(channel, handler) }), {
+    acceptMainShellMessage,
     workspaceStartupFailure: () => undefined,
     addressOverlay: () => overlay as never
   })
@@ -18,7 +19,7 @@ function registered() {
   const measured = (value: unknown) => handlers.get('address-overlay:measured')!({ sender: {} } as IpcMainEvent, value)
   const returnFocus = () => handlers.get('address-overlay:return-focus')!({ sender: {} } as IpcMainEvent)
   const show = (value: unknown) => handlers.get('address-overlay:show')!({ sender: {} } as IpcMainEvent, value)
-  return { overlay, assertMainShellSender, select, measured, returnFocus, show }
+  return { overlay, acceptMainShellMessage, select, measured, returnFocus, show }
 }
 
 function request(suggestions: unknown[], selectedIndex = -1, selectedAction?: unknown) {
@@ -103,11 +104,11 @@ describe('a pick from the address suggestions view', () => {
   })
 
   it('takes the keyboard back for the address field only when the main shell asks', () => {
-    const { overlay, assertMainShellSender, returnFocus } = registered()
+    const { overlay, acceptMainShellMessage, returnFocus } = registered()
     returnFocus()
-    expect(assertMainShellSender).toHaveBeenCalledOnce()
+    expect(acceptMainShellMessage).toHaveBeenCalledOnce()
     expect(overlay.returnFocus).toHaveBeenCalledOnce()
-    assertMainShellSender.mockImplementation(() => { throw new Error('Untrusted sender') })
+    acceptMainShellMessage.mockImplementation(() => { throw new Error('Untrusted sender') })
     expect(() => returnFocus()).toThrow('Untrusted sender')
     expect(overlay.returnFocus).toHaveBeenCalledOnce()
   })

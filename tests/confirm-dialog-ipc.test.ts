@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { IpcMainInvokeEvent } from 'electron'
 import { MAX_CONFIRMATION_MESSAGE_LENGTH, registerConfirmDialogIpc } from '../src/main/confirm-dialog-ipc.js'
 import type { TrustedDialogOptions, TrustedDialogWindow } from '../src/main/trusted-dialogs/trusted-dialogs.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 type Handler = (event: IpcMainInvokeEvent, value: unknown) => boolean | Promise<boolean>
 
@@ -21,7 +22,7 @@ function harness(options: { trustedShell?: boolean } = {}) {
   const showDialog = vi.fn((_options: TrustedDialogOptions) => answer.promise)
   const focusAskingPage = vi.fn()
   registerConfirmDialogIpc({
-    ipcMain: { handle: (channel: string, handler: Handler) => { handlers.set(channel, handler) } } as never,
+    ipcMain: checkedIpc((channel: string, handler: Handler) => { handlers.set(channel, handler) }),
     assertTrustedShellSender: () => { if (options.trustedShell === false) throw new Error('Rejected IPC from an untrusted renderer') },
     senderWindow: () => shellWindow,
     mainWindow: () => mainWindow,
@@ -30,11 +31,11 @@ function harness(options: { trustedShell?: boolean } = {}) {
     text: (key) => ({ 'native.dialog.cancel': 'Abbrechen', 'native.dialog.confirmOk': 'OK', 'native.dialog.confirmTitle': 'Bitte bestätigen' } as Record<string, string>)[key] ?? key
   })
   let sender = new EventEmitter()
-  function ask(channel: string, value: unknown, url = 'hronaut://home/', subframe = false): Promise<boolean> {
+  async function ask(channel: string, value: unknown, url = 'hronaut://home/', subframe = false): Promise<boolean> {
     const mainFrame = { url }
     sender = Object.assign(new EventEmitter(), { mainFrame })
     const event = { sender, senderFrame: subframe ? { url } : mainFrame } as unknown as IpcMainInvokeEvent
-    return Promise.resolve(handlers.get(channel)!(event, value))
+    return handlers.get(channel)!(event, value)
   }
   return {
     ask,
@@ -86,9 +87,9 @@ describe('Hronaut\'s own confirmations', () => {
     await expect(failed).resolves.toBe(false)
   })
 
-  it('answer false without asking for an untrusted sender or a question that is not text', async () => {
+  it('refuse an untrusted sender, and answer false without asking for a question that is not text', async () => {
     const untrusted = harness({ trustedShell: false })
-    await expect(untrusted.ask('shell:confirm', { message: 'Remove wallet?' })).resolves.toBe(false)
+    await expect(untrusted.ask('shell:confirm', { message: 'Remove wallet?' })).rejects.toThrow('Rejected IPC from an untrusted renderer')
     expect(untrusted.showDialog).not.toHaveBeenCalled()
 
     const confirmations = harness()
@@ -142,9 +143,9 @@ describe('Hronaut\'s own confirmations', () => {
 
     confirmations.showDialog.mockClear()
     for (const url of ['https://example.com/', 'hronaut://home/settings', 'hronaut://other/', 'not a url']) {
-      await expect(confirmations.ask('hronaut-home:confirm', { message: 'Delete?' }, url)).resolves.toBe(false)
+      await expect(confirmations.ask('hronaut-home:confirm', { message: 'Delete?' }, url)).rejects.toThrow('Rejected IPC from a non-Home page')
     }
-    await expect(confirmations.ask('hronaut-home:confirm', { message: 'Delete?' }, 'hronaut://home/', true)).resolves.toBe(false)
+    await expect(confirmations.ask('hronaut-home:confirm', { message: 'Delete?' }, 'hronaut://home/', true)).rejects.toThrow('Rejected IPC from a non-Home page')
     expect(confirmations.showDialog).not.toHaveBeenCalled()
     await expect(confirmations.ask('hronaut-home:confirm', { message: '' })).resolves.toBe(false)
     expect(confirmations.focusAskingPage).toHaveBeenCalledOnce()

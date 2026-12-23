@@ -1,5 +1,5 @@
 import type { IpcMainInvokeEvent, MessageBoxReturnValue } from 'electron'
-import type { TypedIpcMain } from './typed-ipc.js'
+import type { SenderCheck, TypedIpcMain } from './typed-ipc.js'
 import type { Confirmation } from '../shared/confirmation.js'
 import type { MessageKey, MessageParameters } from '../shared/i18n.js'
 import type { TrustedDialogOptions, TrustedDialogWindow } from './trusted-dialogs/trusted-dialogs.js'
@@ -12,7 +12,7 @@ export const MAX_CONFIRMATION_MESSAGE_LENGTH = 1_000
 interface ConfirmDialogIpcHost<Window extends TrustedDialogWindow> {
   ipcMain: Pick<TypedIpcMain, 'handle'>
   /** Throws unless the message came from the shell document of the main or the detached panel window. */
-  assertTrustedShellSender(event: IpcMainInvokeEvent): void
+  assertTrustedShellSender: SenderCheck
   /** The window whose own document sent the message, which the confirmation belongs to. */
   senderWindow(event: IpcMainInvokeEvent): Window | null
   /** The main window, which Home's tab is shown in. */
@@ -32,15 +32,13 @@ interface ConfirmDialogIpcHost<Window extends TrustedDialogWindow> {
  * held from before it appeared. The page waits for the answer without blocking, so the shell can draw the dialog.
  */
 export function registerConfirmDialogIpc<Window extends TrustedDialogWindow>(host: ConfirmDialogIpcHost<Window>): void {
-  /** Home's own document, not a frame in it and not a website. */
-  function isHomeDocument(event: IpcMainInvokeEvent): boolean {
-    if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) return false
-    try {
-      const url = new URL(event.senderFrame.url)
-      return url.protocol === 'hronaut:' && url.hostname === 'home' && (url.pathname === '/' || url.pathname === '')
-    } catch {
-      return false
+  /** Admits Home's own document, not a frame in it and not a website. */
+  function assertHomeDocument(event: IpcMainInvokeEvent): undefined {
+    if (event.senderFrame && event.senderFrame === event.sender.mainFrame && URL.canParse(event.senderFrame.url)) {
+      const { protocol, hostname, pathname } = new URL(event.senderFrame.url)
+      if (protocol === 'hronaut:' && hostname === 'home' && (pathname === '/' || pathname === '')) return
     }
+    throw new Error('Rejected IPC from a non-Home page')
   }
 
   function bounded(value: string): string {
@@ -93,16 +91,11 @@ export function registerConfirmDialogIpc<Window extends TrustedDialogWindow>(hos
     }
   }
 
-  host.ipcMain.handle(SHELL_IPC.confirm, (event, value: unknown) => {
-    try {
-      host.assertTrustedShellSender(event)
-    } catch {
-      return false
-    }
-    return answer(event, value, () => host.senderWindow(event))
-  })
-  host.ipcMain.handle(HOME_IPC.confirm, async (event, value: unknown) => {
-    if (!isHomeDocument(event) || !confirmation(value)) return false
+  host.ipcMain.handle(SHELL_IPC.confirm, host.assertTrustedShellSender, (event, value: unknown) => (
+    answer(event, value, () => host.senderWindow(event))
+  ))
+  host.ipcMain.handle(HOME_IPC.confirm, assertHomeDocument, async (event, value: unknown) => {
+    if (!confirmation(value)) return false
     try {
       return await answer(event, value, () => host.mainWindow())
     } finally {

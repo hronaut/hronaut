@@ -3,22 +3,10 @@ export const COMMERCIAL_LICENSE_PURCHASE_URL = 'https://hronaut.dev/#pricing'
 export const TRIAL_FEEDBACK_URL = 'https://hronaut.dev/go/desktop-trial-feedback'
 export const COMMERCIAL_LICENSE_API_BASE_URL = 'https://hronaut.dev/api/creem-license'
 
-export function commercialLicensePurchaseHandler<Event>(
-  assertTrustedSender: (event: Event) => void,
-  openExternal: (url: string) => Promise<unknown>
-): (event: Event) => Promise<void> {
-  return async (event: Event): Promise<void> => {
-    assertTrustedSender(event)
-    await openExternal(COMMERCIAL_LICENSE_PURCHASE_URL)
-  }
+export function commercialLicensePurchaseHandler(openExternal: (url: string) => Promise<unknown>): () => Promise<void> {
+  return async () => { await openExternal(COMMERCIAL_LICENSE_PURCHASE_URL) }
 }
 
-export function trialFeedbackHandler<Event>(
-  assertTrustedSender: (event: Event) => void,
-  openExternal: (url: string) => Promise<unknown>
-): (event: Event) => Promise<void> {
-  return async (event: Event): Promise<void> => {
-    assertTrustedSender(event)
-    await openExternal(TRIAL_FEEDBACK_URL)
-  }
+export function trialFeedbackHandler(openExternal: (url: string) => Promise<unknown>): () => Promise<void> {
+  return async () => { await openExternal(TRIAL_FEEDBACK_URL) }
 }

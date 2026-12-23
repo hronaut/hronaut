@@ -1,5 +1,4 @@
-import type { IpcMainInvokeEvent } from 'electron'
-import type { TypedIpcMain } from '../typed-ipc.js'
+import type { SenderCheck, TypedIpcMain } from '../typed-ipc.js'
 import {
   isSitePermissionDecision,
   normalizeSitePermissionOrigin,
@@ -10,7 +9,7 @@ import type { SitePermissionEntry, SitePermissionScope } from '../../shared/type
 import { PERMISSIONS_IPC } from '../../shared/ipc/permissions.js'
 
 interface PermissionsIpcHost {
-  assertTrustedSender(event: IpcMainInvokeEvent): void
+  assertTrustedSender: SenderCheck
   sitePermissionStore(): Pick<SitePermissionStore, 'list' | 'set' | 'remove' | 'clear'>
   /** Tells the shell windows the decisions, and applies those the person changed or forgot to the open tabs. */
   publishSitePermissions(changed: readonly Omit<SitePermissionEntry, 'decision'>[]): void
@@ -35,14 +34,12 @@ function requestedDecision(origin: unknown, permission: unknown, scope: unknown)
 
 /** Dependencies stay lazy because handlers are registered before the window loads. */
 export function registerPermissionsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host: PermissionsIpcHost): void {
-  ipcMain.handle(PERMISSIONS_IPC.list, (event) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(PERMISSIONS_IPC.list, host.assertTrustedSender, () => {
     return host.sitePermissionStore().list()
   })
   ipcMain.handle(
     PERMISSIONS_IPC.set,
-    async (event, origin: unknown, permission: unknown, decision: unknown, scope: unknown) => {
-      host.assertTrustedSender(event)
+    host.assertTrustedSender, async (_event, origin: unknown, permission: unknown, decision: unknown, scope: unknown) => {
       if (!isSitePermissionDecision(decision)) throw new TypeError('Invalid site permission')
       const requested = requestedDecision(origin, permission, scope)
       const entry = await host.sitePermissionStore().set(requested.origin, requested.permission, decision, requested.scope)
@@ -50,15 +47,13 @@ export function registerPermissionsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, ho
       return entry
     }
   )
-  ipcMain.handle(PERMISSIONS_IPC.remove, async (event, origin: unknown, permission: unknown, scope: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(PERMISSIONS_IPC.remove, host.assertTrustedSender, async (_event, origin: unknown, permission: unknown, scope: unknown) => {
     const requested = requestedDecision(origin, permission, scope)
     const removed = await host.sitePermissionStore().remove(requested.origin, requested.permission, requested.scope)
     host.publishSitePermissions(removed ? [{ origin: requested.origin, permission: requested.permission, ...requested.scope }] : [])
     return removed
   })
-  ipcMain.handle(PERMISSIONS_IPC.clear, async (event) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(PERMISSIONS_IPC.clear, host.assertTrustedSender, async () => {
     const forgotten = host.sitePermissionStore().list()
     await host.sitePermissionStore().clear()
     host.publishSitePermissions(forgotten)

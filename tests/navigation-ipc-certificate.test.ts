@@ -1,6 +1,7 @@
 import type { IpcMainInvokeEvent } from 'electron'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { registerNavigationIpc } from '../src/main/navigation-ipc.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 const electron = vi.hoisted(() => ({ exposeInMainWorld: vi.fn(), invoke: vi.fn(), on: vi.fn(), removeListener: vi.fn(), send: vi.fn() }))
 vi.mock('electron', () => ({ contextBridge: { exposeInMainWorld: electron.exposeInMainWorld }, ipcRenderer: electron }))
@@ -15,12 +16,12 @@ function proceedHandler() {
   const handlers = new Map<string, (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown>()
   const state = { tabs: [] }
   const proceedPastCertificateError = vi.fn(async () => state)
-  const assertTrustedSender = vi.fn((event: IpcMainInvokeEvent) => {
+  const assertTrustedSender = vi.fn((event: IpcMainInvokeEvent): undefined => {
     if ((event as unknown as { untrusted?: boolean }).untrusted) throw new Error('Untrusted sender')
   })
   registerNavigationIpc({
     assertTrustedSender,
-    handleBrowserIpc: (channel, listener) => { handlers.set(channel, listener as never) },
+    handleBrowserIpc: checkedIpc((channel, listener) => { handlers.set(channel, listener as never) }).handle,
     tabs: () => ({ proceedPastCertificateError }) as never,
     defaultPdfPageSize: () => 'A4'
   })

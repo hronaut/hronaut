@@ -1,5 +1,5 @@
 import type { IpcMainEvent } from 'electron'
-import type { TypedIpcMain } from '../typed-ipc.js'
+import type { SenderFilter, TypedIpcMain } from '../typed-ipc.js'
 import type { AddressSuggestionOverlay } from '../windows/address-suggestion-overlay.js'
 import type {
   AddressSuggestion,
@@ -11,8 +11,8 @@ import { isResolvedThemeName } from '../../shared/theme.js'
 import { ADDRESS_OVERLAY_IPC, ADDRESS_OVERLAY_VIEW_IPC } from '../../shared/ipc/address-overlay.js'
 
 interface AddressOverlayIpcHost {
-  /** Admits only the main window's shell document, not a detached panel window. */
-  assertMainShellSender(event: IpcMainEvent): void
+  /** Admits only the main window's shell document, not a detached panel window; drops everything after a failed startup. */
+  acceptMainShellMessage: SenderFilter
   /** Why saved workspaces could not start, if they could not; read on every message. */
   workspaceStartupFailure(): Error | undefined
   /** The suggestions view and its state, which the main window's closing resets too. */
@@ -101,30 +101,24 @@ function validatedAddressOverlayRequest(value: unknown): AddressSuggestionOverla
  * registered before the window loads.
  */
 export function registerAddressOverlayIpc(ipcMain: Pick<TypedIpcMain, 'on'>, host: AddressOverlayIpcHost): void {
-  ipcMain.on(ADDRESS_OVERLAY_IPC.show, (event, value: unknown) => {
-    if (host.workspaceStartupFailure()) return
-    host.assertMainShellSender(event)
+  function fromAddressOverlay(event: IpcMainEvent): boolean {
+    return !host.workspaceStartupFailure() && host.addressOverlay().isAddressOverlaySender(event)
+  }
+
+  ipcMain.on(ADDRESS_OVERLAY_IPC.show, host.acceptMainShellMessage, (event, value: unknown) => {
     const request = validatedAddressOverlayRequest(value)
     host.addressOverlay().show(request, event.sender)
   })
-  ipcMain.on(ADDRESS_OVERLAY_IPC.hide, (event) => {
-    if (host.workspaceStartupFailure()) return
-    host.assertMainShellSender(event)
+  ipcMain.on(ADDRESS_OVERLAY_IPC.hide, host.acceptMainShellMessage, () => {
     host.addressOverlay().hide()
   })
-  ipcMain.on(ADDRESS_OVERLAY_IPC.returnFocus, (event) => {
-    if (host.workspaceStartupFailure()) return
-    host.assertMainShellSender(event)
+  ipcMain.on(ADDRESS_OVERLAY_IPC.returnFocus, host.acceptMainShellMessage, () => {
     host.addressOverlay().returnFocus()
   })
-  ipcMain.on(ADDRESS_OVERLAY_VIEW_IPC.measured, (event, value: unknown) => {
-    if (host.workspaceStartupFailure()) return
-    if (!host.addressOverlay().isAddressOverlaySender(event)) return
+  ipcMain.on(ADDRESS_OVERLAY_VIEW_IPC.measured, fromAddressOverlay, (event, value: unknown) => {
     host.addressOverlay().measured(value, event.sender)
   })
-  ipcMain.on(ADDRESS_OVERLAY_VIEW_IPC.select, (event, value: unknown) => {
-    if (host.workspaceStartupFailure()) return
-    if (!host.addressOverlay().isAddressOverlaySender(event)) return
+  ipcMain.on(ADDRESS_OVERLAY_VIEW_IPC.select, fromAddressOverlay, (_event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
       throw new TypeError('Invalid address suggestion selection')
     }

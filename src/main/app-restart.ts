@@ -1,6 +1,6 @@
 import { dirname, resolve, win32 } from 'node:path'
-import type { IpcMainInvokeEvent, RelaunchOptions } from 'electron'
-import type { TypedIpcMain } from './typed-ipc.js'
+import type { RelaunchOptions } from 'electron'
+import type { SenderCheck, TypedIpcMain } from './typed-ipc.js'
 import type { AppQuitState } from './app-lifecycle.js'
 import { STARTUP_LAUNCH_ARGUMENT } from './startup-launch.js'
 import { SETTINGS_IPC } from '../shared/ipc/settings.js'
@@ -55,7 +55,7 @@ function appArgumentIndex(args: readonly string[], { cwd, appPath }: RestartCont
 }
 
 interface AppRestartIpcHost {
-  assertTrustedSender(event: IpcMainInvokeEvent): void
+  assertTrustedSender: SenderCheck
   /** Asks before cancelling downloads in progress, as Hronaut's own Quit does; resolves whether to go on. */
   confirmQuit(): Promise<boolean>
   quitState: AppQuitState
@@ -72,8 +72,7 @@ interface AppRestartIpcHost {
 export function registerAppRestartIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host: AppRestartIpcHost): void {
   // Electron starts one more Hronaut for every relaunch it is asked for, so a second click restarts only once.
   let restarting = false
-  ipcMain.handle(SETTINGS_IPC.restart, async (event) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.restart, host.assertTrustedSender, async () => {
     if (restarting) return true
     if (!await host.confirmQuit()) return false
     if (restarting) return true

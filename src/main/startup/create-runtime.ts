@@ -29,6 +29,7 @@ import { homeWorkspaceState } from '../home/home-workspace-actions.js'
 import { createIpcGuards, trustedShellUrl, trustedUrlMatches } from '../ipc-guards.js'
 import { createCommercialLicenseRuntime } from '../license/commercial-license-runtime.js'
 import { withTranslatedIpcErrors } from '../localized-error.js'
+import { senderCheckedIpc } from '../typed-ipc.js'
 import { paceCommandProgress } from '../mcp-runtime/command-progress.js'
 import { createMcpControlState } from '../mcp-runtime/mcp-control-state.js'
 import { McpPauseState } from '../mcp-runtime/mcp-pause-state.js'
@@ -559,13 +560,12 @@ export function createRuntime(host: RuntimeHost): Runtime {
     refreshHomeAfterCommittedChange
   })
 
-  // Hronaut's handlers register here, so a LocalizedError reaches Hronaut's own pages in the interface language; only the
-  // synchronous bootstraps below stay on ipcMain itself. The sender check is read only when a handler fails, after the
-  // guards below exist.
-  const hronautIpcMain = withTranslatedIpcErrors(ipcMain, {
+  // Every handler registers here, so none answers before its sender check and a LocalizedError reaches Hronaut's own pages
+  // in the interface language. isHronautPageSender is read only when a handler fails, after the guards below exist.
+  const hronautIpcMain = senderCheckedIpc(withTranslatedIpcErrors(ipcMain, {
     isHronautPage: (event) => isHronautPageSender(event),
     text
-  })
+  }))
 
   const ipcGuards = createIpcGuards({
     ipcMain: hronautIpcMain,
@@ -670,7 +670,7 @@ export function createRuntime(host: RuntimeHost): Runtime {
   const browser = new Browser(window, createBrowserOptions({
     partition: PARTITION, profile, services, receipts, shortcuts, requestHelp, downloadsUnderWayIcons
   }))
-  registerPageBootstrapIpc({ ipcMain, tabs })
+  registerPageBootstrapIpc({ ipcMain: hronautIpcMain, tabs })
   registerAppIpc(services)
   followMainWindow(window, {
     mainWindowRefs, panelWindowRefs, tabs, settingsState, appQuitState, undoOffers, addressSuggestionOverlay, shellOverlays,

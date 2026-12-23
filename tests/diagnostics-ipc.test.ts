@@ -1,6 +1,7 @@
 import type { IpcMain, IpcMainInvokeEvent } from 'electron'
 import { expect, it, vi } from 'vitest'
 import { registerDiagnosticsIpc } from '../src/main/diagnostics-ipc.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 // The handlers call the visual diff and video preview with the browser; they run on the fake browser's stubs.
 vi.mock('../src/main/browser/visual-compare/visual-compare.js', async (importOriginal) => ({
@@ -87,7 +88,7 @@ function fixture() {
     pngDataUrl: vi.fn(() => 'data:image/png;base64,diff'),
     copyPng: vi.fn(async () => ({ width: 20, height: 30 })), pickVideoAudio: vi.fn<() => Promise<string | undefined>>()
   }
-  registerDiagnosticsIpc({ handle: (channel, listener) => { listeners.set(channel, listener) } }, host)
+  registerDiagnosticsIpc(checkedIpc((channel, listener) => { listeners.set(channel, listener) }), host)
   const event = {} as IpcMainInvokeEvent
   const invoke = (channel: string, ...args: unknown[]) => Promise.resolve().then(() => listeners.get(`browser:${channel}`)!(event, ...args))
   return { listeners, host, tabs, event, invoke }

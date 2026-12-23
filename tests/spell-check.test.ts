@@ -1,6 +1,7 @@
-import type { IpcMain, IpcMainInvokeEvent, Session } from 'electron'
+import type { IpcMainInvokeEvent, Session } from 'electron'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { AppSettings } from '../src/shared/types.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 vi.mock('electron', () => ({ app: { getPath: () => '' }, nativeTheme: {}, session: { fromPartition: vi.fn() } }))
 
@@ -183,9 +184,9 @@ describe('spell check', () => {
 
   it('takes only a boolean from a trusted shell over IPC', async () => {
     const handlers = new Map<string, Handler>()
-    const ipcMain = { handle: (channel: string, handler: Handler) => { handlers.set(channel, handler) } } as unknown as IpcMain
+    const ipcMain = checkedIpc((channel: string, handler: Handler) => { handlers.set(channel, handler) })
     const setEnabled = vi.fn(async (enabled: boolean) => ({ ...DEFAULT_SETTINGS, spellCheck: enabled }))
-    const assertTrustedSender = vi.fn((event: IpcMainInvokeEvent) => {
+    const assertTrustedSender = vi.fn((event: IpcMainInvokeEvent): undefined => {
       if ((event as unknown as { untrusted?: boolean }).untrusted) throw new Error('untrusted sender')
     })
     registerSpellCheckIpc(ipcMain, {
@@ -368,9 +369,9 @@ describe('spell check languages', () => {
 
   it('reads the languages and takes only different languages with dictionaries from a trusted shell over IPC', async () => {
     const handlers = new Map<string, Handler>()
-    const ipcMain = { handle: (channel: string, handler: Handler) => { handlers.set(channel, handler) } } as unknown as IpcMain
+    const ipcMain = checkedIpc((channel: string, handler: Handler) => { handlers.set(channel, handler) })
     const setLanguages = vi.fn(async (languages: readonly string[]) => ({ ...DEFAULT_SETTINGS, spellCheckLanguages: [...languages] }))
-    const assertTrustedSender = vi.fn((event: IpcMainInvokeEvent) => {
+    const assertTrustedSender = vi.fn((event: IpcMainInvokeEvent): undefined => {
       if ((event as unknown as { untrusted?: boolean }).untrusted) throw new Error('untrusted sender')
     })
     registerSpellCheckIpc(ipcMain, {

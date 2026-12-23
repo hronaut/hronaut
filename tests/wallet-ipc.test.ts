@@ -3,6 +3,7 @@ import { expect, it, vi } from 'vitest'
 import { registerWalletIpc } from '../src/main/wallet/ipc.js'
 import type { WalletBroker } from '../src/main/wallet/broker.js'
 import type { WalletService } from '../src/main/wallet/service.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 type Host = Parameters<typeof registerWalletIpc>[1]
 type Listener = Parameters<IpcMain['handle']>[1]
@@ -54,7 +55,7 @@ function fixture() {
     generateWallet: vi.fn<Host['generateWallet']>()
   }
   const listeners = new Map<string, Listener>()
-  registerWalletIpc({ handle: (channel, listener) => { listeners.set(channel, listener) } }, host)
+  registerWalletIpc(checkedIpc((channel, listener) => { listeners.set(channel, listener) }), host)
   const event = {} as IpcMainInvokeEvent
   const invoke = (channel: string, ...args: unknown[]) => Promise.resolve().then(() => listeners.get(channel)!(event, ...args))
   return { service, broker, host, context, listeners, event, invoke }

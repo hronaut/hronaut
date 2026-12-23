@@ -1,8 +1,9 @@
-import type { IpcMain, IpcMainInvokeEvent } from 'electron'
+import type { IpcMainInvokeEvent } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import { LocalizedError } from '../src/main/localized-error.js'
 import { SITE_SEARCH_LIMIT, type SiteSearch } from '../src/shared/site-search.js'
 import type { AppSettings } from '../src/shared/types.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 vi.mock('electron', () => ({ app: { getPath: () => '' }, nativeTheme: {} }))
 
@@ -18,7 +19,7 @@ const WIKIPEDIA = { name: 'Wikipedia', keyword: 'W', url: 'https://en.wikipedia.
 
 function siteSearchIpc(siteSearches: SiteSearch[] = []) {
   const handlers = new Map<string, Handler>()
-  const ipcMain = { handle: (channel: string, handler: Handler) => { handlers.set(channel, handler) } } as unknown as IpcMain
+  const ipcMain = checkedIpc((channel: string, handler: Handler) => { handlers.set(channel, handler) })
   let settings: AppSettings = { ...DEFAULT_SETTINGS, siteSearches }
   // Each save takes a turn of the event loop, as the settings file's write does.
   const host = {

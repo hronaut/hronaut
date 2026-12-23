@@ -7,6 +7,7 @@ vi.mock('electron', () => ({ app: { getPath: () => '' }, session: { fromPartitio
 
 import { registerPermissionsIpc } from '../src/main/site-data/permissions-ipc.js'
 import { SitePermissionStore } from '../src/main/site-data/site-permission-store.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 const WORK = '01912345-6789-7abc-8def-0123456789ab'
 const origin = 'https://widget.example'
@@ -28,7 +29,7 @@ async function createBridge() {
   await store.set(origin, 'geolocation', 'allow', { workspaceId: WORK, embeddedIn: page })
   const handlers = new Map<string, (...args: unknown[]) => unknown>()
   const publishSitePermissions = vi.fn()
-  registerPermissionsIpc({ handle: (channel: string, listener: (...args: unknown[]) => unknown) => { handlers.set(channel, listener) } } as never, {
+  registerPermissionsIpc(checkedIpc((channel: string, listener: (...args: unknown[]) => unknown) => { handlers.set(channel, listener) }), {
     assertTrustedSender: () => undefined,
     sitePermissionStore: () => store,
     publishSitePermissions

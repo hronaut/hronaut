@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
-import type { App, IpcMainInvokeEvent } from 'electron'
-import type { TypedIpcMain } from './typed-ipc.js'
+import type { App } from 'electron'
+import type { SenderCheck, TypedIpcMain } from './typed-ipc.js'
 import type { AppSettings } from '../shared/types.js'
 import { SETTINGS_IPC } from '../shared/ipc/settings.js'
 
@@ -32,7 +32,7 @@ export function applySavedGraphicsAcceleration(
 }
 
 interface GraphicsAccelerationIpcHost {
-  assertTrustedSender(event: IpcMainInvokeEvent): void
+  assertTrustedSender: SenderCheck
   /** What this run applied at its start. */
   inUse: boolean
   /** The current settings; read on every use because each committed update replaces the object. */
@@ -46,12 +46,10 @@ export function registerGraphicsAccelerationIpc(
   ipcMain: Pick<TypedIpcMain, 'handle'>,
   host: GraphicsAccelerationIpcHost
 ): void {
-  ipcMain.handle(SETTINGS_IPC.graphicsAccelerationInUse, (event) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.graphicsAccelerationInUse, host.assertTrustedSender, () => {
     return host.inUse
   })
-  ipcMain.handle(SETTINGS_IPC.setGraphicsAcceleration, async (event, enabled: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setGraphicsAcceleration, host.assertTrustedSender, async (_event, enabled: unknown) => {
     if (typeof enabled !== 'boolean') throw new TypeError('Graphics acceleration preference must be a boolean')
     await host.updateSettings({ graphicsAcceleration: enabled })
     host.publishSettings()

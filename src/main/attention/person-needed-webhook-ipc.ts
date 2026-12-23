@@ -1,6 +1,6 @@
-import { app, type IpcMainInvokeEvent } from 'electron'
+import { app } from 'electron'
 import { join } from 'node:path'
-import type { TypedIpcMain } from '../typed-ipc.js'
+import type { SenderCheck, TypedIpcMain } from '../typed-ipc.js'
 import { SETTINGS_IPC } from '../../shared/ipc/settings.js'
 import { createPersonNeededWebhook, type PersonNeededWebhook } from './person-needed-webhook.js'
 
@@ -17,21 +17,17 @@ export function personNeededWebhook(): PersonNeededWebhook {
 }
 
 /** Settings' Message me elsewhere: reads and changes the webhook, and sends a test message, for the trusted shell only. */
-export function registerPersonNeededWebhookIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, assertTrustedSender: (event: IpcMainInvokeEvent) => void): void {
-  ipcMain.handle(SETTINGS_IPC.getPersonNeededWebhook, async (event) => {
-    assertTrustedSender(event)
+export function registerPersonNeededWebhookIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, assertTrustedSender: SenderCheck): void {
+  ipcMain.handle(SETTINGS_IPC.getPersonNeededWebhook, assertTrustedSender, async () => {
     return personNeededWebhook().settings()
   })
-  ipcMain.handle(SETTINGS_IPC.setPersonNeededWebhook, async (event, config: unknown) => {
-    assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setPersonNeededWebhook, assertTrustedSender, async (_event, config: unknown) => {
     return personNeededWebhook().configure(config as never)
   })
-  ipcMain.handle(SETTINGS_IPC.renewPersonNeededWebhookSecret, async (event) => {
-    assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.renewPersonNeededWebhookSecret, assertTrustedSender, async () => {
     return personNeededWebhook().renewSecret()
   })
-  ipcMain.handle(SETTINGS_IPC.testPersonNeededWebhook, async (event) => {
-    assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.testPersonNeededWebhook, assertTrustedSender, async () => {
     return personNeededWebhook().test()
   })
 }

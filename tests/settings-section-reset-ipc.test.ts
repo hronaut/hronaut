@@ -1,6 +1,7 @@
-import type { IpcMain, IpcMainInvokeEvent } from 'electron'
+import type { IpcMainInvokeEvent } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import type { AppSettings } from '../src/shared/types.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 vi.mock('electron', () => ({ app: { getPath: () => '' }, nativeTheme: {} }))
 const webhook = vi.hoisted(() => ({ configure: vi.fn(async () => undefined) }))
@@ -49,13 +50,13 @@ const PERFORMANCE_KEYS = ['memorySaverEnabled', 'memorySaverTimeoutMinutes', 'gr
 
 function settingsIpc(packaged = false, saveFails = false) {
   const handlers = new Map<string, Handler>()
-  const ipcMain = { handle: (channel: string, handler: Handler) => { handlers.set(channel, handler) }, on: () => ipcMain } as unknown as IpcMain
+  const ipcMain = checkedIpc((channel: string, handler: Handler) => { handlers.set(channel, handler) })
   let settings: AppSettings = { ...DEFAULT_SETTINGS, ...CHANGED }
   const startupLaunchManager = { setEnabled: vi.fn(async () => undefined) }
   const setMemorySaverSettings = vi.fn()
   const host = {
     assertTrustedSender: vi.fn(),
-    handleBrowserIpc: (channel: string, handler: Handler) => { handlers.set(channel, handler) },
+    handleBrowserIpc: checkedIpc((channel: string, handler: Handler) => { handlers.set(channel, handler) }).handle,
     tabs: () => ({ setMemorySaverSettings }),
     isPackaged: () => packaged,
     startupLaunchManager: () => startupLaunchManager,

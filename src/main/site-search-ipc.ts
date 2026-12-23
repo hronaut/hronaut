@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { IpcMainInvokeEvent } from 'electron'
-import type { TypedIpcMain } from './typed-ipc.js'
+import type { SenderCheck, TypedIpcMain } from './typed-ipc.js'
 import { LocalizedError } from './localized-error.js'
 import {
   SITE_SEARCH_LIMIT,
@@ -15,7 +14,7 @@ import type { AppSettings } from '../shared/types.js'
 import { SETTINGS_IPC } from '../shared/ipc/settings.js'
 
 interface SiteSearchIpcHost {
-  assertTrustedSender(event: IpcMainInvokeEvent): void
+  assertTrustedSender: SenderCheck
   /** The current settings; read on every use because each committed update replaces the object. */
   settings(): AppSettings
   updateSettings(updates: Partial<AppSettings>): Promise<AppSettings>
@@ -45,16 +44,14 @@ export function registerSiteSearchIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, hos
     return siteSearchFromDraft(id, draft)
   }
 
-  ipcMain.handle(SETTINGS_IPC.addSiteSearch, (event, draft: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.addSiteSearch, host.assertTrustedSender, (_event, draft: unknown) => {
     if (!isSiteSearchDraft(draft)) throw new TypeError('Invalid site search')
     return change((current) => {
       if (current.length >= SITE_SEARCH_LIMIT) throw new LocalizedError('appErrors.settings.siteSearchListFull')
       return [...current, checked(randomUUID(), draft, current)]
     })
   })
-  ipcMain.handle(SETTINGS_IPC.updateSiteSearch, (event, id: unknown, draft: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.updateSiteSearch, host.assertTrustedSender, (_event, id: unknown, draft: unknown) => {
     if (!isSiteSearchId(id) || !isSiteSearchDraft(draft)) throw new TypeError('Invalid site search')
     return change((current) => {
       if (!current.some((entry) => entry.id === id)) throw new LocalizedError('appErrors.settings.siteSearchMissing')
@@ -63,8 +60,7 @@ export function registerSiteSearchIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, hos
       return current.map((entry) => entry.id === id ? updated : entry)
     })
   })
-  ipcMain.handle(SETTINGS_IPC.removeSiteSearch, (event, id: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.removeSiteSearch, host.assertTrustedSender, (_event, id: unknown) => {
     if (!isSiteSearchId(id)) throw new TypeError('Invalid site search')
     // A site search another window deleted first is gone already, as it should be.
     return change((current) => current.filter((entry) => entry.id !== id))

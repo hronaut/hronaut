@@ -27,37 +27,16 @@ export const AGENT_GUIDE_URLS = Object.freeze({
   generic: 'https://hronaut.dev/setup#client-configurations'
 } as const satisfies Readonly<Record<AgentGuideId, `https://hronaut.dev/${string}`>>)
 
-function fixedExternalLinkHandler<Event>(
-  url: string,
-  assertTrustedSender: (event: Event) => void,
-  openExternal: (url: string) => Promise<unknown>
-): (event: Event) => Promise<void> {
-  return async (event: Event): Promise<void> => {
-    assertTrustedSender(event)
-    await openExternal(url)
-  }
+export function setupFeedbackHandler(openExternal: (url: string) => Promise<unknown>): () => Promise<void> {
+  return async () => { await openExternal(SETUP_FEEDBACK_URL) }
 }
 
-export function setupFeedbackHandler<Event>(
-  assertTrustedSender: (event: Event) => void,
-  openExternal: (url: string) => Promise<unknown>
-): (event: Event) => Promise<void> {
-  return fixedExternalLinkHandler(SETUP_FEEDBACK_URL, assertTrustedSender, openExternal)
+export function setupHelpHandler(openExternal: (url: string) => Promise<unknown>): () => Promise<void> {
+  return async () => { await openExternal(SETUP_HELP_URL) }
 }
 
-export function setupHelpHandler<Event>(
-  assertTrustedSender: (event: Event) => void,
-  openExternal: (url: string) => Promise<unknown>
-): (event: Event) => Promise<void> {
-  return fixedExternalLinkHandler(SETUP_HELP_URL, assertTrustedSender, openExternal)
-}
-
-export function agentGuideHandler<Event>(
-  assertTrustedSender: (event: Event) => void,
-  openExternal: (url: string) => Promise<unknown>
-): (event: Event, clientId: unknown) => Promise<void> {
-  return async (event: Event, clientId: unknown): Promise<void> => {
-    assertTrustedSender(event)
+export function agentGuideHandler(openExternal: (url: string) => Promise<unknown>): (event: unknown, clientId: unknown) => Promise<void> {
+  return async (_event, clientId) => {
     if (!isAgentGuideId(clientId)) {
       throw new TypeError('Invalid Hronaut Home agent guide ID')
     }

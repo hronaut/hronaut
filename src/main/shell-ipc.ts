@@ -1,5 +1,5 @@
-import type { BrowserWindow, IpcMainEvent, IpcMainInvokeEvent, WebContents } from 'electron'
-import type { TypedIpcMain } from './typed-ipc.js'
+import type { BrowserWindow, IpcMainEvent, WebContents } from 'electron'
+import type { SenderCheck, SenderFilter, TypedIpcMain } from './typed-ipc.js'
 import type { AppQuitState } from './app-lifecycle.js'
 import type { FollowSuspensionState } from './overlays/agent-card-overlay.js'
 import type { Browser } from './browser/browser.js'
@@ -15,15 +15,13 @@ import { isShellTabField } from '../shared/tab-field.js'
 import { shellRanShortcut } from './windows/shell-key-handoff.js'
 
 interface ShellIpcHost {
-  assertTrustedSender(event: IpcMainInvokeEvent): void
-  /** Admits only the main window's shell document, not a detached panel window. */
-  assertMainShellSender(event: IpcMainInvokeEvent | IpcMainEvent): void
+  assertTrustedSender: SenderCheck
+  /** Admits only the main window's shell document, not a detached panel window; drops everything after a failed startup. */
+  acceptMainShellMessage: SenderFilter
   /** Whether a message came from the main window's shell document, not a detached panel window. */
   isMainShellSender(event: IpcMainEvent): boolean
   /** Registers a handler that is refused while saved workspaces are still initializing or failed to start. */
   handleBrowserIpc: TypedIpcMain['handle']
-  /** Why saved workspaces could not start, if they could not; read on every check. */
-  workspaceStartupFailure(): Error | undefined
   /** Writes text to the system clipboard after earlier clipboard writes, verifying it arrived. */
   copyTextToClipboard(text: string): Promise<void>
   showWindow(): void
@@ -50,31 +48,24 @@ interface ShellIpcHost {
  * registered before the window loads.
  */
 export function registerShellIpc(ipcMain: Pick<TypedIpcMain, 'handle' | 'on'>, host: ShellIpcHost): void {
-  host.handleBrowserIpc(SHELL_IPC.copyText, async (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(SHELL_IPC.copyText, host.assertTrustedSender, async (_event, value: unknown) => {
     if (typeof value !== 'string') throw new TypeError('Clipboard text must be a string')
     await host.copyTextToClipboard(value)
   })
-  host.handleBrowserIpc(SHELL_IPC.show, (event) => { host.assertTrustedSender(event); host.showWindow() })
-  host.handleBrowserIpc(SHELL_IPC.quit, (event) => {
-    host.assertTrustedSender(event)
+  host.handleBrowserIpc(SHELL_IPC.show, host.assertTrustedSender, () => { host.showWindow() })
+  host.handleBrowserIpc(SHELL_IPC.quit, host.assertTrustedSender, () => {
     host.quit.quitting = true
     host.quitApp()
   })
-  ipcMain.handle(SHELL_IPC.isWindowFocused, (event) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SHELL_IPC.isWindowFocused, host.assertTrustedSender, (event) => {
     return host.windowFromWebContents(event.sender)?.isFocused() ?? false
   })
-  ipcMain.on(SHELL_IPC.toolbarHeight, (event, height: unknown) => {
-    if (host.workspaceStartupFailure()) return
-    host.assertMainShellSender(event)
+  ipcMain.on(SHELL_IPC.toolbarHeight, host.acceptMainShellMessage, (event, height: unknown) => {
     if (typeof height !== 'number' || !Number.isFinite(height)) throw new TypeError('Invalid toolbar height')
     setToolbarHeight(host.tabs(), scaleShellMetric(height, event.sender.getZoomFactor()))
     host.toastOverlay().relayout()
   })
-  ipcMain.on(SHELL_IPC.contentInsets, (event, value: unknown) => {
-    if (host.workspaceStartupFailure()) return
-    host.assertMainShellSender(event)
+  ipcMain.on(SHELL_IPC.contentInsets, host.acceptMainShellMessage, (event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid browser content insets')
     const { top, right, bottom, left } = value as Record<string, unknown>
     if (![top, right, bottom, left].every((inset) => typeof inset === 'number' && Number.isFinite(inset))) {
@@ -88,54 +79,40 @@ export function registerShellIpc(ipcMain: Pick<TypedIpcMain, 'handle' | 'on'>, h
     })
     host.toastOverlay().relayout()
   })
-  ipcMain.on(SHELL_IPC.contentOccluded, (event, occluded: unknown, request: unknown) => {
-    if (host.workspaceStartupFailure()) return
-    host.assertMainShellSender(event)
+  ipcMain.on(SHELL_IPC.contentOccluded, host.acceptMainShellMessage, (_event, occluded: unknown, request: unknown) => {
     if (typeof occluded !== 'boolean') throw new TypeError('Invalid browser content occlusion state')
     // The report that the pages left the screen names this request, so the shell can tell it from one for an earlier request.
     if (typeof request !== 'number' || !Number.isSafeInteger(request) || request < 0) throw new TypeError('Invalid browser content occlusion request')
     setBrowserContentOccluded(host.tabs(), occluded, request)
     host.sidebarOverlay().occlusionChanged(occluded)
   })
-  ipcMain.on(SHELL_IPC.occlusionSnapshotPresented, (event, id: unknown) => {
-    if (host.workspaceStartupFailure()) return
-    host.assertMainShellSender(event)
+  ipcMain.on(SHELL_IPC.occlusionSnapshotPresented, host.acceptMainShellMessage, (_event, id: unknown) => {
     if (!Number.isSafeInteger(id) || (id as number) < 1) throw new TypeError('Invalid occlusion snapshot')
     host.tabs().occlusionSnapshot.present(id as number)
   })
   // Detached panel windows draw the same states, but only the main window's shell paces them.
-  ipcMain.on(TABS_IPC.stateDrawn, (event) => {
-    if (!host.isMainShellSender(event)) return
+  ipcMain.on(TABS_IPC.stateDrawn, host.isMainShellSender, () => {
     host.tabs().statePublication.drawn()
   })
-  ipcMain.on(SHELL_IPC.windowControlsScrim, (event, color: unknown) => {
-    if (host.workspaceStartupFailure()) return
-    host.assertMainShellSender(event)
+  ipcMain.on(SHELL_IPC.windowControlsScrim, host.acceptMainShellMessage, (_event, color: unknown) => {
     const scrim = color === null ? null : parseScrimColor(color)
     if (color !== null && !scrim) throw new TypeError('Invalid window controls scrim')
     host.setWindowControlsScrim(scrim)
     host.applyMainWindowTitleBarOverlay()
   })
-  ipcMain.on(SHELL_IPC.followAgentActivitySuspended, (event, suspended: unknown) => {
-    if (host.workspaceStartupFailure()) return
-    host.assertMainShellSender(event)
+  ipcMain.on(SHELL_IPC.followAgentActivitySuspended, host.acceptMainShellMessage, (_event, suspended: unknown) => {
     if (typeof suspended !== 'boolean') throw new TypeError('Invalid follow-agent activity suspension state')
     host.followSuspension.shellSuspended = suspended
     setFollowAgentActivitySuspended(host.tabs(), host.followSuspension.shellSuspended || host.followSuspension.agentCardOpen)
   })
-  ipcMain.on(SHELL_IPC.shortcutRan, (event, hold: unknown) => {
-    host.assertMainShellSender(event)
+  ipcMain.on(SHELL_IPC.shortcutRan, host.acceptMainShellMessage, (event, hold: unknown) => {
     if (typeof hold === 'number') shellRanShortcut(event.sender, hold)
   })
-  ipcMain.on(SHELL_IPC.tabFieldFocused, (event, field: unknown) => {
-    if (host.workspaceStartupFailure()) return
-    host.assertMainShellSender(event)
+  ipcMain.on(SHELL_IPC.tabFieldFocused, host.acceptMainShellMessage, (_event, field: unknown) => {
     if (field !== null && !isShellTabField(field)) throw new TypeError('Invalid tab field')
     host.tabs().shellTabField = field
   })
-  ipcMain.on(SHELL_IPC.historyShown, (event, shown: unknown) => {
-    if (host.workspaceStartupFailure()) return
-    host.assertMainShellSender(event)
+  ipcMain.on(SHELL_IPC.historyShown, host.acceptMainShellMessage, (_event, shown: unknown) => {
     if (typeof shown !== 'boolean') throw new TypeError('Invalid History state')
     host.tabs().shellHistoryShown = shown
   })

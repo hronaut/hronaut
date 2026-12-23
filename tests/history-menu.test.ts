@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events'
 import type { IpcMainInvokeEvent, MenuItemConstructorOptions } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 const built = vi.hoisted(() => ({ menus: [] as Array<{ template: MenuItemConstructorOptions[]; popup: unknown[] }> }))
 vi.mock('electron', () => ({
@@ -241,7 +242,7 @@ describe('the history list request from the shell', () => {
     const { browser } = setup(pages(3), 1)
     registerNavigationIpc({
       assertTrustedSender,
-      handleBrowserIpc: (channel, listener) => { handlers.set(channel, listener as never) },
+      handleBrowserIpc: checkedIpc((channel, listener) => { handlers.set(channel, listener as never) }).handle,
       tabs: () => browser,
       defaultPdfPageSize: () => 'A4'
     })

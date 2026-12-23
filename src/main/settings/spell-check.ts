@@ -1,5 +1,5 @@
-import type { IpcMainInvokeEvent, Session } from 'electron'
-import type { TypedIpcMain } from '../typed-ipc.js'
+import type { Session } from 'electron'
+import type { SenderCheck, TypedIpcMain } from '../typed-ipc.js'
 import type { AppSettings, SpellCheckLanguages } from '../../shared/types.js'
 import { SETTINGS_IPC } from '../../shared/ipc/settings.js'
 
@@ -163,23 +163,20 @@ export function createSpellCheck(host: SpellCheckHost): {
 export function registerSpellCheckIpc(
   ipcMain: Pick<TypedIpcMain, 'handle'>,
   host: {
-    assertTrustedSender(event: IpcMainInvokeEvent): void
+    assertTrustedSender: SenderCheck
     setEnabled(enabled: boolean): Promise<AppSettings>
     languages(): SpellCheckLanguages
     setLanguages(languages: readonly string[]): Promise<AppSettings>
   }
 ): void {
-  ipcMain.handle(SETTINGS_IPC.setSpellCheck, async (event, enabled: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setSpellCheck, host.assertTrustedSender, async (_event, enabled: unknown) => {
     if (typeof enabled !== 'boolean') throw new TypeError('Spell check must be a boolean')
     return await host.setEnabled(enabled)
   })
-  ipcMain.handle(SETTINGS_IPC.getSpellCheckLanguages, (event) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.getSpellCheckLanguages, host.assertTrustedSender, () => {
     return host.languages()
   })
-  ipcMain.handle(SETTINGS_IPC.setSpellCheckLanguages, async (event, value: unknown) => {
-    host.assertTrustedSender(event)
+  ipcMain.handle(SETTINGS_IPC.setSpellCheckLanguages, host.assertTrustedSender, async (_event, value: unknown) => {
     const { available } = host.languages()
     // Array.from reads a hole in a sparse array as undefined, which `every` would skip.
     const languages: unknown[] = Array.isArray(value) ? Array.from(value) : []

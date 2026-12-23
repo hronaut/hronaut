@@ -1,6 +1,7 @@
-import type { IpcMain, IpcMainInvokeEvent, RelaunchOptions } from 'electron'
+import type { IpcMainInvokeEvent, RelaunchOptions } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import { registerAppRestartIpc, restartOptions, type RestartContext } from '../src/main/app-restart.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 // A change that applies at the next start, such as graphics acceleration or the system title bar, only said to restart
 // Hronaut, and closing its window may just hide it in the tray. As Chrome's Relaunch, Settings now restarts it.
@@ -9,7 +10,7 @@ type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown
 
 function restartIpc(confirmQuit: () => Promise<boolean> = async () => true, context: Partial<RestartContext> = {}) {
   const handlers = new Map<string, Handler>()
-  const ipcMain = { handle: (channel: string, handler: Handler) => { handlers.set(channel, handler) } } as unknown as IpcMain
+  const ipcMain = checkedIpc((channel: string, handler: Handler) => { handlers.set(channel, handler) })
   const calls: string[] = []
   const host = {
     assertTrustedSender: vi.fn(),

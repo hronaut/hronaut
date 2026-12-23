@@ -1,8 +1,9 @@
 import { EventEmitter } from 'node:events'
 import { expect, it, vi } from 'vitest'
-import type { IpcMain, WebContents } from 'electron'
+import type { WebContents } from 'electron'
 import { FixedDateController, type FixedDateTarget } from '../src/main/browser/fixed-date/fixed-date.js'
 import { registerPageBootstrapIpc } from '../src/main/page-bootstrap-ipc.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 // The fake browser stubs these, which are functions now; the mock reaches its stubs.
 vi.mock('../src/main/browser/react-inspection/browser-react-inspection.js', async (importOriginal) => ({
@@ -156,7 +157,7 @@ it('answers only the top-level frame of a tab, with React inspection in the same
   const fixedDateBootstrap = vi.fn(() => ({ enabled: true as const, epochMs: AT }))
   const reactInspectionBootstrap = vi.fn(() => ({ enabled: false }))
   const tabs = { fixedDateController: { bootstrap: fixedDateBootstrap }, reactInspectionBootstrap }
-  registerPageBootstrapIpc({ ipcMain: { on: (name: string, handler: unknown) => { channel = name; listener = handler as typeof listener } } as unknown as Pick<IpcMain, 'on'>, tabs: () => tabs as never })
+  registerPageBootstrapIpc({ ipcMain: checkedIpc((name: string, handler: unknown) => { channel = name; listener = handler as typeof listener }), tabs: () => tabs as never })
   expect(channel).toBe('page:bootstrap')
   const nothing = { reactInspection: { enabled: false }, fixedDate: { enabled: false } }
   const mainFrame = { origin: ORIGIN }

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { registerHomeIpc } from '../src/main/home/home-ipc.js'
 import { DEFAULT_SETTINGS } from '../src/main/settings/settings-store.js'
 import { HOME_IPC } from '../src/shared/ipc/home.js'
+import { checkedIpc } from './helpers/checked-ipc.js'
 
 const calls = vi.hoisted(() => ({
   previews: [] as string[][],
@@ -23,7 +24,7 @@ function home(url = 'hronaut://home/') {
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
   const browser = { tabs: new Map([['page', { url: 'https://page.example.com/' }], ['home', { url: 'hronaut://home/' }]]) }
   registerHomeIpc({
-    handleBrowserIpc: (channel, listener) => { handlers.set(channel, listener as never) },
+    handleBrowserIpc: checkedIpc((channel, listener) => { handlers.set(channel, listener as never) }).handle,
     workspaceStartupFailure: () => undefined,
     tabs: () => browser as never,
     mainWindow: () => null,

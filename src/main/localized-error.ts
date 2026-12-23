@@ -1,5 +1,5 @@
 import type { IpcMainInvokeEvent } from 'electron'
-import type { TypedIpcMain } from './typed-ipc.js'
+import type { UncheckedIpcMain } from './typed-ipc.js'
 import { translate, type MessageKey, type MessageParameters } from '../shared/i18n.js'
 
 interface LocalizedErrorOptions {
@@ -42,17 +42,17 @@ interface TranslatedIpcErrorsHost {
 }
 
 /**
- * The ipcMain Hronaut's handlers register on. A LocalizedError a handler throws reaches Hronaut's own pages in the
+ * Electron's ipcMain as senderCheckedIpc registers on it. A LocalizedError a handler or its sender check throws reaches Hronaut's own pages in the
  * interface language; only an error's message crosses IPC, so the translated error replaces it. Every other error,
  * and every error for a website, passes through unchanged.
  */
 export function withTranslatedIpcErrors(
-  ipcMain: Pick<TypedIpcMain, 'handle' | 'on'>,
+  ipcMain: UncheckedIpcMain,
   host: TranslatedIpcErrorsHost
-): Pick<TypedIpcMain, 'handle' | 'on'> {
+): UncheckedIpcMain {
   return {
     handle(channel, listener) {
-      ipcMain.handle(channel, async (event, ...args: unknown[]) => {
+      ipcMain.handle(channel, async (event, ...args) => {
         try {
           return await listener(event, ...args)
         } catch (error) {
