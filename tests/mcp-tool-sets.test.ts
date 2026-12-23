@@ -17,6 +17,15 @@ import {
 import { mcpCapabilityArgumentValueDigest } from '../src/main/mcp/capability-profile-store.js'
 import { normalizeProfileInput } from '../src/main/mcp/capability-profile-records.js'
 
+/** Where a tool's schema has an object with named fields that also takes others. */
+function objectsTakingUnknownFields(schema: unknown, path: string): string[] {
+  if (typeof schema !== 'object' || schema === null) return []
+  const nested = Object.entries(schema).flatMap(([key, value]) => objectsTakingUnknownFields(value, `${path}.${key}`))
+  const open = 'type' in schema && schema.type === 'object' && 'properties' in schema
+    && (!('additionalProperties' in schema) || schema.additionalProperties !== false)
+  return open ? [path, ...nested] : nested
+}
+
 describe('MCP tool sets', () => {
   it('builds a read-only capability preset with exact read actions for mixed tools', () => {
     const profile = mcpCapabilityProfileInputFromPreset({
@@ -366,6 +375,14 @@ describe('MCP tool sets', () => {
     // Every agent reads these definitions before its first call. Shorten another text rather than raise the number.
     const definitions = firstEssentials.tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }))
     expect(JSON.stringify(definitions).length).toBeLessThan(56_000)
+
+    // A misspelled field must be an error the agent can read, at any depth, never a call that runs without it.
+    expect(complete.tools.flatMap(({ name, inputSchema }) => objectsTakingUnknownFields(inputSchema, name))).toEqual([])
+    for (const name of ['browser_type', 'browser_workspaces', 'browser_human_waiting']) {
+      const answer = await completeClient.callTool({ name, arguments: { misspelled: true } })
+      expect(answer.isError, name).toBe(true)
+      expect(JSON.stringify(answer.content), name).toContain('misspelled')
+    }
   })
 
   it('keeps the transport-session cap under concurrent initialization', async () => {

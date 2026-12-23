@@ -43,7 +43,7 @@ export const networkRouteInputSchema = z.object({
   urlPattern: z.string().min(1).max(2_048),
   method: z.string().min(1).max(32).optional(),
   times: z.number().int().min(1).max(100).optional(),
-  response: z.object({
+  response: z.strictObject({
     status: z.number().int().min(100).max(599).optional(),
     headers: responseHeadersSchema.optional(),
     body: z.string().max(MAX_BODY_BYTES).optional(),
