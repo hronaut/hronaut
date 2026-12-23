@@ -1,4 +1,4 @@
-import { utilityProcess } from 'electron'
+import { utilityProcess, type MessagePortMain } from 'electron'
 import signerPath from './signer/signer.process?modulePath'
 import type { WalletSignerProcess } from './signer-client.js'
 
@@ -6,7 +6,7 @@ import type { WalletSignerProcess } from './signer-client.js'
 export function launchWalletSigner(): WalletSignerProcess {
   const child = utilityProcess.fork(signerPath, [], { serviceName: 'Hronaut Wallet Signer', stdio: 'ignore' })
   return {
-    postMessage: (message) => child.postMessage(message),
+    postMessage: (message, secretPort) => child.postMessage(message, secretPort ? [secretPort as MessagePortMain] : []),
     onMessage: (listener) => { child.on('message', listener) },
     onExit: (listener) => { child.once('exit', () => listener()) },
     kill: () => { child.kill() }

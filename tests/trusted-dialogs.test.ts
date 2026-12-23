@@ -701,6 +701,16 @@ describe('a website’s sign-in in Hronaut’s own dialog', () => {
     expect(showNativeMessageBox).not.toHaveBeenCalled()
   })
 
+  it('cancels a new recovery phrase no shell window can show, since only that window has it', async () => {
+    const { dialogs, main, showNativeMessageBox } = harness()
+    main.window.minimized = true
+    await expect(dialogs.show({
+      message: 'Write it down', buttons: ['I saved it', 'Not yet'], cancelId: 1,
+      variant: { kind: 'wallet-recovery', walletName: 'Treasury', phraseId: 'phrase-1' }
+    })).resolves.toEqual({ response: 1, checkboxChecked: false, unanswered: true })
+    expect(showNativeMessageBox).not.toHaveBeenCalled()
+  })
+
   it('cancels a sign-in the shell showed once its document goes away', async () => {
     const { dialogs, main, ready, showNativeMessageBox } = harness()
     ready()

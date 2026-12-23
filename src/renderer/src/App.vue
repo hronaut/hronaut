@@ -146,6 +146,7 @@ const appDialogsFeatureController = useAppDialogsFeatureController({
   taskManagerApi: window.hronautTaskManager,
   browser,
   trustedDialogsApi: window.hronautTrustedDialogs,
+  walletsApi: window.hronautWallets,
   tabIds: computed(() => state.value.tabs.map((tab) => tab.id)),
   beforeOpen: () => {
     commandPaletteOpen.value = false

@@ -12,6 +12,7 @@ import { WalletService } from '../src/main/wallet/service.js'
 import type { WalletSafeStorage } from '../src/main/wallet/key-provider.js'
 import type { WalletDescriptor, WalletPolicy } from '../src/shared/wallet.js'
 import { startInProcessSigner } from './helpers/in-process-signer.js'
+import { generateWallet } from './helpers/wallet-secrets.js'
 
 const directories: string[] = []
 const brokers: WalletBroker[] = []
@@ -41,7 +42,7 @@ async function setup(environment: 'testnet' | 'mainnet' = 'testnet', dedicatedAg
   directories.push(directory)
   const service = new WalletService({ directory, platform: 'linux', safeStorage: safeStorage(), startSigner: () => startInProcessSigner(async () => 'signed-transaction'), now })
   await service.initialize()
-  const generated = await service.generate({
+  const generated = await generateWallet(service, {
     name: 'Wallet', chainFamily: 'evm',
     network: { id: environment === 'mainnet' ? '1' : '11155111', name: environment, environment, rpcUrl: 'http://127.0.0.1:8545' },
     workspaceIds: ['workspace-1'], dedicatedAgent

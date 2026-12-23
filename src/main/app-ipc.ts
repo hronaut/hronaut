@@ -220,6 +220,7 @@ export function registerAppIpc(services: AppIpcServices): void {
   })
   registerWalletIpc(ipc, {
     assertMainShellSender,
+    isMainShellSender,
     assertWalletPageSender,
     service: () => walletRuntime.service,
     broker: () => walletRuntime.broker,

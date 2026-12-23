@@ -17,6 +17,7 @@ import type { WalletSafeStorage } from '../src/main/wallet/key-provider.js'
 import { signWalletTransaction } from '../src/main/wallet/signer/accounts.js'
 import type { WalletChainFamily, WalletDescriptor, WalletPolicy, WalletRequestSummary } from '../src/shared/wallet.js'
 import { startInProcessSigner } from './helpers/in-process-signer.js'
+import { generateWallet, secretPort } from './helpers/wallet-secrets.js'
 
 const directories: string[] = []
 const brokers: BaseWalletBroker[] = []
@@ -79,7 +80,7 @@ async function setup(environment: 'local' | 'testnet' | 'mainnet' = 'testnet', d
   directories.push(directory)
   const service = new WalletService({ directory, platform: 'linux', safeStorage: safeStorage(), startSigner, now })
   await service.initialize()
-  const generated = await service.generate({
+  const generated = await generateWallet(service, {
     name: 'Wallet', chainFamily: 'evm',
     network: { id: environment === 'mainnet' ? '1' : '11155111', name: environment, environment, rpcUrl: 'http://127.0.0.1:8545' },
     workspaceIds: ['workspace-1'], dedicatedAgent
@@ -1947,14 +1948,14 @@ describe('WalletBroker', () => {
 
   it('isolates EVM accounts to the active chain and routes signing to the requested permitted account', async () => {
     const { service, wallet: firstWallet } = await setup('testnet')
-    const secondSameChain = await service.generate({
+    const secondSameChain = await generateWallet(service, {
       name: 'Wallet B',
       chainFamily: 'evm',
       network: { ...firstWallet.network },
       workspaceIds: ['workspace-1']
     })
     await service.confirmRecovery(secondSameChain.wallet.id)
-    const baseWallet = await service.generate({
+    const baseWallet = await generateWallet(service, {
       name: 'Wallet C',
       chainFamily: 'evm',
       network: {
@@ -2134,7 +2135,7 @@ describe('WalletBroker', () => {
     })
 
     providerEvents.mockClear()
-    await service.unlock('')
+    await service.unlock(secretPort(''))
     broker.refreshProviderSessions()
     expect(providerEvents).toHaveBeenCalledWith('tab-1', {
       family: 'evm', event: 'accountsChanged', payload: [wallet.publicAddress]
@@ -3313,7 +3314,7 @@ describe('WalletBroker', () => {
 
   it('signs a Sign-In with Solana message for the requesting origin after human approval', async () => {
     const { service } = await setup()
-    const generated = await service.generate({
+    const generated = await generateWallet(service, {
       name: 'Solana wallet', chainFamily: 'solana',
       network: { id: 'devnet', name: 'Solana devnet', environment: 'testnet', rpcUrl: 'http://127.0.0.1:8899' },
       workspaceIds: ['workspace-1']
@@ -3349,7 +3350,7 @@ describe('WalletBroker', () => {
 
   it('disconnects only the selected Solana wallet and cancels its pending requests', async () => {
     const { service, wallet: evmWallet } = await setup()
-    const generated = await service.generate({
+    const generated = await generateWallet(service, {
       name: 'Solana wallet', chainFamily: 'solana',
       network: { id: 'devnet', name: 'Solana devnet', environment: 'testnet', rpcUrl: 'http://127.0.0.1:8899' },
       workspaceIds: ['workspace-1']
@@ -3403,7 +3404,7 @@ describe('WalletBroker', () => {
     'disconnects an active %s provider session when its permission or wallet is removed',
     async (chainFamily) => {
       const { service } = await setup()
-      const generated = await service.generate({
+      const generated = await generateWallet(service, {
         name: `${chainFamily} wallet`,
         chainFamily,
         network: chainFamily === 'solana'
@@ -3518,7 +3519,7 @@ describe('WalletBroker', () => {
   it('disconnects an active Tron provider session when its account permission expires', async () => {
     let currentTime = new Date()
     const { service } = await setup('testnet', false, () => currentTime)
-    const generated = await service.generate({
+    const generated = await generateWallet(service, {
       name: 'Expiring Tron wallet',
       chainFamily: 'tron',
       network: {
@@ -3572,7 +3573,7 @@ describe('WalletBroker', () => {
 
   it('uses TIP-1193 Tron chain IDs and publishes ordered connection events once per session', async () => {
     const { service } = await setup()
-    const generated = await service.generate({
+    const generated = await generateWallet(service, {
       name: 'Tron wallet',
       chainFamily: 'tron',
       network: {
@@ -3620,13 +3621,13 @@ describe('WalletBroker', () => {
 
   it('keeps the connected Tron wallet authoritative when another wallet sorts first', async () => {
     const { service } = await setup()
-    const authorizedResult = await service.generate({
+    const authorizedResult = await generateWallet(service, {
       name: 'Zeta authorized', chainFamily: 'tron',
       network: { id: 'nile', name: 'TRON Nile', environment: 'testnet', rpcUrl: 'http://127.0.0.1:8090' },
       workspaceIds: ['workspace-1']
     })
     const authorized = await service.confirmRecovery(authorizedResult.wallet.id)
-    const preferredResult = await service.generate({
+    const preferredResult = await generateWallet(service, {
       name: 'Alpha unconnected', chainFamily: 'tron',
       network: { id: 'shasta', name: 'TRON Shasta', environment: 'testnet', rpcUrl: 'http://127.0.0.1:8091' },
       workspaceIds: ['workspace-1']
@@ -3691,7 +3692,7 @@ describe('WalletBroker', () => {
 
   it('keeps silent Solana reconnect checks from opening trusted approval UI', async () => {
     const { service } = await setup()
-    const generated = await service.generate({
+    const generated = await generateWallet(service, {
       name: 'Solana wallet', chainFamily: 'solana',
       network: { id: 'devnet', name: 'Solana devnet', environment: 'testnet', rpcUrl: 'http://127.0.0.1:8899' },
       workspaceIds: ['workspace-1']
@@ -3751,7 +3752,7 @@ describe('WalletBroker', () => {
     }, 'chain is required']
   ] as const)('rejects Solana Wallet Standard %s input when its account or chain is not selected', async (method, rawInput, message) => {
     const { service } = await setup()
-    const generated = await service.generate({
+    const generated = await generateWallet(service, {
       name: 'Solana input binding', chainFamily: 'solana',
       network: { id: 'devnet', name: 'Solana devnet', environment: 'testnet', rpcUrl: 'http://127.0.0.1:8899' },
       workspaceIds: ['workspace-1']
@@ -3784,7 +3785,7 @@ describe('WalletBroker', () => {
 
   it('accepts a Solana Wallet Standard transaction bound to the selected account and chain', async () => {
     const { service } = await setup()
-    const generated = await service.generate({
+    const generated = await generateWallet(service, {
       name: 'Solana selected input', chainFamily: 'solana',
       network: { id: 'devnet', name: 'Solana devnet', environment: 'testnet', rpcUrl: 'http://127.0.0.1:8899' },
       workspaceIds: ['workspace-1']
@@ -3828,7 +3829,7 @@ describe('WalletBroker', () => {
 
   it('preflights every Solana transaction before creating the first approval', async () => {
     const { service } = await setup()
-    const generated = await service.generate({
+    const generated = await generateWallet(service, {
       name: 'Solana batch preflight', chainFamily: 'solana',
       network: { id: 'devnet', name: 'Solana devnet', environment: 'testnet', rpcUrl: 'http://127.0.0.1:8899' },
       workspaceIds: ['workspace-1']
@@ -3875,7 +3876,7 @@ describe('WalletBroker', () => {
 
   it('preflights every Solana message signer before creating the first approval', async () => {
     const { service } = await setup()
-    const generated = await service.generate({
+    const generated = await generateWallet(service, {
       name: 'Solana message preflight', chainFamily: 'solana',
       network: { id: 'devnet', name: 'Solana devnet', environment: 'testnet', rpcUrl: 'http://127.0.0.1:8899' },
       workspaceIds: ['workspace-1']
@@ -3908,7 +3909,7 @@ describe('WalletBroker', () => {
 
   it('does not let a Wallet Standard input opt into legacy Solana response handling', async () => {
     const { service } = await setup()
-    const generated = await service.generate({
+    const generated = await generateWallet(service, {
       name: 'Solana standard boundary', chainFamily: 'solana',
       network: { id: 'devnet', name: 'Solana devnet', environment: 'testnet', rpcUrl: 'http://127.0.0.1:8899' },
       workspaceIds: ['workspace-1']
@@ -3950,13 +3951,13 @@ describe('WalletBroker', () => {
 
   it('reconnects the previously authorized Solana wallet when another wallet sorts first', async () => {
     const { service } = await setup()
-    const authorizedResult = await service.generate({
+    const authorizedResult = await generateWallet(service, {
       name: 'Zeta authorized', chainFamily: 'solana',
       network: { id: 'devnet', name: 'Solana devnet', environment: 'testnet', rpcUrl: 'http://127.0.0.1:8899' },
       workspaceIds: ['workspace-1']
     })
     const authorized = await service.confirmRecovery(authorizedResult.wallet.id)
-    const preferredResult = await service.generate({
+    const preferredResult = await generateWallet(service, {
       name: 'Alpha unconnected', chainFamily: 'solana',
       network: { id: 'devnet', name: 'Solana devnet', environment: 'testnet', rpcUrl: 'http://127.0.0.1:8899' },
       workspaceIds: ['workspace-1']
@@ -4002,7 +4003,7 @@ describe('WalletBroker', () => {
 
   it('disconnects the permitted Solana wallet before session tracking and remains idempotent without wallets', async () => {
     const { service } = await setup()
-    const generated = await service.generate({
+    const generated = await generateWallet(service, {
       name: 'Unconnected managed Solana wallet',
       chainFamily: 'solana',
       network: { id: 'devnet', name: 'Solana devnet', environment: 'testnet', rpcUrl: 'http://127.0.0.1:8899' },
@@ -4400,7 +4401,7 @@ describe('WalletBroker', () => {
   it.each(['evm', 'solana', 'tron'] as const)('signs %s messages with chain-specific string bytes and preserves binary input', async (family) => {
     const initial = await setup('testnet')
     const { service } = initial
-    const wallet = family === 'evm' ? initial.wallet : await service.confirmRecovery((await service.generate({
+    const wallet = family === 'evm' ? initial.wallet : await service.confirmRecovery((await generateWallet(service, {
       name: `${family} message wallet`, chainFamily: family,
       network: family === 'solana'
         ? { id: 'devnet', name: 'Solana devnet', environment: 'testnet', rpcUrl: 'http://127.0.0.1:8899' }

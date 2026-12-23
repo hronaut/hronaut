@@ -53,15 +53,16 @@ export interface SavePasswordDialogVariant {
 }
 
 /**
- * A new wallet's recovery phrase, shown once for the person to write down before Hronaut keeps the wallet. Only main
- * and this dialog ever hold the words: no website, log, diagnostics report or agent sees them.
+ * A new wallet's recovery phrase, shown once for the person to write down before Hronaut keeps the wallet. The words
+ * come to the dialog straight from the signer process: neither this request nor main, a website, a log, a diagnostics
+ * report or an agent has them.
  */
 export interface WalletRecoveryDialogVariant {
   kind: 'wallet-recovery'
   /** The name the person gave the new wallet. */
   walletName: string
-  /** The recovery phrase, word by word in order. */
-  words: string[]
+  /** What the wallets API names the phrase by. */
+  phraseId: string
 }
 
 /**

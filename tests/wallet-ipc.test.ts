@@ -3,7 +3,9 @@ import { expect, it, vi } from 'vitest'
 import { registerWalletIpc } from '../src/main/wallet/ipc.js'
 import type { WalletBroker } from '../src/main/wallet/broker.js'
 import type { WalletService } from '../src/main/wallet/service.js'
+import type { WalletSecretPort } from '../src/main/wallet/signer-rpc.js'
 import { checkedIpc } from './helpers/checked-ipc.js'
+import { secretChannel } from './helpers/wallet-secrets.js'
 
 type Host = Parameters<typeof registerWalletIpc>[1]
 type Listener = Parameters<IpcMain['handle']>[1]
@@ -48,6 +50,7 @@ function fixture() {
   }
   const host = {
     assertMainShellSender: vi.fn<Host['assertMainShellSender']>(),
+    isMainShellSender: vi.fn<Host['isMainShellSender']>(() => true),
     assertWalletPageSender: vi.fn<Host['assertWalletPageSender']>(() => context),
     service: vi.fn<Host['service']>(() => service),
     broker: vi.fn<Host['broker']>(() => broker),
@@ -58,7 +61,14 @@ function fixture() {
   registerWalletIpc(checkedIpc((channel, listener) => { listeners.set(channel, listener) }), host)
   const event = {} as IpcMainInvokeEvent
   const invoke = (channel: string, ...args: unknown[]) => Promise.resolve().then(() => listeners.get(channel)!(event, ...args))
-  return { service, broker, host, context, listeners, event, invoke }
+  /** Hands main a port under the ID, as the window does before the call that names it. */
+  const sendPort = (id: string): WalletSecretPort => {
+    const [, port] = secretChannel()
+    vi.spyOn(port, 'close')
+    listeners.get('wallets:secret-port')!({ ports: [port] } as never, id)
+    return port
+  }
+  return { service, broker, host, context, listeners, event, invoke, sendPort }
 }
 
 it.each(shellChannels)('requires the primary shell before accessing %s', async channel => {
@@ -87,8 +97,8 @@ it('derives provider authority from the page sender and keeps it separate from s
 })
 
 it('registers without reading services and resolves their availability on every request', async () => {
-  const { host, listeners, service, invoke } = fixture()
-  expect([...listeners.keys()]).toEqual(['wallet-provider:request', ...shellChannels])
+  const { host, listeners, service, invoke, sendPort } = fixture()
+  expect([...listeners.keys()]).toEqual(['wallets:secret-port', 'wallet-provider:request', ...shellChannels])
   expect(host.service).not.toHaveBeenCalled()
   expect(host.broker).not.toHaveBeenCalled()
   host.service.mockReturnValue(null)
@@ -97,11 +107,27 @@ it('registers without reading services and resolves their availability on every 
     await expect(invoke(channel)).resolves.toEqual([])
   }
   await expect(invoke('wallets:status')).resolves.toEqual(host.status())
-  await expect(invoke('wallets:unlock', 'passphrase')).rejects.toThrow('Wallet service is unavailable')
+  const unused = sendPort('unused')
+  await expect(invoke('wallets:unlock', 'unused')).rejects.toThrow('Wallet service is unavailable')
+  expect(unused.close).toHaveBeenCalledOnce()
   await expect(invoke('wallets:lock')).rejects.toThrow('Wallet broker is unavailable')
   host.service.mockReturnValue(service)
+  const passphrase = sendPort('passphrase')
   await invoke('wallets:unlock', 'passphrase')
-  expect(service.unlock).toHaveBeenCalledWith('passphrase')
+  expect(service.unlock).toHaveBeenCalledWith(passphrase)
+  expect(passphrase.close).toHaveBeenCalledOnce()
+})
+
+it('gives a secret’s port only to the one call that names it, and takes none from another window', async () => {
+  const { host, service, invoke, sendPort } = fixture()
+  sendPort('passphrase')
+  await invoke('wallets:setup-passphrase', 'passphrase')
+  await expect(invoke('wallets:setup-passphrase', 'passphrase')).rejects.toThrow('Wallet secret is unavailable')
+  expect(service.setupPassphrase).toHaveBeenCalledOnce()
+  host.isMainShellSender.mockReturnValue(false)
+  sendPort('foreign')
+  await expect(invoke('wallets:unlock', 'foreign')).rejects.toThrow('Wallet secret is unavailable')
+  expect(service.unlock).not.toHaveBeenCalled()
 })
 
 it.each([
@@ -117,7 +143,8 @@ it.each([
   ['wallets:add-watch-only', [{ name: 'Fixture', chainFamily: 'evm', workspaceIds: [] }]],
   ['wallets:update', ['wallet-1', { name: 7 }]]
 ] as const)('rejects malformed %s arguments before calling a service operation', async (channel, args) => {
-  const { service, broker, invoke } = fixture()
+  const { service, broker, invoke, sendPort } = fixture()
+  sendPort('fixture')
   await expect(invoke(channel, ...args)).rejects.toThrow()
   for (const operation of [...Object.values(service), ...Object.values(broker), service.policies.list, service.permissions.list]) {
     if (typeof operation === 'function') expect(operation).not.toHaveBeenCalled()
@@ -125,18 +152,23 @@ it.each([
 })
 
 it('preserves native recovery confirmation and broker ownership of mutations', async () => {
-  const { host, service, broker, invoke } = fixture()
+  const { host, service, broker, invoke, sendPort } = fixture()
   const input = { name: 'Fixture', chainFamily: 'evm', workspaceIds: [] }
-  await expect(invoke('wallets:generate', input)).rejects.toThrow()
+  sendPort('malformed')
+  await expect(invoke('wallets:generate', input, 'malformed')).rejects.toThrow()
   expect(host.generateWallet).not.toHaveBeenCalled()
   const network = { id: 'local', name: 'Local', environment: 'local', rpcUrl: 'http://127.0.0.1:8545' }
   const failure = new Error('Wallet creation cancelled before recovery confirmation')
   host.generateWallet.mockRejectedValueOnce(failure)
-  await expect(invoke('wallets:generate', { ...input, network })).rejects.toBe(failure)
-  expect(host.generateWallet).toHaveBeenCalledWith({ ...input, network, availableInAllWorkspaces: false, dedicatedAgent: false })
+  const phrase = sendPort('phrase')
+  await expect(invoke('wallets:generate', { ...input, network }, 'phrase')).rejects.toBe(failure)
+  expect(host.generateWallet).toHaveBeenCalledWith(
+    { ...input, network, availableInAllWorkspaces: false, dedicatedAgent: false }, 'phrase', phrase
+  )
   expect(host.service).not.toHaveBeenCalled()
-  await invoke('wallets:prepare-import', 'evm', 'private-key', 'fixture')
-  expect(service.prepareImport).toHaveBeenCalledWith('evm', 'private-key', 'fixture')
+  const material = sendPort('material')
+  await invoke('wallets:prepare-import', 'evm', 'private-key', 'material')
+  expect(service.prepareImport).toHaveBeenCalledWith('evm', 'private-key', material)
   const changes = { workspaceIds: ['workspace-2'] }
   await invoke('wallets:update', 'wallet-1', changes)
   expect(broker.updateWallet).toHaveBeenCalledWith('wallet-1', changes)

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BrowserWindow, MessageBoxReturnValue } from 'electron'
 import type { TrustedDialogOptions } from '../src/main/trusted-dialogs/trusted-dialogs.js'
 import type { WalletCreateInput, WalletDescriptor } from '../src/shared/wallet.js'
+import { secretChannel } from './helpers/wallet-secrets.js'
 
 vi.mock('electron', () => ({ app: { getPath: () => '/profile' }, safeStorage: {} }))
 
@@ -9,7 +10,8 @@ const { createWalletRuntime } = await import('../src/main/wallet/runtime.js')
 const { walletStartupFailureStatus } = await import('../src/main/wallet/startup-status.js')
 const { translate } = await import('../src/shared/i18n.js')
 
-const PHRASE = 'abandon ability able about above absent absorb abstract absurd abuse access accident'
+/** The port the signer sends the phrase to. */
+const [, phrase] = secretChannel()
 const input: WalletCreateInput = {
   name: 'Treasury',
   chainFamily: 'evm',
@@ -41,7 +43,7 @@ function mainWindow(protectedBefore = false) {
 /** A wallet runtime whose dialogs wait until the test answers them, each with the button index it passes. */
 function runtime(owner: BrowserWindow) {
   const service = {
-    generate: vi.fn(async (request: WalletCreateInput) => ({ wallet: { ...wallet, name: request.name }, recoveryMaterial: PHRASE })),
+    generate: vi.fn(async (request: WalletCreateInput) => ({ ...wallet, name: request.name })),
     confirmRecovery: vi.fn(async () => ({ ...wallet, recoveryConfirmed: true })),
     remove: vi.fn(async () => true)
   }
@@ -74,10 +76,10 @@ afterEach(() => {
 })
 
 describe('a generated wallet’s recovery phrase', () => {
-  it('is shown in Hronaut’s own dialog on the main window, word by word, and the wallet is kept on I saved it', async () => {
+  it('is shown in Hronaut’s own dialog on the main window, which has it by its ID, and the wallet is kept on I saved it', async () => {
     const owner = mainWindow()
     const { wallets, service, showDialog, answer } = runtime(owner.window)
-    const generated = wallets.generateWallet(input)
+    const generated = wallets.generateWallet(input, 'phrase-1', phrase)
     await vi.waitFor(() => expect(showDialog).toHaveBeenCalledOnce())
     expect(showDialog).toHaveBeenCalledWith(expect.objectContaining({
       type: 'warning',
@@ -86,10 +88,10 @@ describe('a generated wallet’s recovery phrase', () => {
       cancelId: 1,
       primaryId: 0,
       window: owner.window,
-      variant: { kind: 'wallet-recovery', walletName: 'Treasury', words: PHRASE.split(' ') }
+      variant: { kind: 'wallet-recovery', walletName: 'Treasury', phraseId: 'phrase-1' }
     }))
-    // The system dialog Hronaut falls back to, when the window cannot show its own, still shows the phrase.
-    expect(showDialog.mock.calls[0]![0].detail).toBe(`${PHRASE}\n\nHronaut cannot recover this phrase. Never share it with a website or coding agent.`)
+    // Main hands the signer the window's port and never has the phrase itself.
+    expect(service.generate).toHaveBeenCalledWith(input, phrase)
     answer(0, 0)
     await expect(generated).resolves.toMatchObject({ id: wallet.id, recoveryConfirmed: true })
     expect(service.remove).not.toHaveBeenCalled()
@@ -98,7 +100,7 @@ describe('a generated wallet’s recovery phrase', () => {
   it('keeps the window out of screen capture while the phrase is on it, and until the shell has drawn it away', async () => {
     const owner = mainWindow()
     const { wallets, service, showDialog, answer } = runtime(owner.window)
-    const generated = wallets.generateWallet(input)
+    const generated = wallets.generateWallet(input, 'phrase-1', phrase)
     await vi.waitFor(() => expect(showDialog).toHaveBeenCalledOnce())
     expect(owner.isProtected()).toBe(true)
     answer(0, 1)
@@ -114,8 +116,8 @@ describe('a generated wallet’s recovery phrase', () => {
   it('keeps the window protected until the last of two phrases is answered', async () => {
     const owner = mainWindow()
     const { wallets, showDialog, answer } = runtime(owner.window)
-    const first = wallets.generateWallet(input)
-    const second = wallets.generateWallet({ ...input, name: 'Operations' })
+    const first = wallets.generateWallet(input, 'phrase-1', phrase)
+    const second = wallets.generateWallet({ ...input, name: 'Operations' }, 'phrase-1', phrase)
     await vi.waitFor(() => expect(showDialog).toHaveBeenCalledTimes(2))
     answer(0, 0)
     await expect(first).resolves.toMatchObject({ recoveryConfirmed: true })
@@ -131,11 +133,11 @@ describe('a generated wallet’s recovery phrase', () => {
   it('stays protected when the next phrase shows while the last one leaves the screen', async () => {
     const owner = mainWindow()
     const { wallets, showDialog, answer } = runtime(owner.window)
-    const first = wallets.generateWallet(input)
+    const first = wallets.generateWallet(input, 'phrase-1', phrase)
     await vi.waitFor(() => expect(showDialog).toHaveBeenCalledOnce())
     answer(0, 0)
     await first
-    const second = wallets.generateWallet({ ...input, name: 'Operations' })
+    const second = wallets.generateWallet({ ...input, name: 'Operations' }, 'phrase-1', phrase)
     await vi.waitFor(() => expect(showDialog).toHaveBeenCalledTimes(2))
     await vi.advanceTimersByTimeAsync(LINGER_MS)
     expect(owner.isProtected()).toBe(true)
@@ -149,7 +151,7 @@ describe('a generated wallet’s recovery phrase', () => {
   it('leaves a window that was protected before protected', async () => {
     const owner = mainWindow(true)
     const { wallets, showDialog, answer } = runtime(owner.window)
-    const generated = wallets.generateWallet(input)
+    const generated = wallets.generateWallet(input, 'phrase-1', phrase)
     await vi.waitFor(() => expect(showDialog).toHaveBeenCalledOnce())
     answer(0, 0)
     await generated
@@ -162,7 +164,7 @@ describe('a generated wallet’s recovery phrase', () => {
     const owner = mainWindow()
     const { wallets, service, showDialog } = runtime(owner.window)
     showDialog.mockRejectedValueOnce(new Error('The dialog could not be shown'))
-    await expect(wallets.generateWallet(input)).rejects.toThrow()
+    await expect(wallets.generateWallet(input, 'phrase-1', phrase)).rejects.toThrow()
     expect(service.remove).toHaveBeenCalledWith(wallet.id)
     await vi.advanceTimersByTimeAsync(LINGER_MS)
     expect(owner.isProtected()).toBe(false)

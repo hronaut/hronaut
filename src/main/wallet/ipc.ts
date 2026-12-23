@@ -1,4 +1,4 @@
-import type { IpcMainInvokeEvent } from 'electron'
+import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron'
 import type { SenderCheck, TypedIpcMain } from '../typed-ipc.js'
 import {
   WalletChainFamilySchema, WalletCreateInputSchema, WalletImportDetailsSchema, WalletPolicySchema,
@@ -8,6 +8,7 @@ import {
 import type { WalletBroker } from './broker.js'
 import type { WalletBrokerContext } from './broker/broker-types.js'
 import type { WalletService } from './service.js'
+import type { WalletSecretPort } from './signer-rpc.js'
 import { LocalizedError } from '../localized-error.js'
 import { WALLETS_IPC } from '../../shared/ipc/wallets.js'
 import { WALLET_PROVIDER_IPC } from '../../shared/ipc/wallet-provider.js'
@@ -26,11 +27,12 @@ type WalletIpcBroker = Pick<WalletBroker,
 
 interface WalletIpcHost {
   assertMainShellSender: SenderCheck
+  isMainShellSender(event: IpcMainEvent): boolean
   assertWalletPageSender(event: IpcMainInvokeEvent): WalletBrokerContext
   service(): WalletIpcService | null
   broker(): WalletIpcBroker | null
   status(): WalletServiceStatus
-  generateWallet(input: WalletCreateInput): Promise<WalletDescriptor>
+  generateWallet(input: WalletCreateInput, phraseId: string, phrase: WalletSecretPort): Promise<WalletDescriptor>
 }
 
 function walletIdentifier(value: unknown, label: string): string {
@@ -41,7 +43,7 @@ function walletIdentifier(value: unknown, label: string): string {
 }
 
 /** Services are looked up per request; the recovery confirmation stays with the main window. */
-export function registerWalletIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host: WalletIpcHost): void {
+export function registerWalletIpc(ipcMain: Pick<TypedIpcMain, 'handle' | 'on'>, host: WalletIpcHost): void {
   const requireWalletService = (): WalletIpcService => {
     const service = host.service()
     if (!service) throw new LocalizedError('appErrors.wallet.serviceUnavailable')
@@ -53,6 +55,24 @@ export function registerWalletIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host: W
     if (!broker) throw new LocalizedError('appErrors.wallet.serviceUnavailable', undefined, { message: 'Wallet broker is unavailable' })
     return broker
   }
+  /** The ports the main window sent for secrets, each until the call that names it, which the window sends next. */
+  const secretPorts = new Map<string, WalletSecretPort>()
+  /** Gives a call the port it names to pass on to the signer, and closes main's end of it after. */
+  const withSecretPort = async <Result>(id: unknown, use: (port: WalletSecretPort, id: string) => Promise<Result>): Promise<Result> => {
+    const portId = walletIdentifier(id, 'wallet secret identifier')
+    const port = secretPorts.get(portId)
+    secretPorts.delete(portId)
+    if (!port) throw new Error('Wallet secret is unavailable')
+    try {
+      return await use(port, portId)
+    } finally {
+      port.close()
+    }
+  }
+  ipcMain.on(WALLETS_IPC.secretPort, host.isMainShellSender, (event, id: unknown) => {
+    const [port] = event.ports
+    if (port) secretPorts.set(walletIdentifier(id, 'wallet secret identifier'), port)
+  })
   // The broker parses the request itself, so a website's malformed one gets the broker's sanitized error.
   ipcMain.handle(WALLET_PROVIDER_IPC.request, (event) => { host.assertWalletPageSender(event) }, (event, input: unknown) => (
     requireWalletBroker().providerRequest(host.assertWalletPageSender(event), input as WalletProviderRequest)
@@ -63,27 +83,24 @@ export function registerWalletIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host: W
   ipcMain.handle(WALLETS_IPC.list, host.assertMainShellSender, () => {
     return host.service()?.list() ?? []
   })
-  ipcMain.handle(WALLETS_IPC.setupPassphrase, host.assertMainShellSender, async (_event, passphrase: unknown) => {
-    if (typeof passphrase !== 'string') throw new TypeError('Wallet passphrase must be a string')
-    return requireWalletService().setupPassphrase(passphrase)
+  ipcMain.handle(WALLETS_IPC.setupPassphrase, host.assertMainShellSender, (_event, passphraseId: unknown) => {
+    return withSecretPort(passphraseId, (passphrase) => requireWalletService().setupPassphrase(passphrase))
   })
-  ipcMain.handle(WALLETS_IPC.unlock, host.assertMainShellSender, async (_event, passphrase: unknown) => {
-    if (typeof passphrase !== 'string') throw new TypeError('Wallet passphrase must be a string')
-    return requireWalletService().unlock(passphrase)
+  ipcMain.handle(WALLETS_IPC.unlock, host.assertMainShellSender, (_event, passphraseId: unknown) => {
+    return withSecretPort(passphraseId, (passphrase) => requireWalletService().unlock(passphrase))
   })
   ipcMain.handle(WALLETS_IPC.lock, host.assertMainShellSender, async () => {
     return requireWalletBroker().lock()
   })
-  ipcMain.handle(WALLETS_IPC.generate, host.assertMainShellSender, (_event, input: unknown) => {
-    return host.generateWallet(WalletCreateInputSchema.parse(input))
+  ipcMain.handle(WALLETS_IPC.generate, host.assertMainShellSender, (_event, input: unknown, phraseId: unknown) => {
+    return withSecretPort(phraseId, async (phrase, id) => host.generateWallet(WalletCreateInputSchema.parse(input), id, phrase))
   })
-  ipcMain.handle(WALLETS_IPC.prepareImport, host.assertMainShellSender, (_event, chainFamily: unknown, format: unknown, recoveryMaterial: unknown) => {
-    if (typeof recoveryMaterial !== 'string') throw new TypeError('Wallet recovery material must be a string')
-    return requireWalletService().prepareImport(
+  ipcMain.handle(WALLETS_IPC.prepareImport, host.assertMainShellSender, (_event, chainFamily: unknown, format: unknown, materialId: unknown) => {
+    return withSecretPort(materialId, async (material) => requireWalletService().prepareImport(
       WalletChainFamilySchema.parse(chainFamily),
       WalletSecretFormatSchema.parse(format),
-      recoveryMaterial
-    )
+      material
+    ))
   })
   ipcMain.handle(WALLETS_IPC.confirmImport, host.assertMainShellSender, (_event, token: unknown, details: unknown) => {
     return requireWalletService().confirmImport(walletIdentifier(token, 'wallet import token'), WalletImportDetailsSchema.parse(details))

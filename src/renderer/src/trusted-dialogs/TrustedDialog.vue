@@ -17,7 +17,7 @@ const { t } = useI18n({ useScope: 'global' })
 const translate = (key: MessageKey, parameters?: MessageParameters): string => t(key, parameters ?? {})
 
 const request = computed(() => props.controller.request.value)
-const copy = computed(() => request.value ? trustedDialogCopy(request.value, translate) : null)
+const copy = computed(() => request.value ? trustedDialogCopy(request.value, translate, props.controller.recoveryWords.value) : null)
 const headlineText = computed(() => {
   const headline = copy.value?.headline
   return headline ? `${headline.before}${headline.emphasis}${headline.after}` : ''
@@ -36,9 +36,11 @@ let armTimer: ReturnType<typeof setTimeout> | undefined
 const armed = computed(() => Boolean(request.value && armedId.value === request.value.id))
 const documentVisible = ref(document.visibilityState === 'visible')
 const windowFocused = ref(document.hasFocus())
+/** Whether all the request shows is here: a new recovery phrase arrives by itself, and nobody can save it before. */
+const complete = computed(() => request.value?.variant.kind !== 'wallet-recovery' || Boolean(props.controller.recoveryWords.value))
 /** The request the person can see and use now, whose moment on screen runs. */
 const presentedId = computed(() => (
-  request.value && documentVisible.value && windowFocused.value && pageViewsHidden.value ? request.value.id : undefined
+  request.value && complete.value && documentVisible.value && windowFocused.value && pageViewsHidden.value ? request.value.id : undefined
 ))
 
 const defaultButton = ref<{ focus(options?: { preventScroll?: boolean }): void } | null>(null)
@@ -210,7 +212,12 @@ function buttonVariant(index: number): 'primary' | 'secondary' {
       data-testid="trusted-dialog-details"
     >
       <!-- The phrase leaves the screen as soon as the person answers, before main closes the dialog. -->
-      <ol v-if="copy.phrase && !controller.answering.value" class="trusted-dialog__phrase" :aria-label="copy.phrase.label" data-testid="trusted-dialog-phrase">
+      <ol
+        v-if="copy.phrase?.words.length && !controller.answering.value"
+        class="trusted-dialog__phrase"
+        :aria-label="copy.phrase.label"
+        data-testid="trusted-dialog-phrase"
+      >
         <li v-for="(word, index) in copy.phrase.words" :key="index">
           <span class="trusted-dialog__phrase-number" aria-hidden="true">{{ index + 1 }}</span>
           <span>{{ word }}</span>

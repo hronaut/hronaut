@@ -2,6 +2,7 @@ import type { TypedDataDefinition } from 'viem'
 import type { WalletChainFamily, WalletDescriptor, WalletSecretFormat } from '../../shared/wallet.js'
 import type { WalletNormalizedTransaction } from './adapters/types.js'
 import type { PersistedWalletKeyProtection } from './vault-file.js'
+import type { WalletSecretPort } from './signer-rpc.js'
 
 export type WalletMessageSigningInput =
   | { kind: 'message'; message: Uint8Array }
@@ -10,23 +11,26 @@ export type WalletMessageSigningInput =
 export interface WalletVaultLocation {
   path: string
   mode: PersistedWalletKeyProtection['mode']
-  passphrase?: Uint8Array
 }
 
 /**
  * What main may ask of the signer process, which alone holds the vault's key and the wallets' secrets. No operation
- * returns a stored secret: a new wallet's recovery phrase comes back once, from `generate`, for the person to save.
+ * takes or returns a secret: what the person types, and a new wallet's recovery phrase, go between the main window and
+ * the signer over a port that main passes on with the call.
  */
 export interface WalletSignerOperations {
   /** Creates the vault with a new key and leaves it unlocked. */
-  initialize(input: WalletVaultLocation & { authority: Uint8Array }): Promise<void>
+  initialize(input: WalletVaultLocation & { authority: Uint8Array }, passphrase?: WalletSecretPort): Promise<void>
   /** Opens the vault and returns its authenticated wallets. */
-  unlock(input: WalletVaultLocation): Promise<WalletDescriptor[]>
+  unlock(input: WalletVaultLocation, passphrase?: WalletSecretPort): Promise<WalletDescriptor[]>
   /** Overwrites the vault's key and any pending imports, and cancels an unlock that is under way. */
   lock(input: null): Promise<void>
-  generate(wallet: Omit<WalletDescriptor, 'publicAddress'>): Promise<{ wallet: WalletDescriptor; recoveryMaterial: string }>
+  /** Adds a wallet with a new key and sends its recovery phrase to the port once, for the person to save. */
+  generate(wallet: Omit<WalletDescriptor, 'publicAddress'>, phrase: WalletSecretPort): Promise<WalletDescriptor>
   /** Checks what a person typed and keeps it under the token until it is added, discarded or the vault locks. */
-  prepareImport(input: { token: string; chainFamily: WalletChainFamily; format: WalletSecretFormat; material: Uint8Array }): Promise<{ publicAddress: string }>
+  prepareImport(
+    input: { token: string; chainFamily: WalletChainFamily; format: WalletSecretFormat }, material: WalletSecretPort
+  ): Promise<{ publicAddress: string }>
   addImport(input: { token: string; wallet: WalletDescriptor }): Promise<WalletDescriptor>
   discardImport(token: string): Promise<void>
   replaceDescriptor(wallet: WalletDescriptor): Promise<WalletDescriptor>

@@ -28,6 +28,7 @@ const { DEFAULT_EMULATION } = await import('../src/main/browser/emulation-state.
 const { registerWalletIpc } = await import('../src/main/wallet/ipc.js')
 const { WalletSignerClient } = await import('../src/main/wallet/signer-client.js')
 const { startInProcessSigner } = await import('./helpers/in-process-signer.js')
+const { secretPort } = await import('./helpers/wallet-secrets.js')
 const { WalletService } = await import('../src/main/wallet/service.js')
 const { WALLET_RECOVERY_CANCELLED_MESSAGE, generateWalletWithRecoveryConfirmation } = await import('../src/main/wallet/onboarding.js')
 const { approve: approveWalletRequest } = await import('../src/main/wallet/broker/human-approvals.js')
@@ -107,6 +108,14 @@ const walletService = () => new WalletService({
 const signerClient = (path: string, mode: 'passphrase' | 'safe-storage', safeStorage = {}) => new WalletSignerClient({
   path, mode, wallets: [], safeStorage: safeStorage as never, start: () => startInProcessSigner(), onStopped: () => undefined
 })
+/** A signer whose new vault is open. */
+const unlockedSigner = async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'hronaut-wallet-errors-'))
+  onTestFinished(() => rm(directory, { recursive: true, force: true }))
+  const client = signerClient(join(directory, 'vault.json'), 'safe-storage', { encryptStringAsync: async (key: string) => Buffer.from(key) })
+  await client.initialize(Buffer.from('{}'))
+  return client
+}
 /** Opens a vault whose key secure storage no longer gives. */
 const unlockWithoutKeyring = async () => {
   const directory = await mkdtemp(join(tmpdir(), 'hronaut-wallet-errors-'))
@@ -119,9 +128,9 @@ const walletPolicy: Omit<WalletPolicy, 'expiresAt'> = {
   id: 'policy-1', name: 'Test automation', mode: 'always-ask', walletId: 'wallet-1', workspaceId: 'workspace-1', networkIds: ['1'],
   origins: [], destinations: [], methods: [], maximumOperationCount: 1, requireSuccessfulSimulation: true, allowMessageSigning: false
 }
-/** A new wallet whose confirmation the person answers; its recovery phrase is left empty. */
+/** A new wallet whose confirmation the person answers. */
 const onboarding = (remove: () => Promise<boolean> = async () => true) => ({
-  generate: async () => ({ wallet: { id: 'wallet-1' }, recoveryMaterial: '' }),
+  generate: async () => ({ id: 'wallet-1' }),
   confirmRecovery: async () => { throw new Error('confirmation storage failed') },
   remove
 })
@@ -172,10 +181,10 @@ describe('main-process failures people see in password fill, wallets and emulati
       'Native emulation application is not confirmed. Inspect retained settings and explicitly restore them before a new change; do not replay the failed request.',
       'Емуляцію не підтверджено. Відкрийте Середовище й відновіть збережені налаштування, перш ніж вносити нові зміни.'],
     // Wallet settings
-    ['a wallet action before the wallet service starts', () => invokeRegistered((handle) => registerWalletIpc({ handle } as never, walletIpcHost as never), 'wallets:cancel-import', 'import-token'),
+    ['a wallet action before the wallet service starts', () => invokeRegistered((handle) => registerWalletIpc({ handle, on: () => undefined } as never, walletIpcHost as never), 'wallets:cancel-import', 'import-token'),
       'Wallet service is unavailable',
       'Служба гаманців недоступна.'],
-    ['locking wallets before the broker starts', () => invokeRegistered((handle) => registerWalletIpc({ handle } as never, walletIpcHost as never), 'wallets:lock'),
+    ['locking wallets before the broker starts', () => invokeRegistered((handle) => registerWalletIpc({ handle, on: () => undefined } as never, walletIpcHost as never), 'wallets:lock'),
       'Wallet broker is unavailable',
       'Служба гаманців недоступна.'],
     ['a wallet vault secure storage cannot unlock', unlockWithoutKeyring,
@@ -184,10 +193,21 @@ describe('main-process failures people see in password fill, wallets and emulati
     ['unlocking a wallet vault with an empty passphrase', () => signerClient('/nonexistent/vault.json', 'passphrase').initialize(Buffer.from('{}')),
       'Wallet vault passphrase is required',
       'Потрібна парольна фраза сховища.'],
-    ['setting up a passphrase the vault does not need', () => walletService().setupPassphrase(''),
+    ['a wallet passphrase that is too short', () => (
+      signerClient('/nonexistent/vault.json', 'passphrase').initialize(Buffer.from('{}'), secretPort('too short'))
+    ),
+      'Wallet vault passphrase must be between 12 and 1024 characters',
+      'Парольна фраза сховища має містити від 12 до 1024 символів.'],
+    ['importing a wallet without recovery material', async () => {
+      const client = await unlockedSigner()
+      return client.prepareImport({ token: 'import', chainFamily: 'evm', format: 'mnemonic' }, secretPort(''))
+    },
+      'Invalid wallet recovery material',
+      'Недійсні дані для відновлення гаманця.'],
+    ['setting up a passphrase the vault does not need', () => walletService().setupPassphrase({} as never),
       'Wallet passphrase setup is unavailable',
       'Налаштування парольної фрази сховища недоступне.'],
-    ['unlocking a vault that is not locked', () => walletService().unlock(''),
+    ['unlocking a vault that is not locked', () => walletService().unlock({} as never),
       'Wallet vault is not locked',
       'Сховище гаманців не заблоковано.'],
     ['a wallet policy that already expired', () => walletService().setPolicy({ ...walletPolicy, expiresAt: '2026-01-01T00:00:00.000Z' }),
@@ -196,13 +216,13 @@ describe('main-process failures people see in password fill, wallets and emulati
     ['a wallet policy for a wallet that was removed', () => walletService().setPolicy({ ...walletPolicy, expiresAt: '2099-01-01T00:00:00.000Z' }),
       'Wallet not found',
       'Гаманець не знайдено.'],
-    ['cancelling a new wallet before saving its recovery phrase', () => generateWalletWithRecoveryConfirmation(onboarding() as never, {} as never, async () => false),
+    ['cancelling a new wallet before saving its recovery phrase', () => generateWalletWithRecoveryConfirmation(onboarding() as never, {} as never, {} as never, async () => false),
       'Wallet creation cancelled before recovery confirmation',
       'Створення гаманця скасовано до підтвердження фрази відновлення.'],
-    ['a recovery confirmation that could not be saved', () => generateWalletWithRecoveryConfirmation(onboarding() as never, {} as never, async () => true),
+    ['a recovery confirmation that could not be saved', () => generateWalletWithRecoveryConfirmation(onboarding() as never, {} as never, {} as never, async () => true),
       'Wallet recovery confirmation failed',
       'Не вдалося підтвердити фразу відновлення гаманця.'],
-    ['a new wallet that could not be removed after its confirmation failed', () => generateWalletWithRecoveryConfirmation(onboarding(async () => false) as never, {} as never, async () => true),
+    ['a new wallet that could not be removed after its confirmation failed', () => generateWalletWithRecoveryConfirmation(onboarding(async () => false) as never, {} as never, {} as never, async () => true),
       'Wallet recovery confirmation failed and the unconfirmed wallet could not be removed',
       'Не вдалося підтвердити фразу відновлення, а непідтверджений гаманець не вдалося видалити.'],
     // Wallet approval prompt
