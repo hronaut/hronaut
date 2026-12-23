@@ -4,12 +4,22 @@ The first staged extraction is complete around page metadata, Home delivery, and
 workspace archive/restore transitions. These boundaries are intentionally narrower
 than the entire browser runtime.
 
-- `main/index.ts` composes runtime services. `main/app-ipc.ts` registers trusted IPC through
+- Startup runs in stages, each starting from what the one before finished, so no service is created with a dependency
+  that is not there yet. `main/index.ts` does what must happen before Electron is ready and then runs the stages:
+  `openSettings` reads the settings; `main/startup/open-profile.ts` checks the saved workspaces' metadata, alone, and
+  then reads the rest of the profile; `main/startup/create-runtime.ts` creates the window, the browser and every service
+  around them in one turn of the event loop, with the browser's options in `main/startup/browser-options.ts`;
+  `main/startup/open-workspaces.ts` loads the shell and restores the workspaces; then the tray, the MCP listener, the
+  update check and license refreshes start. The services and the browser need each other, so `createRuntime` gives them
+  `tabs()`, which answers with the browser created at its end; it is never null. What stays nullable is late by nature:
+  the password store and the wallets wait for the operating system's secure storage, the MCP listener stops and starts,
+  and windows close. A quit before `createRuntime` has nothing to release.
+- `main/app-ipc.ts` registers trusted IPC through
   per-feature `main/**/*-ipc.ts` modules, which keep each handler's sender check
-  with the handler and read index state through a small host object. The checks
+  with the handler and read runtime state through a small host object. The checks
   themselves, which shell document sent a message and whether saved workspaces are
   ready, come from `main/ipc-guards.ts`. Home's dashboard state comes from
-  `main/home/home-dashboard.ts`, and index.ts supplies it through
+  `main/home/home-dashboard.ts`, and `createRuntime` supplies it through
   `platform/home-protocol.ts`; that protocol owns its assets, MIME types, CSP, and
   status response in Home's separate application session.
   What a page asks the person in Hronaut's own dialogs is in `main/browser-questions.ts`, and what follows the main
@@ -35,7 +45,7 @@ than the entire browser runtime.
   `main/browser-shortcut-routing.ts` and `main/native-webmcp-switch.ts`. The shell's
   tooltip, agent card and toast overlays and the runtime's orderly shutdown come from
   `main/windows/shell-overlays.ts` and `main/runtime-shutdown.ts`. State that several
-  features read or change is one record that index.ts creates once, typed beside its
+  features read or change is one record that is created once, by the stage that opens what it holds, typed beside its
   owner: `McpRuntimeState` in
   `main/mcp-runtime/mcp-runtime.ts`, which starts, moves and resets the listener, `SettingsState`
   in `main/settings/settings-runtime.ts`, which loads, commits and publishes settings,
@@ -48,24 +58,20 @@ than the entire browser runtime.
   events and the main window's close set and the license runtime reads,
   `FollowSuspensionState` in `main/overlays/agent-card-overlay.ts`, the shell's request and an
   open agent card, either of which keeps Follow from switching tabs,
-  `TabRuntimeState` in `main/tab-runtime-startup.ts`, the
-  tab runtime and how far its saved workspaces got in starting, whose module skips
-  native browser actions until they are up and shows the recovery notice when their
-  metadata is rejected, `CredentialRuntimeState`, `BrowserSessionState` and
+  `WorkspaceStartupState` in `main/workspace-startup.ts`, how far the saved
+  workspaces got in starting, whose module skips native browser actions until
+  they are up (`main/startup-notices.ts` tells the person when they cannot be, or
+  when Hronaut cannot start at all), `CredentialRuntimeState`, `BrowserSessionState` and
   `CommercialLicenseRuntimeState` in the modules that open the password store, the
   profile's session and site permissions, and the license store,
   `BookmarksAndHistoryState`, `AgentServicesState` and `AppUpdatesState` in their
   modules, `MainWindowRefs` in `main/windows/main-window.ts` and `PanelWindowRefs` in
   `main/windows/panel-window.ts`, whose module and IPC take the record itself.
-  The only loose variable left in index.ts is whether saved workspace metadata must
-  already exist, which its `startRuntime` learns by validating that metadata before
-  any window, session or MCP server opens and its `createWindow` reads; no other
-  feature touches it.
   What the MCP server offers agents is built by the feature that owns it: agents'
   wallets in `main/wallet/runtime.ts`, site data in `main/site-data/site-data.ts`, bookmarks
   and history in `main/bookmarks-history/bookmarks-and-history.ts`, the automation license checks in
   `main/license/commercial-license-runtime.ts` and agents' view of the attention request in
-  `main/attention/tray-attention.ts`; index.ts's `createRuntimeMcpServer` only hands them to
+  `main/attention/tray-attention.ts`; `createRuntime`'s `createRuntimeMcpServer` only hands them to
   the server. `main/app-lifecycle.ts` registers the application's events and runs
   index.ts's `startRuntime` once Electron is ready.
 - `browser/browser.ts` (the `Browser` registry) remains the **TabRuntime** host: Electron contents,

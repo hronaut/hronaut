@@ -9,7 +9,8 @@ import type { BookmarkStore } from '../bookmarks-history/bookmark-store.js'
 import type { CredentialStore } from '../credentials/credential-store.js'
 import type { HistoryStore } from '../bookmarks-history/history-store.js'
 import type { SitePermissionStore } from '../site-data/site-permission-store.js'
-import type { TabRuntimeState } from '../tab-runtime-startup.js'
+import type { WorkspaceStartupState } from '../workspace-startup.js'
+import type { Browser } from '../browser/browser.js'
 import type { MessageKey, MessageParameters } from '../../shared/i18n.js'
 import type { ResolvedThemeName } from '../../shared/theme.js'
 import type {
@@ -35,7 +36,7 @@ import { TABS_IPC } from '../../shared/ipc/tabs.js'
 import { sendTo } from '../typed-ipc.js'
 
 /**
- * The detached panel window and what it shows, created once by index.ts. The window opens and closes while the app
+ * The detached panel window and what it shows, created once by createRuntime. The window opens and closes while the app
  * runs; every reader reads the fields when it runs, so it always sees the current window.
  */
 export interface PanelWindowRefs {
@@ -47,8 +48,6 @@ export interface PanelWindowRefs {
   panel: DetachablePanelId | null
   /** Whether the window is closing to dock its panel again; the shell is then not told it closed. */
   redocking: boolean
-  /** The file the panel window's bounds are saved in, once the main window opened. */
-  stateStore: WindowStateStore | null
   /** The bounds the panel window last had, which before-quit records too. */
   lastState: SavedWindowState | null
   /**
@@ -68,7 +67,7 @@ interface PanelWindowHost {
   /** The main window the panel window opens beside; read on every use because it can close meanwhile. */
   mainWindow(): BrowserWindow | null
   /**
-   * The detached panel window and what it shows; index.ts creates the record. The sender checks, shell broadcasts,
+   * The detached panel window and what it shows; createRuntime creates the record. The sender checks, shell broadcasts,
    * theme and shutdown read the window, the panel IPC sets the panel and redocking, a language change retitles the
    * window from the panel, and before-quit records the last bounds.
    */
@@ -79,16 +78,19 @@ interface PanelWindowHost {
   resolvedTheme(theme: ThemeName): ResolvedThemeName
   /** Each theme's window background. */
   themeBackground: Record<ResolvedThemeName, string>
-  /** The tab runtime and its saved workspaces' restore; read on every use because both change. */
-  tabRuntime: Pick<TabRuntimeState, 'tabs' | 'initialization'>
+  tabs(): Browser
+  /** The saved workspaces' restore, which the first tabs' state waits for. */
+  workspaceStartup: Pick<WorkspaceStartupState, 'initialization'>
   currentRendererSettingsState(): RendererSettingsState
   /** The update state; read on every use because each update replaces the object. */
   updateState(): AppUpdateState
   currentMcpControlState(): McpControlState
   credentialStore(): Pick<CredentialStore, 'list'> | null
-  sitePermissionStore(): Pick<SitePermissionStore, 'list'> | null
-  bookmarkStore(): Pick<BookmarkStore, 'list'> | null
-  historyStore(): Pick<HistoryStore, 'list'> | null
+  sitePermissionStore(): Pick<SitePermissionStore, 'list'>
+  bookmarkStore(): Pick<BookmarkStore, 'list'>
+  historyStore(): Pick<HistoryStore, 'list'>
+  /** The file the panel window's bounds are saved in. */
+  stateStore: Pick<WindowStateStore, 'load'>
   currentPanelWindowState(): SavedWindowState | null
   schedulePanelWindowStateSave(): void
   flushPanelWindowState(): Promise<void>
@@ -146,19 +148,18 @@ export function createPanelWindow(host: PanelWindowHost): {
 
   function sendPanelWindowSnapshot(target: BrowserWindow): void {
     if (target.isDestroyed() || target.webContents.isDestroyed()) return
-    const browser = host.tabRuntime.tabs
     // As to the main window, the state goes only once saved workspaces are restored: a partial one would take the
-    // place of the full state the panel's shell reads, which waits for the restore. Before the tabs exist there is none.
-    if (browser && !host.tabRuntime.initialization) sendTo(target.webContents, TABS_IPC.stateChanged, browserState(browser))
-    sendTo(target.webContents, DOWNLOADS_IPC.changed, browser?.downloadController.listDownloads() ?? [])
+    // place of the full state the panel's shell reads, which waits for the restore.
+    if (!host.workspaceStartup.initialization) sendTo(target.webContents, TABS_IPC.stateChanged, browserState(host.tabs()))
+    sendTo(target.webContents, DOWNLOADS_IPC.changed, host.tabs().downloadController.listDownloads())
     sendTo(target.webContents, SETTINGS_IPC.changed, host.settings())
     sendTo(target.webContents, SETTINGS_IPC.rendererStateChanged, host.currentRendererSettingsState())
     sendTo(target.webContents, UPDATES_IPC.changed, host.updateState())
     sendTo(target.webContents, MCP_IPC.changed, host.currentMcpControlState())
     sendTo(target.webContents, CREDENTIALS_IPC.changed, host.credentialStore()?.list() ?? [])
-    sendTo(target.webContents, PERMISSIONS_IPC.changed, host.sitePermissionStore()?.list() ?? [])
-    sendTo(target.webContents, BOOKMARKS_IPC.changed, host.bookmarkStore()?.list() ?? [])
-    sendTo(target.webContents, HISTORY_IPC.changed, host.historyStore()?.list() ?? [])
+    sendTo(target.webContents, PERMISSIONS_IPC.changed, host.sitePermissionStore().list())
+    sendTo(target.webContents, BOOKMARKS_IPC.changed, host.bookmarkStore().list())
+    sendTo(target.webContents, HISTORY_IPC.changed, host.historyStore().list())
   }
 
   async function openPanelWindow(panel: DetachablePanelId): Promise<void> {
@@ -196,7 +197,7 @@ export function createPanelWindow(host: PanelWindowHost): {
       const displays = screen.getAllDisplays()
       const primaryDisplay = screen.getPrimaryDisplay()
       const orderedDisplays = [primaryDisplay, ...displays.filter((display) => display.id !== primaryDisplay.id)]
-      const savedPanelState = host.refs.lastState ?? await host.refs.stateStore?.load() ?? null
+      const savedPanelState = host.refs.lastState ?? await host.stateStore.load()
       if (!host.mainWindow() || host.mainWindow()!.isDestroyed()) throw new LocalizedError('appErrors.settings.windowUnavailable')
       // The panel was closed while its saved bounds were read.
       if (closedWhileOpening) {

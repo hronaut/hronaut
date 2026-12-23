@@ -26,7 +26,7 @@ import { listMcpTabGroups } from '../browser/mcp-tab-groups/mcp-tab-groups.js'
 import { personNeededWebhook } from './person-needed-webhook-ipc.js'
 
 /**
- * The attention request still open for the user, created once by index.ts. It shows as needs you until it is answered
+ * The attention request still open for the user, created once by createRuntime. It shows as needs you until it is answered
  * or ends; a click or key only quiets it, which agents see as answered in status and preflight. The shell, Home, the
  * IPC handlers, agent presence and the MCP server read the fields when they run, so they always see the current
  * request.
@@ -46,7 +46,7 @@ interface TrayAttentionHost {
   showWindow(): void
   /** The main window; read on every use because it opens after startup and goes when it closes. */
   mainWindow(): Pick<BrowserWindow, 'flashFrame' | 'webContents'> | null
-  tabs(): Browser | null
+  tabs(): Browser
   mcpServer(): Pick<McpHttpServer, 'recordAgentAnswer'> | null
   /** Runs a browser action from native UI and reports its failure to the shell; skipped until saved workspaces are up. */
   runNativeBrowserAction(action: string, callback: () => unknown): void
@@ -55,7 +55,7 @@ interface TrayAttentionHost {
   requestQuit(): void
   /** The record of attention requests agents read; it lives as long as the app. */
   userAttentionLifecycle: Pick<UserAttentionLifecycle, 'acknowledge' | 'reconcile' | 'request' | 'supersede'>
-  /** The open request; index.ts creates the record, and the shell, Home, the IPC handlers and agents read it too. */
+  /** The open request; createRuntime creates the record, and the shell, Home, the IPC handlers and agents read it too. */
   state: UserAttentionState
   agentPresenceSnapshot(): AgentPresenceSnapshot
   scheduleAgentPresencePublish(): void
@@ -82,7 +82,7 @@ function compactAttentionReason(reason: string): string {
  * The tray icon and its menu, and how an agent's request for the user's attention shows: a pulsing tray icon, a
  * flashing window frame, a system notification and the shell's needs-you state, until the user responds or the
  * request ends. The tray, its icons, the signal timers and the agent commands still running on pages, during which a
- * key or click is not a response, live here; the open request is the UserAttentionState record index.ts creates,
+ * key or click is not a response, live here; the open request is the UserAttentionState record createRuntime creates,
  * because other features read it.
  */
 export function createTrayAttention(host: TrayAttentionHost): {
@@ -137,8 +137,7 @@ export function createTrayAttention(host: TrayAttentionHost): {
                 const requestedTabId = requestedAttention?.tabId
                 if (requestedAttention && requestedTabId) {
                   host.runNativeBrowserAction('show the requested tab', async () => {
-                    const browser = host.tabs()
-                    if (browser) await selectTabAndWait(browser, requestedTabId)
+                    await selectTabAndWait(host.tabs(), requestedTabId)
                     if (host.state.request?.id !== requestedAttention.id) return
                     host.showWindow()
                     quietUserAttention()
@@ -274,8 +273,7 @@ export function createTrayAttention(host: TrayAttentionHost): {
    * it asked, in the interface language for a decision. It never waits for the message or fails the request.
    */
   function messagePersonElsewhere(request: UserAttentionRequest, input: UserAttentionInput): void {
-    const browser = host.tabs()
-    const workspace = request.workspaceId && browser ? listMcpTabGroups(browser).find(group => group.id === request.workspaceId)?.name : undefined
+    const workspace = request.workspaceId ? listMcpTabGroups(host.tabs()).find(group => group.id === request.workspaceId)?.name : undefined
     const decision = input.humanWaitingDecisionId ? humanDecisionFromAttentionReason(request.reason) : undefined
     void personNeededWebhook().personNeeded({
       id: request.id,
@@ -298,8 +296,7 @@ export function createTrayAttention(host: TrayAttentionHost): {
       ...(input.workspaceId && { workspaceId: input.workspaceId }),
       ...(input.tabId && { tabId: input.tabId })
     }
-    const browser = host.tabs()
-    if (input.tabId && browser) await selectTabAndWait(browser, input.tabId, { focus: false })
+    if (input.tabId) await selectTabAndWait(host.tabs(), input.tabId, { focus: false })
     if (requestGeneration !== attentionRequestGeneration) {
       throw new Error('User attention request was superseded by a newer request.')
     }
@@ -345,8 +342,7 @@ export function createTrayAttention(host: TrayAttentionHost): {
         notification.on('click', () => {
           if (host.state.request?.id !== request.id) return
           host.runNativeBrowserAction('show the requested tab', async () => {
-            const browser = host.tabs()
-            if (request.tabId && browser) await selectTabAndWait(browser, request.tabId)
+            if (request.tabId) await selectTabAndWait(host.tabs(), request.tabId)
             if (host.state.request?.id !== request.id) return
             host.showWindow()
             quietUserAttention()

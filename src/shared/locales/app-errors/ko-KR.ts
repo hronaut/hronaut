@@ -286,7 +286,6 @@ export const koKRAppErrors: AppErrorMessages = {
     collectionNameTaken: '같은 이름의 북마크 컬렉션이 이미 있습니다',
     collectionName: '컬렉션 이름은 1~80자여야 합니다',
     storageUnavailable: '북마크 저장소를 사용할 수 없습니다',
-    historyUnavailable: '방문 기록을 사용할 수 없습니다',
     exportFailed: '북마크 파일을 저장할 수 없습니다.',
     importTooLarge: '이 파일은 너무 커서 북마크 파일일 수 없습니다.',
     importUnreadable: '이 파일을 읽을 수 없습니다.',
@@ -341,9 +340,7 @@ export const koKRAppErrors: AppErrorMessages = {
     dimensionsLimit: '이미지 치수 한도 내에서 전체 페이지 미리보기를 캡처할 수 없습니다.'
   },
   settings: {
-    capabilityProfilesUnavailable: 'MCP 권한 프로필 저장소를 사용할 수 없습니다',
     parentProfileMissing: '상위 MCP 권한 프로필을 찾을 수 없습니다',
-    startupIntegrationUnavailable: '시작 통합을 사용할 수 없습니다',
     autostartPath: 'Hronaut 실행 파일 경로가 데스크톱 자동 시작에 유효하지 않습니다',
     launchPackagedOnly: '로그인 시 실행은 패키지된 Hronaut 빌드에서만 사용할 수 있습니다',
     launchUnsupported: '이 운영체제에서는 로그인 시 실행이 지원되지 않습니다',

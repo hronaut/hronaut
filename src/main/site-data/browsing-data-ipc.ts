@@ -36,11 +36,11 @@ interface BrowsingDataIpcHost {
   assertTrustedSender(event: IpcMainInvokeEvent): void
   /** Registers a handler that is refused while saved workspaces are still initializing or failed to start. */
   handleBrowserIpc: TypedIpcMain['handle']
-  tabs(): Browser | null
-  historyStore(): Pick<HistoryStore, 'list' | 'clearOrigin' | 'clearSince' | 'clear'> | null
-  bookmarkStore(): Pick<BookmarkStore, 'list'> | null
+  tabs(): Browser
+  historyStore(): Pick<HistoryStore, 'list' | 'clearOrigin' | 'clearSince' | 'clear'>
+  bookmarkStore(): Pick<BookmarkStore, 'list'>
   credentialStore(): Pick<CredentialStore, 'list'> | null
-  sitePermissionStore(): Pick<SitePermissionStore, 'list'> | null
+  sitePermissionStore(): Pick<SitePermissionStore, 'list'>
   mcpServer(): Pick<McpHttpServer, 'forgetAgentStepsSince'> | null
   publishVisitHistory(): void
   currentBrowsingDataSiteSummary(value: string, browserSession: Session | undefined): Promise<BrowsingDataSiteSummary>
@@ -75,31 +75,28 @@ function normalizeBrowsingDataOrigin(value: string | undefined): string | undefi
 /** Dependencies stay lazy because handlers are registered before the window loads. */
 export function registerBrowsingDataIpc(host: BrowsingDataIpcHost): void {
   async function currentBrowsingDataSummary(): Promise<BrowsingDataSummary> {
-    const history = host.historyStore()?.list() ?? []
+    const history = host.historyStore().list()
     return {
       historyEntries: history.length,
       historyVisits: history.reduce((total, entry) => total + entry.visitCount, 0),
-      bookmarkCount: host.bookmarkStore()?.list().length ?? 0,
+      bookmarkCount: host.bookmarkStore().list().length,
       savedPasswordCount: host.credentialStore()?.list().length ?? 0,
-      permissionDecisionCount: host.sitePermissionStore()?.list().length ?? 0
+      permissionDecisionCount: host.sitePermissionStore().list().length
     }
   }
 
   async function currentBrowsingDataWebsites(): Promise<BrowsingDataWebsiteSummary[]> {
-    const browser = host.tabs()
-    const state = browser ? browserState(browser) : undefined
     return buildBrowsingDataWebsiteInventory({
-      history: host.historyStore()?.list() ?? [],
+      history: host.historyStore().list(),
       cookies: [],
-      bookmarks: host.bookmarkStore()?.list() ?? [],
+      bookmarks: host.bookmarkStore().list(),
       credentials: host.credentialStore()?.list() ?? [],
-      permissions: host.sitePermissionStore()?.list() ?? [],
-      tabs: state?.tabs ?? []
+      permissions: host.sitePermissionStore().list(),
+      tabs: browserState(host.tabs()).tabs
     })
   }
 
   async function clearBrowsingData(options: BrowsingDataClearOptions): Promise<BrowsingDataSummary> {
-    if (!host.historyStore()) throw new Error('Browser history is unavailable')
     if (!options.history) throw new Error('Select history to clear')
     const origin = normalizeBrowsingDataOrigin(options.origin)
     if (options.timeRange && options.timeRange !== 'allTime') {
@@ -111,14 +108,13 @@ export function registerBrowsingDataIpc(host: BrowsingDataIpcHost): void {
       // As in Chrome, whatever the time range, the certificates the person chose to trust anyway go too, in every
       // workspace, so their websites' pages warn again.
       forgetTrustedCertificates()
-      const cleared = new Set(await host.historyStore()!.clearSince(since))
+      const cleared = new Set(await host.historyStore().clearSince(since))
       host.mcpServer()?.forgetAgentStepsSince(since)
       // Electron gives a tab's pages no visit times, so those lists keep only the pages the history shows a visit to from
       // before then and none from then: a page the history cannot hold, such as a page's source or a file, or one left
       // before it was ready, which the history never got, goes too.
-      const held = new Set(host.historyStore()!.list().map((entry) => entry.url))
-      const browser = host.tabs()
-      if (browser) forgetHistoryPages(browser, (url) => {
+      const held = new Set(host.historyStore().list().map((entry) => entry.url))
+      forgetHistoryPages(host.tabs(), (url) => {
         const address = tabHistoryAddress(url)
         return address === null || cleared.has(address) || !held.has(address)
       })
@@ -128,14 +124,13 @@ export function registerBrowsingDataIpc(host: BrowsingDataIpcHost): void {
     // As in Chrome, the certificates the person chose to trust anyway for the websites cleared go too, in every
     // workspace, so their pages warn again.
     forgetTrustedCertificates(origin ? { host: new URL(origin).hostname } : undefined)
-    if (origin) await host.historyStore()!.clearOrigin(origin)
-    else await host.historyStore()!.clear()
+    if (origin) await host.historyStore().clearOrigin(origin)
+    else await host.historyStore().clear()
     // Agents' finished steps name and picture pages they acted on, so Home's feed and each agent's "All steps" go with any
     // history clearing. The cleared website's pages in Recently closed and in tabs' Back and Forward lists go too, as
     // Chrome forgets them with the history.
     host.mcpServer()?.forgetAgentStepsSince()
-    const browser = host.tabs()
-    if (browser) forgetHistoryPages(browser, (url) => !origin || closedTabOrigin(url) === origin)
+    forgetHistoryPages(host.tabs(), (url) => !origin || closedTabOrigin(url) === origin)
     host.publishVisitHistory()
     return currentBrowsingDataSummary()
   }
@@ -148,8 +143,7 @@ export function registerBrowsingDataIpc(host: BrowsingDataIpcHost): void {
   function siteTabWorkspace(url: unknown, tabId: unknown): string {
     if (typeof url !== 'string') throw new TypeError('Invalid website')
     if (typeof tabId !== 'string') throw new TypeError('Tab ID is required')
-    const browser = host.tabs()
-    const tab = browser ? browserState(browser).tabs.find((candidate) => candidate.id === tabId) : undefined
+    const tab = browserState(host.tabs()).tabs.find((candidate) => candidate.id === tabId)
     if (!tab) throw new LocalizedError('native.errors.tabUnavailable', undefined, { message: `Tab not found: ${tabId}` })
     if (!tab.mcpGroupId) throw new Error('Website workspace is required')
     return tab.mcpGroupId
@@ -158,9 +152,7 @@ export function registerBrowsingDataIpc(host: BrowsingDataIpcHost): void {
   host.handleBrowserIpc(BROWSING_DATA_IPC.siteSummary, (event, url: unknown, tabId: unknown) => {
     host.assertTrustedSender(event)
     const workspaceId = siteTabWorkspace(url, tabId)
-    const browser = host.tabs()
-    const browserSession = browser ? workspaceSession(browser, workspaceId) : undefined
-    return host.currentBrowsingDataSiteSummary(url as string, browserSession)
+    return host.currentBrowsingDataSiteSummary(url as string, workspaceSession(host.tabs(), workspaceId))
   })
   host.handleBrowserIpc(BROWSING_DATA_IPC.clearSite, (event, url: unknown, tabId: unknown) => {
     host.assertTrustedSender(event)

@@ -44,7 +44,7 @@ const fromSite = { requestingUrl: site.url, isMainFrame: true }
 function createHarness(
   answers: Array<'allow' | 'deny'> = [],
   saveFiles: () => boolean = () => false,
-  store: Pick<InstanceType<typeof SitePermissionStore>, 'effectiveDecisionFor'> | null = null
+  store: Pick<InstanceType<typeof SitePermissionStore>, 'effectiveDecisionFor'> = { effectiveDecisionFor: () => undefined }
 ) {
   const shown: MessageBoxOptions[] = []
   const handlers = { request: undefined as RequestHandler | undefined, check: undefined as CheckHandler | undefined }
@@ -56,9 +56,8 @@ function createHarness(
       return { response: answers.shift() === 'allow' ? 1 : 0, checkboxChecked: false }
     },
     workspaces: () => [],
-    state: { persistentSession: null, sitePermissionStore: store as never },
+    state: { persistentSession: {} as never, sitePermissionStore: store as never },
     sendToShellWindows: () => undefined,
-    partition: 'persist:test',
     settings: () => ({ allowWebsiteFileSaving: saveFiles(), sitePermissionsBlockedByDefault: [] }),
     trackSpellCheck: () => undefined
   })

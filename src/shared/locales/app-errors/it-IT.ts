@@ -286,7 +286,6 @@ export const itITAppErrors: AppErrorMessages = {
     collectionNameTaken: 'Esiste già una raccolta di preferiti con questo nome',
     collectionName: 'Il nome della raccolta deve contenere da 1 a 80 caratteri',
     storageUnavailable: 'L’archiviazione dei preferiti non è disponibile',
-    historyUnavailable: 'La cronologia delle visite non è disponibile',
     exportFailed: 'Impossibile salvare il file dei preferiti.',
     importTooLarge: 'Questo file è troppo grande per essere un file di preferiti.',
     importUnreadable: 'Impossibile leggere questo file.',
@@ -341,9 +340,7 @@ export const itITAppErrors: AppErrorMessages = {
     dimensionsLimit: 'Impossibile acquisire l’anteprima della pagina intera entro il limite di dimensioni delle immagini.'
   },
   settings: {
-    capabilityProfilesUnavailable: 'L’archiviazione dei profili di funzionalità MCP non è disponibile',
     parentProfileMissing: 'Profilo di funzionalità MCP padre non trovato',
-    startupIntegrationUnavailable: 'L’integrazione con l’avvio non è disponibile',
     autostartPath: 'Il percorso dell’eseguibile di Hronaut non è valido per l’avvio automatico del desktop',
     launchPackagedOnly: 'L’avvio all’accesso è disponibile nelle build pacchettizzate di Hronaut',
     launchUnsupported: 'L’avvio all’accesso non è supportato su questo sistema operativo',

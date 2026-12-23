@@ -18,7 +18,7 @@ function persistence(
     window: () => window,
     ...(fullScreen ? { fullScreen } : {}),
     ...(stateUntilShown ? { stateUntilShown } : {}),
-    store: () => null,
+    store: { save: async () => undefined },
     lastState: () => null,
     setLastState: () => undefined,
     logPrefix: '[test]'

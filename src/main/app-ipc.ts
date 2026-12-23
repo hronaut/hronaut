@@ -13,6 +13,7 @@ import type { BookmarksAndHistoryState, createBookmarksAndHistory } from './book
 import { registerBookmarksFileIpc } from './bookmarks-history/bookmarks-file-ipc.js'
 import { registerBrowserImportIpc } from './browser-import/ipc.js'
 import type { BrowserSessionState, createBrowserSession } from './browser-session.js'
+import type { Browser } from './browser/browser.js'
 import { browserState } from './browser/browser-state/browser-state.js'
 import { regionalPdfPageSize } from './browser/pdf-export/pdf-paper-size.js'
 import { applySitePermissionChanges } from './browser/site-permission-changes/site-permission-changes.js'
@@ -61,7 +62,6 @@ import { registerBrowsingDataIpc } from './site-data/browsing-data-ipc.js'
 import { registerPermissionsIpc } from './site-data/permissions-ipc.js'
 import type { createSiteData } from './site-data/site-data.js'
 import { registerSiteSearchIpc } from './site-search-ipc.js'
-import type { TabRuntimeState } from './tab-runtime-startup.js'
 import { registerTabsIpc } from './tabs-ipc.js'
 import { registerTaskManagerIpc } from './task-manager-ipc.js'
 import type { createTrustedDialogs } from './trusted-dialogs/trusted-dialogs.js'
@@ -79,12 +79,14 @@ import type { createMainWindow, MainWindowRefs } from './windows/main-window.js'
 import type { createPanelWindow, PanelWindowRefs } from './windows/panel-window.js'
 import type { createShellOverlays } from './windows/shell-overlays.js'
 import type { createShellWindows } from './windows/shell-windows.js'
+import type { WorkspaceStartupState } from './workspace-startup.js'
 import { registerWorkspacesIpc } from './workspaces-ipc.js'
 
-/** What the handlers reach: the state and services the entry point creates. */
+/** What the handlers reach: the state and services startup/create-runtime.ts creates. */
 export interface AppIpcServices {
   ipc: TypedIpcMain
-  tabRuntime: TabRuntimeState
+  tabs(): Browser
+  workspaceStartup: WorkspaceStartupState
   mcpRuntime: McpRuntimeState
   walletRuntime: WalletRuntimeState
   agentServices: AgentServicesState
@@ -137,7 +139,7 @@ export interface AppIpcServices {
  */
 export function registerAppIpc(services: AppIpcServices): void {
   const {
-    ipc, tabRuntime, mcpRuntime, walletRuntime, agentServices, settingsState, browserSessionState, credentialRuntime,
+    ipc, tabs, workspaceStartup, mcpRuntime, walletRuntime, agentServices, settingsState, browserSessionState, credentialRuntime,
     bookmarksAndHistory, appUpdates, appQuitState, userAttentionState, userAttentionLifecycle, mainWindowRefs,
     panelWindowRefs, followSuspension, addressSuggestionOverlay, trustedDialogs, takeOvers, undoOffers,
     mcpActionTracker, mcpPortRecovery, spellCheck, graphicsAccelerationInUse, confirmQuitWithDownloads
@@ -180,7 +182,7 @@ export function registerAppIpc(services: AppIpcServices): void {
   registerOverlayViewsIpc(ipc, {
     isMainShellSender,
     assertMainShellSender,
-    workspaceStartupFailure: () => tabRuntime.startupFailure,
+    workspaceStartupFailure: () => workspaceStartup.failure,
     shellTooltips: () => shellTooltips,
     agentCards: () => agentCards,
     toastOverlay: () => toastOverlay,
@@ -194,7 +196,7 @@ export function registerAppIpc(services: AppIpcServices): void {
   })
   registerAddressOverlayIpc(ipc, {
     assertMainShellSender,
-    workspaceStartupFailure: () => tabRuntime.startupFailure,
+    workspaceStartupFailure: () => workspaceStartup.failure,
     addressOverlay: () => addressSuggestionOverlay
   })
   registerPanelWindowIpc(ipc, {
@@ -228,7 +230,7 @@ export function registerAppIpc(services: AppIpcServices): void {
     assertMainShellSender,
     handleBrowserIpc,
     runWorkspaceRead,
-    tabs: () => tabRuntime.tabs,
+    tabs,
     mcpServer: () => mcpRuntime.server,
     takeOvers: () => takeOvers
   })
@@ -257,7 +259,7 @@ export function registerAppIpc(services: AppIpcServices): void {
     assertTrustedShellSender,
     senderWindow: (event) => BrowserWindow.fromWebContents(event.sender),
     mainWindow: () => mainWindowRefs.window,
-    focusAskingPage: (event) => tabRuntime.tabs ? focusPageAfterQuestion(tabRuntime.tabs, event.sender) : undefined,
+    focusAskingPage: (event) => focusPageAfterQuestion(tabs(), event.sender),
     showDialog: (options) => trustedDialogs.show(options),
     text
   })
@@ -266,13 +268,13 @@ export function registerAppIpc(services: AppIpcServices): void {
     assertMainShellSender,
     isMainShellSender,
     handleBrowserIpc,
-    workspaceStartupFailure: () => tabRuntime.startupFailure,
+    workspaceStartupFailure: () => workspaceStartup.failure,
     copyTextToClipboard,
     showWindow,
     quit: appQuitState,
     quitApp: () => app.quit(),
     windowFromWebContents: (webContents) => BrowserWindow.fromWebContents(webContents),
-    tabs: () => tabRuntime.tabs,
+    tabs,
     toastOverlay: () => toastOverlay,
     sidebarOverlay: () => sidebarOverlay,
     setWindowControlsScrim: (scrim) => { mainWindowRefs.controlsScrim = scrim },
@@ -281,35 +283,35 @@ export function registerAppIpc(services: AppIpcServices): void {
   })
   registerHomeIpc({
     handleBrowserIpc,
-    workspaceStartupFailure: () => tabRuntime.startupFailure,
-    tabs: () => tabRuntime.tabs,
+    workspaceStartupFailure: () => workspaceStartup.failure,
+    tabs,
     mainWindow: () => mainWindowRefs.window,
     copyTextToClipboard,
     reportClipboardFailure,
     mcpUrl: () => mcpRuntime.url,
     settings: () => settingsState.current,
-    mcpTokenConfiguration: () => mcpRuntime.tokenConfiguration ?? undefined,
-    mcpCredentialAccepted: (bearer) => agentServices.capabilityProfiles?.authenticate(bearer) != null,
+    mcpTokenConfiguration: () => mcpRuntime.tokenConfiguration,
+    mcpCredentialAccepted: (bearer) => agentServices.capabilityProfiles.authenticate(bearer) != null,
     openExternal: (url) => shell.openExternal(url),
     mcpPortRecovery: () => mcpPortRecovery,
     showDialog: (options) => trustedDialogs.show(options),
-    focusAskingPage: (event) => tabRuntime.tabs ? focusPageAfterQuestion(tabRuntime.tabs, event.sender) : undefined,
+    focusAskingPage: (event) => focusPageAfterQuestion(tabs(), event.sender),
     text
   })
   registerPageGeometryIpc({
     assertMainShellSender,
     handleBrowserIpc,
     runWorkspaceRead,
-    tabs: () => tabRuntime.tabs
+    tabs
   })
-  const tabIpcHost = { assertTrustedSender: assertTrustedShellSender, handleBrowserIpc, tabs: () => tabRuntime.tabs }
+  const tabIpcHost = { assertTrustedSender: assertTrustedShellSender, handleBrowserIpc, tabs }
   registerEmulationIpc(tabIpcHost)
   registerVirtualPasskeyIpc(tabIpcHost)
   registerLogpointIpc(tabIpcHost)
   registerWorkspacesIpc({
     assertTrustedSender: assertTrustedShellSender,
     handleBrowserIpc,
-    tabs: () => tabRuntime.tabs,
+    tabs,
     humanWaiting: () => agentServices.humanWaiting,
     userAttention: () => userAttentionState.request,
     attentionDecisionId: () => userAttentionState.decisionId,
@@ -324,7 +326,7 @@ export function registerAppIpc(services: AppIpcServices): void {
   const cancelBrowserImport = registerBrowserImportIpc({
     ipcMain: ipc,
     assertSender: assertInitializedMainShellSender,
-    destination: id => browserImportDestination(tabRuntime.tabs!, id),
+    destination: id => browserImportDestination(tabs(), id),
     consent: async (profile, destination) => {
       const { response } = await trustedDialogs.show({
         type: 'question', title: text('browserImport.title', { name: destination.name }),
@@ -339,7 +341,7 @@ export function registerAppIpc(services: AppIpcServices): void {
       pausePersistently: () => { setMcpPaused(true) },
       acquireTemporaryPause: acquireTemporaryMcpPause,
       getActiveRequestCount: () => mcpRuntime.server?.getActiveRequestCount() ?? mcpActionTracker.activeCount,
-      fill: () => importBrowserCookies(tabRuntime.tabs!, destination, cookies)
+      fill: () => importBrowserCookies(tabs(), destination, cookies)
     })
   })
   mainWindowRefs.window?.webContents.on('did-start-navigation', (_event, _url, _inPlace, isMainFrame) => { if (isMainFrame) cancelBrowserImport() })
@@ -347,37 +349,37 @@ export function registerAppIpc(services: AppIpcServices): void {
   registerNavigationIpc({
     assertTrustedSender: assertTrustedShellSender,
     handleBrowserIpc,
-    tabs: () => tabRuntime.tabs,
+    tabs,
     defaultPdfPageSize: () => regionalPdfPageSize(app.getLocaleCountryCode(), app.getSystemLocale())
   })
   registerNetworkRoutesIpc(tabIpcHost)
   registerTaskManagerIpc({
     assertMainSender: assertMainShellSender,
     handleBrowserIpc,
-    tabs: () => tabRuntime.tabs
+    tabs
   })
   registerElementCommentsIpc(tabIpcHost)
   registerPageInspectionIpc({
     assertTrustedSender: assertTrustedShellSender,
     handleBrowserIpc,
-    tabs: () => tabRuntime.tabs,
+    tabs,
     copyTextToClipboard,
     copyPngToClipboard
   })
   registerQrCodeIpc({
     assertTrustedSender: assertMainShellSender,
     handleBrowserIpc,
-    tabs: () => tabRuntime.tabs,
+    tabs,
     copyPngToClipboard
   })
   registerCollectionIpc(ipc, {
     runRead: (event, read) => runWorkspaceRead(event, assertTrustedShellSender, read),
     assertTrustedSender: assertInitializedTrustedShellSender,
-    bookmarks: () => bookmarksAndHistory.bookmarks!,
-    history: () => bookmarksAndHistory.history!,
-    siteIcons: () => bookmarksAndHistory.siteIcons?.snapshot() ?? { pages: {}, icons: {} },
-    downloads: () => tabRuntime.tabs!,
-    tabs: () => tabRuntime.tabs ? browserState(tabRuntime.tabs).tabs : [],
+    bookmarks: () => bookmarksAndHistory.bookmarks,
+    history: () => bookmarksAndHistory.history,
+    siteIcons: () => bookmarksAndHistory.siteIcons.snapshot(),
+    downloads: tabs,
+    tabs: () => browserState(tabs()).tabs,
     publishBookmarks,
     publishVisitHistory,
     historyCleared,
@@ -386,7 +388,7 @@ export function registerAppIpc(services: AppIpcServices): void {
   })
   registerBookmarksFileIpc(ipc, {
     assertTrustedSender: assertInitializedTrustedShellSender,
-    bookmarks: () => bookmarksAndHistory.bookmarks!,
+    bookmarks: () => bookmarksAndHistory.bookmarks,
     pickExportFile: async (sender, suggestedName) => {
       // Over the window that asked, which is a panel's own window once the panel is detached.
       const window = BrowserWindow.fromWebContents(sender) ?? mainWindowRefs.window
@@ -415,7 +417,7 @@ export function registerAppIpc(services: AppIpcServices): void {
   registerBrowsingDataIpc({
     assertTrustedSender: assertTrustedShellSender,
     handleBrowserIpc,
-    tabs: () => tabRuntime.tabs,
+    tabs,
     historyStore: () => bookmarksAndHistory.history,
     bookmarkStore: () => bookmarksAndHistory.bookmarks,
     credentialStore: () => credentialRuntime.store,
@@ -426,7 +428,7 @@ export function registerAppIpc(services: AppIpcServices): void {
   })
   registerIncidentPackageIpc(ipc, {
     assertTrustedSender: assertInitializedTrustedShellSender,
-    tabs: () => tabRuntime.tabs!,
+    tabs,
     version: app.getVersion(),
     pickDestination: async () => {
       if (!mainWindowRefs.window || mainWindowRefs.window.isDestroyed()) throw new Error('Browser window is unavailable')
@@ -440,7 +442,7 @@ export function registerAppIpc(services: AppIpcServices): void {
   })
   registerDiagnosticsIpc(ipc, {
     assertTrustedSender: assertInitializedTrustedShellSender,
-    tabs: () => tabRuntime.tabs!,
+    tabs,
     pngDataUrl: (data) => nativeImage.createFromBuffer(data).toDataURL(),
     copyPng: copyPngToClipboard,
     pickVideoAudio: async () => {
@@ -484,7 +486,7 @@ export function registerAppIpc(services: AppIpcServices): void {
     },
     applyDownloadSettings,
     openPath: (path) => shell.openPath(path),
-    tabs: () => tabRuntime.tabs,
+    tabs,
     mcpServer: () => mcpRuntime.server,
     mcpTokenConfiguration: () => mcpRuntime.tokenConfiguration,
     refreshHomeAfterCommittedChange,
@@ -539,7 +541,7 @@ export function registerAppIpc(services: AppIpcServices): void {
     publishSitePermissions: (changed) => {
       publishSitePermissions()
       // Decisions changed or forgotten in Settings or Site controls reach the open tabs as in Chrome: Sound at once.
-      if (tabRuntime.tabs) applySitePermissionChanges(tabRuntime.tabs, changed)
+      applySitePermissionChanges(tabs(), changed)
     }
   })
   registerCredentialsIpc(ipc, {
@@ -548,7 +550,7 @@ export function registerAppIpc(services: AppIpcServices): void {
     credentialStorageStatus: () => credentialRuntime.storageStatus,
     credentialStore: () => credentialRuntime.store,
     publishCredentials,
-    tabs: () => tabRuntime.tabs,
+    tabs,
     mainWindow: () => mainWindowRefs.window,
     showOpenDialog: (window, options) => dialog.showOpenDialog(window, options),
     showDialog: (options) => trustedDialogs.show(options),

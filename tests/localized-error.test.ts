@@ -10,6 +10,7 @@ vi.mock('electron', () => ({
 }))
 
 const { LocalizedError, personErrorMessage, withTranslatedIpcErrors } = await import('../src/main/localized-error.js')
+const { WorkspaceMetadataError } = await import('../src/main/browser/tab-store.js')
 const { createIpcGuards } = await import('../src/main/ipc-guards.js')
 const { createShellWindows } = await import('../src/main/windows/shell-windows.js')
 const { createClipboardOperations } = await import('../src/main/clipboard-operations.js')
@@ -100,10 +101,7 @@ describe('isHronautPageSender', () => {
     const panelContents = {}
     const { isHronautPageSender } = createIpcGuards({
       ipcMain: fakeIpcMain().ipcMain,
-      workspaceStartupFailure: () => undefined,
-      tabsInitializationPromise: () => null,
-      tabs: () => null,
-      initializedTabs: () => null,
+      workspaceStartup: { initialization: null, initialized: true, failure: undefined },
       mainWindowRefs: { window: { webContents: mainContents } as never },
       panelWindowRefs: { window: { webContents: panelContents } as never, url: 'http://127.0.0.1:5173/#panel' },
       workspaceStartupReads: { run: vi.fn() as never }
@@ -119,13 +117,10 @@ describe('isHronautPageSender', () => {
   it('still admits the shell, and only the shell, for answers after saved workspaces failed to start', () => {
     const mainContents = {}
     const panelContents = {}
-    const failure = new LocalizedError('appErrors.startup.unavailable')
+    const failure = new WorkspaceMetadataError('invalid-json')
     const { assertTrustedShellSender, isShellWindowSender, assertMainShellSender, isMainShellSender } = createIpcGuards({
       ipcMain: fakeIpcMain().ipcMain,
-      workspaceStartupFailure: () => failure,
-      tabsInitializationPromise: () => null,
-      tabs: () => null,
-      initializedTabs: () => null,
+      workspaceStartup: { initialization: null, initialized: false, failure },
       mainWindowRefs: { window: { webContents: mainContents } as never },
       panelWindowRefs: { window: { webContents: panelContents } as never, url: 'http://127.0.0.1:5173/#panel' },
       workspaceStartupReads: { run: vi.fn() as never }

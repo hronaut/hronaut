@@ -19,10 +19,10 @@ function closedTabOrigin(url: string): string | undefined {
 }
 
 interface SiteDataHost {
-  /** The tab runtime, which clears a workspace's site data between its storage operations; null until the window opens. */
-  tabs(): Browser | null
-  /** The visit history, once loaded; the collection and browsing data IPC, the MCP server and shutdown read it too. */
-  historyStore(): Pick<HistoryStore, 'list' | 'clearOrigin'> | null
+  /** The tab runtime, which clears a workspace's site data between its storage operations. */
+  tabs(): Browser
+  /** The visit history; the collection and browsing data IPC, the MCP server and shutdown read it too. */
+  historyStore(): Pick<HistoryStore, 'list' | 'clearOrigin'>
   publishVisitHistory(): void
 }
 
@@ -48,7 +48,7 @@ export function createSiteData(host: SiteDataHost): {
     } catch {
       throw new TypeError('Website must be a valid HTTP or HTTPS address')
     }
-    const history = (host.historyStore()?.list() ?? []).filter((entry) => new URL(entry.url).origin === url.origin)
+    const history = host.historyStore().list().filter((entry) => new URL(entry.url).origin === url.origin)
     const cookies = (await browserSession.cookies.get({}))
       .filter((cookie) => cookieAvailableToOrigin(cookie, url.origin))
     return {
@@ -75,18 +75,15 @@ export function createSiteData(host: SiteDataHost): {
     value: string,
     dataTypes: SiteDataType[]
   ): Promise<{ origin: string; cleared: SiteDataType[]; remaining: BrowsingDataSiteSummary }> {
-    if (!host.tabs() || !host.historyStore()) throw new Error('Workspace browser storage is unavailable')
-    const store = host.historyStore()!
-    return withWorkspaceSiteDataCleanup(host.tabs()!, workspaceId, async (browserSession) => {
+    return withWorkspaceSiteDataCleanup(host.tabs(), workspaceId, async (browserSession) => {
       const site = await currentBrowsingDataSiteSummary(value, browserSession)
       const selected = new Set(dataTypes)
       const originScope = { origins: [site.origin], originMatchingMode: 'origin-in-all-contexts' as const }
       if (selected.has('history')) {
-        await store.clearOrigin(site.origin)
+        await host.historyStore().clearOrigin(site.origin)
         // The website's pages in the workspace's Recently closed tabs and in its tabs' Back and Forward lists go with its
         // history, as in Chrome; other workspaces' tabs are not the agent's to change.
-        const browser = host.tabs()
-        if (browser) forgetHistoryPages(browser, (url) => closedTabOrigin(url) === site.origin, workspaceId)
+        forgetHistoryPages(host.tabs(), (url) => closedTabOrigin(url) === site.origin, workspaceId)
         host.publishVisitHistory()
         // The certificates the person chose to trust anyway for the website in the workspace go too, as in Chrome.
         forgetTrustedCertificates({ host: new URL(site.origin).hostname, session: browserSession })
@@ -123,7 +120,6 @@ export function createSiteData(host: SiteDataHost): {
   async function clearWebsiteData(workspaceId: string, value: string): Promise<BrowsingDataSiteSummary> {
     const { origin, remaining } = await clearWorkspaceSiteData(workspaceId, value, ['cookies-and-storage', 'cache'])
     const browser = host.tabs()
-    if (!browser) return remaining
     let offered = false
     for (const tab of browser.tabs.values()) {
       if (tab.mcpGroupId !== workspaceId || tab.sleeping || tab.webContents.isDestroyed()) continue
@@ -138,8 +134,7 @@ export function createSiteData(host: SiteDataHost): {
   /** Agents' site data operations, each in the session of the workspace they name. */
   const agentSiteData: SiteDataOperations = {
     inspect: async (workspaceId, origin) => {
-      const browser = host.tabs()
-      const browserSession = browser ? workspaceSession(browser, workspaceId) : undefined
+      const browserSession = workspaceSession(host.tabs(), workspaceId)
       // A workspace without tabs has its saved session cookies back first, as the sites it shows would.
       await keepSessionCookies(browserSession)
       return currentBrowsingDataSiteSummary(origin, browserSession)

@@ -3,10 +3,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { BrowserClosedTabState } from '../src/shared/types.js'
-import { createBookmarksAndHistory } from '../src/main/bookmarks-history/bookmarks-and-history.js'
+import { BookmarkStore } from '../src/main/bookmarks-history/bookmark-store.js'
+import { createBookmarksAndHistory, type BookmarksAndHistoryState } from '../src/main/bookmarks-history/bookmarks-and-history.js'
 import { Browser } from '../src/main/browser/browser.js'
 import { forgetClosedTabs, reopenClosedTabEntry } from '../src/main/browser/tab-reopening/tab-reopening.js'
 import { HistoryStore } from '../src/main/bookmarks-history/history-store.js'
+import { SiteIconStore } from '../src/main/bookmarks-history/site-icon-store.js'
 import { registerBrowsingDataIpc } from '../src/main/site-data/browsing-data-ipc.js'
 import { registerCollectionIpc } from '../src/main/collection-ipc.js'
 import { createSiteData } from '../src/main/site-data/site-data.js'
@@ -85,6 +87,13 @@ async function historyWith(urls: string[]): Promise<HistoryStore> {
   return history
 }
 
+/** The history beside bookmarks and page icons that hold nothing. */
+async function collectionsWith(history: HistoryStore): Promise<BookmarksAndHistoryState> {
+  const directory = await mkdtemp(join(tmpdir(), 'hronaut-history-closed-tabs-test-'))
+  temporaryDirectories.push(directory)
+  return { history, bookmarks: new BookmarkStore(join(directory, 'bookmarks.json')), siteIcons: new SiteIconStore(join(directory, 'site-icons.json')) }
+}
+
 describe('recently closed tabs and the history', () => {
   it('forgets only the closed tabs whose address matches', () => {
     const { closedTabs, tabs } = recentlyClosed(['https://a.example/', 'https://b.example/x', 'https://a.example/y'])
@@ -98,7 +107,7 @@ describe('recently closed tabs and the history', () => {
     const { closedTabs, tabs } = recentlyClosed(['https://bank.example/statement?id=7', 'https://news.example/'])
     const history = await historyWith(['https://bank.example/statement?id=7'])
     const runtime = createBookmarksAndHistory({
-      state: { bookmarks: null, history, siteIcons: null },
+      state: await collectionsWith(history),
       sendToShellWindows: vi.fn(),
       mcpServer: () => null,
       tabs: () => tabs as never,
@@ -124,7 +133,7 @@ describe('recently closed tabs and the history', () => {
     ])
     const history = await historyWith(['https://docs.example/guide', 'https://docs.example/other'])
     const runtime = createBookmarksAndHistory({
-      state: { bookmarks: null, history, siteIcons: null },
+      state: await collectionsWith(history),
       sendToShellWindows: vi.fn(),
       mcpServer: () => null,
       tabs: () => tabs as never,
@@ -177,9 +186,9 @@ describe('recently closed tabs and the history', () => {
       handleBrowserIpc: ((channel: string, listener: (...args: unknown[]) => unknown) => { handlers.set(channel, listener) }) as never,
       tabs: () => ({ ...tabs, getState: () => ({ tabs: [] }) }) as never,
       historyStore: () => history,
-      bookmarkStore: () => null,
+      bookmarkStore: () => ({ list: () => [] }),
       credentialStore: () => null,
-      sitePermissionStore: () => null,
+      sitePermissionStore: () => ({ list: () => [] }),
       mcpServer: () => null,
       publishVisitHistory: () => undefined,
       currentBrowsingDataSiteSummary: async () => { throw new Error('Not used') },
@@ -221,9 +230,9 @@ describe('recently closed tabs and the history', () => {
       handleBrowserIpc: ((channel: string, listener: (...args: unknown[]) => unknown) => { handlers.set(channel, listener) }) as never,
       tabs: () => ({ ...tabs, getState: () => ({ tabs: [] }) }) as never,
       historyStore: () => history,
-      bookmarkStore: () => null,
+      bookmarkStore: () => ({ list: () => [] }),
       credentialStore: () => null,
-      sitePermissionStore: () => null,
+      sitePermissionStore: () => ({ list: () => [] }),
       mcpServer: () => ({ forgetAgentStepsSince }),
       publishVisitHistory: () => undefined,
       currentBrowsingDataSiteSummary: async () => { throw new Error('Not used') },

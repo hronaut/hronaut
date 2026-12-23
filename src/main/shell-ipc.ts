@@ -1,5 +1,5 @@
 import type { BrowserWindow, IpcMainEvent, IpcMainInvokeEvent, WebContents } from 'electron'
-import { sendTo, type TypedIpcMain } from './typed-ipc.js'
+import type { TypedIpcMain } from './typed-ipc.js'
 import type { AppQuitState } from './app-lifecycle.js'
 import type { FollowSuspensionState } from './overlays/agent-card-overlay.js'
 import type { Browser } from './browser/browser.js'
@@ -33,7 +33,7 @@ interface ShellIpcHost {
   quitApp(): void
   /** Electron's `BrowserWindow.fromWebContents`. */
   windowFromWebContents(webContents: WebContents): Pick<BrowserWindow, 'isFocused'> | null
-  tabs(): Browser | null
+  tabs(): Browser
   toastOverlay(): Pick<ToastOverlay, 'relayout'>
   /** The tab rail opened over the page, which a dialog over the page closes. */
   sidebarOverlay(): Pick<SidebarOverlay, 'occlusionChanged'>
@@ -69,8 +69,7 @@ export function registerShellIpc(ipcMain: Pick<TypedIpcMain, 'handle' | 'on'>, h
     if (host.workspaceStartupFailure()) return
     host.assertMainShellSender(event)
     if (typeof height !== 'number' || !Number.isFinite(height)) throw new TypeError('Invalid toolbar height')
-    const browser = host.tabs()
-    if (browser) setToolbarHeight(browser, scaleShellMetric(height, event.sender.getZoomFactor()))
+    setToolbarHeight(host.tabs(), scaleShellMetric(height, event.sender.getZoomFactor()))
     host.toastOverlay().relayout()
   })
   ipcMain.on(SHELL_IPC.contentInsets, (event, value: unknown) => {
@@ -81,15 +80,12 @@ export function registerShellIpc(ipcMain: Pick<TypedIpcMain, 'handle' | 'on'>, h
     if (![top, right, bottom, left].every((inset) => typeof inset === 'number' && Number.isFinite(inset))) {
       throw new TypeError('Invalid browser content insets')
     }
-    const browser = host.tabs()
-    if (browser) {
-      setContentInsets(browser, {
-        top: scaleShellMetric(top as number, event.sender.getZoomFactor()),
-        right: scaleShellMetric(right as number, event.sender.getZoomFactor()),
-        bottom: scaleShellMetric(bottom as number, event.sender.getZoomFactor()),
-        left: scaleShellMetric(left as number, event.sender.getZoomFactor())
-      })
-    }
+    setContentInsets(host.tabs(), {
+      top: scaleShellMetric(top as number, event.sender.getZoomFactor()),
+      right: scaleShellMetric(right as number, event.sender.getZoomFactor()),
+      bottom: scaleShellMetric(bottom as number, event.sender.getZoomFactor()),
+      left: scaleShellMetric(left as number, event.sender.getZoomFactor())
+    })
     host.toastOverlay().relayout()
   })
   ipcMain.on(SHELL_IPC.contentOccluded, (event, occluded: unknown, request: unknown) => {
@@ -98,22 +94,19 @@ export function registerShellIpc(ipcMain: Pick<TypedIpcMain, 'handle' | 'on'>, h
     if (typeof occluded !== 'boolean') throw new TypeError('Invalid browser content occlusion state')
     // The report that the pages left the screen names this request, so the shell can tell it from one for an earlier request.
     if (typeof request !== 'number' || !Number.isSafeInteger(request) || request < 0) throw new TypeError('Invalid browser content occlusion request')
-    const tabs = host.tabs()
-    if (tabs) setBrowserContentOccluded(tabs, occluded, request)
-    // Without the tab runtime no page is on screen, and the shell waits for this report before a question takes answers.
-    else if (occluded && !event.sender.isDestroyed()) sendTo(event.sender, SHELL_IPC.occlusionPagesHidden, request)
+    setBrowserContentOccluded(host.tabs(), occluded, request)
     host.sidebarOverlay().occlusionChanged(occluded)
   })
   ipcMain.on(SHELL_IPC.occlusionSnapshotPresented, (event, id: unknown) => {
     if (host.workspaceStartupFailure()) return
     host.assertMainShellSender(event)
     if (!Number.isSafeInteger(id) || (id as number) < 1) throw new TypeError('Invalid occlusion snapshot')
-    host.tabs()?.occlusionSnapshot.present(id as number)
+    host.tabs().occlusionSnapshot.present(id as number)
   })
   // Detached panel windows draw the same states, but only the main window's shell paces them.
   ipcMain.on(TABS_IPC.stateDrawn, (event) => {
     if (!host.isMainShellSender(event)) return
-    host.tabs()?.statePublication.drawn()
+    host.tabs().statePublication.drawn()
   })
   ipcMain.on(SHELL_IPC.windowControlsScrim, (event, color: unknown) => {
     if (host.workspaceStartupFailure()) return
@@ -128,8 +121,7 @@ export function registerShellIpc(ipcMain: Pick<TypedIpcMain, 'handle' | 'on'>, h
     host.assertMainShellSender(event)
     if (typeof suspended !== 'boolean') throw new TypeError('Invalid follow-agent activity suspension state')
     host.followSuspension.shellSuspended = suspended
-    const browser = host.tabs()
-    if (browser) setFollowAgentActivitySuspended(browser, host.followSuspension.shellSuspended || host.followSuspension.agentCardOpen)
+    setFollowAgentActivitySuspended(host.tabs(), host.followSuspension.shellSuspended || host.followSuspension.agentCardOpen)
   })
   ipcMain.on(SHELL_IPC.shortcutRan, (event, hold: unknown) => {
     host.assertMainShellSender(event)
@@ -139,14 +131,12 @@ export function registerShellIpc(ipcMain: Pick<TypedIpcMain, 'handle' | 'on'>, h
     if (host.workspaceStartupFailure()) return
     host.assertMainShellSender(event)
     if (field !== null && !isShellTabField(field)) throw new TypeError('Invalid tab field')
-    const browser = host.tabs()
-    if (browser) browser.shellTabField = field
+    host.tabs().shellTabField = field
   })
   ipcMain.on(SHELL_IPC.historyShown, (event, shown: unknown) => {
     if (host.workspaceStartupFailure()) return
     host.assertMainShellSender(event)
     if (typeof shown !== 'boolean') throw new TypeError('Invalid History state')
-    const browser = host.tabs()
-    if (browser) browser.shellHistoryShown = shown
+    host.tabs().shellHistoryShown = shown
   })
 }

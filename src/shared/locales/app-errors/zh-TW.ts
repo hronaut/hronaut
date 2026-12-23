@@ -286,7 +286,6 @@ export const zhTWAppErrors: AppErrorMessages = {
     collectionNameTaken: '已有同名的書籤集合',
     collectionName: '集合名稱必須包含 1 到 80 個字元',
     storageUnavailable: '無法使用書籤儲存空間',
-    historyUnavailable: '無法取得造訪記錄',
     exportFailed: '無法儲存書籤檔案。',
     importTooLarge: '這個檔案太大，不可能是書籤檔案。',
     importUnreadable: '無法讀取這個檔案。',
@@ -341,9 +340,7 @@ export const zhTWAppErrors: AppErrorMessages = {
     dimensionsLimit: '無法在圖片尺寸上限內擷取整頁預覽。'
   },
   settings: {
-    capabilityProfilesUnavailable: '無法使用 MCP 能力設定檔儲存空間',
     parentProfileMissing: '找不到上層 MCP 能力設定檔',
-    startupIntegrationUnavailable: '無法使用啟動整合功能',
     autostartPath: 'Hronaut 執行檔路徑不適用於桌面自動啟動',
     launchPackagedOnly: '登入時啟動功能僅適用於封裝版的 Hronaut',
     launchUnsupported: '這個作業系統不支援登入時啟動',

@@ -2,7 +2,8 @@ import type { BrowserWindow } from 'electron'
 import type { BookmarkStore } from '../bookmarks-history/bookmark-store.js'
 import type { CredentialStore } from '../credentials/credential-store.js'
 import type { HistoryStore } from '../bookmarks-history/history-store.js'
-import type { TabRuntimeState } from '../tab-runtime-startup.js'
+import type { WorkspaceStartupState } from '../workspace-startup.js'
+import type { Browser } from '../browser/browser.js'
 import type { AppSettings, AppUpdateState, McpControlState, RendererSettingsState } from '../../shared/types.js'
 import { browserState } from '../browser/browser-state/browser-state.js'
 import { BOOKMARKS_IPC } from '../../shared/ipc/bookmarks.js'
@@ -15,8 +16,9 @@ import { TABS_IPC } from '../../shared/ipc/tabs.js'
 import { UPDATES_IPC } from '../../shared/ipc/updates.js'
 
 interface MainWindowSnapshotHost {
-  /** The tab runtime and its saved workspaces' restore; read on every use because both change. */
-  tabRuntime: Pick<TabRuntimeState, 'tabs' | 'initialization'>
+  tabs(): Browser
+  /** The saved workspaces' restore, which the first tabs' state waits for. */
+  workspaceStartup: Pick<WorkspaceStartupState, 'initialization'>
   /** The current settings; read on every use because each committed update replaces the object. */
   settings(): AppSettings
   currentRendererSettingsState(): RendererSettingsState
@@ -24,8 +26,8 @@ interface MainWindowSnapshotHost {
   updateState(): AppUpdateState
   currentMcpControlState(): McpControlState
   credentialStore(): Pick<CredentialStore, 'list'> | null
-  bookmarkStore(): Pick<BookmarkStore, 'list'> | null
-  historyStore(): Pick<HistoryStore, 'list'> | null
+  bookmarkStore(): Pick<BookmarkStore, 'list'>
+  historyStore(): Pick<HistoryStore, 'list'>
 }
 
 /** Sends to the window's shell document, each message typed by its channel. */
@@ -42,39 +44,36 @@ export function createMainWindowSnapshot(host: MainWindowSnapshotHost): {
   sendWorkspacesRestoredSnapshot(target: BrowserWindow | null): void
 } {
   /**
-   * After the shell's page loads or reloads, while the window and the tabs exist: the tabs' state, unless saved
+   * After the shell's page loads or reloads, while the window exists: the tabs' state, unless saved
    * workspaces are still being restored, and updates, MCP, bookmarks and history.
    */
   function sendPageLoadedSnapshot(target: BrowserWindow | null): void {
-    const browser = host.tabRuntime.tabs
-    if (!browser || !target || target.webContents.isDestroyed()) return
+    if (!target || target.webContents.isDestroyed()) return
     const send = sendingTo(target)
-    if (!host.tabRuntime.initialization) send(TABS_IPC.stateChanged, browserState(browser))
+    if (!host.workspaceStartup.initialization) send(TABS_IPC.stateChanged, browserState(host.tabs()))
     send(UPDATES_IPC.changed, host.updateState())
     send(MCP_IPC.changed, host.currentMcpControlState())
-    send(BOOKMARKS_IPC.changed, host.bookmarkStore()?.list() ?? [])
-    send(HISTORY_IPC.changed, host.historyStore()?.list() ?? [])
+    send(BOOKMARKS_IPC.changed, host.bookmarkStore().list())
+    send(HISTORY_IPC.changed, host.historyStore().list())
   }
 
   /**
    * Once saved workspaces are restored, while the shell's page is there: the tabs' state, settings, the renderer's
-   * settings state, updates, MCP, saved sign-ins, bookmarks and history. The window and the tabs go away during the
+   * settings state, updates, MCP, saved sign-ins, bookmarks and history. The window goes away during the
    * restore only when Hronaut quits, and then this throws, which ends the startup.
    */
   function sendWorkspacesRestoredSnapshot(target: BrowserWindow | null): void {
     if (!target) throw new Error('The main window closed while saved workspaces were restored')
     if (target.webContents.isDestroyed()) return
-    const browser = host.tabRuntime.tabs
-    if (!browser) throw new Error('The tabs were released while saved workspaces were restored')
     const send = sendingTo(target)
-    send(TABS_IPC.stateChanged, browserState(browser))
+    send(TABS_IPC.stateChanged, browserState(host.tabs()))
     send(SETTINGS_IPC.changed, host.settings())
     send(SETTINGS_IPC.rendererStateChanged, host.currentRendererSettingsState())
     send(UPDATES_IPC.changed, host.updateState())
     send(MCP_IPC.changed, host.currentMcpControlState())
     send(CREDENTIALS_IPC.changed, host.credentialStore()?.list() ?? [])
-    send(BOOKMARKS_IPC.changed, host.bookmarkStore()?.list() ?? [])
-    send(HISTORY_IPC.changed, host.historyStore()?.list() ?? [])
+    send(BOOKMARKS_IPC.changed, host.bookmarkStore().list())
+    send(HISTORY_IPC.changed, host.historyStore().list())
   }
 
   return { sendPageLoadedSnapshot, sendWorkspacesRestoredSnapshot }

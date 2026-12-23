@@ -15,7 +15,7 @@ import { UPDATES_IPC } from '../../shared/ipc/updates.js'
 import type { EventSender } from '../../shared/ipc/channel.js'
 
 /**
- * The update state the shell shows, created once by index.ts and changed only by this module. Each change replaces the
+ * The update state the shell shows, created once by createRuntime and changed only by this module. Each change replaces the
  * object; the panel snapshot, the updates IPC and the main window's startup read the field when they run, so they
  * always see the latest state.
  */
@@ -31,7 +31,7 @@ interface AppUpdatesHost {
     | 'checkForUpdates' | 'downloadUpdate' | 'quitAndInstall'>
   /** Translates into the current interface language; read on every use because the language can change. */
   text(key: MessageKey, parameters?: MessageParameters): string
-  /** The update state the shell shows; index.ts creates the record, and the shell's IPC and snapshots read it too. */
+  /** The update state the shell shows; createRuntime creates the record, and the shell's IPC and snapshots read it too. */
   state: AppUpdatesState
   sendToShellWindows: EventSender
   /** The main window, hidden while the app restarts into an update; read on every use because it can close. */

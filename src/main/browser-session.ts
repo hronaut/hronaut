@@ -1,5 +1,4 @@
-import { app, session, type Session, type WebContents } from 'electron'
-import { join } from 'node:path'
+import type { Session, WebContents } from 'electron'
 import { flushBrowserSessionStorage } from './browser/workspace-storage.js'
 import { isHronautHomeUrl } from '../shared/home-url.js'
 import {
@@ -18,15 +17,14 @@ import type { EventSender } from '../shared/ipc/channel.js'
 import { PERMISSIONS_IPC } from '../shared/ipc/permissions.js'
 
 /**
- * The profile's persistent browser session and the site permissions the person chose, created once by index.ts and
- * opened by startup. Download settings, Home, the permissions IPC, browsing data, the panel snapshot and shutdown read
- * the fields when they run, so they always see the open session and store.
+ * The profile's persistent browser session and the site permissions the person chose, which download settings, Home,
+ * the permissions IPC, browsing data, the panel snapshot and shutdown use too.
  */
 export interface BrowserSessionState {
-  /** The profile's persistent browser session, once open. */
-  persistentSession: Session | null
-  /** The site permissions the person chose, once open. */
-  sitePermissionStore: SitePermissionStore | null
+  /** The profile's persistent browser session. */
+  persistentSession: Session
+  /** The site permissions the person chose. */
+  sitePermissionStore: SitePermissionStore
 }
 
 interface BrowserSessionHost {
@@ -43,11 +41,9 @@ interface BrowserSessionHost {
   showDialog(options: Omit<TrustedDialogOptions, 'window'>): Promise<{ response: number, unanswered?: true, dismissed?: true }>
   /** The open and archived workspaces, read when a permission prompt names the one it asks in. */
   workspaces(): ReadonlyArray<{ id: string, name: string }>
-  /** The persistent session and the site permissions; index.ts creates the record, and other features read it too. */
+  /** The persistent session and the site permissions; other features read them too. */
   state: BrowserSessionState
   sendToShellWindows: EventSender
-  /** The partition of the profile's persistent browser session. */
-  partition: string
   /** Whether websites may save to any single file they hold, and what the person blocked for every website; read on every use. */
   settings(): Pick<AppSettings, 'allowWebsiteFileSaving' | 'sitePermissionsBlockedByDefault'>
   /** Has the session check spelling as the spell check setting says, now and after every change. */
@@ -91,14 +87,12 @@ const STALE_PROMPT_CHECK_MS = 500
  * the same page document, and a check finds them allowed only as
  * `freshConsentAllows` says. Screen sharing, storage access for a whole page, and notifications for a website embedded in
  * another's page, are refused without asking. Home never gets a permission.
- * `configurePersistentSession` opens the remembered site permissions and the profile's own session,
  * `publishSitePermissions` tells both shell windows the remembered permissions, `forgetWorkspaceSitePermissions` forgets
  * the decisions of a workspace that is gone for good, `forgetRemovedWorkspacesSitePermissions` those of every workspace
  * that no longer exists, and `flushBrowserProfile` writes that session's storage to disk at shutdown.
  */
 export function createBrowserSession(host: BrowserSessionHost): {
   configureBrowserSession(browserSession: Session, workspaceId?: string): void
-  configurePersistentSession(): Promise<void>
   publishSitePermissions(): void
   forgetWorkspaceSitePermissions(workspaceId: string): Promise<void>
   forgetRemovedWorkspacesSitePermissions(currentWorkspaces: () => Iterable<string> | null): Promise<void>
@@ -262,7 +256,7 @@ export function createBrowserSession(host: BrowserSessionHost): {
       // Screen capture and storage access for a whole page are never asked for, so they are never allowed.
       if (embeddedIn === null || permission === 'display-capture' || permission === 'top-level-storage-access') return false
       if (FRESH_CONSENT_PERMISSIONS.has(permission)) return freshConsentAllows(browserSession, origin, permission, details)
-      const decisionFor = (name: string) => host.state.sitePermissionStore?.effectiveDecisionFor(origin, name, workspaceId, embeddedIn)
+      const decisionFor = (name: string) => host.state.sitePermissionStore.effectiveDecisionFor(origin, name, workspaceId, embeddedIn)
       if (ALLOWED_WITHOUT_ASKING_PERMISSIONS.has(permission)) return decisionFor(permission) !== 'deny'
       // Chromium checks the camera and the microphone one at a time, each against its own decision.
       if (permission === 'media') {
@@ -346,7 +340,7 @@ export function createBrowserSession(host: BrowserSessionHost): {
         return
       }
       if (ALLOWED_WITHOUT_ASKING_PERMISSIONS.has(permission)) {
-        respond(host.state.sitePermissionStore?.effectiveDecisionFor(origin, permission, workspaceId, embeddedIn) !== 'deny')
+        respond(host.state.sitePermissionStore.effectiveDecisionFor(origin, permission, workspaceId, embeddedIn) !== 'deny')
         return
       }
       const requiresFreshConsent = FRESH_CONSENT_PERMISSIONS.has(permission)
@@ -359,7 +353,7 @@ export function createBrowserSession(host: BrowserSessionHost): {
       const toAsk = (): boolean | string[] => {
         if (requiresFreshConsent) return [permission]
         const remembers = permission === 'media' ? devices : [permission]
-        const decisions = remembers.map((name) => host.state.sitePermissionStore?.effectiveDecisionFor(origin, name, workspaceId, embeddedIn))
+        const decisions = remembers.map((name) => host.state.sitePermissionStore.effectiveDecisionFor(origin, name, workspaceId, embeddedIn))
         if (decisions.includes('deny')) return false
         const open = remembers.filter((_name, index) => decisions[index] === undefined)
         if (open.length === 0) return true
@@ -538,7 +532,7 @@ export function createBrowserSession(host: BrowserSessionHost): {
         }
         for (const name of asking) dismissals.answered(asked(name))
         try {
-          for (const name of asking) await host.state.sitePermissionStore?.set(origin, name, decision, decisionScope)
+          for (const name of asking) await host.state.sitePermissionStore.set(origin, name, decision, decisionScope)
           publishSitePermissions()
         } catch (error) {
           console.error('[permissions] Failed to persist site permission:', error)
@@ -631,17 +625,9 @@ export function createBrowserSession(host: BrowserSessionHost): {
     })
   }
 
-  async function configurePersistentSession(): Promise<void> {
-    const blockedByDefault = () => host.settings().sitePermissionsBlockedByDefault
-    host.state.sitePermissionStore = new SitePermissionStore(join(app.getPath('userData'), 'site-permissions.json'), blockedByDefault)
-    await host.state.sitePermissionStore!.load()
-    host.state.persistentSession = session.fromPartition(host.partition, { cache: true })
-    configureBrowserSession(host.state.persistentSession!)
-  }
-
   /** Tells both shell windows the site permissions the person chose. */
   function publishSitePermissions(): void {
-    const permissions = host.state.sitePermissionStore?.list() ?? []
+    const permissions = host.state.sitePermissionStore.list()
     // A decision the person saved, as in Site controls or Settings, ends the website's prompts closed before it, as in
     // Chrome: forgetting it later asks again.
     dismissals.forgetDecided(permissions)
@@ -654,10 +640,8 @@ export function createBrowserSession(host: BrowserSessionHost): {
    */
   async function forgetWorkspaceSitePermissions(workspaceId: string): Promise<void> {
     dismissals.forgetWorkspace(workspaceId)
-    const store = host.state.sitePermissionStore
-    if (!store) return
     try {
-      if (await store.removeWorkspace(workspaceId)) publishSitePermissions()
+      if (await host.state.sitePermissionStore.removeWorkspace(workspaceId)) publishSitePermissions()
     } catch (error) {
       console.error('[permissions] Failed to forget a removed workspace’s site permissions:', error)
     }
@@ -669,23 +653,19 @@ export function createBrowserSession(host: BrowserSessionHost): {
    * gives null once they are gone, such as at shutdown, which forgets nothing.
    */
   async function forgetRemovedWorkspacesSitePermissions(currentWorkspaces: () => Iterable<string> | null): Promise<void> {
-    const store = host.state.sitePermissionStore
-    if (!store) return
     try {
-      if (await store.retainWorkspaces(currentWorkspaces)) publishSitePermissions()
+      if (await host.state.sitePermissionStore.retainWorkspaces(currentWorkspaces)) publishSitePermissions()
     } catch (error) {
       console.error('[permissions] Failed to forget the site permissions of removed workspaces:', error)
     }
   }
 
   async function flushBrowserProfile(): Promise<void> {
-    if (!host.state.persistentSession) return
     await flushBrowserSessionStorage(host.state.persistentSession)
   }
 
   return {
     configureBrowserSession,
-    configurePersistentSession,
     publishSitePermissions,
     forgetWorkspaceSitePermissions,
     forgetRemovedWorkspacesSitePermissions,

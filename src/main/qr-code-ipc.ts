@@ -12,7 +12,7 @@ interface QrCodeIpcHost {
   assertTrustedSender(event: IpcMainInvokeEvent): void
   /** Registers a handler that is refused while saved workspaces are still initializing or failed to start. */
   handleBrowserIpc: TypedIpcMain['handle']
-  tabs(): Browser | null
+  tabs(): Browser
   /** Writes a PNG image to the system clipboard after earlier clipboard writes; resolves to its size. */
   copyPngToClipboard(data: Buffer): Promise<{ width: number; height: number }>
 }
@@ -33,7 +33,7 @@ export function registerQrCodeIpc(host: QrCodeIpcHost): void {
     const { tabId, text, address } = value as Record<string, unknown>
     if (typeof tabId !== 'string' || typeof address !== 'string' || address.length > QR_CODE_TEXT_MAX_LENGTH) throw new TypeError('Invalid QR code request')
     const image = qrCodeImage(text)
-    downloadGeneratedFile(host.tabs()!, tabId, `data:image/png;base64,${image.toString('base64')}`, qrCodeFilename(address))
+    downloadGeneratedFile(host.tabs(), tabId, `data:image/png;base64,${image.toString('base64')}`, qrCodeFilename(address))
   })
 }
 

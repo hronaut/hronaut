@@ -286,7 +286,6 @@ export const ukUAAppErrors: AppErrorMessages = {
     collectionNameTaken: 'Колекція закладок із такою назвою вже існує.',
     collectionName: 'Назва колекції має містити від 1 до 80 символів.',
     storageUnavailable: 'Сховище закладок недоступне.',
-    historyUnavailable: 'Історія відвідувань недоступна.',
     exportFailed: 'Не вдалося зберегти файл закладок.',
     importTooLarge: 'Цей файл завеликий для файлу закладок.',
     importUnreadable: 'Не вдалося прочитати цей файл.',
@@ -341,9 +340,7 @@ export const ukUAAppErrors: AppErrorMessages = {
     dimensionsLimit: 'Не вдалося створити перегляд усієї сторінки в межах обмеження розмірів зображення.'
   },
   settings: {
-    capabilityProfilesUnavailable: 'Сховище профілів можливостей MCP недоступне.',
     parentProfileMissing: 'Батьківський профіль можливостей MCP не знайдено.',
-    startupIntegrationUnavailable: 'Запуск разом із системою недоступний.',
     autostartPath: 'Шлях до виконуваного файлу Hronaut не підходить для автозапуску на робочому столі.',
     launchPackagedOnly: 'Запуск після входу в систему доступний лише у встановлених збірках Hronaut.',
     launchUnsupported: 'Запуск після входу в систему не підтримується в цій операційній системі.',

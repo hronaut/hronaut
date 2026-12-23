@@ -20,7 +20,7 @@ import type { EventSender } from '../../shared/ipc/channel.js'
 import { WALLETS_IPC } from '../../shared/ipc/wallets.js'
 
 /**
- * The wallet service and its broker, created once by index.ts. They start together after the license store and are
+ * The wallet service and its broker, created once by createRuntime. They start together after the license store and are
  * cleared together when they cannot start or the runtime shuts down; every reader reads the fields when it runs, so
  * it always sees the current service.
  */
@@ -34,13 +34,13 @@ export interface WalletRuntimeState {
 }
 
 interface WalletRuntimeHost {
-  /** The wallet service and broker; index.ts creates the record, and the wallet IPC, tab callbacks and shutdown read it. */
+  /** The wallet service and broker; createRuntime creates the record, and the wallet IPC, tab callbacks and shutdown read it. */
   state: WalletRuntimeState
   sendToMainWindow: EventSender
-  /** The license store, which admits agents to wallets; null until startup configures it. */
-  commercialLicenseStore(): Pick<CommercialLicenseStore, 'assertAutomationAccess'> | null
-  /** The tab runtime, which owns the pages wallets serve; null until the window opens. */
-  tabs(): Browser | null
+  /** The license store, which admits agents to wallets. */
+  commercialLicenseStore(): Pick<CommercialLicenseStore, 'assertAutomationAccess'>
+  /** The tab runtime, which owns the pages wallets serve. */
+  tabs(): Browser
   /** Why saved workspaces could not start, if they could not; read on every page request. */
   workspaceStartupFailure(): Error | undefined
   /** The main window, which shows the recovery phrase dialog; read on every use because it can close. */
@@ -87,15 +87,9 @@ export function createWalletRuntime(host: WalletRuntimeHost): {
       await candidateWalletService.initialize()
       host.state.service = candidateWalletService
       host.state.broker = new WalletBroker(candidateWalletService, {
-        assertAgentAccess: () => {
-          if (!host.commercialLicenseStore()) throw new Error('License storage is unavailable')
-          host.commercialLicenseStore()!.assertAutomationAccess()
-        },
+        assertAgentAccess: () => host.commercialLicenseStore().assertAutomationAccess(),
         onPendingChanged: (requests) => host.sendToMainWindow(WALLETS_IPC.requestsChanged, requests),
-        onProviderEvent: (tabId, event) => {
-          const browser = host.tabs()
-          if (browser) sendWalletProviderEvent(browser, tabId, event)
-        }
+        onProviderEvent: (tabId, event) => sendWalletProviderEvent(host.tabs(), tabId, event)
       })
     } catch (error) {
       candidateWalletService.dispose()
@@ -110,8 +104,7 @@ export function createWalletRuntime(host: WalletRuntimeHost): {
 
   function assertWalletPageSender(event: Electron.IpcMainInvokeEvent) {
     if (host.workspaceStartupFailure()) throw host.workspaceStartupFailure()
-    if (!host.tabs()) throw new Error('Wallet requests are unavailable before browser initialization')
-    return walletBrokerContextFromIpc(event, host.tabs()!)
+    return walletBrokerContextFromIpc(event, host.tabs())
   }
 
   function requireWalletService(): WalletService {
@@ -129,8 +122,7 @@ export function createWalletRuntime(host: WalletRuntimeHost): {
   }
 
   function walletAgentContext(target: WalletAgentToolTarget): WalletBrokerContext {
-    if (!host.tabs()) throw new Error('Wallet requests are unavailable before browser initialization')
-    const page = walletPageContextForMcpTab(host.tabs()!, target.workspaceId, target.tabId)
+    const page = walletPageContextForMcpTab(host.tabs(), target.workspaceId, target.tabId)
     return {
       workspaceId: page.workspaceId,
       tabId: page.tabId,

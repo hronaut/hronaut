@@ -6,7 +6,7 @@ import { resolveLocalePreference, resolveSupportedLocale } from '../../shared/lo
 import type { DetachablePanelId, LanguagePreference } from '../../shared/types.js'
 
 interface InterfaceLanguageHost {
-  /** The interface language and the system's; index.ts creates the settings record, and most of the main process reads it. */
+  /** The interface language and the system's, from the settings record openSettings reads, and most of the main process reads it. */
   state: Pick<SettingsState, 'systemLocale' | 'resolvedLocale'>
   /** Tells both shell windows the settings and the renderer settings state, which carries the interface language. */
   publishSettings(): void

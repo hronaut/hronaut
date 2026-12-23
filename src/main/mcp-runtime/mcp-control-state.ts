@@ -25,8 +25,8 @@ interface McpControlStateHost {
   mcpStartupError(): string | undefined
   /** Each connected agent once, with its strongest state; agent presence and Home read it too. */
   connectedAgents(): ConnectedAgent[]
-  /** The tab runtime, which pauses page agents and tells Home to read again; null until the window opens. */
-  tabs(): Browser | null
+  /** The tab runtime, which pauses page agents and tells Home to read again. */
+  tabs(): Browser
   sendToShellWindows: EventSender
   /** Reloads a visible Home after a committed change; settings changes use it too. */
   refreshHomeAfterCommittedChange(scope: 'mcp' | 'settings'): void
@@ -72,15 +72,13 @@ export function createMcpControlState(host: McpControlStateHost): {
     host.sendToShellWindows(MCP_IPC.changed, state)
     if (refreshHome) host.refreshHomeAfterCommittedChange('mcp')
     else {
-      const browser = host.tabs()
-      if (browser) notifyHomeChanged(browser)
+      notifyHomeChanged(host.tabs())
     }
     return state
   }
 
   function synchronizeAgentPauseControls(): void {
-    const browser = host.tabs()
-    if (browser) setAllAgentsPaused(browser, host.mcpPauseState.paused, !host.mcpPauseState.temporarilyPaused)
+    setAllAgentsPaused(host.tabs(), host.mcpPauseState.paused, !host.mcpPauseState.temporarilyPaused)
     host.mcpServer()?.setPaused(host.mcpPauseState.paused, !host.mcpPauseState.temporarilyPaused)
   }
 

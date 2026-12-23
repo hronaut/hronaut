@@ -2,7 +2,7 @@ import { promptWorkspaceName } from './browser-session.js'
 import { listMcpTabGroups } from './browser/mcp-tab-groups/mcp-tab-groups.js'
 import type { BrowserOptions } from './browser/browser.js'
 import type { createSettingsRuntime } from './settings/settings-runtime.js'
-import type { TabRuntimeState } from './tab-runtime-startup.js'
+import type { Browser } from './browser/browser.js'
 import type { createTrustedDialogs } from './trusted-dialogs/trusted-dialogs.js'
 import type { MainWindowRefs } from './windows/main-window.js'
 
@@ -12,12 +12,12 @@ type BrowserQuestions = Required<Pick<BrowserOptions, 'confirmBeforeUnloadClose'
 
 interface BrowserQuestionsHost {
   trustedDialogs: ReturnType<typeof createTrustedDialogs>
-  tabRuntime: TabRuntimeState
+  tabs(): Browser
   mainWindowRefs: MainWindowRefs
   text: ReturnType<typeof createSettingsRuntime>['text']
 }
 
-export function createBrowserQuestions({ trustedDialogs, tabRuntime, mainWindowRefs, text }: BrowserQuestionsHost): BrowserQuestions {
+export function createBrowserQuestions({ trustedDialogs, tabs, mainWindowRefs, text }: BrowserQuestionsHost): BrowserQuestions {
   return {
     confirmBeforeUnloadClose: async () => {
       const { response } = await trustedDialogs.show({
@@ -51,8 +51,8 @@ export function createBrowserQuestions({ trustedDialogs, tabRuntime, mainWindowR
     })).response === 1,
     askToSignIn: async ({ origin, secure, workspaceId, signal }) => {
       // The sign-in holds for the tab's workspace, which may not be the one shown, such as one an agent works in.
-      const workspaceName = workspaceId && tabRuntime.tabs
-        ? promptWorkspaceName(workspaceId, [...listMcpTabGroups(tabRuntime.tabs), ...tabRuntime.tabs.listSavedTabGroups()])
+      const workspaceName = workspaceId
+        ? promptWorkspaceName(workspaceId, [...listMcpTabGroups(tabs()), ...tabs().listSavedTabGroups()])
         : undefined
       const { response, credentials, unanswered } = await trustedDialogs.show({
         variant: { kind: 'http-auth', origin, secure, ...(workspaceName ? { workspaceName } : {}) },
@@ -71,8 +71,8 @@ export function createBrowserQuestions({ trustedDialogs, tabRuntime, mainWindowR
       return response === 1 && credentials ? credentials : 'cancelled'
     },
     confirmCertificateException: async ({ host, error, workspaceId, signal }) => {
-      const workspaceName = workspaceId && tabRuntime.tabs
-        ? promptWorkspaceName(workspaceId, [...listMcpTabGroups(tabRuntime.tabs), ...tabRuntime.tabs.listSavedTabGroups()])
+      const workspaceName = workspaceId
+        ? promptWorkspaceName(workspaceId, [...listMcpTabGroups(tabs()), ...tabs().listSavedTabGroups()])
         : undefined
       const { response } = await trustedDialogs.show({
         variant: { kind: 'certificate', host, error, ...(workspaceName ? { workspaceName } : {}) },

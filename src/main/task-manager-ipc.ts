@@ -9,18 +9,18 @@ interface TaskManagerIpcHost {
   assertMainSender(event: IpcMainInvokeEvent): void
   /** Registers a handler that is refused while saved workspaces are still initializing or failed to start. */
   handleBrowserIpc: TypedIpcMain['handle']
-  tabs(): Browser | null
+  tabs(): Browser
 }
 
 /** Dependencies stay lazy because handlers are registered before the window loads. */
 export function registerTaskManagerIpc(host: TaskManagerIpcHost): void {
   host.handleBrowserIpc(TASK_MANAGER_IPC.list, (event) => {
     host.assertMainSender(event)
-    return taskManagerProcesses(host.tabs()!)
+    return taskManagerProcesses(host.tabs())
   })
   host.handleBrowserIpc(TASK_MANAGER_IPC.endProcess, (event, pid: unknown) => {
     host.assertMainSender(event)
     if (typeof pid !== 'number' || !Number.isSafeInteger(pid) || pid <= 0) throw new TypeError('Invalid process ID')
-    endTaskManagerProcess(host.tabs()!, pid)
+    endTaskManagerProcess(host.tabs(), pid)
   })
 }

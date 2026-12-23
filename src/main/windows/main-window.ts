@@ -1,7 +1,7 @@
 import { BrowserWindow, Menu, nativeTheme, screen } from 'electron'
 import { release as osRelease } from 'node:os'
 import { join } from 'node:path'
-import { restoreWindowBounds, type SavedWindowState, type WindowStateStore } from '../window-state.js'
+import { restoreWindowBounds, type SavedWindowState } from '../window-state.js'
 import { applyWindowMaterial } from '../window-material.js'
 import {
   dimTitleBarOverlay,
@@ -29,7 +29,7 @@ const SHELL_TEXT_FIELD_FOCUSED_SCRIPT = `(() => {
 })()`
 
 /**
- * The main window and what it was opened with, created once by index.ts. The window opens after startup and closes
+ * The main window and what it was opened with, created once by createRuntime. The window opens after startup and closes
  * when the person quits or closes it; every reader reads the fields when it runs, so it always sees the current window.
  */
 export interface MainWindowRefs {
@@ -41,8 +41,6 @@ export interface MainWindowRefs {
   controlsScrim: ScrimColor | null
   /** The material showing behind the main window's tab rail, or null for the theme's solid surface. */
   material: WindowMaterial | null
-  /** The file the main window's bounds are saved in, once the window opened. */
-  stateStore: WindowStateStore | null
   /** The bounds the main window last had, which before-quit records too. */
   lastState: SavedWindowState | null
   /**
@@ -58,7 +56,7 @@ export interface MainWindowRefs {
 }
 
 interface MainWindowHost {
-  /** The main window and what it was opened with; index.ts creates the record, and most of the main process reads it. */
+  /** The main window and what it was opened with; createRuntime creates the record, and most of the main process reads it. */
   refs: MainWindowRefs
   /** The current settings; read on every use because each committed update replaces them. */
   settings(): Pick<AppSettings, 'theme' | 'tabPosition' | 'interfaceScale' | 'useSystemTitleBar'>

@@ -8,6 +8,11 @@ import { translate } from '../src/shared/i18n.js'
 import { SUPPORTED_LOCALES, type SupportedLocale } from '../src/shared/locale.js'
 
 vi.mock('electron', () => ({ app: { getPath: () => '' }, session: { fromPartition: vi.fn() } }))
+// The browsing data summary counts the open tabs, of which there are none here.
+vi.mock('../src/main/browser/browser-state/browser-state.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../src/main/browser/browser-state/browser-state.js')>(),
+  browserState: () => ({ tabs: [] })
+}))
 
 const { createBrowserSession } = await import('../src/main/browser-session.js')
 const { SitePermissionStore } = await import('../src/main/site-data/site-permission-store.js')
@@ -81,9 +86,8 @@ async function createHarness(locale: SupportedLocale = 'en-US') {
       return { response: answer === 'allow' ? 1 : 0, checkboxChecked: false }
     },
     workspaces: () => harness.workspaces,
-    state: { persistentSession: null, sitePermissionStore: store },
+    state: { persistentSession: {} as never, sitePermissionStore: store },
     sendToShellWindows: (...args) => { sent.push(args) },
-    partition: 'persist:test',
     settings: () => ({ allowWebsiteFileSaving: false, sitePermissionsBlockedByDefault: [] }),
     trackSpellCheck: () => undefined
   })
@@ -344,9 +348,9 @@ describe('saved decisions Hronaut never uses', () => {
     registerBrowsingDataIpc({
       assertTrustedSender: () => undefined,
       handleBrowserIpc: handle as never,
-      tabs: () => null,
-      historyStore: () => null,
-      bookmarkStore: () => null,
+      tabs: () => ({}) as never,
+      historyStore: () => ({ list: () => [] }) as never,
+      bookmarkStore: () => ({ list: () => [] }),
       credentialStore: () => null,
       sitePermissionStore: () => harness.store,
       mcpServer: () => null,

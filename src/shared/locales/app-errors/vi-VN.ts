@@ -286,7 +286,6 @@ export const viVNAppErrors: AppErrorMessages = {
     collectionNameTaken: 'Đã có bộ sưu tập dấu trang mang tên này',
     collectionName: 'Tên bộ sưu tập phải có từ 1 đến 80 ký tự',
     storageUnavailable: 'Bộ nhớ dấu trang không khả dụng',
-    historyUnavailable: 'Lịch sử truy cập không khả dụng',
     exportFailed: 'Không thể lưu tệp dấu trang.',
     importTooLarge: 'Tệp này quá lớn để là tệp dấu trang.',
     importUnreadable: 'Không thể đọc tệp này.',
@@ -341,9 +340,7 @@ export const viVNAppErrors: AppErrorMessages = {
     dimensionsLimit: 'Không thể chụp bản xem trước toàn trang trong giới hạn kích thước chiều của hình ảnh.'
   },
   settings: {
-    capabilityProfilesUnavailable: 'Bộ nhớ hồ sơ khả năng MCP không khả dụng',
     parentProfileMissing: 'Không tìm thấy hồ sơ khả năng MCP mẹ',
-    startupIntegrationUnavailable: 'Tính năng tích hợp khởi động không khả dụng',
     autostartPath: 'Đường dẫn tệp thực thi Hronaut không hợp lệ cho tính năng tự khởi động trên máy tính',
     launchPackagedOnly: 'Tính năng khởi chạy khi đăng nhập có trong các bản dựng Hronaut đóng gói',
     launchUnsupported: 'Hệ điều hành này không hỗ trợ khởi chạy khi đăng nhập',

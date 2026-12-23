@@ -26,7 +26,7 @@ interface CredentialsIpcHost {
   credentialStorageStatus(): CredentialStorageStatus
   credentialStore(): Pick<CredentialStore, 'list' | 'remove' | 'clear' | 'password' | 'importMany'> | null
   publishCredentials(): void
-  tabs(): Browser | null
+  tabs(): Browser
   mainWindow(): BrowserWindow | null
   /** Electron's `dialog.showOpenDialog` on the given window. */
   showOpenDialog(window: BrowserWindow, options: OpenDialogOptions): Promise<OpenDialogReturnValue>
@@ -136,9 +136,8 @@ export function registerCredentialsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, ho
     if (typeof tabId !== 'string') throw new TypeError('Invalid tab ID')
     if (typeof credentialId !== 'string') throw new TypeError('Invalid credential ID')
     const activeCredentialStore = host.credentialStore()
-    const activeTabsManager = host.tabs()
-    if (!host.credentialStorageStatus().available || !activeCredentialStore || !activeTabsManager) return false
-    const context = credentialContext(activeTabsManager, tabId)
+    if (!host.credentialStorageStatus().available || !activeCredentialStore) return false
+    const context = credentialContext(host.tabs(), tabId)
     if (!context) return false
     const selected = activeCredentialStore.list().find((credential) => credential.id === credentialId && credential.origin === context.origin)
     if (!selected) return false
@@ -148,7 +147,7 @@ export function registerCredentialsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, ho
       getActiveRequestCount: () => host.mcpServer()?.getActiveRequestCount() ?? host.mcpActionTracker().activeCount,
       fill: async () => {
         const password = await activeCredentialStore.password(selected.id)
-        return fillCredential(activeTabsManager, tabId, context, selected.username, password)
+        return fillCredential(host.tabs(), tabId, context, selected.username, password)
       }
     })
   })

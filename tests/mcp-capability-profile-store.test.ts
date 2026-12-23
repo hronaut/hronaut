@@ -276,9 +276,9 @@ describe('MCP capability profile store', () => {
     const authorityChanged = vi.fn()
     const value = new McpCapabilityProfileStore(
       join(directory, 'profiles.json'),
-      () => new Date('2026-09-11T12:00:00.000Z'),
-      authorityChanged
+      () => new Date('2026-09-11T12:00:00.000Z')
     )
+    value.followAuthority(authorityChanged)
     await value.load()
     const created = await value.create({
       name: 'Mutable', allowedTools: ['browser_snapshot'], operationClasses: ['read'], maxUses: 4

@@ -8,7 +8,8 @@ import { SidebarOverlay, type SidebarOverlaySurface } from '../overlays/sidebar-
 import { StatusBubbleOverlay, type StatusBubblePane, type StatusBubbleSurface } from '../overlays/status-bubble-overlay.js'
 import type { ResolvedThemeName } from '../../shared/theme.js'
 import type { MessageKey, MessageParameters } from '../../shared/i18n.js'
-import type { TabRuntimeState } from '../tab-runtime-startup.js'
+import type { WorkspaceStartupState } from '../workspace-startup.js'
+import type { Browser } from '../browser/browser.js'
 import type { AddressSuggestionOverlay } from './address-suggestion-overlay.js'
 import type { MainWindowRefs } from './main-window.js'
 import type { AgentCardEvent } from '../../shared/agent-card.js'
@@ -36,7 +37,9 @@ interface ShellOverlaysHost {
   /** What suspends Follow; the agent card sets whether it is open, and the shell IPC sets the shell's request. */
   followSuspension: FollowSuspensionState
   /** The tab runtime, which lays out the toast and follows agent activity; read when an overlay needs it. */
-  tabRuntime: Pick<TabRuntimeState, 'tabs' | 'initializedTabs' | 'startupFailure'>
+  tabs(): Browser
+  /** Whether the saved workspaces are up; until then, and after they failed, no page area takes an overlay. */
+  workspaceStartup: Pick<WorkspaceStartupState, 'initialized'>
   /** The trusted documents of the overlay views and the surfaces drawn through them, from windows/overlay-surfaces.ts. */
   trustedAgentCardUrl(): string
   ensureAgentCardSurface(): Promise<AgentCardSurface>
@@ -108,7 +111,7 @@ export function createShellOverlays(host: ShellOverlaysHost): {
     openChanged: (open) => {
       host.followSuspension.agentCardOpen = open
       // Follow would switch tabs under the open card.
-      if (host.tabRuntime.tabs) setFollowAgentActivitySuspended(host.tabRuntime.tabs, host.followSuspension.shellSuspended || host.followSuspension.agentCardOpen)
+      setFollowAgentActivitySuspended(host.tabs(), host.followSuspension.shellSuspended || host.followSuspension.agentCardOpen)
     },
     focusOwner: () => allWebContents.getFocusedWebContents()?.id ?? null
   })
@@ -127,10 +130,10 @@ export function createShellOverlays(host: ShellOverlaysHost): {
   const toastOverlay = new ToastOverlay({
     surface: () => host.ensureToastOverlaySurface(),
     layout: () => {
-      if (host.tabRuntime.startupFailure || !host.mainWindowRefs.window || host.mainWindowRefs.window.isDestroyed() || host.mainWindowRefs.window.webContents.isDestroyed()) return null
+      if (!host.mainWindowRefs.window || host.mainWindowRefs.window.isDestroyed() || host.mainWindowRefs.window.webContents.isDestroyed()) return null
       // No page area until the saved workspaces are up, or after they failed to come up; the shell shows its own copy.
-      if (!host.tabRuntime.tabs || host.tabRuntime.initializedTabs !== host.tabRuntime.tabs) return null
-      const area = pageArea(host.tabRuntime.tabs)
+      if (!host.workspaceStartup.initialized) return null
+      const area = pageArea(host.tabs())
       return area ? { area, zoom: host.mainWindowRefs.window.webContents.getZoomFactor() } : null
     },
     emit: (event: ToastOverlayEvent) => {
@@ -187,11 +190,10 @@ export function createShellOverlays(host: ShellOverlaysHost): {
     surface: () => host.ensureSidebarOverlaySurface(),
     layout: () => {
       const window = host.mainWindowRefs.window
-      if (host.tabRuntime.startupFailure || !window || window.isDestroyed() || window.webContents.isDestroyed()) return null
+      if (!window || window.isDestroyed() || window.webContents.isDestroyed()) return null
       if (!window.isVisible() || window.isMinimized()) return null
-      const tabs = host.tabRuntime.tabs
       // Nothing of the shell's is drawn over a page in full screen, nor before the saved workspaces are up.
-      if (!tabs || host.tabRuntime.initializedTabs !== tabs || pageFullscreenShown(tabs)) return null
+      if (!host.workspaceStartup.initialized || pageFullscreenShown(host.tabs())) return null
       const [width = 0, height = 0] = window.getContentSize()
       return { content: { width, height }, zoom: window.webContents.getZoomFactor() }
     },
@@ -207,8 +209,7 @@ export function createShellOverlays(host: ShellOverlaysHost): {
       return { x: point.x - content.x, y: point.y - content.y }
     },
     showMenu: (menu, closed) => {
-      const tabs = host.tabRuntime.tabs
-      if (!tabs) return false
+      const tabs = host.tabs()
       if (menu.kind === 'tab') showTabContextMenu(tabs, menu.tabId, closed)
       else showWorkspaceContextMenu(tabs, menu.workspaceId, closed)
       return true
@@ -267,11 +268,10 @@ export function createShellOverlays(host: ShellOverlaysHost): {
     surface: () => host.ensureStatusBubbleSurface(),
     pane: (tabId) => {
       const window = host.mainWindowRefs.window
-      const tabs = host.tabRuntime.tabs
-      if (host.tabRuntime.startupFailure || !window || window.isDestroyed() || !window.isVisible() || window.isMinimized()) return null
+      if (!window || window.isDestroyed() || !window.isVisible() || window.isMinimized()) return null
       // Nothing of the shell's is drawn over a page in full screen, nor before the saved workspaces are up.
-      if (!tabs || host.tabRuntime.initializedTabs !== tabs || pageFullscreenShown(tabs)) return null
-      return statusBubblePane(tabs, tabId) satisfies StatusBubblePane | null
+      if (!host.workspaceStartup.initialized || pageFullscreenShown(host.tabs())) return null
+      return statusBubblePane(host.tabs(), tabId) satisfies StatusBubblePane | null
     },
     zoom: () => {
       const window = host.mainWindowRefs.window

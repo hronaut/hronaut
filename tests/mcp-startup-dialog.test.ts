@@ -24,7 +24,7 @@ function failingRuntime(failure: Failure | undefined, answers: number[], move: {
   }
   const showDialog = vi.fn(async (_options: Omit<TrustedDialogOptions, 'window'>) => ({ response: answers.shift() ?? 0 }))
   const runtime = createMcpRuntime({
-    state: { host: '127.0.0.1', server: null, port: 14560, url: 'http://127.0.0.1:14560/mcp', status: 'starting', startupError: undefined, tokenConfiguration: null },
+    state: { host: '127.0.0.1', server: null, port: 14560, url: 'http://127.0.0.1:14560/mcp', status: 'starting', startupError: undefined, tokenConfiguration: { token: 'token', tokenPath: '/profile/mcp-token', source: 'profile' } },
     createServer: () => server as never,
     mcpPauseState: { paused: false, temporarilyPaused: false },
     mcpPortRecovery: recovery as never,
@@ -35,7 +35,7 @@ function failingRuntime(failure: Failure | undefined, answers: number[], move: {
     publishMcpControlState: vi.fn() as never,
     refreshHomeAfterCommittedChange: vi.fn(),
     assertWorkspaceInitialized: vi.fn(),
-    tabs: () => null,
+    tabs: () => ({}) as never,
     text: (key, parameters) => translate('en-US', key, parameters),
     showDialog
   })

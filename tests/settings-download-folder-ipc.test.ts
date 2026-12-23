@@ -33,8 +33,8 @@ function settingsIpc(options: { directory: string, openPath?: () => Promise<stri
   // The real settings runtime, so choosing a folder creates it the way Hronaut does before saving the setting.
   const runtime = createSettingsRuntime({
     state: { store: { save }, persisted: settings, current: settings, systemLocale: 'de-DE', resolvedLocale: 'de-DE', mutationQueue: Promise.resolve(), startupLaunchManager: null },
-    persistentSession: () => ({ setDownloadPath }),
-    tabs: () => null,
+    persistentSession: { setDownloadPath },
+    tabs: () => ({ options: {} }),
     sendToShellWindows: () => undefined,
     mainWindowRefs: { material: undefined }
   } as never)

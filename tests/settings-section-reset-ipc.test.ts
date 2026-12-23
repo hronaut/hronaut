@@ -130,12 +130,11 @@ describe('Reset to default in Settings', () => {
     expect(host.publishSettings).not.toHaveBeenCalled()
   })
 
-  it('resets Appearance in a packaged build without the startup integration, which only General needs', async () => {
-    const { invoke, host, settings } = settingsIpc(true)
-    host.startupLaunchManager = () => null as never
+  it('resets Appearance in a packaged build without touching the startup integration, which only General does', async () => {
+    const { invoke, startupLaunchManager, settings } = settingsIpc(true)
     await invoke('settings:reset-appearance')
     expect(settings().theme).toBe(DEFAULT_SETTINGS.theme)
-    await expect(invoke('settings:reset-general')).rejects.toThrow()
+    expect(startupLaunchManager.setEnabled).not.toHaveBeenCalled()
     expect(settings().languagePreference).toBe('uk-UA')
   })
 

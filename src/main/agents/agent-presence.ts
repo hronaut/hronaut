@@ -11,8 +11,8 @@ import type { EventSender } from '../../shared/ipc/channel.js'
 interface AgentPresenceHost {
   /** The MCP listener, whose server knows the agents in each workspace; its server is null while it is not running. */
   mcpRuntime: Pick<McpRuntimeState, 'server'>
-  /** The tab runtime, which follows only agents still present and reloads Home; null until the window opens. */
-  tabs(): Browser | null
+  /** The tab runtime, which follows only agents still present and reloads Home. */
+  tabs(): Browser
   /** Publishes the MCP status, whose toolbar names the connected agents. */
   publishMcpControlState(options?: { refreshHome?: boolean }): McpControlState
   /** Whether the person already responded to the open request for their attention; the tray and agents read it too. */
@@ -65,8 +65,7 @@ export function createAgentPresence(host: AgentPresenceHost): {
     setImmediate(() => {
       agentPresencePublishScheduled = false
       const snapshot = agentPresenceSnapshot()
-      const browser = host.tabs()
-      if (browser) retainAgentFollow(browser, new Set(Object.values(snapshot.workspaces).flat().map((agent) => agent.clientKey)))
+      retainAgentFollow(host.tabs(), new Set(Object.values(snapshot.workspaces).flat().map((agent) => agent.clientKey)))
       // The toolbar status names connected agents from the MCP state, so it follows them too.
       const agents = JSON.stringify(connectedAgents(snapshot.workspaces))
       const feedRevision = host.mcpRuntime.server?.homeFeedRevision ?? 0
@@ -76,7 +75,7 @@ export function createAgentPresence(host: AgentPresenceHost): {
       } else if (snapshot.revision !== agentPresenceSentRevision || feedRevision !== homeFeedSentRevision) {
         // Home shows presence and the steps agents finish, so it reads them again too, including when only its feed
         // changed, such as when history was cleared.
-        if (browser) notifyHomeChanged(browser)
+        notifyHomeChanged(host.tabs())
       }
       homeFeedSentRevision = feedRevision
       // A seen request whose avatar went away, such as when the MCP server stopped or agent access was

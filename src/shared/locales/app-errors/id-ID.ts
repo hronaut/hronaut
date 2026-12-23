@@ -286,7 +286,6 @@ export const idIDAppErrors: AppErrorMessages = {
     collectionNameTaken: 'Koleksi bookmark dengan nama ini sudah ada',
     collectionName: 'Nama koleksi harus terdiri dari 1 hingga 80 karakter',
     storageUnavailable: 'Penyimpanan bookmark tidak tersedia',
-    historyUnavailable: 'Riwayat kunjungan tidak tersedia',
     exportFailed: 'File bookmark tidak dapat disimpan.',
     importTooLarge: 'File ini terlalu besar untuk menjadi file bookmark.',
     importUnreadable: 'File ini tidak dapat dibaca.',
@@ -341,9 +340,7 @@ export const idIDAppErrors: AppErrorMessages = {
     dimensionsLimit: 'Pratinjau halaman penuh tidak dapat diambil dalam batas dimensi gambar.'
   },
   settings: {
-    capabilityProfilesUnavailable: 'Penyimpanan profil kemampuan MCP tidak tersedia',
     parentProfileMissing: 'Profil kemampuan MCP induk tidak ditemukan',
-    startupIntegrationUnavailable: 'Integrasi startup tidak tersedia',
     autostartPath: 'Jalur file Hronaut yang dapat dieksekusi tidak valid untuk autostart desktop',
     launchPackagedOnly: 'Buka saat login tersedia di build Hronaut yang dipaketkan',
     launchUnsupported: 'Buka saat login tidak didukung di sistem operasi ini',

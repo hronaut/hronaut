@@ -11,7 +11,7 @@ import { PERMISSIONS_IPC } from '../../shared/ipc/permissions.js'
 
 interface PermissionsIpcHost {
   assertTrustedSender(event: IpcMainInvokeEvent): void
-  sitePermissionStore(): Pick<SitePermissionStore, 'list' | 'set' | 'remove' | 'clear'> | null
+  sitePermissionStore(): Pick<SitePermissionStore, 'list' | 'set' | 'remove' | 'clear'>
   /** Tells the shell windows the decisions, and applies those the person changed or forgot to the open tabs. */
   publishSitePermissions(changed: readonly Omit<SitePermissionEntry, 'decision'>[]): void
 }
@@ -37,7 +37,7 @@ function requestedDecision(origin: unknown, permission: unknown, scope: unknown)
 export function registerPermissionsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, host: PermissionsIpcHost): void {
   ipcMain.handle(PERMISSIONS_IPC.list, (event) => {
     host.assertTrustedSender(event)
-    return host.sitePermissionStore()!.list()
+    return host.sitePermissionStore().list()
   })
   ipcMain.handle(
     PERMISSIONS_IPC.set,
@@ -45,7 +45,7 @@ export function registerPermissionsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, ho
       host.assertTrustedSender(event)
       if (!isSitePermissionDecision(decision)) throw new TypeError('Invalid site permission')
       const requested = requestedDecision(origin, permission, scope)
-      const entry = await host.sitePermissionStore()!.set(requested.origin, requested.permission, decision, requested.scope)
+      const entry = await host.sitePermissionStore().set(requested.origin, requested.permission, decision, requested.scope)
       host.publishSitePermissions([entry])
       return entry
     }
@@ -53,14 +53,14 @@ export function registerPermissionsIpc(ipcMain: Pick<TypedIpcMain, 'handle'>, ho
   ipcMain.handle(PERMISSIONS_IPC.remove, async (event, origin: unknown, permission: unknown, scope: unknown) => {
     host.assertTrustedSender(event)
     const requested = requestedDecision(origin, permission, scope)
-    const removed = await host.sitePermissionStore()!.remove(requested.origin, requested.permission, requested.scope)
+    const removed = await host.sitePermissionStore().remove(requested.origin, requested.permission, requested.scope)
     host.publishSitePermissions(removed ? [{ origin: requested.origin, permission: requested.permission, ...requested.scope }] : [])
     return removed
   })
   ipcMain.handle(PERMISSIONS_IPC.clear, async (event) => {
     host.assertTrustedSender(event)
-    const forgotten = host.sitePermissionStore()!.list()
-    await host.sitePermissionStore()!.clear()
+    const forgotten = host.sitePermissionStore().list()
+    await host.sitePermissionStore().clear()
     host.publishSitePermissions(forgotten)
   })
 }

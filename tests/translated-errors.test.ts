@@ -57,7 +57,6 @@ const { continuityOf } = await import('../src/main/browser/workspace-continuity/
 const { armWorkspaceContinuity } = await import('../src/main/browser/workspace-continuity/workspace-continuity.js')
 const { WorkspaceTemplateImporter } = await import('../src/main/browser/workspace-template-import.js')
 const { registerWorkspacesIpc } = await import('../src/main/workspaces-ipc.js')
-const { registerSettingsIpc } = await import('../src/main/settings/settings-ipc.js')
 const { StartupLaunchManager } = await import('../src/main/startup-launch.js')
 const { createMcpRuntime } = await import('../src/main/mcp-runtime/mcp-runtime.js')
 const { ReleaseHistoryService } = await import('../src/main/updates/release-history.js')
@@ -380,11 +379,6 @@ describe('main-process failures people see in page tools, workspace management a
     'Waiting workspace unavailable',
     'Робочий простір, що очікує, недоступний.'],
     // Settings
-    ['launch at sign-in before startup integration is ready', () => invokeRegistered((handle) => registerSettingsIpc({ handle } as never, {
-      assertTrustedSender: () => undefined, handleBrowserIpc: handle, startupLaunchManager: () => null
-    } as never), 'settings:set-launch-at-startup', true),
-    'Startup integration is unavailable',
-    'Запуск разом із системою недоступний.'],
     ['launch at sign-in on an unsupported system', () => new StartupLaunchManager({ isPackaged: true, platform: 'freebsd' } as never).setEnabled(true),
       'Launch at sign-in is not supported on this operating system',
       'Запуск після входу в систему не підтримується в цій операційній системі.'],

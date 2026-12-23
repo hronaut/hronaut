@@ -38,7 +38,7 @@ function home(source: 'profile' | 'environment', response = 1, options: { authen
   registerHomeIpc({
     handleBrowserIpc: (channel, listener) => { handlers.set(channel, listener as never) },
     workspaceStartupFailure: () => undefined,
-    tabs: () => null,
+    tabs: () => null as never,
     mainWindow: () => null,
     copyTextToClipboard: async () => undefined,
     reportClipboardFailure: () => undefined,

@@ -52,8 +52,8 @@ function runtime(owner: BrowserWindow) {
   const wallets = createWalletRuntime({
     state: { service: service as never, broker: null, unavailableStatus: walletStartupFailureStatus(undefined) },
     sendToMainWindow: vi.fn(),
-    commercialLicenseStore: () => null,
-    tabs: () => null,
+    commercialLicenseStore: () => null as never,
+    tabs: () => null as never,
     workspaceStartupFailure: () => undefined,
     mainWindowRefs: { window: owner },
     showDialog,

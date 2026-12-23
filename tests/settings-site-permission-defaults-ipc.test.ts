@@ -15,7 +15,7 @@ const { DEFAULT_SETTINGS } = await import('../src/main/settings/settings-store.j
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown
 
-function settingsIpc(withTabs = true) {
+function settingsIpc() {
   const handlers = new Map<string, Handler>()
   const ipcMain = { handle: (channel: string, handler: Handler) => { handlers.set(channel, handler) }, on: () => ipcMain } as unknown as IpcMain
   let settings: AppSettings = { ...DEFAULT_SETTINGS }
@@ -23,7 +23,7 @@ function settingsIpc(withTabs = true) {
   const host = {
     assertTrustedSender: vi.fn(),
     handleBrowserIpc: (channel: string, handler: Handler) => { handlers.set(channel, handler) },
-    tabs: () => withTabs ? tabs : null,
+    tabs: () => tabs,
     settings: () => settings,
     updateSettings: vi.fn(async (patch: Partial<AppSettings>) => { settings = { ...settings, ...patch } }),
     publishSettings: vi.fn()
@@ -61,11 +61,5 @@ describe('default site permissions in Settings', () => {
     expect(settings().sitePermissionsBlockedByDefault).toEqual([])
     expect(host.updateSettings).not.toHaveBeenCalled()
     expect(tabs.applySiteMutingToTabs).not.toHaveBeenCalled()
-  })
-
-  it('saves them before the tabs have opened', async () => {
-    const { invoke, settings } = settingsIpc(false)
-    await invoke(['camera'])
-    expect(settings().sitePermissionsBlockedByDefault).toEqual(['camera'])
   })
 })

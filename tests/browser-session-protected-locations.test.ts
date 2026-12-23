@@ -53,9 +53,8 @@ function createHarness(responses: Array<number | 'reject'> = [], workspaceId: st
     workspaces: () => [],
     settings: () => ({ allowWebsiteFileSaving: false, sitePermissionsBlockedByDefault: [] }),
     trackSpellCheck: () => undefined,
-    state: { persistentSession: null, sitePermissionStore: null },
-    sendToShellWindows: () => undefined,
-    partition: 'persist:test'
+    state: { persistentSession: {}, sitePermissionStore: { effectiveDecisionFor: () => undefined } } as never,
+    sendToShellWindows: () => undefined
   })
   const listeners = new Map<string, ProtectedListener>()
   const fakeSession = {

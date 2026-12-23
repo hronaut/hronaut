@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BookmarkStore } from '../src/main/bookmarks-history/bookmark-store.js'
 import { createBookmarksAndHistory } from '../src/main/bookmarks-history/bookmarks-and-history.js'
+import { HistoryStore } from '../src/main/bookmarks-history/history-store.js'
+import { SiteIconStore } from '../src/main/bookmarks-history/site-icon-store.js'
 import type { UndoableAction } from '../src/main/undo-offers.js'
 import { BOOKMARK_COLLECTIONS_IPC } from '../src/shared/ipc/bookmarks.js'
 
@@ -23,10 +25,10 @@ async function bookmarksWithUndo() {
   const sendToShellWindows = vi.fn()
   const offers: UndoableAction[] = []
   const runtime = createBookmarksAndHistory({
-    state: { bookmarks: store, history: null, siteIcons: null },
+    state: { bookmarks: store, history: new HistoryStore(join(directory, 'history.json')), siteIcons: new SiteIconStore(join(directory, 'site-icons.json')) },
     sendToShellWindows,
     mcpServer: () => null,
-    tabs: () => null,
+    tabs: () => null as never,
     offerUndo: (action) => { offers.push(action) }
   })
   return { store, runtime, sendToShellWindows, offers }

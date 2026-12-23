@@ -17,7 +17,7 @@ interface PanelWindowIpcHost {
   closePanelWindow(): void
   /**
    * The detached window, the panel it shows and whether it is closing to dock its panel again, so the shell is not
-   * told it simply closed; index.ts creates the record, and the panel window's own module opens and resets it.
+   * told it simply closed; createRuntime creates the record, and the panel window's own module opens and resets it.
    */
   panelWindowRefs: Pick<PanelWindowRefs, 'window' | 'panel' | 'redocking'>
   detachedPanelTitle(panel: DetachablePanelId): string

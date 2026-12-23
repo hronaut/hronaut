@@ -1,6 +1,5 @@
 {
   "oversizedFiles": {
-    "src/main/index.ts": 988,
     "src/renderer/src/App.vue": 959
   },
   "accessFiles": [],
@@ -141,9 +140,8 @@
     "src/main/home/home-page.ts": 31,
     "src/main/home/home-workspace-actions.ts": 3,
     "src/main/incident/incident-package.ts": 5,
-    "src/main/index.ts": 1,
     "src/main/ipc-guards.ts": 2,
-    "src/main/license/commercial-license-runtime.ts": 2,
+    "src/main/license/commercial-license-runtime.ts": 1,
     "src/main/license/commercial-license-store.ts": 1,
     "src/main/mcp/activity-history.ts": 1,
     "src/main/mcp/agent-presence.ts": 1,
@@ -232,7 +230,7 @@
     "src/main/wallet/watch-only-store.ts": 2,
     "src/main/windows/main-window.ts": 1,
     "src/main/windows/shell-edit-context-menu.ts": 1,
-    "src/main/windows/shell-overlays.ts": 8,
+    "src/main/windows/shell-overlays.ts": 6,
     "src/main/workspaces-ipc.ts": 7,
     "src/preload/react-inspection-bootstrap.ts": 2,
     "src/preload/wallet-provider-bootstrap.ts": 1,

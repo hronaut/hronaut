@@ -14,7 +14,7 @@ import type { AppSettings, McpControlState, McpServerStatus } from '../../shared
 import { setMcpUrl } from '../browser/browser-state/browser-state.js'
 
 /**
- * The MCP listener's runtime state, created once by index.ts. Startup and port changes replace the server and its
+ * The MCP listener's runtime state. Startup and port changes replace the server and its
  * address together; every reader reads the fields when it runs, so it always sees the current listener.
  */
 export interface McpRuntimeState {
@@ -30,12 +30,26 @@ export interface McpRuntimeState {
   status: Exclude<McpServerStatus, 'paused'>
   /** Why the listener failed to start, until it listens. */
   startupError: string | undefined
-  /** The bearer token and the file it is saved in, once loaded at startup. */
-  tokenConfiguration: McpTokenConfiguration | null
+  /** The bearer token and the file it is saved in. */
+  tokenConfiguration: McpTokenConfiguration
+}
+
+/** The listener before it starts: its address as the settings have it, on `host` unless they allow remote access. */
+export function createMcpRuntimeState(host: string, settings: AppSettings, tokenConfiguration: McpTokenConfiguration): McpRuntimeState {
+  const boundHost = settings.mcpRemoteAccess ? '0.0.0.0' : host
+  return {
+    host: boundHost,
+    server: null,
+    port: settings.mcpPort,
+    url: `http://${mcpLocalHost(boundHost)}:${settings.mcpPort}/mcp`,
+    status: 'starting',
+    startupError: undefined,
+    tokenConfiguration
+  }
 }
 
 interface McpRuntimeHost {
-  /** The listener's state, which index.ts creates; Home, settings, agent presence and shutdown read it too. */
+  /** The listener's state; Home, settings, agent presence and shutdown read it too. */
   state: McpRuntimeState
   /** Builds a server for the port with the browser, stores and agent callbacks it serves; it does not listen yet. */
   createServer(port: number, authenticationEnabled?: boolean): McpHttpServer
@@ -54,8 +68,8 @@ interface McpRuntimeHost {
   refreshHomeAfterCommittedChange(scope: 'mcp' | 'settings'): void
   /** Refuses a change while saved workspaces are still initializing or failed to start. */
   assertWorkspaceInitialized(): void
-  /** The tab runtime, which shows pages the current endpoint; null until the window opens. */
-  tabs(): Browser | null
+  /** The tab runtime, which shows pages the current endpoint. */
+  tabs(): Browser
   /** Translates into the current interface language; read on every use because the language can change. */
   text(key: MessageKey, parameters?: MessageParameters): string
   /** Asks in Hronaut's own dialog over the main window's pages, or in the system dialog while that window cannot show it. */
@@ -181,7 +195,7 @@ export function createMcpRuntime(host: McpRuntimeHost): {
     synchronizeMcpRuntimeCandidate(candidate, () => ({
       paused: host.mcpPauseState.paused,
       allowTabPauseOverrides: !host.mcpPauseState.temporarilyPaused,
-      authenticationToken: host.settings().mcpAuthentication ? host.state.tokenConfiguration?.token : undefined
+      authenticationToken: host.settings().mcpAuthentication ? host.state.tokenConfiguration.token : undefined
     }))
     const previous = host.state.server
     host.state.server = candidate
@@ -190,8 +204,7 @@ export function createMcpRuntime(host: McpRuntimeHost): {
     host.state.status = 'ready'
     host.state.startupError = undefined
     host.mcpPortRecovery.clear()
-    const browser = host.tabs()
-    if (browser) setMcpUrl(browser, host.state.url)
+    setMcpUrl(host.tabs(), host.state.url)
     host.publishSettings()
     host.publishMcpControlState()
     await previous?.stop().catch((error) => console.error('[mcp] Failed to stop previous listener:', error))
@@ -213,7 +226,7 @@ export function createMcpRuntime(host: McpRuntimeHost): {
         challengeDetectionEnabled: false,
         omitAgentUrlDetail: false
       })
-      host.state.server?.setAuthenticationToken(host.settings().mcpAuthentication ? host.state.tokenConfiguration?.token : undefined)
+      host.state.server?.setAuthenticationToken(host.settings().mcpAuthentication ? host.state.tokenConfiguration.token : undefined)
       host.state.server?.setToolSet(DEFAULT_MCP_TOOL_SET)
       host.publishSettings()
       host.refreshHomeAfterCommittedChange('mcp')
@@ -250,7 +263,7 @@ export function createMcpRuntime(host: McpRuntimeHost): {
     synchronizeMcpRuntimeCandidate(candidate, () => ({
       paused: host.mcpPauseState.paused,
       allowTabPauseOverrides: !host.mcpPauseState.temporarilyPaused,
-      authenticationToken: host.settings().mcpAuthentication ? host.state.tokenConfiguration?.token : undefined
+      authenticationToken: host.settings().mcpAuthentication ? host.state.tokenConfiguration.token : undefined
     }))
     const previous = host.state.server
     candidate.setToolSet(DEFAULT_MCP_TOOL_SET)
@@ -260,8 +273,7 @@ export function createMcpRuntime(host: McpRuntimeHost): {
     host.state.status = 'ready'
     host.state.startupError = undefined
     host.mcpPortRecovery.clear()
-    const browser = host.tabs()
-    if (browser) setMcpUrl(browser, host.state.url)
+    setMcpUrl(host.tabs(), host.state.url)
     host.publishSettings()
     host.publishMcpControlState()
     await previous?.stop().catch((error) => console.error('[mcp] Failed to stop previous listener:', error))

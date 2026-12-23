@@ -201,12 +201,18 @@ export class HistoryStore {
   private unreadableFile = false
   /** History files Hronaut could not read may be kept aside beside the history, holding their visits. */
   private keptFiles = false
+  private onExpired: (() => void) | undefined
 
   constructor(
     private readonly path: string,
-    private readonly now: () => number = Date.now,
-    private readonly onExpired?: () => void
+    private readonly now: () => number = Date.now
   ) {}
+
+  /** Lets go of visits as they get too old from now on, telling the listener each time some went. */
+  followExpiry(listener: () => void): void {
+    this.onExpired = listener
+    this.scheduleExpiry()
+  }
 
   async load(): Promise<BrowserHistoryEntry[]> {
     if (this.expiryTimer) clearTimeout(this.expiryTimer)

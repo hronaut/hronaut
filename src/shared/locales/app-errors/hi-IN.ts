@@ -286,7 +286,6 @@ export const hiINAppErrors: AppErrorMessages = {
     collectionNameTaken: 'इस नाम का बुकमार्क कलेक्शन पहले से मौजूद है',
     collectionName: 'कलेक्शन के नाम में 1 से 80 वर्ण होने चाहिए',
     storageUnavailable: 'बुकमार्क स्टोरेज उपलब्ध नहीं है',
-    historyUnavailable: 'देखे गए पेजों का इतिहास उपलब्ध नहीं है',
     exportFailed: 'बुकमार्क फ़ाइल सेव नहीं की जा सकी।',
     importTooLarge: 'यह फ़ाइल बुकमार्क फ़ाइल होने के लिए बहुत बड़ी है।',
     importUnreadable: 'यह फ़ाइल पढ़ी नहीं जा सकी।',
@@ -341,9 +340,7 @@ export const hiINAppErrors: AppErrorMessages = {
     dimensionsLimit: 'इमेज के डाइमेंशन की सीमा में पूरे पेज की झलक कैप्चर नहीं की जा सकी।'
   },
   settings: {
-    capabilityProfilesUnavailable: 'MCP क्षमता प्रोफ़ाइल का स्टोरेज उपलब्ध नहीं है',
     parentProfileMissing: 'पैरेंट MCP क्षमता प्रोफ़ाइल नहीं मिली',
-    startupIntegrationUnavailable: 'स्टार्टअप इंटिग्रेशन उपलब्ध नहीं है',
     autostartPath: 'Hronaut के एक्ज़ीक्यूटेबल का पाथ डेस्कटॉप ऑटोस्टार्ट के लिए मान्य नहीं है',
     launchPackagedOnly: 'साइन इन करने पर खोलने की सुविधा, पैकेज किए गए Hronaut बिल्ड में उपलब्ध है',
     launchUnsupported: 'इस ऑपरेटिंग सिस्टम पर साइन इन करने पर खोलने की सुविधा काम नहीं करती',

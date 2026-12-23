@@ -32,12 +32,17 @@ export { mcpCapabilityArgumentValueDigest } from './capability-profile-records.j
 export class McpCapabilityProfileStore {
   private readonly profiles = new Map<string, PersistedMcpCapabilityProfile>()
   private mutationQueue: Promise<void> = Promise.resolve()
+  private onAuthorityChanged: (() => void) | undefined
 
   constructor(
     private readonly path: string,
-    private readonly now: () => Date = () => new Date(),
-    private readonly onAuthorityChanged?: () => void
+    private readonly now: () => Date = () => new Date()
   ) {}
+
+  /** Tells the listener each time what an agent may do changes. */
+  followAuthority(listener: () => void): void {
+    this.onAuthorityChanged = listener
+  }
 
   async load(): Promise<McpCapabilityProfile[]> {
     this.profiles.clear()

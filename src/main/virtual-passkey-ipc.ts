@@ -8,7 +8,7 @@ interface VirtualPasskeyIpcHost {
   assertTrustedSender(event: IpcMainInvokeEvent): void
   /** Registers a handler that is refused while saved workspaces are still initializing or failed to start. */
   handleBrowserIpc: TypedIpcMain['handle']
-  tabs(): Browser | null
+  tabs(): Browser
 }
 
 /** The address bar's stop for an agent's virtual passkey. Dependencies stay lazy because handlers are registered before the window loads. */
@@ -16,6 +16,6 @@ export function registerVirtualPasskeyIpc(host: VirtualPasskeyIpcHost): void {
   host.handleBrowserIpc(VIRTUAL_PASSKEY_IPC.stop, (event, tabId: unknown) => {
     host.assertTrustedSender(event)
     if (typeof tabId !== 'string') throw new TypeError('Invalid virtual passkey tab')
-    return stopVirtualPasskey(host.tabs()!, tabId)
+    return stopVirtualPasskey(host.tabs(), tabId)
   })
 }

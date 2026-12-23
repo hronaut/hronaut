@@ -5,7 +5,7 @@ import { registerShellIpc } from '../src/main/shell-ipc.js'
 type Listener = (event: IpcMainEvent, ...args: unknown[]) => void
 
 /** The shell IPC with a main window's shell and a detached panel window that draws the same states. */
-function shellIpc(tabs: { statePublication: { drawn: ReturnType<typeof vi.fn> } } | null) {
+function shellIpc(tabs: { statePublication: { drawn: ReturnType<typeof vi.fn> } }) {
   const listeners = new Map<string, Listener>()
   const ipcMain = { on: (channel: string, listener: Listener) => { listeners.set(channel, listener) }, handle: vi.fn() }
   const mainShell = { id: 1 }
@@ -30,9 +30,4 @@ it('paces the browser state by the main window’s shell, not by a detached pane
   // A panel window runs the same shell code and says so too; it neither paces the states nor fails.
   expect(() => drawnByPanelWindow()).not.toThrow()
   expect(stateDrawn).toHaveBeenCalledOnce()
-})
-
-it('ignores a drawn state while there is no tab runtime', () => {
-  const { drawnByMainShell } = shellIpc(null)
-  expect(() => drawnByMainShell()).not.toThrow()
 })

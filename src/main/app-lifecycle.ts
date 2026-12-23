@@ -1,12 +1,6 @@
 import type { App } from 'electron'
 import { shouldStartMinimized } from './startup-launch.js'
-import type { Browser } from './browser/browser.js'
-import type { McpRuntimeState } from './mcp-runtime/mcp-runtime.js'
-import type { SavedWindowState } from './window-state.js'
-import type { MainWindowRefs } from './windows/main-window.js'
-import type { PanelWindowRefs } from './windows/panel-window.js'
 import type { AppSettings } from '../shared/types.js'
-import { failHeldNetworkResponses } from './browser/network-conditions/held-responses.js'
 
 /**
  * Whether the app is quitting, created once by index.ts. It is set once and stays set: closing the main window then
@@ -21,6 +15,16 @@ export interface AppQuitState {
   quitting: boolean
 }
 
+/** What quitting asks of the running app. */
+export interface AppRuntime {
+  /** Shows and focuses the main window, and the panel window when it is open. */
+  showWindow(): void
+  /** As quitting starts: records both windows' bounds for the next start and lets go of what waits. */
+  beforeQuit(): void
+  /** Stops the listener and the tab runtime and flushes every store; later calls share the first shutdown. */
+  release(): Promise<void>
+}
+
 interface AppLifecycleHost {
   /** Whether this process got the single-instance lock when index.ts asked for it while loading. */
   gotLock: boolean
@@ -30,26 +34,14 @@ interface AppLifecycleHost {
   quit: AppQuitState
   /** The current settings; read on every use because each committed update replaces them. */
   settings(): AppSettings
-  /** Shows and focuses the main window, and the panel window when it is open. */
+  /** Shows the main window, or as soon as it opens while the app starts. */
   showWindow(): void
-  /** The pending update of the published license state, which quitting cancels. */
-  commercialLicenseStateTimer(): ReturnType<typeof setTimeout> | undefined
-  /** The main window's last bounds, which before-quit records for the next start. */
-  mainWindowRefs: Pick<MainWindowRefs, 'lastState'>
-  currentWindowState(): SavedWindowState | null
-  /** The panel window's last bounds, which before-quit records for the next start. */
-  panelWindowRefs: Pick<PanelWindowRefs, 'lastState'>
-  currentPanelWindowState(): SavedWindowState | null
   /** Everything startup does once Electron is ready: settings, the window, the tray, the MCP listener and licensing. */
   startRuntime(): Promise<void>
   /** Tells the person Hronaut could not start, and quits once they read it. */
   startupFailed(error: unknown): Promise<void>
-  /** The tab runtime, which needs an orderly shutdown once it exists. */
-  tabs(): Browser | null
-  /** The MCP listener, which needs an orderly shutdown while it runs. */
-  mcpRuntime: Pick<McpRuntimeState, 'server'>
-  /** Stops the listener and the tab runtime and flushes every store; later calls share the first shutdown. */
-  releaseRuntimeResources(): Promise<void>
+  /** The running app, from when startup created its window, tabs and services together; null until then. */
+  runtime(): AppRuntime | null
 }
 
 /**
@@ -74,13 +66,8 @@ export function registerAppLifecycle(app: Pick<App, 'on' | 'whenReady' | 'quit' 
     // The app intentionally stays alive: MCP clients may reconnect later.
   })
   app.on('before-quit', () => {
-    clearTimeout(host.commercialLicenseStateTimer())
     host.quit.quitting = true
-    host.mainWindowRefs.lastState = host.currentWindowState() ?? host.mainWindowRefs.lastState
-    host.panelWindowRefs.lastState = host.currentPanelWindowState() ?? host.panelWindowRefs.lastState
-    // A page that closes with a request still held lets Chromium send it to its real destination.
-    const browser = host.tabs()
-    if (browser) failHeldNetworkResponses(browser)
+    host.runtime()?.beforeQuit()
   })
 
   // A GPU, network service or other helper process that ends unexpectedly is restarted by Chromium; without a line here,
@@ -112,7 +99,8 @@ export function registerAppLifecycle(app: Pick<App, 'on' | 'whenReady' | 'quit' 
   })
 
   app.on('will-quit', (event) => {
-    if (!host.tabs() && !host.mcpRuntime.server) return
+    const runtime = host.runtime()
+    if (!runtime) return
     event.preventDefault()
     if (shutdownExitScheduled) return
     shutdownExitScheduled = true
@@ -121,7 +109,7 @@ export function registerAppLifecycle(app: Pick<App, 'on' | 'whenReady' | 'quit' 
       app.exit(0)
     }, 10_000)
     forceExit.unref()
-    void host.releaseRuntimeResources().then(() => {
+    void runtime.release().then(() => {
       clearTimeout(forceExit)
       app.exit(0)
     })

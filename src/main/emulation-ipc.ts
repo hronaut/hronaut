@@ -13,7 +13,7 @@ interface EmulationIpcHost {
   assertTrustedSender(event: IpcMainInvokeEvent): void
   /** Registers a handler that is refused while saved workspaces are still initializing or failed to start. */
   handleBrowserIpc: TypedIpcMain['handle']
-  tabs(): Browser | null
+  tabs(): Browser
 }
 
 /** Dependencies stay lazy because handlers are registered before the window loads. */
@@ -21,7 +21,7 @@ export function registerEmulationIpc(host: EmulationIpcHost): void {
   host.handleBrowserIpc(EMULATION_IPC.clearCssStatePreview, (event, tabId: unknown) => {
     host.assertTrustedSender(event)
     if (typeof tabId !== 'string') throw new TypeError('Invalid CSS state preview tab')
-    return clearCssStatePreview(host.tabs()!, tabId)
+    return clearCssStatePreview(host.tabs(), tabId)
   })
   host.handleBrowserIpc(EMULATION_IPC.setViewport, async (event, tabId: unknown, viewport: unknown) => {
     host.assertTrustedSender(event)
@@ -35,27 +35,27 @@ export function registerEmulationIpc(host: EmulationIpcHost): void {
       touch: viewport.touch,
       orientation: viewport.orientation
     }
-    await emulate(host.tabs()!, { tabId, viewport: normalizedViewport })
-    return browserState(host.tabs()!)
+    await emulate(host.tabs(), { tabId, viewport: normalizedViewport })
+    return browserState(host.tabs())
   })
   host.handleBrowserIpc(EMULATION_IPC.setEnvironment, async (event, tabId: unknown, environment: unknown) => {
     host.assertTrustedSender(event)
     if (typeof tabId !== 'string' || !isBrowserEnvironmentSettings(environment)) {
       throw new TypeError('Invalid browser environment')
     }
-    await emulate(host.tabs()!, { tabId, ...(environment as BrowserEnvironmentSettings) })
-    return browserState(host.tabs()!)
+    await emulate(host.tabs(), { tabId, ...(environment as BrowserEnvironmentSettings) })
+    return browserState(host.tabs())
   })
   host.handleBrowserIpc(EMULATION_IPC.reset, async (event, tabId: unknown) => {
     host.assertTrustedSender(event)
     if (typeof tabId !== 'string') throw new TypeError('Invalid tab ID')
-    await emulate(host.tabs()!, { tabId, reset: true })
-    return browserState(host.tabs()!)
+    await emulate(host.tabs(), { tabId, reset: true })
+    return browserState(host.tabs())
   })
   host.handleBrowserIpc(EMULATION_IPC.recover, async (event, tabId: unknown) => {
     host.assertTrustedSender(event)
     if (typeof tabId !== 'string') throw new TypeError('Invalid tab ID')
-    await emulate(host.tabs()!, { tabId, recover: true })
-    return browserState(host.tabs()!)
+    await emulate(host.tabs(), { tabId, recover: true })
+    return browserState(host.tabs())
   })
 }

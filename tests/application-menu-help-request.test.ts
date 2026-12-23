@@ -11,7 +11,7 @@ function menuWith(window: 'open' | 'page gone' | 'none') {
     text: (key) => key, showWindow,
     mainWindow: () => window === 'none' ? null : ({ id: 1, webContents: { send, isDestroyed: () => window === 'page gone' } }) as never,
     checkForUpdates: vi.fn(), requestQuit: vi.fn(), runNativeBrowserAction: vi.fn(), runShortcut: vi.fn(), runPageNextPane: vi.fn(),
-    tabs: () => null
+    tabs: () => null as never
   })
   return { menu, send, showWindow }
 }

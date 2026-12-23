@@ -9,7 +9,7 @@ interface ElementCommentsIpcHost {
   assertTrustedSender(event: IpcMainInvokeEvent): void
   /** Registers a handler that is refused while saved workspaces are still initializing or failed to start. */
   handleBrowserIpc: TypedIpcMain['handle']
-  tabs(): Browser | null
+  tabs(): Browser
 }
 
 function optionalTabId(value: unknown): string | undefined {
@@ -30,14 +30,14 @@ function commentRequest<Field extends 'id' | 'text'>(value: unknown, fields: rea
 export function registerElementCommentsIpc(host: ElementCommentsIpcHost): void {
   host.handleBrowserIpc(ELEMENT_COMMENTS_IPC.pick, async (event, tabId: unknown) => {
     host.assertTrustedSender(event)
-    const result = await pickCommentTarget(host.tabs()!, optionalTabId(tabId))
+    const result = await pickCommentTarget(host.tabs(), optionalTabId(tabId))
     // The click left the keyboard in the page, and the person writes the comment next.
     if (!result.canceled && !event.sender.isDestroyed()) event.sender.focus()
     return result
   })
   host.handleBrowserIpc(ELEMENT_COMMENTS_IPC.dropTarget, (event, tabId: unknown) => {
     host.assertTrustedSender(event)
-    dropCommentTarget(host.tabs()!, optionalTabId(tabId))
+    dropCommentTarget(host.tabs(), optionalTabId(tabId))
   })
   const watchedWindows = new WeakSet<WebContents>()
   host.handleBrowserIpc(ELEMENT_COMMENTS_IPC.showMarks, (event, tabId: unknown) => {
@@ -45,13 +45,12 @@ export function registerElementCommentsIpc(host: ElementCommentsIpcHost): void {
     if (tabId !== null && typeof tabId !== 'string') throw new TypeError('Invalid tab ID')
     const shell = event.sender
     const shellId = shell.id
-    showCommentMarks(host.tabs()!, shellId, tabId)
+    showCommentMarks(host.tabs(), shellId, tabId)
     if (tabId === null || watchedWindows.has(shell)) return
     watchedWindows.add(shell)
     // A panel's own window that closes, or a shell that reloads, shows no comments any more.
     const hide = (): void => {
-      const browser = host.tabs()
-      if (browser) showCommentMarks(browser, shellId, null)
+      showCommentMarks(host.tabs(), shellId, null)
     }
     shell.on('did-start-loading', hide)
     shell.once('destroyed', hide)
@@ -59,16 +58,16 @@ export function registerElementCommentsIpc(host: ElementCommentsIpcHost): void {
   host.handleBrowserIpc(ELEMENT_COMMENTS_IPC.add, (event, value: unknown) => {
     host.assertTrustedSender(event)
     const { tabId, text } = commentRequest(value, ['text'])
-    addElementComment(host.tabs()!, text, tabId)
+    addElementComment(host.tabs(), text, tabId)
   })
   host.handleBrowserIpc(ELEMENT_COMMENTS_IPC.reply, (event, value: unknown) => {
     host.assertTrustedSender(event)
     const { tabId, id, text } = commentRequest(value, ['id', 'text'])
-    replyToAgent(host.tabs()!, id, text, tabId)
+    replyToAgent(host.tabs(), id, text, tabId)
   })
   host.handleBrowserIpc(ELEMENT_COMMENTS_IPC.remove, (event, value: unknown) => {
     host.assertTrustedSender(event)
     const { tabId, id } = commentRequest(value, ['id'])
-    removeElementComment(host.tabs()!, id, tabId)
+    removeElementComment(host.tabs(), id, tabId)
   })
 }

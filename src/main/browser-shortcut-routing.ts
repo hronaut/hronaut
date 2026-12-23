@@ -12,8 +12,8 @@ import { requestShellShortcut } from './windows/shell-key-handoff.js'
 interface BrowserShortcutRoutingHost {
   /** The take over offers, which a page's take over key asks and acts on. */
   takeOvers: Pick<TakeOverOffers, 'available' | 'takeOverFromPage'>
-  /** The tab runtime, whose Home tab and workspaces decide which keys a page keeps; null until the window opens. */
-  tabs(): Browser | null
+  /** The tab runtime, whose Home tab and workspaces decide which keys a page keeps. */
+  tabs(): Browser
   /** The agents in each workspace; a page keeps the agent card key while its workspace has none. */
   agentPresenceSnapshot(): AgentPresenceSnapshot
   /** The main window, whose shell runs a shortcut pressed in a page; read when the key is pressed. */
@@ -35,10 +35,10 @@ export function createBrowserShortcutRouting(host: BrowserShortcutRoutingHost): 
     // Ctrl/Cmd+Shift+O takes the page over only while an agent is working on it; the page keeps it otherwise.
     return action === 'take-over' ? host.takeOvers.available(tabId, workspaceId) !== undefined
       // Ctrl/Cmd+K is a common website key, such as for a site's own search, so websites keep it; Home does not use it.
-      : action === 'switch-workspace' ? (browser ? isHomeTab(browser, tabId) : false)
+      : action === 'switch-workspace' ? isHomeTab(browser, tabId)
       // A page keeps a workspace key while there is no workspace for it to go to.
-      : action === 'previous-workspace' ? (browser ? listMcpTabGroups(browser) : []).some((workspace) => workspace.id !== workspaceId)
-      : action.startsWith('select-workspace-') ? pinnedWorkspaceAt(browser ? listMcpTabGroups(browser) : [], Number(action.slice(-1))) !== undefined
+      : action === 'previous-workspace' ? listMcpTabGroups(browser).some((workspace) => workspace.id !== workspaceId)
+      : action.startsWith('select-workspace-') ? pinnedWorkspaceAt(listMcpTabGroups(browser), Number(action.slice(-1))) !== undefined
       : action !== 'agent-card' || (workspaceId !== undefined && (host.agentPresenceSnapshot().workspaces[workspaceId]?.length ?? 0) > 0)
   }
 
@@ -58,10 +58,10 @@ export function createBrowserShortcutRouting(host: BrowserShortcutRoutingHost): 
     // A page in full screen covers the toolbar, the Find bar and the shell's other controls, so it leaves full
     // screen first; zooming keeps it there.
     const browser = host.tabs()
-    if (browser && !action.startsWith('zoom-')) exitPageFullscreen(browser)
+    if (!action.startsWith('zoom-')) exitPageFullscreen(browser)
     if (host.mainWindowRefs.window && !host.mainWindowRefs.window.webContents.isDestroyed()) {
       // History's key closes History while it is open, and the page keeps the keyboard and the keys typed next.
-      const closesHistory = action === 'visit-history' && browser?.shellHistoryShown === true
+      const closesHistory = action === 'visit-history' && browser.shellHistoryShown
       // The page WebContentsView owns native focus when a website shortcut is
       // pressed. Move it to trusted chrome before the renderer focuses a
       // field, otherwise the DOM selection is visible while typed keys keep
@@ -81,8 +81,7 @@ export function createBrowserShortcutRouting(host: BrowserShortcutRoutingHost): 
    * and the address bar's keys leave Home for a website tab, so from Home it is Hronaut's window instead.
    */
   function runPageNextPane(): void {
-    const browser = host.tabs()
-    if (!browser || !shownTabIsHome(browser)) {
+    if (!shownTabIsHome(host.tabs())) {
       runPageShortcut('focus-address')
       return
     }
