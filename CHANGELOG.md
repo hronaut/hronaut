@@ -11,6 +11,7 @@ All notable changes to Hronaut are documented in this file.
 ### Fixed
 
 - Quitting saves the open tabs, their history and the windows' places first, before it waits for agents, downloads and wallets to stop, so they are kept when the system ends Hronaut early.
+- A tab whose page crashes while it is still loading keeps its page's title instead of being called Site unavailable.
 
 ## [3.14.49] - 2026-12-22
 

@@ -79,3 +79,24 @@ test('an archived workspace keeps a tab whose page crashed by its page\'s title'
     await closeFixtureServer(server)
   }
 })
+
+test('a tab whose page crashes while it still loads keeps its page\'s title', async ({ appWindow, electronApp }) => {
+  // The page never finishes loading, so its crash fails the load too.
+  const server = createServer((_request, response) => {
+    response.writeHead(200, { 'content-type': 'text/html' })
+    response.write(`<!doctype html><title>Quarterly report</title><h1>Report</h1>${' '.repeat(5_000)}`)
+  })
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/report`
+  try {
+    await appWindow.evaluate((address) => { void (window as unknown as TestWindow).hronaut.newTab({ url: address, active: true }) }, url)
+    await expect.poll(() => titleOf(appWindow, url)).toBe('Quarterly report')
+    await electronApp.evaluate(({ webContents }, address) => {
+      webContents.getAllWebContents().find(contents => contents.getURL() === address)!.forcefullyCrashRenderer()
+    }, url)
+    await expect.poll(() => problemOf(appWindow, url)).toBe('renderer-gone')
+    expect(await titleOf(appWindow, url)).toBe('Quarterly report')
+  } finally {
+    await closeFixtureServer(server)
+  }
+})
