@@ -4,10 +4,13 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+## [3.14.50] - 2026-12-23
+
 ### Changed
 
 - Connecting an agent takes about a third of the time and a sixth of the memory it did: the tool definitions are built once and shared by every agent session.
 - Wallet keys are opened and used for signing in a separate process that does nothing else, so the process that runs the browser no longer holds them. A recovery phrase, private key or passphrase you type goes straight to that process, and a new recovery phrase comes straight back to the window that shows it. If the signing process ends, the wallets lock until you unlock them.
+- A new wallet is not kept when Hronaut's window cannot show its recovery phrase, such as while it is minimized. The phrase no longer appears in a system dialog.
 
 ### Fixed
 
