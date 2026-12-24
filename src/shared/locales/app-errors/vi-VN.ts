@@ -243,6 +243,7 @@ export const viVNAppErrors: AppErrorMessages = {
   },
   devTools: {
     targetChanged: 'Mục tiêu chuyển giao cho Công cụ cho nhà phát triển đã thay đổi',
+    inputLocked: 'Dữ liệu nhập của thẻ này đang bị khóa. Hãy mở khóa để mở Công cụ cho nhà phát triển.',
     conditionsPending: 'Đang áp dụng điều kiện yêu cầu. Hãy đợi quá trình này ổn định trước khi mở Công cụ cho nhà phát triển.',
     conditionsChanged: 'Điều kiện yêu cầu đã thay đổi trước khi chuyển giao cho Công cụ cho nhà phát triển'
   },

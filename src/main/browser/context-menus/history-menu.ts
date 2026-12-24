@@ -68,7 +68,7 @@ export function showHistoryMenu(browser: Browser, tabId: string,
   return true
 }
 
-/** A page's title or address as a menu item shows it: shortened, and with its ampersands shown rather than taken as access keys. */
+/** A page's title or address, or a workspace's name, as a menu item shows it: shortened, and with its ampersands shown rather than taken as access keys. */
 export function historyMenuLabel(text: string): string {
   const bounded = text.length > HISTORY_MENU_LABEL_SOURCE_LENGTH
   const characters = Array.from((bounded ? text.slice(0, HISTORY_MENU_LABEL_SOURCE_LENGTH) : text).replace(/\s+/g, ' '))

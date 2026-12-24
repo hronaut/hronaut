@@ -258,10 +258,9 @@ describe('Save Page As', () => {
     expect(savePage).not.toHaveBeenCalled()
   })
 
-  it('opens nothing behind trusted chrome, on a locked tab, for Home, a sleeping page or one whose renderer is gone', async () => {
+  it('opens nothing behind trusted chrome, for Home, a sleeping page or one whose renderer is gone', async () => {
     const refused = [
       harness({ browser: { occluded: true } }),
-      harness({ browser: { locked: true } }),
       harness({ tab: { url: 'hronaut://home/' } }),
       harness({ tab: { sleeping: true } })
     ]
@@ -273,6 +272,12 @@ describe('Save Page As', () => {
       await expect(savePageAs(browser, tab)).resolves.toBe(false)
       expect(showSaveDialog).not.toHaveBeenCalled()
     }
+  })
+
+  it('saves a page whose input is locked, as the lock holds back only the page\'s own input', async () => {
+    const { browser, tab, showSaveDialog } = harness({ browser: { locked: true }, choose: async () => ({ canceled: true, filePath: '' }) })
+    await expect(savePageAs(browser, tab)).resolves.toBe(false)
+    expect(showSaveDialog).toHaveBeenCalledOnce()
   })
 
   it('opens one save dialog at a time for a page', async () => {

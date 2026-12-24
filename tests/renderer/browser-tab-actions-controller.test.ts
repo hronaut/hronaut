@@ -589,9 +589,6 @@ describe('browser tab actions controller', () => {
     harness.home.value = true
     await harness.controller.toggleDeveloperTools()
     harness.home.value = false
-    harness.activeTab.value = tab({ humanInteractionLocked: true })
-    harness.state.value.tabs = [harness.activeTab.value]
-    await harness.controller.toggleDeveloperTools()
     expect(harness.browser.toggleDevTools).not.toHaveBeenCalled()
     expect(harness.beforeToggleDeveloperTools).not.toHaveBeenCalled()
 
@@ -602,14 +599,11 @@ describe('browser tab actions controller', () => {
     expect(harness.browser.toggleDevTools).toHaveBeenCalledWith('active')
   })
 
-  it('opens the Console of Developer Tools as the toggle opens them, not on Home or a locked tab', async () => {
+  it('opens the Console of Developer Tools as the toggle opens them, not on Home', async () => {
     const harness = createHarness()
     harness.home.value = true
     await harness.controller.showDeveloperToolsConsole()
     harness.home.value = false
-    harness.activeTab.value = tab({ humanInteractionInputLocked: true })
-    harness.state.value.tabs = [harness.activeTab.value]
-    await harness.controller.showDeveloperToolsConsole()
     expect(harness.browser.showDevToolsConsole).not.toHaveBeenCalled()
     expect(harness.beforeToggleDeveloperTools).not.toHaveBeenCalled()
 
@@ -631,13 +625,14 @@ describe('browser tab actions controller', () => {
     expect(harness.browser.toggleDevTools).toHaveBeenCalledWith('active')
   })
 
-  it('blocks Developer Tools when effective input is locked despite unlocked preferences', async () => {
+  it('passes on why Developer Tools stay closed on a locked tab, and keeps the open panels', async () => {
     const harness = createHarness()
+    const refused = new Error('locked')
+    harness.browser.toggleDevTools.mockRejectedValueOnce(refused)
     harness.activeTab.value = tab({ humanInteractionInputLocked: true })
     harness.state.value.tabs = [harness.activeTab.value]
-    await harness.controller.toggleDeveloperTools()
+    await expect(harness.controller.toggleDeveloperTools()).rejects.toBe(refused)
     expect(harness.beforeToggleDeveloperTools).not.toHaveBeenCalled()
-    expect(harness.browser.toggleDevTools).not.toHaveBeenCalled()
   })
 
   it('preserves panels when an earlier input lock blocks queued Developer Tools', async () => {
@@ -653,7 +648,6 @@ describe('browser tab actions controller', () => {
     ])
     expect(harness.state.value.allHumanInteractionLocked).toBe(true)
     expect(harness.beforeToggleDeveloperTools).not.toHaveBeenCalled()
-    expect(harness.browser.toggleDevTools).not.toHaveBeenCalled()
   })
 
   it('allows queued Developer Tools after an earlier input unlock commits', async () => {
@@ -690,7 +684,6 @@ describe('browser tab actions controller', () => {
     await harness.controller.toggleDeveloperTools()
 
     expect(harness.beforeToggleDeveloperTools).not.toHaveBeenCalled()
-    expect(harness.browser.toggleDevTools).not.toHaveBeenCalled()
   })
 })
 

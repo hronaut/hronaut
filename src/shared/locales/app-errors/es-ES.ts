@@ -243,6 +243,7 @@ export const esESAppErrors: AppErrorMessages = {
   },
   devTools: {
     targetChanged: 'La pestaña cambió antes de abrir las herramientas de desarrollo.',
+    inputLocked: 'La entrada de esta pestaña está bloqueada. Desbloquéala para abrir las herramientas de desarrollo.',
     conditionsPending: 'Las condiciones de solicitud aún se están aplicando. Espera a que terminen antes de abrir las herramientas de desarrollo.',
     conditionsChanged: 'Las condiciones de solicitud cambiaron antes de abrir las herramientas de desarrollo.'
   },

@@ -243,6 +243,7 @@ export const ptBRAppErrors: AppErrorMessages = {
   },
   devTools: {
     targetChanged: 'O destino da transferência para as Ferramentas do desenvolvedor mudou',
+    inputLocked: 'A entrada desta guia está bloqueada. Desbloqueie-a para abrir as Ferramentas do desenvolvedor.',
     conditionsPending: 'A aplicação das condições de solicitação está pendente. Aguarde a conclusão antes de abrir as Ferramentas do desenvolvedor.',
     conditionsChanged: 'As condições de solicitação mudaram antes da transferência para as Ferramentas do desenvolvedor'
   },

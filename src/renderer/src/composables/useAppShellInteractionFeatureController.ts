@@ -433,7 +433,6 @@ export function useAppShellInteractionFeatureController(
   })
   runShortcutFromPalette = browserShortcuts.run
   const keyboard = useAppShellKeyboardFeatureController({
-    allInteractionLocked: () => options.state.value.allHumanInteractionLocked,
     commandPalette: transient.commandPaletteOpen,
     modals: {
       walletApproval: { open: surfaces.walletApproval, close: () => undefined },
@@ -494,7 +493,6 @@ export function useAppShellInteractionFeatureController(
     toggleWorkspaceSwitcher: () => commandPalette.toggle('workspaces'),
     runCommandPaletteCommand: (commandId: CommandPaletteCommandId) => commandPalette.run(commandId),
     runBrowserShortcut: browserShortcuts.run,
-    guardShellInteraction: keyboard.guardInteraction,
     handleKeyDown: keyboard.handleKeyDown,
     dispose
   }

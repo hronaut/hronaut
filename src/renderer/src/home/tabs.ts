@@ -643,10 +643,13 @@ export function mountTabs(data: HomeBootstrap, api: HronautHomeApi, signal: Abor
     renderSelection()
   }, { signal })
 
-  // One card menu at a time; it closes on Escape, a click elsewhere or the focus leaving it.
+  // One card menu at a time; it closes on Escape, a click elsewhere or the focus leaving it. A menu that opens past the
+  // bottom of the window scrolls into view, so its last actions show.
   root.addEventListener('toggle', event => {
     const opened = event.target as HTMLDetailsElement
-    if (opened.classList?.contains('card-menu') && opened.open) closeMenus(opened)
+    if (!opened.classList?.contains('card-menu') || !opened.open) return
+    closeMenus(opened)
+    opened.querySelector('.card-menu-list')?.scrollIntoView?.({ block: 'nearest' })
   }, { capture: true, signal })
   // Enter repeats while it is held: a menu's action gives the focus back to the menu's button, so the repeats would
   // open the menu again. A button here takes a new press.

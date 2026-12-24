@@ -143,7 +143,7 @@ export function createTrayAttention(host: TrayAttentionHost): {
     const contextMenu = Menu.buildFromTemplate([
       ...(open
         ? [
-            { label: host.text('native.tray.attention', { reason }), enabled: false },
+            { label: host.text('native.tray.attention', { reason: reason.replaceAll('&', '&&') }), enabled: false },
             { label: host.text('native.tray.showRequested'), click: () => showAttention(open.request.id) },
             {
               label: host.text('native.tray.dismissAttention'),

@@ -95,7 +95,6 @@ describe('printing a page', () => {
   it('prints nothing while the dialog would hold a page the person or an agent is busy with', async () => {
     const cases: Array<[string, PrintState]> = [
       ['trusted chrome covers the pages', { occluded: true }],
-      ['the human input lock holds the person\'s input back', { locked: true }],
       ['an agent is typing or clicking in the page', { agentInput: true }],
       ['an area screenshot or element pick is under way', { selecting: true }]
     ]
@@ -105,6 +104,14 @@ describe('printing a page', () => {
       expect(print).not.toHaveBeenCalled()
       expect(printing.size).toBe(0)
     }
+  })
+
+  it('prints a page whose input is locked, as the lock holds back only the page\'s own input', async () => {
+    const { browser, print, callbacks } = harness({ locked: true })
+    const printed = printShownPage(browser)
+    expect(print).toHaveBeenCalledOnce()
+    callbacks[0]!(true, '')
+    await printed
   })
 
   it('prints nothing for Hronaut Home, a sleeping page, a page whose renderer is gone, or no shown tab', async () => {

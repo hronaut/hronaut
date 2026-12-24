@@ -176,6 +176,13 @@ describe('page full screen layout', () => {
     expect(second.view.setBounds).toHaveBeenLastCalledWith(expect.objectContaining({ x: expect.any(Number), y: 60, height: 830 }))
   })
 
+  it('keeps the split view divider while the input of every tab is locked', () => {
+    const { manager } = layoutFixture(true)
+    manager.layout()
+    manager.allHumanInteractionLocked = true
+    expect(getSplitDivider(manager)).not.toBeNull()
+  })
+
   it('asks a page in full screen the window no longer shows to leave it, once', () => {
     const { manager, first, second } = layoutFixture()
     second.pageFullscreen = true

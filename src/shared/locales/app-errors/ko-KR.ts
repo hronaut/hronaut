@@ -243,6 +243,7 @@ export const koKRAppErrors: AppErrorMessages = {
   },
   devTools: {
     targetChanged: '개발자 도구 전환 대상이 변경되었습니다',
+    inputLocked: '이 탭의 입력이 잠겨 있습니다. 개발자 도구를 열려면 잠금을 해제하세요.',
     conditionsPending: '요청 조건을 적용하는 중입니다. 개발자 도구를 열기 전에 적용이 끝날 때까지 기다리세요.',
     conditionsChanged: '개발자 도구로 전환하기 전에 요청 조건이 변경되었습니다'
   },

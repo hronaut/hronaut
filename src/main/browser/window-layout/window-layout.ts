@@ -26,11 +26,12 @@ const layoutOf = perBrowser((): LayoutState => ({ lastSplitDividerGeometry: '' }
  * Where the split view's divider is, in the shell's CSS pixels, with the
  * area it divides and the split view's revision; null when there is no
  * divider the person can drag, such as while a pane sleeps or is in full
- * screen, the person's input is locked or trusted chrome covers the pages.
+ * screen, or trusted chrome covers the pages. An input lock leaves it: it
+ * is Hronaut's own control, not the pages'.
  */
 export function getSplitDivider(browser: Browser): SplitDividerGeometry | null {
   if (browser.destroyed || browser.window.isDestroyed() || browser.window.webContents.isDestroyed()
-    || !browser.activeTabId || !browser.splitView || browser.allHumanInteractionLocked || browser.browserContentOccluded) return null
+    || !browser.activeTabId || !browser.splitView || browser.browserContentOccluded) return null
   const area = browserViewBounds(browser)
   const scale = browser.window.webContents.getZoomFactor?.() ?? 1
   const first = findTab(browser, browser.splitView!.firstTabId)

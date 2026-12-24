@@ -3,6 +3,7 @@ import { isHronautHomeUrl } from '../url.js'
 import type { Browser } from '../browser.js'
 import { findTab, orderedTabs } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
+import { historyMenuLabel } from './history-menu.js'
 import { workspaceContextMenuItems } from './workspace-context-menu.js'
 import { reload } from '../page-navigation/page-navigation.js'
 import { setTabPinned } from '../tab-arrangement/tab-arrangement.js'
@@ -58,7 +59,7 @@ export function showSelectedTabsContextMenu(browser: Browser, tab: BrowserTab, s
   const groupMenu: MenuItemConstructorOptions = currentGroup
     ? {
         id: 'workspace',
-        label: browser.text('native.context.workspace', { name: currentGroup.name }),
+        label: browser.text('native.context.workspace', { name: historyMenuLabel(currentGroup.name) }),
         submenu: workspaceContextMenuItems(browser, currentGroup)
       }
     : {

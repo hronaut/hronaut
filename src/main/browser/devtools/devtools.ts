@@ -37,8 +37,9 @@ async function whenRequestConditionsSettle(browser: Browser, tab: BrowserTab, va
 
 /**
  * Opens Developer Tools for the person's tab, or closes them when open, and
- * reports whether they are now open. Hronaut Home has none, and a locked tab
- * only closes them.
+ * reports whether they are now open. Hronaut Home has none. A locked tab only
+ * closes them, since they would take the connection that holds its input
+ * back; opening them there is refused with a reason.
  */
 export async function toggleDevTools(browser: Browser, tabId?: string): Promise<boolean> {
   const tab = getTab(browser, tabId)
@@ -46,7 +47,8 @@ export async function toggleDevTools(browser: Browser, tabId?: string): Promise<
   const webContents = tab.webContents
   if (isHronautHomeUrl(tab.url)) return false
   if (browser.isHumanInteractionLocked(tab)) {
-    if (webContents.isDevToolsOpened()) webContents.closeDevTools()
+    if (!webContents.isDevToolsOpened()) throw new LocalizedError('appErrors.devTools.inputLocked')
+    webContents.closeDevTools()
     return false
   }
   if (webContents.isDevToolsOpened()) {
@@ -60,12 +62,13 @@ export async function toggleDevTools(browser: Browser, tabId?: string): Promise<
 
 /**
  * Opens Developer Tools for the person's tab on its Console, or turns open ones to it, as Chrome's Ctrl+Shift+J does,
- * and reports whether they show it. Hronaut Home has none, and a locked tab gets none.
+ * and reports whether they show it. Hronaut Home has none, and a locked tab is refused, as for toggleDevTools.
  */
 export async function showDevToolsConsole(browser: Browser, tabId?: string): Promise<boolean> {
   const tab = getTab(browser, tabId)
   await browser.wakeTab(tab.id)
-  if (isHronautHomeUrl(tab.url) || browser.isHumanInteractionLocked(tab)) return false
+  if (isHronautHomeUrl(tab.url)) return false
+  if (browser.isHumanInteractionLocked(tab)) throw new LocalizedError('appErrors.devTools.inputLocked')
   await openDevTools(browser, tab)
   const devTools = tab.webContents.isDestroyed() ? null : tab.webContents.devToolsWebContents
   if (!devTools || devTools.isDestroyed() || !await showConsolePanel(devTools)) return false

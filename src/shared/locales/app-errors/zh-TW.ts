@@ -243,6 +243,7 @@ export const zhTWAppErrors: AppErrorMessages = {
   },
   devTools: {
     targetChanged: '開發人員工具的移交目標已變更',
+    inputLocked: '此分頁的輸入已鎖定。請解鎖後再開啟開發人員工具。',
     conditionsPending: '要求條件正在套用中。請等待套用完成後，再開啟開發人員工具。',
     conditionsChanged: '移交開發人員工具前，要求條件已變更'
   },

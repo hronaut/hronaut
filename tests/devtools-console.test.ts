@@ -82,11 +82,11 @@ describe('Developer Tools on the Console', () => {
     expect(focused.devTools.focus).not.toHaveBeenCalled()
   })
 
-  it('opens none for Home or a tab whose page input is locked', async () => {
+  it('opens none for Home, and says why it refuses a tab whose page input is locked', async () => {
     const home = page()
     await expect(showDevToolsConsole(pageBrowser('hronaut://home/', home.webContents))).resolves.toBe(false)
     const locked = page()
-    await expect(showDevToolsConsole(pageBrowser(shop, locked.webContents, true))).resolves.toBe(false)
+    await expect(showDevToolsConsole(pageBrowser(shop, locked.webContents, true))).rejects.toMatchObject({ key: 'appErrors.devTools.inputLocked' })
     expect(home.webContents.openDevTools).not.toHaveBeenCalled()
     expect(locked.webContents.openDevTools).not.toHaveBeenCalled()
   })

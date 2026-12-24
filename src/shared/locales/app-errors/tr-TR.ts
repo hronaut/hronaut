@@ -243,6 +243,7 @@ export const trTRAppErrors: AppErrorMessages = {
   },
   devTools: {
     targetChanged: 'Geliştirici araçlarına devir hedefi değişti',
+    inputLocked: 'Bu sekmenin girişi kilitli. Geliştirici araçlarını açmak için kilidi açın.',
     conditionsPending: 'İstek koşulları hâlâ uygulanıyor. Geliştirici araçlarını açmadan önce işlemin tamamlanmasını bekleyin.',
     conditionsChanged: 'İstek koşulları, Geliştirici araçlarına devirden önce değişti'
   },

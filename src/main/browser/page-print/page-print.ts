@@ -10,18 +10,18 @@ export const pagePrintsOf = perBrowser(() => new Set<number>())
 /**
  * Opens the system's print dialog for the tab's page, as Chrome's Print does: the person picks a printer there, or
  * saving as PDF. The dialog holds the page still until it closes, so nothing opens for a page an agent is typing or
- * clicking in right now, one whose human input lock holds the person's input back, one behind trusted chrome or with
- * a screenshot area or element pick under way, nor while the page's dialog is already open. Hronaut Home, a sleeping
- * page and a page whose renderer is gone print nothing either. A page an agent is working on is refused with a reason,
- * since the agent's calls on it would fail until the dialog closed: taking it over or pausing its agents lets it print. Resolves once
- * the dialog closes, also when the person cancels it or the page goes away; a print that fails rejects.
+ * clicking in right now, one behind trusted chrome or with a screenshot area or element pick under way, nor while the
+ * page's dialog is already open. A tab whose input is locked prints: the lock holds the page's own input back, not
+ * Hronaut's commands. Hronaut Home, a sleeping page and a page whose renderer is gone print nothing either. A page an
+ * agent is working on is refused with a reason, since the agent's calls on it would fail until the dialog closed:
+ * taking it over or pausing its agents lets it print. Resolves once the dialog closes, also when the person cancels it
+ * or the page goes away; a print that fails rejects.
  */
 export function printPage(browser: Browser, tab: BrowserTab): Promise<void> {
   const webContents = tab.webContents
   if (webContents.isDestroyed() || webContents.isCrashed() || tab.sleeping || isHronautHomeUrl(tab.url)) return Promise.resolve()
   if (
     browser.browserContentOccluded
-    || browser.isHumanInteractionLocked(tab)
     || browser.agentInputWebContents.has(webContents.id)
     || browser.screenshotAreaSessions.has(webContents.id)
     || browser.elementPickerSessions.has(webContents.id)

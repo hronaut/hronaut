@@ -243,6 +243,7 @@ export const itITAppErrors: AppErrorMessages = {
   },
   devTools: {
     targetChanged: 'La destinazione del passaggio agli Strumenti per sviluppatori è cambiata',
+    inputLocked: 'L’input di questa scheda è bloccato. Sbloccalo per aprire gli Strumenti per sviluppatori.',
     conditionsPending: 'L’applicazione delle condizioni delle richieste è in sospeso. Attendi che si stabilizzi prima di aprire gli Strumenti per sviluppatori.',
     conditionsChanged: 'Le condizioni delle richieste sono cambiate prima del passaggio agli Strumenti per sviluppatori'
   },
