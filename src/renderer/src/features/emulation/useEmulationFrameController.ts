@@ -19,18 +19,25 @@ export interface EmulationFrameControllerOptions {
   onApplied: (tabId: string) => void
 }
 
+export type ViewportDevice = 'mobileS' | 'mobileM' | 'mobileL' | 'tablet' | 'laptop' | 'laptopL' | 'desktop' | 'fourK'
+
 /**
- * The device a viewport of this size stands for, the same after a rotation. The size decides, as in Chrome's device
- * toolbar, because browser_resize lays out even a phone's size as a desktop page. Mobile layout tells a large tablet
- * from a desktop.
+ * The name Chrome DevTools gives a viewport of this size in its device toolbar: the widest of its sizes the page
+ * reaches, plus Desktop between Laptop L and 4K, where Chrome has no name for a 1920-pixel screen. The size decides,
+ * not mobile layout, because browser_resize lays out even a phone's size as a desktop page.
  */
-export function viewportDevice({ width, height, mobile }: BrowserViewportEmulation): 'phone' | 'tablet' | 'desktop' {
+export function viewportDevice({ width, height, mobile }: BrowserViewportEmulation): ViewportDevice {
   const short = Math.min(width, height)
-  const long = Math.max(width, height)
-  if (short <= 480 && (mobile || long <= 1000)) return 'phone'
-  // Up to an 11-inch tablet; a 1280 × 720 or larger page without mobile layout is a desktop's.
-  if (mobile || (short <= 834 && long <= 1194)) return 'tablet'
-  return 'desktop'
+  // On its side a phone, or a tablet with mobile layout, keeps the name it has upright.
+  const upright = mobile || (short <= 480 && Math.max(width, height) <= 1000) ? short : width
+  if (upright < 375) return 'mobileS'
+  if (upright < 425) return 'mobileM'
+  if (upright < 768) return 'mobileL'
+  if (upright < 1024 || mobile) return 'tablet'
+  if (upright < 1440) return 'laptop'
+  if (upright < 1920) return 'laptopL'
+  if (upright < 2560) return 'desktop'
+  return 'fourK'
 }
 
 export function rotatedViewport(viewport: BrowserViewportEmulation): BrowserViewportEmulation {

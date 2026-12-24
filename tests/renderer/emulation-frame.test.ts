@@ -43,7 +43,7 @@ function setup(initial: EmulationFrameGeometry[] | Promise<EmulationFrameGeometr
 it('frames a smaller emulated page with its size and one-click viewport actions', async () => {
   const { view, props, unsubscribe } = setup([frame()])
   const bar = await screen.findByRole('group', { name: 'Emulated viewport 1,440 × 900' })
-  expect(within(bar).getByText('1,440 × 900 · Desktop')).toBeTruthy()
+  expect(within(bar).getByText('1,440 × 900 · Laptop L')).toBeTruthy()
   expect(screen.getByTestId('emulation-frame')).toHaveStyle({ left: '254px', top: '48px', width: '1640px', height: '986px' })
   // The bar sits above the page, centered on it.
   expect(bar).toHaveStyle({ left: '820px', top: '7px' })
@@ -66,14 +66,14 @@ it('shows mobile conditions, moves the bar below, beside or away when there is n
   const phone: BrowserViewportEmulation = { width: 390, height: 844, deviceScaleFactor: 3, mobile: true, touch: true, orientation: 'portrait' }
   const { changed } = setup([frame({ viewport: phone, bounds: { x: 879, y: 48, width: 390, height: 844 } })])
   const bar = await screen.findByRole('group', { name: 'Emulated viewport 390 × 844' })
-  expect(within(bar).getByText('390 × 844 · Phone · 3× pixel ratio')).toHaveAttribute('title', '390×844 CSS px · 3× DPR · mobile rendering · touch')
+  expect(within(bar).getByText('390 × 844 · Mobile M · 3× pixel ratio')).toHaveAttribute('title', '390×844 CSS px · 3× DPR · mobile rendering · touch')
   expect(bar).toHaveStyle({ top: '848px' })
   // Only the sides have room: a card beside the page, its right edge a gap away from the page.
   changed([frame({ bounds: { x: 454, y: 48, width: 1240, height: 986 } })])
   const card = await screen.findByRole('group', { name: 'Emulated viewport 1,440 × 900' })
   expect(card).toHaveClass('emulation-frame-bar-side')
   expect(card).toHaveStyle({ left: '20px', top: '4px', width: '176px' })
-  expect(card.querySelector('.emulation-frame-caption')?.textContent).toBe('1,440 × 900\nDesktop')
+  expect(card.querySelector('.emulation-frame-caption')?.textContent).toBe('1,440 × 900\nLaptop L')
   expect(within(card).getAllByRole('button')).toHaveLength(3)
   // Neither above, below nor beside: no bar; the toolbar still shows the emulation.
   changed([frame({ bounds: { x: 354, y: 48, width: 1440, height: 986 } })])
@@ -143,21 +143,25 @@ it('reports a failure on the other split view pane, and drops it once the viewpo
   await vi.waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
 })
 
-it('names a phone-sized page Phone when only its size is emulated, as browser_resize does', async () => {
+it('names a phone-sized page Mobile when only its size is emulated, as browser_resize does', async () => {
   setup([frame({ viewport: { ...desktop, width: 402, height: 874, orientation: 'portrait' } })])
-  const caption = await screen.findByText('402 × 874 · Phone')
+  const caption = await screen.findByText('402 × 874 · Mobile M')
   expect(caption).toHaveAttribute('title', '402×874 CSS px · 1× DPR · desktop rendering · pointer')
 })
 
 describe('emulation frame viewports', () => {
   it.each([
-    [320, 568, false, 'phone'], [402, 874, false, 'phone'], [430, 932, true, 'phone'],
-    [768, 1024, false, 'tablet'], [834, 1194, false, 'tablet'], [1024, 1366, true, 'tablet'],
-    [1024, 1366, false, 'desktop'], [1280, 720, false, 'desktop'], [1280, 800, false, 'desktop'], [1440, 900, false, 'desktop'], [1600, 400, false, 'desktop']
-  ] as const)('names %i × %i (mobile layout: %s) %s, also when rotated', (width, height, mobile, device) => {
-    const viewport = { ...desktop, width, height, mobile }
-    expect(viewportDevice(viewport)).toBe(device)
-    expect(viewportDevice(rotatedViewport(viewport))).toBe(device)
+    [320, 'mobileS'], [360, 'mobileS'], [375, 'mobileM'], [402, 'mobileM'], [425, 'mobileL'], [600, 'mobileL'], [768, 'tablet'], [834, 'tablet'],
+    [1024, 'laptop'], [1280, 'laptop'], [1440, 'laptopL'], [1920, 'desktop'], [2560, 'fourK'], [3840, 'fourK']
+  ] as const)('names a page %i wide %s, as Chrome DevTools does', (width, device) => {
+    expect(viewportDevice({ ...desktop, width })).toBe(device)
+  })
+
+  it('keeps the name of a phone or a mobile tablet on its side', () => {
+    expect(viewportDevice({ ...desktop, width: 874, height: 402 })).toBe('mobileM')
+    expect(viewportDevice({ ...desktop, width: 1024, height: 768, mobile: true })).toBe('tablet')
+    expect(viewportDevice({ ...desktop, width: 1366, height: 1024, mobile: true })).toBe('tablet')
+    expect(viewportDevice({ ...desktop, width: 1024, height: 768 })).toBe('laptop')
   })
 
   it('rotates width, height and orientation together', () => {
