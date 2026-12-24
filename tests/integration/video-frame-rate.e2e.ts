@@ -105,6 +105,43 @@ test('a video of a still page keeps its time by repeating the last frame without
   await video('clear')
 })
 
+test('a page nobody sees is recorded with as many frames of its own as a shown one', async ({ capabilities, electronApp, appWindow }) => {
+  const { client, tabId, fixtureUrl } = capabilities
+  await waitForSettledPageBounds(electronApp, fixtureUrl)
+  await animate(electronApp, fixtureUrl, true)
+  const video = async (action: string): Promise<BrowserVideoState> => {
+    const result = await client.callTool({ name: 'browser_video', arguments: { tabId, action } }) as CallToolResult
+    expect(result.isError, text(result)).not.toBe(true)
+    return JSON.parse(text(result)) as BrowserVideoState
+  }
+  const lasts = async (ms: number): Promise<number> => {
+    const until = (await video('get')).durationMs + ms
+    await expect.poll(async () => (await video('get')).durationMs, { timeout: 15_000 }).toBeGreaterThanOrEqual(until)
+    return until
+  }
+  const mainWindow = await electronApp.browserWindow(appWindow)
+  try {
+    await video('start')
+    await appWindow.evaluate(() => (window as unknown as ApiWindow).hronaut.newTab())
+    // Each second is looked at once the page has had a moment to move.
+    const behind = (await lasts(1_800)) - 1_100
+    await mainWindow.evaluate(window => window.hide())
+    const tray = (await lasts(1_800)) - 1_100
+    expect((await video('stop')).notice).toBeUndefined()
+    await mainWindow.evaluate(window => window.showInactive())
+    const data = (await readFile((await video('export')).exported!.path)).toString('base64')
+    for (const [place, from] of Object.entries({ behind, tray })) {
+      const colors = new Set(await framesOf(appWindow, data, from, 30)).size
+      console.info('Unseen page recording', place, colors)
+      expect(colors, place).toBeGreaterThanOrEqual(20)
+    }
+    await video('clear')
+  } finally {
+    await mainWindow.evaluate(window => window.showInactive())
+    await animate(electronApp, fixtureUrl, false).catch(() => undefined)
+  }
+})
+
 test('a video keeps recording while its tab is in the background or its Developer Tools are open', async ({ capabilities, electronApp, appWindow }, testInfo) => {
   const { client, tabId, fixtureUrl } = capabilities
   await waitForSettledPageBounds(electronApp, fixtureUrl)
