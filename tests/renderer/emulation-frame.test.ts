@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import EmulationFrame from '../../src/renderer/src/features/emulation/EmulationFrame.vue'
-import { fittedViewport, rotatedViewport } from '../../src/renderer/src/features/emulation/useEmulationFrameController.js'
+import { fittedViewport, rotatedViewport, viewportDevice } from '../../src/renderer/src/features/emulation/useEmulationFrameController.js'
 import { createHronautI18n } from '../../src/renderer/src/i18n.js'
 import type { EmulationFrameGeometry, HronautEmulationFrameApi } from '../../src/shared/emulation-frame.js'
 import type { BrowserState, BrowserViewportEmulation } from '../../src/shared/types.js'
@@ -66,7 +66,7 @@ it('shows mobile conditions, moves the bar below, beside or away when there is n
   const phone: BrowserViewportEmulation = { width: 390, height: 844, deviceScaleFactor: 3, mobile: true, touch: true, orientation: 'portrait' }
   const { changed } = setup([frame({ viewport: phone, bounds: { x: 879, y: 48, width: 390, height: 844 } })])
   const bar = await screen.findByRole('group', { name: 'Emulated viewport 390 × 844' })
-  expect(within(bar).getByText('390 × 844 · Mobile · 3× pixel ratio')).toBeTruthy()
+  expect(within(bar).getByText('390 × 844 · Phone · 3× pixel ratio')).toHaveAttribute('title', '390×844 CSS px · 3× DPR · mobile rendering · touch')
   expect(bar).toHaveStyle({ top: '848px' })
   // Only the sides have room: a card beside the page, its right edge a gap away from the page.
   changed([frame({ bounds: { x: 454, y: 48, width: 1240, height: 986 } })])
@@ -143,7 +143,23 @@ it('reports a failure on the other split view pane, and drops it once the viewpo
   await vi.waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
 })
 
+it('names a phone-sized page Phone when only its size is emulated, as browser_resize does', async () => {
+  setup([frame({ viewport: { ...desktop, width: 402, height: 874, orientation: 'portrait' } })])
+  const caption = await screen.findByText('402 × 874 · Phone')
+  expect(caption).toHaveAttribute('title', '402×874 CSS px · 1× DPR · desktop rendering · pointer')
+})
+
 describe('emulation frame viewports', () => {
+  it.each([
+    [320, 568, false, 'phone'], [402, 874, false, 'phone'], [430, 932, true, 'phone'],
+    [768, 1024, false, 'tablet'], [834, 1194, false, 'tablet'], [1024, 1366, true, 'tablet'],
+    [1024, 1366, false, 'desktop'], [1280, 720, false, 'desktop'], [1280, 800, false, 'desktop'], [1440, 900, false, 'desktop'], [1600, 400, false, 'desktop']
+  ] as const)('names %i × %i (mobile layout: %s) %s, also when rotated', (width, height, mobile, device) => {
+    const viewport = { ...desktop, width, height, mobile }
+    expect(viewportDevice(viewport)).toBe(device)
+    expect(viewportDevice(rotatedViewport(viewport))).toBe(device)
+  })
+
   it('rotates width, height and orientation together', () => {
     expect(rotatedViewport({ ...desktop, deviceScaleFactor: 2 })).toEqual({ ...desktop, deviceScaleFactor: 2, width: 900, height: 1440, orientation: 'portrait' })
   })

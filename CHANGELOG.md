@@ -12,6 +12,11 @@ All notable changes to Hronaut are documented in this file.
 
 - On Windows and Linux **F11** hides the tabs and the toolbar too, as in Chrome, instead of only enlarging the window. **Ctrl+Shift+F** brings them back to stay.
 
+### Fixed
+
+- The bar above an emulated page names the device its size stands for: **Phone**, **Tablet** or **Desktop**. A phone-sized page an agent made with `browser_resize` said **Desktop**. Rest the pointer on the name for the rendering and input the page gets.
+- `browser_resize` tells the page it is in landscape when it is wider than tall, as Chrome does, instead of always portrait.
+
 ## [3.14.53] - 2026-12-24
 
 ### Added

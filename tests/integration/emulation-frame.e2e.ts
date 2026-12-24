@@ -37,14 +37,14 @@ test('frames a tab emulated smaller than its space, then rotates and returns it 
   await expect.poll(viewBounds).toEqual(centered(frame, 600, 360))
   await expect.poll(innerSize).toEqual([600, 360])
   const bar = appWindow.getByRole('group', { name: 'Emulated viewport 600 × 360' })
-  await expect(bar).toContainText('600 × 360 · Desktop')
+  await expect(bar).toContainText('600 × 360 · Phone')
 
   await bar.getByRole('button', { name: 'Rotate viewport' }).click()
   await expect.poll(innerSize).toEqual([360, 600])
   const rotatedFrame = await frameFor(360, 600)
   await expect.poll(viewBounds).toEqual(centered(rotatedFrame, 360, 600))
   const rotated = appWindow.getByRole('group', { name: 'Emulated viewport 360 × 600' })
-  await expect(rotated).toContainText('360 × 600 · Desktop')
+  await expect(rotated).toContainText('360 × 600 · Phone')
 
   // Without a viewport emulation the page fills the space again, and the frame goes away.
   await rotated.getByRole('button', { name: 'Use window size' }).click()
@@ -67,6 +67,8 @@ test('an agent removing a framed viewport gets the full size at once, also for a
 
   expect(await resize({ width: 600, height: 360 })).toMatchObject({ width: 600, height: 360 })
   await expect.poll(async () => (await frames()).length).toBe(1)
+  // The page is told the orientation its size has.
+  expect((await frames())[0]!.viewport.orientation).toBe('landscape')
   const { available } = (await frames())[0]!
   // The page fills its space before the emulated viewport goes, so the page
   // never gets the small view as its real viewport and the result is final.

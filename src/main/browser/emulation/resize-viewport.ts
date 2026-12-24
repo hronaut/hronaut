@@ -17,7 +17,7 @@ export async function resizeViewport(browser: Browser, width: number | undefined
     if (width === undefined || height === undefined) throw new Error('width and height are required unless reset is true')
     await emulate(browser, {
       tabId: tab.id,
-      viewport: { width, height, deviceScaleFactor: 1, mobile: false, touch: false, orientation: 'portrait' }
+      viewport: { width, height, deviceScaleFactor: 1, mobile: false, touch: false, orientation: width > height ? 'landscape' : 'portrait' }
     })
   }
   // A size read needs no user activation, and a reset may read several times.
