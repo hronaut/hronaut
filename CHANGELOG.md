@@ -6,6 +6,8 @@ All notable changes to Hronaut are documented in this file.
 
 ### Changed
 
+- A page an agent works in runs at full speed when nobody sees it: behind another tab, and while Hronaut is in the tray, minimized or started hidden. Its animations, transitions, timers and lazy loading go on during the agent's calls and for 5 seconds after them, where they used to stop or slow to once a second. A page no agent uses still rests.
+- Agents can hold keys, play key sequences, turn the wheel, use touch and watch a page's frames while Hronaut is in the tray or minimized.
 - Several agents can wait for you at the same time. A new request no longer replaces another agent's: each keeps its mark and is answered on its own.
 - An agent's request no longer changes the tab you are on or takes the keyboard from what you are typing. The Needs you button, the notification and the tray take you there when you choose.
 - The Needs you button goes to the agent that waits, and pressed again to the next one, instead of opening the connection details.
@@ -15,6 +17,8 @@ All notable changes to Hronaut are documented in this file.
 
 ### Fixed
 
+- The first screenshot of a page nobody sees no longer takes a second, hovering in it no longer 5 seconds, and waiting for its next frame no longer times out.
+- Capturing a page while Hronaut is in the tray opens no window off screen, which on Wayland could take the keyboard from the app in front.
 - Quality audit and Page performance give their result the first time you run them, instead of saying that the page's environment changed when their panel opens beside the page.
 - A page panel chosen in the command palette stays open when you opened the palette from the address field. The field takes the keyboard back without its suggestions.
 - The offer to take over no longer comes back after you took over with the shortcut in the page and handed the tab back.

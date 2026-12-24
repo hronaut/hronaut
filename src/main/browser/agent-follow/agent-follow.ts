@@ -5,6 +5,7 @@ import { findTab } from '../browser-core.js'
 import { publishChange } from '../browser-state/browser-state.js'
 import { publishedAgentFollow } from './published-agent-follow.js'
 import { agentFollowOf } from './published-agent-follow.js'
+import { drawPageDuringCall } from '../page-drawing/agent-call-drawing.js'
 
 /** Publishes the browser state, unsaved, when what the shell shows of following changed since before. */
 export function publishAgentFollowChange(browser: Browser, before: { tabId: string; agentName: string } | undefined): void {
@@ -46,6 +47,7 @@ export function handleMcpTabActivity(browser: Browser, activity: McpTabActivity,
     tab.lastActiveAt = performance.now()
   }
   browser.mcpActivityFollower.accept(activity, agent)
+  drawPageDuringCall(browser, tab, activity)
   // The shell hears of the activity next, and drops it for a tab no state it got lists.
   browser.statePublication.beforeTabActivity(tab.id)
 }

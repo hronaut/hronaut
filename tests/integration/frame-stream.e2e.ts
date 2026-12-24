@@ -53,7 +53,7 @@ test('frame stream returns new page frames after a cursor and stops', async ({ c
   } finally { await animate(electronApp, fixtureUrl, false) }
 })
 
-test('frame stream sends no frames while its page is hidden and resumes when shown', async ({ capabilities, electronApp, appWindow }) => {
+test('frame stream goes on behind another tab while it is read, rests once nobody reads it, and resumes when shown', async ({ capabilities, electronApp, appWindow }) => {
   const { client, tabId, fixtureUrl } = capabilities
   await waitForSettledPageBounds(electronApp, fixtureUrl)
   await animate(electronApp, fixtureUrl, true)
@@ -69,8 +69,10 @@ test('frame stream sends no frames while its page is hidden and resumes when sho
     await electronApp.evaluate(() => new Promise(resolve => setTimeout(resolve, 500)))
     const settled = report(await call({ action: 'read', after: shown.cursor, maxFrames: 4 }))
     const hidden = report(await call({ action: 'read', after: settled.cursor, waitMs: 800 }))
-    expect(hidden).toMatchObject({ status: 'NO_NEW_FRAME', pageVisible: false })
-    expect(hidden.cursor).toBe(settled.cursor)
+    expect(hidden).toMatchObject({ status: 'FRAMES', pageVisible: false })
+    expect(hidden.cursor).toBeGreaterThan(settled.cursor)
+    // Nobody sees the page and no call uses it, so Chromium stops drawing it.
+    await expect.poll(() => electronApp.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows().length), { timeout: 15_000 }).toBe(1)
     await appWindow.evaluate(`${api}.selectTab(${JSON.stringify(tabId)})`)
     const back = report(await call({ action: 'read', after: hidden.cursor, waitMs: 2000 }))
     expect(back).toMatchObject({ status: 'FRAMES', pageVisible: true })

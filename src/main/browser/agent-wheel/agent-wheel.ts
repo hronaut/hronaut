@@ -1,6 +1,7 @@
 import { screen } from 'electron'
 import { nativeWheelInput, NativeWheelOutcomeUnknownError, type NativeWheelInput } from '../native-wheel.js'
 import type { Browser } from '../browser.js'
+import { pageTakesNativeInput } from '../page-drawing/page-drawing.js'
 import { getTab } from '../browser-core.js'
 import { withDebugger } from '../debugger-lease/debugger-lease.js'
 import { nativeInputAuthority } from '../native-input-authority/native-input-authority.js'
@@ -67,9 +68,7 @@ export async function wheel(browser: Browser, input: NativeWheelInput, validateI
       || JSON.stringify(tab.view.getBounds()) !== bounds) {
       throw new Error('Wheel environment changed; inspect fresh state before a new call')
     }
-    if (browser.activeTabId !== tab.id || browser.splitView || browser.browserContentOccluded
-      || !browser.window.isVisible() || browser.window.isMinimized() || !tab.view.getVisible()
-      || !browser.window.contentView.children.includes(tab.view)) {
+    if (!pageTakesNativeInput(browser, tab)) {
       throw new Error('Wheel requires the active visible page outside split view; select it in the trusted UI first')
     }
     if (tab.sleeping || tab.pageLifecycleState !== 'active') throw new Error('Wheel requires an already awake, active page')
