@@ -64,6 +64,8 @@ function minimizedTab(options: {
     id: 7,
     isDestroyed: () => false,
     isCrashed: () => false,
+    on: vi.fn(),
+    removeListener: vi.fn(),
     presentsFrame: options.presentsFrame === true,
     invalidate: vi.fn(),
     setBackgroundThrottling: vi.fn(),

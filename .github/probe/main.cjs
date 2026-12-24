@@ -10,6 +10,7 @@ app.whenReady().then(async () => {
   const w = new BrowserWindow({ width: 1200, height: 800 }); await w.loadURL('data:text/html,shell')
   const draw = async (v) => {
     const c = v.webContents, t = Date.now(); v.host = new BaseWindow({ show: false, width: 1200, height: 800, frame: false, focusable: false, skipTaskbar: true })
+    c.on('did-navigate', () => { c.setBackgroundThrottling(true); c.setBackgroundThrottling(false) })
     v.host.contentView.addChildView(v); v.setVisible(true); c.setBackgroundThrottling(true); c.setBackgroundThrottling(false)
     c.debugger.attach('1.3'); await c.debugger.sendCommand('Page.enable')
     const first = new Promise(r => c.debugger.on('message', (e, m, p) => { if (m !== 'Page.screencastFrame') return; r(Date.now() - t); setTimeout(() => c.debugger.sendCommand('Page.screencastFrameAck', { sessionId: p.sessionId }).catch(() => {}), 25) }))
