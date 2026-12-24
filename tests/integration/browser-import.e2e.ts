@@ -71,19 +71,18 @@ for (const sourceBrowser of ['chromium', 'firefox'] as const) {
       }, target)
       const panel = appWindow.getByTestId('browser-import-panel')
       await expect(panel).toBeVisible()
-      await expect(panel.getByLabel('Browser and profile')).toContainText(sourceBrowser === 'chromium' ? 'Chromium' : 'Fixture profile')
-      await expect(panel.locator('#browser-import-profile option')).toHaveText(sourceBrowser === 'chromium' ? ['Chromium · Avery · Default'] : ['Firefox · Fixture profile · fixture'])
+      const pickBrowser = panel.getByRole('button', { name: sourceBrowser === 'chromium' ? 'Chromium Avery · Default' : 'Firefox Fixture profile · fixture' })
       // Hronaut asks in its own dialog before it reads the other browser's cookies; Cancel reads nothing.
-      await panel.getByRole('button', { name: 'Continue', exact: true }).click()
+      await pickBrowser.click()
       await expect(trustedDialog(appWindow)).toHaveAttribute('data-topic', 'browser-import')
       expect(await trustedDialogHeadline(appWindow)).toBe(sourceBrowser === 'chromium' ? 'Let Hronaut read cookies from Chromium · Avery · Default?' : 'Let Hronaut read cookies from Firefox · Fixture profile · fixture?')
       await answerTrustedDialog(appWindow, 'Cancel')
       await expect(trustedDialog(appWindow)).toBeHidden()
-      await expect(panel.getByRole('button', { name: 'Continue', exact: true })).toBeEnabled()
-      await expect(panel.getByText('Choose sites', { exact: true })).toHaveCount(0)
-      await panel.getByRole('button', { name: 'Continue', exact: true }).click()
+      await expect(panel.getByRole('heading', { name: 'Choose a browser' })).toBeVisible()
+      await expect(pickBrowser).not.toHaveAttribute('aria-current')
+      await pickBrowser.click()
       await answerTrustedDialog(appWindow, 'Continue')
-      await expect(panel.getByText('Choose sites', { exact: true })).toBeVisible()
+      await expect(panel.getByRole('searchbox', { name: 'Filter sites' })).toBeVisible()
       if (sourceBrowser === 'chromium') {
         await expect(panel.getByText('0 of 777 sites selected', { exact: true })).toBeVisible()
         for (const [width, height, scale] of [[1860, 1030, 1], [1200, 800, 1], [600, 600, 1.25]] as const) {
@@ -95,30 +94,29 @@ for (const sourceBrowser of ['chromium', 'firefox'] as const) {
             window.setSize(width, height)
           }, { width, height })
           const list = panel.locator('.browser-import-sites')
-          await expect.poll(() => list.evaluate(element => element.clientHeight)).toBeGreaterThanOrEqual(220)
+          await expect.poll(() => list.evaluate(element => element.clientHeight)).toBeGreaterThanOrEqual(180)
           await list.scrollIntoViewIfNeeded()
           expect(await list.evaluate(element => element.scrollHeight)).toBeGreaterThan(2000)
           expect(await list.evaluate(element => {
             const rect = element.getBoundingClientRect()
-            const body = element.closest('.browser-import-body')!.getBoundingClientRect()
+            const body = element.closest('.browser-import-main')!.getBoundingClientRect()
             return Math.min(rect.bottom, body.bottom) - Math.max(rect.top, body.top)
           })).toBeGreaterThanOrEqual(180)
-          await expect(panel.getByRole('button', { name: 'Import into “Import destination”' })).toBeInViewport()
-          await expect(panel.getByRole('button', { name: 'Cancel', exact: true })).toBeInViewport()
+          await expect(panel.getByRole('button', { name: 'Import', exact: true })).toBeInViewport()
           const screenshot = await electronApp.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0]!.capturePage()).toPNG().toString('base64'))
           await writeFile(testInfo.outputPath(`picker-${width}-${scale}.png`), Buffer.from(screenshot, 'base64'))
         }
         await appWindow.evaluate(() => (window as unknown as { hronautSettings: HronautSettingsApi }).hronautSettings.setInterfaceScale(1))
         await electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1200, 900))
       }
-      if (sourceBrowser === 'chromium') await panel.getByRole('button', { name: 'Select all', exact: true }).click()
+      if (sourceBrowser === 'chromium') await panel.getByRole('checkbox', { name: 'Select all', exact: true }).check()
       else await panel.getByRole('checkbox', { name: /127.0.0.1/ }).check()
-      await expect(panel.getByRole('button', { name: 'Import into “Import destination”' })).toBeInViewport()
-      await expect(panel.getByRole('button', { name: 'Cancel', exact: true })).toBeInViewport()
+      await expect(panel.getByRole('button', { name: 'Import', exact: true })).toBeInViewport()
       await appWindow.screenshot({ path: testInfo.outputPath('picker.png') })
-      await expect(panel.getByRole('button', { name: 'Import into “Import destination”' })).toBeEnabled()
-      await panel.getByRole('button', { name: 'Import into “Import destination”' }).click()
-      await expect(panel.locator('output')).toContainText(`Cookies imported: ${sourceBrowser === 'chromium' ? 777 : 1}. Skipped: 0. Failed: 0.`, { timeout: 30_000 })
+      await expect(panel.getByRole('button', { name: 'Import', exact: true })).toBeEnabled()
+      await panel.getByRole('button', { name: 'Import', exact: true }).click()
+      await expect(panel.locator('.browser-import-results li[data-outcome=imported]')).toHaveCount(sourceBrowser === 'chromium' ? 777 : 1, { timeout: 30_000 })
+      await expect(panel.locator('.browser-import-results li')).toHaveCount(sourceBrowser === 'chromium' ? 777 : 1)
       if (sourceBrowser === 'firefox') await panel.getByRole('button', { name: 'Restore workspace', exact: true }).click()
       else {
         expect(await electronApp.evaluate(async ({ webContents }, id) => webContents.fromId(id)?.executeJavaScript("document.querySelector('#draft').value"), liveContentsId)).toBe('Keep my unsaved draft')
@@ -160,3 +158,65 @@ for (const sourceBrowser of ['chromium', 'firefox'] as const) {
     }
   })
 }
+
+test('replaces what an opened site left in the workspace, so the imported sign-in works after a reload', async ({ appWindow, electronApp }) => {
+  // Opening the site once left an anonymous cookie, for which the import skipped the site and the person stayed signed out.
+  const home = await mkdtemp(join(tmpdir(), 'hronaut-import-replace-'))
+  const server = createServer((request, response) => {
+    const cookies = request.headers.cookie ?? ''
+    response.writeHead(200, { 'content-type': 'text/html', ...(cookies ? {} : { 'set-cookie': 'visitor=anonymous; Path=/; Max-Age=3600' }) })
+    response.end(`<main>${cookies}</main>`)
+  })
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address()
+  if (!address || typeof address === 'string') throw new Error('Fixture unavailable')
+  const origin = `http://127.0.0.1:${address.port}/`
+  const pageText = () => electronApp.evaluate(({ webContents }, url) => webContents.getAllWebContents()
+    .find(contents => contents.getURL() === url)?.executeJavaScript("document.querySelector('main')?.textContent"), origin)
+  let saved: Record<string, string | undefined> | undefined
+  try {
+    const root = join(home, '.config/BraveSoftware/Brave-Browser')
+    await mkdir(root, { recursive: true })
+    const source = await chromium.launchPersistentContext(root, { headless: true, args: ['--password-store=basic'] })
+    await source.addCookies([{ name: 'fixture-auth', value: 'signed-in', domain: '127.0.0.1', path: '/', expires: Math.floor(Date.now() / 1000) + 3600 }])
+    await source.close()
+    saved = await electronApp.evaluate((_electron, fixtureHome) => {
+      const { HOME, XDG_CONFIG_HOME, CHROME_CONFIG_HOME } = process.env
+      process.env.HOME = fixtureHome; delete process.env.XDG_CONFIG_HOME; delete process.env.CHROME_CONFIG_HOME
+      return { HOME, XDG_CONFIG_HOME, CHROME_CONFIG_HOME }
+    }, home)
+    const target = await appWindow.evaluate(async url => {
+      const api = (window as unknown as { hronaut: HronautApi }).hronaut
+      const state = await api.createWorkspace({ name: 'Opened before', storage: 'scratch' })
+      const id = state.mcpTabGroups.find(group => group.name === 'Opened before')!.id
+      await api.newTab({ mcpGroupId: id, url, active: true })
+      return id
+    }, origin)
+    await expect.poll(() => electronApp.evaluate(async ({ webContents }, url) => {
+      const page = webContents.getAllWebContents().find(contents => contents.getURL() === url)
+      return (await page?.session.cookies.get({}))?.map(cookie => cookie.name)
+    }, origin)).toEqual(['visitor'])
+    await electronApp.evaluate(({ BrowserWindow }, id) => {
+      BrowserWindow.getAllWindows()[0]!.webContents.send('browser:home-workspace-editor', { view: 'import', workspaceId: id })
+    }, target)
+    const panel = appWindow.getByTestId('browser-import-panel')
+    await panel.getByRole('button', { name: /^Brave / }).click()
+    await answerTrustedDialog(appWindow, 'Continue')
+    await panel.getByRole('checkbox', { name: /127\.0\.0\.1/ }).check()
+    await expect(panel.getByText('Replaces its cookies here', { exact: true })).toBeVisible()
+    await expect(panel.getByText('1 replaces cookies here', { exact: true })).toBeInViewport()
+    await panel.getByRole('button', { name: 'Import', exact: true }).click()
+    await expect(panel.locator('.browser-import-results li')).toHaveText(/127\.0\.0\.1\s*Replaced/)
+    await panel.getByRole('button', { name: 'Reload 1 open tab' }).click()
+    await expect.poll(pageText).toBe('fixture-auth=signed-in')
+  } finally {
+    if (saved) await electronApp.evaluate((_electron, values) => {
+      for (const [name, value] of Object.entries(values)) {
+        if (value === undefined) delete process.env[name]
+        else process.env[name] = value
+      }
+    }, saved)
+    await closeFixtureServer(server)
+    await removeTestDirectory(home)
+  }
+})

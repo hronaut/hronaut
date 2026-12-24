@@ -8,7 +8,7 @@ vi.mock('../src/main/browser-import/source.js', async importOriginal => ({ ...aw
 import { registerBrowserImportIpc } from '../src/main/browser-import/ipc.js'
 beforeEach(() => { state.handlers.clear(); state.discover.mockReset(); state.read.mockReset() })
 it('rejects discovery, preview, cancel and commit from untrusted senders before touching profiles', async () => {
-  const cancel = registerBrowserImportIpc({ ipcMain, assertSender: () => { throw new Error('untrusted') }, destination: id => ({ id, name: 'Work', fingerprint: 'one' }), consent: async () => true, write: vi.fn() })
+  const cancel = registerBrowserImportIpc({ ipcMain, assertSender: () => { throw new Error('untrusted') }, destination: id => ({ id, name: 'Work', fingerprint: 'one' }), consent: async () => true, inspect: vi.fn(), write: vi.fn() })
   try {
     for (const [channel, handler] of state.handlers) {
       await expect(Promise.resolve().then(() => handler({}, 'id', ['site.test'])), channel).rejects.toThrow('untrusted')
@@ -17,7 +17,7 @@ it('rejects discovery, preview, cancel and commit from untrusted senders before 
   } finally { cancel() }
 })
 it('sanitizes source failures and rejects arbitrary profile identifiers before reading', async () => {
-  const cancel = registerBrowserImportIpc({ ipcMain, assertSender: () => {}, destination: id => ({ id, name: 'Work', fingerprint: 'one' }), consent: async () => true, write: vi.fn() })
+  const cancel = registerBrowserImportIpc({ ipcMain, assertSender: () => {}, destination: id => ({ id, name: 'Work', fingerprint: 'one' }), consent: async () => true, inspect: vi.fn(), write: vi.fn() })
   try {
     state.discover.mockRejectedValue(new Error('/private/path with cookie secret'))
     expect(await state.handlers.get('browser-import:list')!({}, 'workspace')).toEqual({ ok: false, error: 'failed' })
@@ -28,7 +28,7 @@ it('sanitizes source failures and rejects arbitrary profile identifiers before r
 it('lists profiles from the folders CHROME_CONFIG_HOME and XDG_CONFIG_HOME name', async () => {
   const saved = { CHROME_CONFIG_HOME: process.env.CHROME_CONFIG_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME }
   process.env.CHROME_CONFIG_HOME = '/data/chrome'; process.env.XDG_CONFIG_HOME = '/data/config'
-  const cancel = registerBrowserImportIpc({ ipcMain, assertSender: () => {}, destination: id => ({ id, name: 'Work', fingerprint: 'one' }), consent: async () => true, write: vi.fn() })
+  const cancel = registerBrowserImportIpc({ ipcMain, assertSender: () => {}, destination: id => ({ id, name: 'Work', fingerprint: 'one' }), consent: async () => true, inspect: vi.fn(), write: vi.fn() })
   try {
     state.discover.mockResolvedValue([])
     expect(await state.handlers.get('browser-import:list')!({}, 'workspace')).toEqual({ ok: true, value: [] })

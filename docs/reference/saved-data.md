@@ -27,12 +27,15 @@ As in Chrome, a password field's context menu offers **Suggest Strong Password**
 ### Import browser sign-ins into one workspace
 
 On Linux, choose **Import from browser…** from a workspace's context menu, or
-open **Manage workspace → Browser data** and choose the destination. Archived
-workspaces are available through Home's Browser data transfer controls; select
-that workspace as the import destination. Choose a Chrome/Chromium or Firefox
-profile, approve the native permission to read cookies, then select sites using
-search, individual checkboxes, or Select all. Nothing is imported by the read
-permission alone. Site selections remain selected when hidden by a filter.
+**From a browser…** in its editor. An archived workspace is a destination in
+Home's Browser data transfer controls. Pick a profile of Chrome, Chromium,
+Brave, Edge, Vivaldi, Opera, Firefox, Zen or LibreWolf, approve the native
+permission to read cookies, then select sites using search, individual checkboxes,
+or Select all. Nothing is imported by the read permission alone. Site selections
+remain selected when hidden by a filter.
+A site stands for all its hosts, such as `accounts.google.com` under `google.com`,
+and the ones the other browser used last come first. Known advertising networks
+are listed apart under **Ads and trackers**, and Select all leaves them out.
 The profile picker uses available browser display names, including Chromium account
 and customized profile names, with directory suffixes to distinguish profiles.
 When name metadata is missing or unreadable, it falls back to the profile directory.
@@ -45,10 +48,10 @@ are found in `~/.mozilla/firefox` and in `mozilla/firefox` under
 `XDG_CONFIG_HOME` (else `~/.config`). Chromium and Firefox profiles are also found
 in their Snap and Flatpak folders.
 
-Choose **Import into “Workspace name”**. Active and archived workspaces are
+Choose **Import**. Active and archived workspaces are
 supported, including workspaces with service workers. Open tabs stay open and
-unsaved forms are retained; reload a site when ready to use its imported sign-in.
-An archived workspace can be restored from the result screen. Workspaces can
+unsaved forms are retained until you reload a site to use its imported sign-in.
+An archived workspace can be restored from the result. Workspaces can
 also be archived when they have no tabs; their browser data remains available.
 Imports are one-time local copies and
 never change the source browser. Source profiles and import operations have no
@@ -58,19 +61,24 @@ workspace and fork permissions. Agents remain paused until the human resumes the
 The importer copies supported cookies, preserving their scope and attributes.
 A cookie that would expire more than 400 days after the import, longer than
 Chromium keeps one, imports to expire after 400 days.
-It skips entire selected cookie domains that overlap existing destination
-cookies or known site storage, or are outside the destination's site rules.
-Existing cookies are rechecked before each site's import. Live pages and workers
-can still change cookies while an import runs, so this is a best-effort additive
-copy, not an atomic snapshot. Passwords, local storage, IndexedDB,
+A site the workspace already has cookies or known storage for is marked **Already
+has data here**. Selecting it changes the mark to **Replaces its cookies here**:
+the import removes the site's other cookies from the workspace once the imported
+ones are saved. Leave it unselected to keep what is there. Site storage such as
+local storage is kept either way, and a site that got its data only after the list
+was read is kept and reported. Hosts outside the destination's site rules are never imported.
+Existing cookies are rechecked before each site's import, and a cookie a page
+changed meanwhile is not removed. Live pages and workers can still change cookies
+while an import runs, so this is a best-effort copy, not an atomic snapshot. Passwords, local storage, IndexedDB,
 cache, and service-worker data are not imported. Partitioned cookies and Firefox
 container records are excluded. Expired, invalid, unsupported, and unreadable
 records are counted as skipped. Cookies present only in the source browser's
-memory may not be available; a copied cookie does not guarantee a valid login.
+memory may not be available; a copied cookie does not guarantee a valid login, and
+some sites, such as Google, may tie a sign-in to its browser and ask for it again.
 Firefox persistent-cookie schemas 10–17 and Chromium cookie schemas 23–24 are
 supported. Unknown schemas fail closed until validated.
 
-Chrome/Chromium uses its existing Linux key: from KDE Wallet through
+A Chromium browser uses its existing Linux key: from KDE Wallet through
 `/usr/bin/kwallet-query` on a KDE desktop, else from the Secret Service keyring
 through `/usr/bin/secret-tool` (`libsecret-tools`), then from the other one, for a
 browser started with another password store. KDE Wallet is asked only for the
@@ -96,8 +104,8 @@ and are invalidated by cancellation, profile changes, shell navigation, or a
 changed destination storage identity/policy. Commit verifies cookie attributes
 and flushes the destination. A failed cookie does not discard other successful
 imports. The importer never removes cookies to roll back a failure, preserving
-changes made by live pages. The result reports imported, skipped, and failed
-cookies; if verification or saving fails, review sign-ins before resuming agents.
+changes made by live pages. The result names each site as imported, replaced, kept,
+blocked or not fully imported, and offers to reload the open tabs of the imported ones; if verification or saving fails, review sign-ins before resuming agents.
 
 To migrate accounts from an installed browser, export its passwords as CSV, then choose **Settings → Passwords → Choose browser CSV…**. Chrome, Edge, Firefox, Bitwarden, KeePass and compatible password managers produce the required columns. Hronaut reads the column names Chrome's import reads, plus `pass` and `Login Name`, ignoring letter case, spaces, underscores and hyphens: `url`, `website` or `origin`, then `login_uri` or `hostname`, for the address; `username`, `user` or `login`, then `login_username`, `login_name` or `account`; and `password` or `pass`, then `login_password`. A name in the first group is used wherever its column is, so a file that imported before reads the same columns; otherwise the first name listed in the second group wins. A Bitwarden `login_uri` cell lists a login's addresses separated by commas: each HTTP(S) address with a scheme saves the account for its origin, up to ten origins, addresses without a scheme are left out, and an address with a query or fragment ends the list, since a comma after it may belong to it. Any other address column holds one address. Hronaut opens the file through a native picker, parses at most 3,000 rows and 10 MB in the main process, shows counts before changing the vault, and imports only after explicit confirmation. Valid HTTP(S) accounts are re-encrypted atomically with Hronaut's operating-system-backed vault; later duplicate rows win, existing origin-and-username matches are updated, and invalid rows are reported as skipped. Password values and the selected file path never cross the preload boundary or reach MCP.
 

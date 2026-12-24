@@ -7,12 +7,15 @@ All notable changes to Hronaut are documented in this file.
 ### Added
 
 - Delete workspace, last in a workspace's right-click menu in the sidebar. Undo brings it back.
+- **Import from browser…** reads Brave, Microsoft Edge, Vivaldi, Opera, Zen and LibreWolf on Linux, and Chrome installed from Flatpak.
 
 ### Changed
 
 - The workspace editor is redone as one screen. Its name, color and note are edited in the header, allowed websites are a list you add to, and an agent's waiting decision shows at the top.
 - Changes to a workspace are saved as you make them, without Save. Creating one asks only for a name, and dropping a new one you started to fill in asks first.
 - Copying sign-ins and importing them from a browser open in the workspace editor with a way back.
+- **Import from browser…** has a new dialog on one screen: pick a browser on the left, and its sites show on the right, with the result in the same place. A site stands for all its hosts, the ones you used last come first, ad networks are listed apart, and the result names each site and offers to reload its open tabs.
+- **Import from browser…** is in the workspace menu on Linux only, where it works.
 - An agent opening, reloading or waking a page goes on once its document is ready and had a second to finish, instead of waiting for every image and frame, up to 30 seconds. The result says `loading: true` while the rest loads.
 - `browser_wait` looks at the page as soon as it changes instead of every 200 ms.
 - The accessibility and quality audits work in short turns, so a page with thousands of rows goes on answering during the audit. An audit that cannot finish in 45 seconds says to audit one part of the page.
@@ -26,6 +29,8 @@ All notable changes to Hronaut are documented in this file.
 
 ### Fixed
 
+- **Import from browser…** can bring a sign-in to a site you already opened or imported in the workspace. It skipped every such site, so you stayed signed out; now choosing a site that has data here replaces its cookies, and its row says so before you import.
+- A key that does not open the other browser's cookies is reported, instead of an empty list of sites.
 - An agent's click no longer goes through a cookie notice or dialog that covers its target: nothing is clicked and the agent is told what covers it. What covers it for a moment, as a closing dialog does, is waited for.
 - An agent's click opens menus that open on pointer or mouse down.
 - An agent typing into a rich text editor keeps the editor's paragraphs, and editors that keep their own copy of the text take the new one.

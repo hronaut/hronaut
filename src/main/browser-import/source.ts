@@ -5,6 +5,7 @@ import { basename, isAbsolute, join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { Cookie } from 'electron'
 import { BrowserImportError, type CookieSnapshot, type ImportProfile } from './contracts.js'
+import { chromiumFolders, firefoxFolders } from './linux-browser-folders.js'
 import { readLinuxBrowserKey } from './linux-browser-key.js'
 
 const MAX_ROWS = 20_000
@@ -75,27 +76,11 @@ export async function discoverImportProfiles(
 ): Promise<ImportProfile[]> {
   if (platform !== 'linux') throw new BrowserImportError('unsupported')
   const profiles: ImportProfile[] = []
-  // Chrome keeps its profiles where CHROME_CONFIG_HOME points, else where XDG_CONFIG_HOME does, else in ~/.config.
-  // All three are read, since Chrome may have started without a variable Hronaut sees, and a folder reached twice is
-  // read once. A folder other than the one Chrome would use now names itself, so its profiles can be told apart.
-  const chromeConfigFolders = [...new Set([chromeConfigHome, configHome, join(home, '.config')])]
-  const chromiumRoots = [
-    ...chromeConfigFolders.flatMap((folder) => {
-      const suffix = folder === chromeConfigHome ? '' : ` (${folder.startsWith(`${home}/`) ? `~${folder.slice(home.length)}` : folder})`
-      return [
-        [`Google Chrome${suffix}`, join(folder, 'google-chrome'), 'chrome'],
-        [`Google Chrome Beta${suffix}`, join(folder, 'google-chrome-beta'), 'chrome'],
-        [`Chromium${suffix}`, join(folder, 'chromium'), 'chromium']
-      ] as const
-    }),
-    ['Chromium (Snap)', join(home, 'snap/chromium/common/chromium'), 'chromium'],
-    ['Chromium (Flatpak)', join(home, '.var/app/org.chromium.Chromium/config/chromium'), 'chromium']
-  ] as const
-  const chromiumFolders = new Set<string>()
-  for (const [browser, root, keyApplication] of chromiumRoots) {
+  const seenChromium = new Set<string>()
+  for (const { browser, folder: root, keyApplication } of chromiumFolders(home, configHome, chromeConfigHome)) {
     const realRoot = await realpath(root).catch(() => root)
-    if (chromiumFolders.has(realRoot)) continue
-    chromiumFolders.add(realRoot)
+    if (seenChromium.has(realRoot)) continue
+    seenChromium.add(realRoot)
     let names: Record<string, unknown> = {}
     try {
       const localState = record(JSON.parse(await smallText(join(root, 'Local State'))))
@@ -117,18 +102,9 @@ export async function discoverImportProfiles(
       profiles.push({ id: randomUUID(), browser, name: profileLabel(chromiumProfileName(entry, preferenceName), directory), file, kind: 'chromium', keyApplication })
     }
   }
-  const firefoxRoots = [
-    join(home, '.mozilla/firefox'),
-    // Since Firefox 147, a new install with no ~/.mozilla keeps its profiles in the XDG configuration folder; Flatpak
-    // points that folder at the app's own config directory.
-    join(configHome, 'mozilla/firefox'),
-    join(home, 'snap/firefox/common/.mozilla/firefox'),
-    join(home, '.var/app/org.mozilla.firefox/.mozilla/firefox'),
-    join(home, '.var/app/org.mozilla.firefox/config/mozilla/firefox')
-  ]
   // A ~/.mozilla moved to the configuration folder is often linked back, so both roots read the same profiles.
-  const firefoxFolders = new Set<string>()
-  for (const root of firefoxRoots) {
+  const seenFirefox = new Set<string>()
+  for (const { browser, folder: root } of firefoxFolders(home, configHome)) {
     let ini: string
     try { ini = await smallText(join(root, 'profiles.ini')) } catch { continue }
     for (const section of ini.split(/(?=^\[)/m).slice(0, 150)) {
@@ -139,9 +115,9 @@ export async function discoverImportProfiles(
       const file = join(folder, 'cookies.sqlite')
       if (!await exists(file)) continue
       const realFolder = await realpath(folder).catch(() => folder)
-      if (firefoxFolders.has(realFolder)) continue
-      firefoxFolders.add(realFolder)
-      profiles.push({ id: randomUUID(), browser: 'Firefox', name: profileLabel(values.Name, basename(folder)), file, kind: 'firefox', keyApplication: '' })
+      if (seenFirefox.has(realFolder)) continue
+      seenFirefox.add(realFolder)
+      profiles.push({ id: randomUUID(), browser, name: profileLabel(values.Name, basename(folder)), file, kind: 'firefox', keyApplication: '' })
     }
   }
   return profiles.slice(0, 300)
@@ -177,8 +153,8 @@ function validCookie(cookie: Cookie): boolean {
     && (cookie.session || (Number.isFinite(cookie.expirationDate) && cookie.expirationDate! > Date.now() / 1000))
 }
 
-/** Chromium's expiry, microseconds from 1601, as Electron reads it back: subtracting before dividing keeps it exact. */
-function chromiumExpiry(value: unknown): number {
+/** Chromium's time, microseconds from 1601, in seconds as Electron reads an expiry back: subtracting before dividing keeps it exact. */
+function chromiumTime(value: unknown): number {
   const microseconds = String(value)
   if (!/^\d{1,20}$/.test(microseconds)) return (Number(value) - Number(CHROMIUM_EPOCH_OFFSET_MICROSECONDS)) / 1_000_000
   return Number(BigInt(microseconds) - CHROMIUM_EPOCH_OFFSET_MICROSECONDS) / 1_000_000
@@ -198,7 +174,7 @@ function cookieMetadata(row: Record<string, unknown>, kind: ImportProfile['kind'
     || ![0, 1].includes(chrome ? row.is_httponly as number : row.isHttpOnly as number)) return null
   if (chrome && row.encrypted_value instanceof Uint8Array && row.encrypted_value.length && row.value !== '') return null
   const domain = String(chrome ? row.host_key : row.host)
-  const expirationDate = cappedExpiry(chrome ? chromiumExpiry(row.expires_utc) : Number(row.expiry) / (version >= 16 ? 1000 : 1))
+  const expirationDate = cappedExpiry(chrome ? chromiumTime(row.expires_utc) : Number(row.expiry) / (version >= 16 ? 1000 : 1))
   const session = chrome ? row.is_persistent === 0 && row.has_expires === 0 : false
   const sameSiteValue = chrome ? Number(row.samesite)
     : version >= 15 ? Number(row.sameSite)
@@ -242,8 +218,8 @@ export async function readImportCookies(profile: ImportProfile, readKey = readLi
     const count = database.prepare(`SELECT count(*) AS n, sum(${rowBytes}) AS bytes FROM ${table}`).get()!
     if (Number(count.n) > MAX_ROWS || Number(count.bytes) > MAX_VALUES) throw new BrowserImportError('tooLarge')
     const columns = profile.kind === 'chromium'
-      ? 'host_key, name, value, encrypted_value, path, is_secure, is_httponly, CAST(expires_utc AS TEXT) AS expires_utc, is_persistent, has_expires, samesite, top_frame_site_key'
-      : `host, name, value, path, expiry, isSecure, isHttpOnly, originAttributes, sameSite${version < 15 ? ', rawSameSite' : ''}${version >= 13 ? ', isPartitionedAttributeSet' : ''}`
+      ? 'host_key, name, value, encrypted_value, path, is_secure, is_httponly, CAST(expires_utc AS TEXT) AS expires_utc, is_persistent, has_expires, samesite, top_frame_site_key, CAST(last_access_utc AS TEXT) AS last_access_utc'
+      : `host, name, value, path, expiry, isSecure, isHttpOnly, originAttributes, lastAccessed, sameSite${version < 15 ? ', rawSameSite' : ''}${version >= 13 ? ', isPartitionedAttributeSet' : ''}`
     const rows = database.prepare(`SELECT ${columns} FROM ${table} LIMIT ${MAX_ROWS + 1}`).all()
     database.exec('ROLLBACK'); database.close(); database = undefined
     if (rows.some(r => cookieMetadata(r, profile.kind, version)
@@ -251,18 +227,31 @@ export async function readImportCookies(profile: ImportProfile, readKey = readLi
     const cookies: Cookie[] = []
     let skipped = 0
     const identities = new Set<string>()
+    const lastUsed = new Map<string, number>()
+    let locked = 0
+    let unlocked = 0
     for (const row of rows) {
       try {
         const cookie = cookieMetadata(row, profile.kind, version)
         if (!cookie) { skipped++; continue }
         const encrypted = row.encrypted_value
-        cookie.value = profile.kind === 'chromium' && encrypted instanceof Uint8Array && encrypted.length ? decryptLinuxCookie(encrypted, cookie.domain!, version, key) : String(row.value)
+        if (profile.kind === 'chromium' && encrypted instanceof Uint8Array && encrypted.length) {
+          const needsKey = Buffer.from(encrypted).subarray(0, 3).toString() === 'v11'
+          if (needsKey) locked++
+          cookie.value = decryptLinuxCookie(encrypted, cookie.domain!, version, key)
+          if (needsKey) unlocked++
+        } else cookie.value = String(row.value)
         const identity = `${cookie.domain}\0${cookie.path}\0${cookie.name}`
         if (!validCookie(cookie) || identities.has(identity)) { skipped++; continue }
         identities.add(identity); cookies.push(cookie)
+        const host = cookie.domain!.replace(/^\./, '')
+        const used = profile.kind === 'chromium' ? chromiumTime(row.last_access_utc) * 1000 : Number(row.lastAccessed) / 1000
+        if (Number.isFinite(used) && used > 0) lastUsed.set(host, Math.max(used, lastUsed.get(host) ?? 0))
       } catch { skipped++ }
     }
-    return { cookies, skipped }
+    // A key that opens none of them belongs to another browser that shares the key store entry's name.
+    if (locked && !unlocked) throw new BrowserImportError('keyUnavailable')
+    return { cookies, skipped, lastUsed }
   } catch (error) {
     throw error instanceof BrowserImportError ? error : new BrowserImportError('readFailed')
   } finally { database?.close(); key?.fill(0) }
