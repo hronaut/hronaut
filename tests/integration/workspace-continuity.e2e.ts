@@ -205,20 +205,26 @@ test(`retains a guarded fork when pause occurs during native cookie copy (save f
         try { return (await readFile(statePath, 'utf8')).includes(source.id) } catch { return false }
       }).toBe(true)
     }
-    await electronApp.evaluate(async ({ webContents }, origin) => {
-      const page = webContents.getAllWebContents().find(page => page.getURL().startsWith(origin))
-      if (!page) throw new Error('Missing source page')
-      const cookies = page.session.cookies
-      await cookies.set({ url: origin, name: 'fixture', value: 'synthetic' })
-      const original = cookies.get
+    await electronApp.evaluate(async ({ app, webContents }, origin) => {
+      const source = webContents.getAllWebContents().find(page => page.getURL().startsWith(origin))?.session
+      if (!source) throw new Error('Missing source page')
+      await source.cookies.set({ url: origin, name: 'fixture', value: 'synthetic' })
       const state = globalThis as typeof globalThis & { __continuityForkWaiting?: boolean; __continuityForkRelease?: () => void; __continuityForkRestore?: () => void }
-      state.__continuityForkRestore = () => { cookies.get = original }
-      cookies.get = async function (filter) {
-        cookies.get = original
-        state.__continuityForkWaiting = true
-        await new Promise<void>(resolve => { state.__continuityForkRelease = resolve })
-        return original.call(this, filter)
+      state.__continuityForkRestore = () => { app.off('web-contents-created', holdCopy) }
+      // The copy reads the source's cookies through a hidden page of its own.
+      function holdCopy(_event: Electron.Event, contents: Electron.WebContents): void {
+        if (contents.session !== source) return
+        const page = contents.debugger
+        const original = page.sendCommand
+        page.sendCommand = async (...args: Parameters<Electron.Debugger['sendCommand']>) => {
+          if (args[0] === 'Network.getAllCookies' && !state.__continuityForkWaiting) {
+            state.__continuityForkWaiting = true
+            await new Promise<void>(resolve => { state.__continuityForkRelease = resolve })
+          }
+          return original.apply(page, args) as Promise<unknown>
+        }
       }
+      app.on('web-contents-created', holdCopy)
     }, origin)
     pendingFork = call('browser_workspaces', { action: 'create', name: 'Interrupted fork', storage: 'fork-workspace', sourceWorkspaceId: source.id })
     await expect.poll(() => electronApp.evaluate(() => (globalThis as typeof globalThis & { __continuityForkWaiting?: boolean }).__continuityForkWaiting)).toBe(true)

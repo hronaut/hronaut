@@ -102,8 +102,8 @@ test('forks independent workspace data, edits agent access, and moves between ar
     }
     await answerEveryTrustedDialog(appWindow, 'OK')
     await move.click()
-    await expect(transfer.getByRole('status').filter({ hasText: 'Moved 1 cookies and 1 local storage items.' })).toBeVisible()
-    expect(await answeredTrustedDialogs(appWindow)).toEqual([expect.stringMatching(/^Move selected cookies and local storage from .+ to .+\?$/)])
+    await expect(transfer.getByRole('status').filter({ hasText: 'Moved websites: 1' })).toBeVisible()
+    expect(await answeredTrustedDialogs(appWindow)).toEqual([expect.stringMatching(/^Move the sign-ins and data of the selected websites from .+ to .+\?$/)])
     await transfer.getByRole('button', { name: 'Close workspace editor', exact: true }).click()
     await appWindow.evaluate(`window.hronaut.restoreSavedTabGroup(${JSON.stringify(source.id)})`)
     await expect.poll(() => electronApp.evaluate(({ webContents }, url) => webContents.getAllWebContents().some(contents => contents.getURL() === url), sourceUrl)).toBe(true)

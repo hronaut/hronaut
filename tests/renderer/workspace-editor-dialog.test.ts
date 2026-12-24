@@ -2,6 +2,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { sites } from './workspace-sites.js'
 import WorkspaceEditor from '../../src/renderer/src/features/workspaces/WorkspaceEditor.vue'
 import { createHronautI18n } from '../../src/renderer/src/i18n.js'
 import type { BrowserState } from '../../src/shared/types.js'
@@ -28,7 +29,7 @@ describe('workspace editor outside interaction', () => {
     })
     Object.defineProperty(window, 'hronaut', { configurable: true, value: {
       getState: vi.fn(async () => state), updateTabGroup,
-      listWorkspaceStorageOrigins: vi.fn(async () => []),
+      onWorkspaceTransferProgress: vi.fn(() => () => {}), listWorkspaceSites: vi.fn(async () => []),
       listWorkspaceNavigationAudit: vi.fn(async () => [])
     } })
     const wrapper = mount(WorkspaceEditor, {
@@ -98,7 +99,7 @@ describe('workspace data and agent access controls', () => {
     const createWorkspace = vi.fn(async () => state)
     Object.defineProperty(window, 'hronaut', { configurable: true, value: {
       getState: vi.fn(async () => state), createWorkspace,
-      listWorkspaceStorageOrigins: vi.fn(async () => ['https://example.test']),
+      onWorkspaceTransferProgress: vi.fn(() => () => {}), listWorkspaceSites: vi.fn(async () => sites('https://example.test')),
       listWorkspaceNavigationAudit: vi.fn(async () => [])
     } })
     const wrapper = mount(WorkspaceEditor, { global: { plugins: [createHronautI18n('en-US')] },
@@ -130,7 +131,7 @@ describe('workspace data and agent access controls', () => {
         navigationPolicy: { mode: 'unrestricted', rules: [] } }))
     }
     Object.defineProperty(window, 'hronaut', { configurable: true, value: {
-      getState: vi.fn(async () => state), listWorkspaceStorageOrigins: vi.fn(async () => ['https://example.test']),
+      getState: vi.fn(async () => state), onWorkspaceTransferProgress: vi.fn(() => () => {}), listWorkspaceSites: vi.fn(async () => sites('https://example.test')),
       listWorkspaceNavigationAudit: vi.fn(async () => [])
     } })
     const wrapper = mount(WorkspaceEditor, { global: { plugins: [createHronautI18n('en-US')] },
@@ -146,7 +147,7 @@ describe('workspace data and agent access controls', () => {
       await wrapper.get('[data-value="move"]').trigger('click')
       expect(wrapper.get<HTMLButtonElement>('.workspace-transfer-button').element.disabled).toBe(true)
       expect(wrapper.text()).toContain('Archive both workspaces before moving data')
-      expect(wrapper.text()).toContain('Matching destination cookies and storage keys are overwritten')
+      expect(wrapper.text()).toContain('Copies cookies, local storage and databases.')
       await wrapper.get('[data-value="copy"]').trigger('click')
       expect(wrapper.get<HTMLButtonElement>('.workspace-transfer-button').element.disabled).toBe(false)
     } finally { wrapper.unmount() }
@@ -167,7 +168,7 @@ it.each(['success', 'failure'] as const)('keeps the current browser import desti
   const pending = new Promise<BrowserState>((finish, fail) => { resolve = finish; reject = fail })
   Object.defineProperty(window, 'hronaut', { configurable: true, value: {
     getState: vi.fn().mockReturnValueOnce(pending).mockResolvedValue(state),
-    listWorkspaceStorageOrigins: vi.fn(async () => []), listWorkspaceNavigationAudit: vi.fn(async () => [])
+    onWorkspaceTransferProgress: vi.fn(() => () => {}), listWorkspaceSites: vi.fn(async () => []), listWorkspaceNavigationAudit: vi.fn(async () => [])
   } })
   const wrapper = mount(WorkspaceEditor, {
     global: { plugins: [createHronautI18n('en-US')], stubs: {
@@ -204,7 +205,7 @@ it('keeps Home templates open when an older workspace editor read finishes', asy
   let resolve!: (state: BrowserState) => void
   Object.defineProperty(window, 'hronaut', { configurable: true, value: {
     getState: vi.fn(() => new Promise<BrowserState>(finish => { resolve = finish })),
-    listWorkspaceStorageOrigins: vi.fn(async () => []), listWorkspaceNavigationAudit: vi.fn(async () => [])
+    onWorkspaceTransferProgress: vi.fn(() => () => {}), listWorkspaceSites: vi.fn(async () => []), listWorkspaceNavigationAudit: vi.fn(async () => [])
   } })
   const wrapper = mount(WorkspaceEditor, {
     global: { plugins: [createHronautI18n('en-US')], stubs: { WorkspaceTemplatePanel: { template: '<div>Template content</div>' } } },
@@ -228,7 +229,7 @@ it('keeps Home templates open when an older workspace editor read finishes', asy
 it('keeps a busy template operation open when the native menu requests browser import', async () => {
   const state = { revision: 1, tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false,
     mcpUrl: '', profilePath: '', savedTabGroups: [], mcpTabGroups: [] } as BrowserState
-  Object.defineProperty(window, 'hronaut', { configurable: true, value: {} })
+  Object.defineProperty(window, 'hronaut', { configurable: true, value: { onWorkspaceTransferProgress: vi.fn(() => () => {}) } })
   const wrapper = mount(WorkspaceEditor, {
     global: { plugins: [createHronautI18n('en-US')], stubs: {
       WorkspaceTemplatePanel: { name: 'WorkspaceTemplatePanel', template: '<div>Pending template</div>' },
@@ -265,7 +266,7 @@ it.each([
   const createWorkspace = vi.fn(async () => state)
   Object.defineProperty(window, 'hronaut', { configurable: true, value: {
     getState: vi.fn(async () => state), createWorkspace,
-    listWorkspaceStorageOrigins: vi.fn(async () => []),
+    onWorkspaceTransferProgress: vi.fn(() => () => {}), listWorkspaceSites: vi.fn(async () => []),
     listWorkspaceNavigationAudit: vi.fn(async () => [])
   } })
   const wrapper = mount(WorkspaceEditor, {
@@ -305,7 +306,7 @@ it('moves between the choices of each workspace setting with the arrow keys', as
       tabCount: 0, activeTabId: null, storageOriginCount: 0, navigationPolicy: { mode: 'unrestricted', rules: [] } }] } as BrowserState
   Object.defineProperty(window, 'hronaut', { configurable: true, value: {
     getState: vi.fn(async () => state),
-    listWorkspaceStorageOrigins: vi.fn(async () => []),
+    onWorkspaceTransferProgress: vi.fn(() => () => {}), listWorkspaceSites: vi.fn(async () => []),
     listWorkspaceNavigationAudit: vi.fn(async () => [])
   } })
   const wrapper = mount(WorkspaceEditor, {
@@ -365,7 +366,7 @@ describe('workspace editor decisions', () => {
     }
     Object.defineProperty(window, 'hronaut', { configurable: true, value: {
       getState: vi.fn(async () => state),
-      listWorkspaceStorageOrigins: vi.fn(async () => []),
+      onWorkspaceTransferProgress: vi.fn(() => () => {}), listWorkspaceSites: vi.fn(async () => []),
       listWorkspaceNavigationAudit: vi.fn(async () => [])
     } })
     const wrapper = mount(WorkspaceEditor, {
@@ -401,7 +402,7 @@ describe('workspace editor decisions', () => {
     let finishAudit!: () => void
     Object.defineProperty(window, 'hronaut', { configurable: true, value: {
       getState: vi.fn(async () => state),
-      listWorkspaceStorageOrigins: vi.fn(async () => []),
+      onWorkspaceTransferProgress: vi.fn(() => () => {}), listWorkspaceSites: vi.fn(async () => []),
       listWorkspaceNavigationAudit: vi.fn(() => new Promise<never[]>((resolve) => { finishAudit = () => resolve([]) }))
     } })
     const wrapper = mount(WorkspaceEditor, {

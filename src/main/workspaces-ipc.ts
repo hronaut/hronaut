@@ -6,7 +6,7 @@ import type {
   SaveDialogOptions,
   SaveDialogReturnValue
 } from 'electron'
-import type { SenderCheck, TypedIpcMain } from './typed-ipc.js'
+import { sendTo, type SenderCheck, type TypedIpcMain } from './typed-ipc.js'
 import type { Browser } from './browser/browser.js'
 import { normalizeWorkspaceNavigationPolicy } from './browser/workspace-navigation-policy.js'
 import { LocalizedError } from './localized-error.js'
@@ -25,7 +25,7 @@ import type {
 import { parseWorkspaceTemplate, WORKSPACE_TEMPLATE_ERRORS } from '../shared/workspace-template.js'
 import { closeWorkspaceForPerson, restoreSavedTabGroup, saveAndCloseTabGroup, deleteSavedTabGroup } from './browser/workspace-archive/workspace-archive.js'
 import { createWorkspace, importWorkspaceTemplate } from './browser/workspace-creation/workspace-creation.js'
-import { transferWorkspaceStorage, listWorkspaceStorageOrigins } from './browser/workspace-data/workspace-data.js'
+import { transferWorkspaceStorage, listWorkspaceSites } from './browser/workspace-data/workspace-data.js'
 import { listWorkspaceNavigationAudit, updateWorkspaceNavigationPolicy } from './browser/workspace-navigation/workspace-navigation.js'
 import { renameMcpTabGroup, updateMcpTabGroup } from './browser/mcp-tab-groups/mcp-tab-groups.js'
 import { armWorkspaceContinuity, inspectWorkspaceContinuity, reconcileWorkspaceContinuity, suspendWorkspaceContinuity } from './browser/workspace-continuity/workspace-continuity.js'
@@ -63,6 +63,17 @@ interface WorkspacesIpcHost {
 
 /** Dependencies stay lazy because handlers are registered before the window loads. */
 export function registerWorkspacesIpc(host: WorkspacesIpcHost): void {
+  /** Tells the shell how much of one copy is done, once per percent. */
+  const transferProgress = (): (done: number) => void => {
+    let told = 0
+    return (done) => {
+      const percent = Math.floor(done * 100)
+      const window = host.mainWindow()
+      if (percent <= told || !window || window.isDestroyed()) return
+      told = percent
+      sendTo(window.webContents, WORKSPACES_IPC.transferProgress, percent / 100)
+    }
+  }
   // A person's change of a workspace that another operation holds busy, such as copying its data, waits for it and then
   // applies, rather than being refused; one that closed it meanwhile is refused as for any closed workspace.
   host.handleBrowserIpc(WORKSPACES_IPC.rename, host.assertTrustedSender, async (event, groupId: unknown, name: unknown) => {
@@ -213,8 +224,8 @@ export function registerWorkspacesIpc(host: WorkspacesIpcHost): void {
     if (candidate.description !== undefined && typeof candidate.description !== 'string') throw new TypeError('Invalid workspace description')
     if (candidate.color !== undefined && !isBrowserTabGroupColor(candidate.color)) throw new TypeError('Invalid workspace color')
     if (candidate.storage !== 'scratch' && candidate.storage !== 'fork-workspace') throw new TypeError('Invalid workspace storage mode')
-    if (candidate.origins !== undefined && (!Array.isArray(candidate.origins) || candidate.origins.some((origin) => typeof origin !== 'string'))) {
-      throw new TypeError('Invalid workspace storage origins')
+    if (candidate.sites !== undefined && (!Array.isArray(candidate.sites) || candidate.sites.some((site) => typeof site !== 'string'))) {
+      throw new TypeError('Invalid workspace websites')
     }
     if (candidate.hiddenFromSidebar !== undefined && typeof candidate.hiddenFromSidebar !== 'boolean') throw new TypeError('Invalid workspace preference')
     if (candidate.deletionProtected !== undefined && typeof candidate.deletionProtected !== 'boolean') throw new TypeError('Invalid workspace preference')
@@ -232,26 +243,26 @@ export function registerWorkspacesIpc(host: WorkspacesIpcHost): void {
       ...(typeof candidate.hiddenFromSidebar === 'boolean' ? { hiddenFromSidebar: candidate.hiddenFromSidebar } : {}),
       ...(typeof candidate.deletionProtected === 'boolean' ? { deletionProtected: candidate.deletionProtected } : {}),
       ...(typeof candidate.agentAccess === 'boolean' ? { agentAccess: candidate.agentAccess } : {}),
-      ...(Array.isArray(candidate.origins) ? { origins: candidate.origins as string[] } : {}),
+      ...(Array.isArray(candidate.sites) ? { sites: candidate.sites as string[] } : {}),
       ...(navigationPolicy ? { navigationPolicy } : {})
-    } satisfies BrowserWorkspaceCreateOptions)
+    } satisfies BrowserWorkspaceCreateOptions, transferProgress())
   })
-  host.handleBrowserIpc(WORKSPACES_IPC.listStorageOrigins, host.assertTrustedSender, (_event, workspaceId: unknown) => {
+  host.handleBrowserIpc(WORKSPACES_IPC.listSites, host.assertTrustedSender, (_event, workspaceId: unknown) => {
     if (typeof workspaceId !== 'string') throw new TypeError('Invalid workspace ID')
-    return listWorkspaceStorageOrigins(host.tabs(), workspaceId)
+    return listWorkspaceSites(host.tabs(), workspaceId)
   })
   host.handleBrowserIpc(WORKSPACES_IPC.transferStorage, host.assertTrustedSender, (_event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid workspace storage transfer')
     const candidate = value as Record<string, unknown>
     if (typeof candidate.sourceWorkspaceId !== 'string' || typeof candidate.targetWorkspaceId !== 'string') throw new TypeError('Source and destination workspaces are required')
     if (candidate.mode !== 'copy' && candidate.mode !== 'move') throw new TypeError('Invalid workspace transfer mode')
-    if (candidate.origins !== undefined && (!Array.isArray(candidate.origins) || candidate.origins.some((origin) => typeof origin !== 'string'))) throw new TypeError('Invalid workspace storage origins')
+    if (candidate.sites !== undefined && (!Array.isArray(candidate.sites) || candidate.sites.some((site) => typeof site !== 'string'))) throw new TypeError('Invalid workspace websites')
     return transferWorkspaceStorage(host.tabs(), {
       sourceWorkspaceId: candidate.sourceWorkspaceId,
       targetWorkspaceId: candidate.targetWorkspaceId,
       mode: candidate.mode,
-      ...(Array.isArray(candidate.origins) ? { origins: candidate.origins as string[] } : {})
-    } satisfies BrowserWorkspaceStorageTransferOptions)
+      ...(Array.isArray(candidate.sites) ? { sites: candidate.sites as string[] } : {})
+    } satisfies BrowserWorkspaceStorageTransferOptions, transferProgress())
   })
   host.handleBrowserIpc(WORKSPACES_IPC.close, host.assertTrustedSender, async (_event, workspaceId: unknown, options: unknown) => {
     if (typeof workspaceId !== 'string') throw new TypeError('Invalid workspace ID')

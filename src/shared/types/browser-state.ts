@@ -215,27 +215,38 @@ export interface BrowserWorkspaceCreateOptions {
   deletionProtected?: boolean
   agentAccess?: boolean
   contextClass?: BrowserWorkspaceContextClass
-  origins?: string[]
+  /** The websites to copy from the source workspace; all of its data without them. */
+  sites?: string[]
   navigationPolicy?: BrowserWorkspaceNavigationPolicy
+}
+
+/** A website a workspace keeps data for: its registrable domain, or the origin of a local address, with its origins. */
+export interface BrowserWorkspaceSite {
+  site: string
+  origins: string[]
 }
 
 export type BrowserWorkspaceStorageTransferOptions = {
   sourceWorkspaceId: string
   targetWorkspaceId: string
   mode: 'copy' | 'move'
-  origins?: string[]
+  /** The websites to copy or move; all of the source's data without them. */
+  sites?: string[]
 }
 
 export interface BrowserWorkspaceStorageTransferResult {
-  sourceWorkspaceId?: string
-  targetWorkspaceId?: string
-  mode?: 'copy' | 'move'
+  sourceWorkspaceId: string
+  targetWorkspaceId: string
+  mode: 'copy' | 'move'
   cleanupStatus?: 'complete' | 'incomplete'
   cookieCount: number
   omittedPartitionedCookieCount?: number
-  localStorageOriginCount: number
   localStorageItemCount: number
-  origins: string[]
+  databaseCount: number
+  /** The websites that had data to copy. */
+  sites: string[]
+  /** Those of them with a database that could not be copied. */
+  incompleteSites: string[]
 }
 
 export interface BrowserClosedTabState {

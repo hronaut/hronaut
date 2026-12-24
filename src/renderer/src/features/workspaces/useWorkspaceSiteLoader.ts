@@ -1,12 +1,14 @@
-export type WorkspaceOriginLoadResult =
-  | { status: 'ready'; origins: string[] }
+import type { BrowserWorkspaceSite } from '../../../../shared/types.js'
+
+export type WorkspaceSiteLoadResult =
+  | { status: 'ready'; sites: BrowserWorkspaceSite[] }
   | { status: 'error'; error: unknown }
   | { status: 'stale' }
 
-export function createWorkspaceOriginLoader(
-  listOrigins: (workspaceId: string) => Promise<string[]>
+export function createWorkspaceSiteLoader(
+  listSites: (workspaceId: string) => Promise<BrowserWorkspaceSite[]>
 ): {
-    load: (workspaceId: string) => Promise<WorkspaceOriginLoadResult>
+    load: (workspaceId: string) => Promise<WorkspaceSiteLoadResult>
     invalidate: () => void
   } {
   let generation = 0
@@ -15,9 +17,9 @@ export function createWorkspaceOriginLoader(
     async load(workspaceId) {
       const requestGeneration = ++generation
       try {
-        const origins = await listOrigins(workspaceId)
+        const sites = await listSites(workspaceId)
         return requestGeneration === generation
-          ? { status: 'ready', origins }
+          ? { status: 'ready', sites }
           : { status: 'stale' }
       } catch (error) {
         return requestGeneration === generation

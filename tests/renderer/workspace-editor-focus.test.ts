@@ -1,8 +1,9 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { sites } from './workspace-sites.js'
 import WorkspaceEditor from '../../src/renderer/src/features/workspaces/WorkspaceEditor.vue'
 import { createHronautI18n } from '../../src/renderer/src/i18n.js'
-import type { BrowserState } from '../../src/shared/types.js'
+import type { BrowserState, BrowserWorkspaceStorageTransferResult } from '../../src/shared/types.js'
 
 function deferred<Value>() {
   let resolve!: (value: Value) => void
@@ -38,7 +39,7 @@ afterEach(() => {
 async function openEditor(browser: Record<string, unknown>, mode: 'edit' | 'transfer' = 'edit') {
   Object.defineProperty(window, 'hronaut', { configurable: true, value: {
     getState: vi.fn(async () => state),
-    listWorkspaceStorageOrigins: vi.fn(async () => ['https://example.test']),
+    onWorkspaceTransferProgress: vi.fn(() => () => {}), listWorkspaceSites: vi.fn(async () => sites('https://example.test')),
     listWorkspaceNavigationAudit: vi.fn(async () => []),
     ...browser
   } })
@@ -79,7 +80,7 @@ describe('workspace editor focus after an action', () => {
 
   it('gives the focus back to Copy once the copy finishes', async () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(true)
-    const copying = deferred<{ cookieCount: number; localStorageItemCount: number }>()
+    const copying = deferred<Pick<BrowserWorkspaceStorageTransferResult, 'cookieCount' | 'localStorageItemCount' | 'databaseCount' | 'sites' | 'incompleteSites'>>()
     const wrapper = await openEditor({ transferWorkspaceStorage: vi.fn(() => copying.promise) }, 'transfer')
     try {
       const copy = wrapper.get<HTMLButtonElement>('.workspace-transfer-button').element
@@ -89,7 +90,7 @@ describe('workspace editor focus after an action', () => {
       await flushPromises()
       expect(copy.disabled).toBe(true)
       dropFocusLikeChromium(copy)
-      copying.resolve({ cookieCount: 2, localStorageItemCount: 3 })
+      copying.resolve({ cookieCount: 2, localStorageItemCount: 3, databaseCount: 0, sites: ['https://example.test'], incompleteSites: [] })
       await flushPromises()
       expect(copy.disabled).toBe(false)
       expect(copy).toHaveFocus()
@@ -100,7 +101,7 @@ describe('workspace editor focus after an action', () => {
   // held Enter would close the editor.
   it('gives the focus to the editor, not its Close button, when a failed copy keeps Copy disabled', async () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(true)
-    const copying = deferred<{ cookieCount: number; localStorageItemCount: number }>()
+    const copying = deferred<Pick<BrowserWorkspaceStorageTransferResult, 'cookieCount' | 'localStorageItemCount' | 'databaseCount' | 'sites' | 'incompleteSites'>>()
     const updateTabGroup = vi.fn(async () => state)
     const wrapper = await openEditor({ transferWorkspaceStorage: vi.fn(() => copying.promise), updateTabGroup })
     try {
@@ -141,7 +142,7 @@ describe('workspace editor focus after an action', () => {
 
   it('leaves newer focus and a background window alone', async () => {
     const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false)
-    const copying = deferred<{ cookieCount: number; localStorageItemCount: number }>()
+    const copying = deferred<Pick<BrowserWorkspaceStorageTransferResult, 'cookieCount' | 'localStorageItemCount' | 'databaseCount' | 'sites' | 'incompleteSites'>>()
     const wrapper = await openEditor({ transferWorkspaceStorage: vi.fn(() => copying.promise) }, 'transfer')
     try {
       const copy = wrapper.get<HTMLButtonElement>('.workspace-transfer-button').element
@@ -149,12 +150,12 @@ describe('workspace editor focus after an action', () => {
       copy.click()
       await flushPromises()
       dropFocusLikeChromium(copy)
-      copying.resolve({ cookieCount: 2, localStorageItemCount: 3 })
+      copying.resolve({ cookieCount: 2, localStorageItemCount: 3, databaseCount: 0, sites: ['https://example.test'], incompleteSites: [] })
       await flushPromises()
       expect(document.body).toHaveFocus()
 
       hasFocus.mockReturnValue(true)
-      const again = deferred<{ cookieCount: number; localStorageItemCount: number }>()
+      const again = deferred<Pick<BrowserWorkspaceStorageTransferResult, 'cookieCount' | 'localStorageItemCount' | 'databaseCount' | 'sites' | 'incompleteSites'>>()
       ;(window.hronaut.transferWorkspaceStorage as ReturnType<typeof vi.fn>).mockReturnValueOnce(again.promise)
       copy.focus()
       copy.click()
@@ -163,7 +164,7 @@ describe('workspace editor focus after an action', () => {
       const source = wrapper.get<HTMLSelectElement>('#workspace-transfer-source').element
       source.removeAttribute('disabled')
       source.focus()
-      again.resolve({ cookieCount: 1, localStorageItemCount: 1 })
+      again.resolve({ cookieCount: 1, localStorageItemCount: 1, databaseCount: 0, sites: ['https://example.test'], incompleteSites: [] })
       await flushPromises()
       expect(source).toHaveFocus()
     } finally { wrapper.unmount() }

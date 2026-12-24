@@ -6,7 +6,7 @@ type StorageScript = (script: string, entries: Map<string, string>) => unknown
 type DebuggerListener = (event: object, method: string, params: { requestId: string }) => void
 type RuntimeCookie = Cookie & { partitionKey?: { topLevelSite: string; hasCrossSiteAncestor: boolean } }
 interface MockContents {
-  debugger: { attach(): void; on(name: string, callback: DebuggerListener): void; sendCommand(method: string): Promise<void> }
+  debugger: { attach(): void; on(name: string, callback: DebuggerListener): void; sendCommand(method: string, params?: Record<string, unknown>): Promise<unknown> }
   loadURL(url: string): Promise<void>
   executeJavaScript(script: string): Promise<unknown>
   isDestroyed(): boolean
@@ -24,8 +24,11 @@ vi.mock('electron', () => ({
       let initialized = false
       let listener: DebuggerListener
       this.webContents = {
-        debugger: { attach() { state.attach() }, on(_name: string, callback: DebuggerListener) { listener = callback }, async sendCommand(method: string) {
+        debugger: { attach() { state.attach() }, on(_name: string, callback: DebuggerListener) { listener = callback }, async sendCommand(method: string, params: Record<string, unknown> = {}) {
           if (method === 'Network.setBypassServiceWorker' && !initialized) throw new Error('Network command requires an initialized renderer')
+          if (method === 'Network.getAllCookies') return { cookies: (await profile.debuggerCookies()).map(debuggerCookie) }
+          if (method === 'Network.setCookie') return { success: profile.setPartitioned(params) }
+          return {}
         } },
         async loadURL(url: string) { initialized = true; origin = new URL(url).origin; listener({}, 'Fetch.requestPaused', { requestId: 'request' }) },
         async executeJavaScript(script: string) {
@@ -39,7 +42,7 @@ vi.mock('electron', () => ({
     }
   }
 }))
-import { transferWorkspaceStorage } from '../src/main/browser/workspace-storage.js'
+import { transferWorkspaceStorage } from '../src/main/browser/workspace-copy/workspace-copy.js'
 
 const origin = 'https://example.test'
 function identity(cookie: Pick<Cookie, 'domain' | 'path' | 'name'> & { partitionKey?: unknown }) {
@@ -51,13 +54,32 @@ function cookie(value = 'source', path = '/', domain = 'example.test'): Cookie {
 function partitionedCookie(value = 'partitioned', path = '/embedded'): RuntimeCookie {
   return { ...cookie(value, path), partitionKey: { topLevelSite: 'https://container.test', hasCrossSiteAncestor: true } }
 }
+const SAME_SITE = { strict: 'Strict', lax: 'Lax', no_restriction: 'None', unspecified: undefined }
+/** A cookie as the debugger lists it. */
+function debuggerCookie({ hostOnly: _hostOnly, expirationDate, sameSite, ...entry }: RuntimeCookie) {
+  return { ...entry, expires: expirationDate ?? -1, sameSite: SAME_SITE[sameSite] }
+}
 function profile(cookies: RuntimeCookie[] = []) {
   const jar = new Map(cookies.map(entry => [identity(entry), entry]))
   const storage = new Map<string, Map<string, string>>()
   return {
     jar, storage,
+    debuggerCookies: vi.fn(async () => [...jar.values()].map(entry => ({ ...entry }))),
+    setPartitioned: vi.fn((details: Record<string, unknown>) => {
+      const url = new URL(details.url as string)
+      const { name, value, partitionKey } = details as { name: string; value: string; partitionKey: RuntimeCookie['partitionKey'] }
+      const sameSite = (Object.keys(SAME_SITE) as Array<keyof typeof SAME_SITE>).find(key => SAME_SITE[key] === details.sameSite)!
+      const entry: RuntimeCookie = {
+        name, value, partitionKey, sameSite, domain: (details.domain as string | undefined) ?? url.hostname, path: details.path as string,
+        hostOnly: !details.domain, session: details.expires === undefined, secure: !!details.secure, httpOnly: !!details.httpOnly
+      }
+      if (details.expires === 1) jar.delete(identity(entry))
+      else jar.set(identity(entry), entry)
+      return true
+    }),
     cookies: {
-      get: vi.fn(async () => [...jar.values()].map(entry => ({ ...entry }))),
+      // Electron reports no partition, so a partitioned cookie reads as an ordinary one.
+      get: vi.fn(async () => [...jar.values()].map(({ partitionKey: _partitionKey, ...entry }) => entry)),
       set: vi.fn(async (details: CookiesSetDetails) => {
         const entry = { ...details, domain: details.domain ?? new URL(details.url).hostname, path: details.path ?? '/', hostOnly: !details.domain, session: details.expirationDate === undefined, secure: details.secure ?? false, httpOnly: details.httpOnly ?? false, sameSite: details.sameSite ?? 'unspecified' } as Cookie
         if (details.expirationDate !== undefined && details.expirationDate < Date.now() / 1000) jar.delete(identity(entry))
@@ -71,12 +93,12 @@ function profile(cookies: RuntimeCookie[] = []) {
 }
 let source: ReturnType<typeof profile>
 let target: ReturnType<typeof profile>
-const options = { sourcePartition: 'source', targetPartition: 'target', origins: [origin], copyAllCookies: false, copyLocalStorage: true, allowCookieCleanup: true, allowLocalStorageCleanup: true }
+const options = { sourcePartition: 'source', targetPartition: 'target', origins: [origin], cookies: 'of-origins' as const, allowCookieCleanup: true, allowLocalStorageCleanup: true }
 beforeEach(() => {
   state.attach.mockReset(); state.close.mockReset(); state.create.mockReset()
   source = profile([cookie()]); target = profile()
   state.profiles = new Map([['source', source], ['target', target]])
-  state.run = (script: string, entries: Map<string, string>) => runInNewContext(script, { localStorage: {
+  state.run = (script: string, entries: Map<string, string>) => runInNewContext(script, { indexedDB: { databases: async () => [] }, localStorage: {
     get length() { return entries.size }, key: (index: number) => [...entries.keys()][index] ?? null,
     getItem: (key: string) => entries.get(key) ?? null,
     setItem: (key: string, value: string) => entries.set(key, value), removeItem: (key: string) => entries.delete(key)
@@ -84,31 +106,37 @@ beforeEach(() => {
 })
 
 describe('workspace data transfer', () => {
-  it('closes both probes and restores cookies when debugger setup fails', async () => {
+  it('closes the probe and writes nothing when debugger setup fails', async () => {
     state.attach.mockImplementationOnce(() => { throw new Error('Debugger unavailable') })
     await expect(transferWorkspaceStorage(options)).rejects.toThrow('Debugger unavailable')
-    expect(state.close).toHaveBeenCalledTimes(2)
+    expect(state.close).toHaveBeenCalledTimes(1)
     expect(target.jar.size).toBe(0)
     expect(source.jar.get(identity(cookie()))?.value).toBe('source')
   })
 
-  it('closes the source probe when destination probe creation fails', async () => {
-    state.create.mockImplementationOnce(() => {}).mockImplementationOnce(() => { throw new Error('Probe unavailable') })
+  it('gives the destination its cookies back when the probe that writes local storage cannot be created', async () => {
+    source.storage.set(origin, new Map([['shared', 'source']]))
+    target.jar.set(identity(cookie()), cookie('target'))
+    // Two probes read the source and one writes the cookies before it.
+    for (let probe = 0; probe < 3; probe += 1) state.create.mockImplementationOnce(() => {})
+    state.create.mockImplementationOnce(() => { throw new Error('Probe unavailable') })
     await expect(transferWorkspaceStorage(options)).rejects.toThrow('Probe unavailable')
-    expect(state.close).toHaveBeenCalledTimes(1)
-    expect(target.jar.size).toBe(0)
+    expect(target.jar.get(identity(cookie()))?.value).toBe('target')
+    expect(target.storage.get(origin)).toBeUndefined()
+    expect(state.close).toHaveBeenCalledTimes(state.create.mock.calls.length - 1)
   })
 
   it('still restores cookies when the local-storage rollback probe cannot be created', async () => {
     source.storage.set(origin, new Map([['shared', 'source']]))
     target.jar.set(identity(cookie()), cookie('target'))
     target.flushStorageData.mockRejectedValueOnce(new Error('flush failed'))
-    state.create.mockImplementationOnce(() => {}).mockImplementationOnce(() => {})
-      .mockImplementationOnce(() => { throw new Error('Rollback probe unavailable') })
+    // Four probes read the source and write the destination before it.
+    for (let probe = 0; probe < 4; probe += 1) state.create.mockImplementationOnce(() => {})
+    state.create.mockImplementationOnce(() => { throw new Error('Rollback probe unavailable') })
     await expect(transferWorkspaceStorage(options)).rejects.toThrow('destination could not be fully restored')
     expect(target.jar.get(identity(cookie()))?.value).toBe('target')
     expect(source.jar.get(identity(cookie()))?.value).toBe('source')
-    expect(state.close).toHaveBeenCalledTimes(2)
+    expect(state.close).toHaveBeenCalledTimes(state.create.mock.calls.length - 1)
   })
 
   it('verifies a destination before removing source data on Move and preserves unrelated keys', async () => {
@@ -127,9 +155,9 @@ describe('workspace data transfer', () => {
     expect([...source.jar.values()]).toEqual([cookie()])
   })
   it('copies the latest writable cookie when Chromium reports duplicate identities', async () => {
-    source.cookies.get.mockResolvedValue([cookie('older'), cookie('newer')])
+    source.debuggerCookies.mockResolvedValue([cookie('older'), cookie('newer')])
 
-    const result = await transferWorkspaceStorage({ ...options, origins: [], copyAllCookies: true, copyLocalStorage: false })
+    const result = await transferWorkspaceStorage({ ...options, origins: [], cookies: 'all' })
 
     expect(result.cookieCount).toBe(1)
     expect(target.jar.get(identity(cookie()))?.value).toBe('newer')
@@ -161,21 +189,30 @@ describe('workspace data transfer', () => {
     expect([...source.jar.values()]).toEqual([cookie('other', '/private', 'other.test')])
     expect(target.jar.get(identity(cookie('keep', '/private')))?.value).toBe('keep')
   })
-  it('does not widen partitioned cookies into unpartitioned destination state', async () => {
-    const partitioned = partitionedCookie()
+  it('copies and moves a partitioned cookie with its partition, beside the first-party one of the same name', async () => {
+    const partitioned = partitionedCookie('partitioned', '/')
     source.jar.set(identity(partitioned), partitioned)
+
+    const copied = await transferWorkspaceStorage(options)
+
+    expect(copied).toMatchObject({ cookieCount: 2 })
+    expect(copied).not.toHaveProperty('omittedPartitionedCookieCount')
+    expect([...target.jar.values()]).toEqual([expect.objectContaining(cookie()), expect.objectContaining(partitioned)])
+    expect(await transferWorkspaceStorage({ ...options, mode: 'move' })).toMatchObject({ cleanupStatus: 'complete', removedCookieCount: 2 })
+    expect(source.jar.size).toBe(0)
+  })
+  it('leaves out a partitioned cookie the destination cannot hold, rather than widening it', async () => {
+    const refused = partitionedCookie()
+    const opaque = { ...partitionedCookie('opaque', '/opaque'), partitionKeyOpaque: true }
+    source.jar.set(identity(refused), refused)
+    source.jar.set(identity(opaque), opaque)
+    target.setPartitioned.mockReturnValue(false)
 
     const result = await transferWorkspaceStorage({ ...options, mode: 'move' })
 
-    expect(result).toMatchObject({
-      cookieCount: 1,
-      omittedPartitionedCookieCount: 1,
-      cleanupStatus: 'incomplete',
-      retainedCookieCount: 1
-    })
-    expect(target.jar.has(identity(partitioned))).toBe(false)
-    expect(target.jar.has(identity(cookie(partitioned.value, partitioned.path)))).toBe(false)
-    expect(source.jar.get(identity(partitioned))).toEqual(partitioned)
+    expect(result).toMatchObject({ cookieCount: 1, omittedPartitionedCookieCount: 2, cleanupStatus: 'incomplete', retainedCookieCount: 2 })
+    expect([...target.jar.keys()]).toEqual([identity(cookie())])
+    expect([...source.jar.values()]).toEqual([refused, opaque])
   })
   it('keeps a partitioned destination sibling when an unpartitioned copy rolls back', async () => {
     const partitioned = partitionedCookie('target-partitioned', '/')
@@ -279,5 +316,16 @@ describe('workspace data transfer', () => {
     expect(source.jar.size).toBe(1)
     expect(target.jar.size).toBe(1)
     expect(result.cleanupStatus).toBeUndefined()
+  })
+  it('tells how much is done, to the end', async () => {
+    const origins = Array.from({ length: 12 }, (_, index) => `https://site${index}.test`)
+    for (const other of origins) source.storage.set(other, new Map([['key', other]]))
+    const told: number[] = []
+    const result = await transferWorkspaceStorage({ ...options, origins, onProgress: (done) => { told.push(done) } })
+    expect(result).toMatchObject({ localStorageItemCount: 12, storedOrigins: expect.arrayContaining(origins), incompleteOrigins: [] })
+    expect(origins.map(other => target.storage.get(other)?.get('key'))).toEqual(origins)
+    expect(told).toEqual([...told].sort((first, second) => first - second))
+    expect(told).toHaveLength(36)
+    expect(told.at(-1)).toBe(1)
   })
 })

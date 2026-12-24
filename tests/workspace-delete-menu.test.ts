@@ -52,3 +52,14 @@ describe('deleting a workspace from its menu', () => {
     log.mockRestore()
   })
 })
+
+it('opens copying from another workspace, while there is one', () => {
+  const { browser, items } = menu(false)
+  const copy = (all: typeof items) => all.find((item) => item.id === 'copy-from-workspace')!
+  expect(copy(items)).toMatchObject({ label: 'Copy from Workspace…', enabled: false })
+  browser.savedTabGroups.set('old', {} as never)
+  const item = copy(workspaceContextMenuItems(browser, browser.mcpTabGroups.get('shop')!))
+  expect(item.enabled).toBe(true)
+  item.click!({} as never, undefined, {} as never)
+  expect(browser.window.webContents.send).toHaveBeenCalledExactlyOnceWith('browser:home-workspace-editor', { view: 'copy', workspaceId: 'shop' })
+})

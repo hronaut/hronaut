@@ -38,7 +38,7 @@ test('copies arbitrary workspace data and moves archived source cookies and loca
       await contents.executeJavaScript("localStorage.setItem('shared', 'old-target'); localStorage.setItem('target-only', 'preserve')")
       await contents.session.cookies.set({ url, name: 'same-name', value: 'target-unrelated', path: '/unrelated', httpOnly: true })
     }, targetUrl)
-    const transferOptions = { sourceWorkspaceId: sourceId, targetWorkspaceId: targetId, origins: [origin] }
+    const transferOptions = { sourceWorkspaceId: sourceId, targetWorkspaceId: targetId, sites: [origin] }
     const copied = await appWindow.evaluate(input => (window as unknown as { hronaut: HronautApi }).hronaut.transferWorkspaceStorage({ ...input, mode: 'copy' }), transferOptions)
     expect(copied).toMatchObject({ mode: 'copy', cookieCount: 2, localStorageItemCount: 2 })
     expect(await electronApp.evaluate(async ({ webContents }, url) => {
@@ -51,7 +51,7 @@ test('copies arbitrary workspace data and moves archived source cookies and loca
     await expect.poll(() => electronApp.evaluate(({ webContents }, url) => webContents.getAllWebContents().some(contents => contents.getURL() === url), sourceUrl)).toBe(false)
     await appWindow.evaluate(id => (window as unknown as { hronaut: HronautApi }).hronaut.saveAndCloseTabGroup(id), targetId)
     const moved = await appWindow.evaluate(input => (window as unknown as { hronaut: HronautApi }).hronaut.transferWorkspaceStorage({ ...input, mode: 'move' }), transferOptions) as BrowserWorkspaceStorageTransferResult
-    expect(moved).toMatchObject({ mode: 'move', cleanupStatus: 'complete', removedCookieCount: 2, removedLocalStorageItemCount: 2, retainedCookieCount: 0, retainedLocalStorageItemCount: 0 })
+    expect(moved).toMatchObject({ mode: 'move', cleanupStatus: 'complete', cookieCount: 2, localStorageItemCount: 2 })
     await appWindow.evaluate(id => (window as unknown as { hronaut: HronautApi }).hronaut.restoreSavedTabGroup(id), targetId)
     await expect.poll(() => electronApp.evaluate(({ webContents }, url) => webContents.getAllWebContents().some(contents => contents.getURL() === url), targetUrl)).toBe(true)
     const destination = await electronApp.evaluate(async ({ webContents }, url) => {

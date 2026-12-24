@@ -33,7 +33,7 @@ const props = defineProps<{
 }>()
 
 const open = defineModel<boolean>('open', { required: true })
-const { t } = useI18n({ useScope: 'global' })
+const { t, locale } = useI18n({ useScope: 'global' })
 const panel = ref<HTMLElement | null>(null)
 const importTarget = ref<string | null>(null)
 const importBusy = ref(false)
@@ -69,10 +69,12 @@ const {
   sourceArchived,
   targetArchived,
   transferDisabled,
-  originOptions,
-  selectedOrigins,
+  siteOptions,
+  selectedSites,
   storageState,
   storageMessage,
+  transferProgress,
+  reloadableTabs,
   actionState,
   actionPending,
   navigationMode,
@@ -92,9 +94,9 @@ const {
   addWebsites,
   removeWebsite,
   transferStorage,
+  reloadTabs,
   closeWorkspace,
-  toggleAllOrigins,
-  loadOrigins,
+  loadSites,
   dispose
 } = useWorkspaceEditorController({
   state: computed(() => props.readState()),
@@ -122,8 +124,8 @@ const heading = computed(() => {
 })
 const shownInSidebar = computed({ get: () => !hiddenFromSidebar.value, set: value => { hiddenFromSidebar.value = !value } })
 const copyNote = computed(() => {
-  if (storageMessage.value || !originOptions.value.length) return storageMessage.value
-  return t('workspaceEditor.selectedWebsites', { count: props.formatNumber(selectedOrigins.value.length), total: props.formatNumber(originOptions.value.length) })
+  if (storageMessage.value || !siteOptions.value.length) return storageMessage.value
+  return t('workspaceEditor.selectedWebsites', { count: props.formatNumber(selectedSites.value.length), total: props.formatNumber(siteOptions.value.length) })
 })
 const decisionsHelp = computed(() => {
   if (agentsSuspended.value) return t('workspaceEditor.agentsSuspended')
@@ -137,6 +139,12 @@ const pendingMessage = computed(() => {
   }
   if (storageState.value !== 'saving') return ''
   return t(transferMode.value === 'move' ? 'workspaceEditor.moving' : 'workspaceEditor.copying')
+})
+
+/** How much of a copy is done; short ones never show it. */
+const pendingProgress = computed(() => {
+  const copies = storageState.value === 'saving' || (actionState.value === 'saving' && mode.value === 'create')
+  return copies && transferProgress.value > 0 ? new Intl.NumberFormat(locale.value, { style: 'percent' }).format(transferProgress.value) : ''
 })
 
 useModalDialogFocus({ open, panel, focusOnOpen: false })
@@ -194,6 +202,8 @@ async function openAt(id: string, next: typeof page.value): Promise<void> {
   await openExistingEditor(id)
 }
 async function openExisting(id: string): Promise<void> { await openAt(id, 'workspace') }
+/** Opens the workspace on copying sign-ins into it from another one. */
+async function openCopy(id: string): Promise<void> { await openAt(id, 'copy') }
 /**
  * Opens the workspace on its decisions, as an agent card's Review the decision does. The dialog takes focus as soon
  * as it shows this workspace, not once its lists load, so a late load never takes focus from what you did meanwhile;
@@ -240,7 +250,7 @@ async function openTemplates(): Promise<void> {
   templateView.value = true
   open.value = true
 }
-defineExpose({ openImport, openExisting, openDecisions, openNew, openTransfer, openTemplates, close })
+defineExpose({ openImport, openExisting, openCopy, openDecisions, openNew, openTransfer, openTemplates, close })
 onBeforeUnmount(dispose)
 </script>
 
@@ -273,7 +283,7 @@ onBeforeUnmount(dispose)
           <div class="workspace-editor-header-actions">
             <span
               v-if="pendingMessage" class="workspace-editor-pending" role="status"
-            ><IconProgress class="state-spinner" aria-hidden="true" />{{ pendingMessage }}</span>
+            ><IconProgress class="state-spinner" aria-hidden="true" />{{ pendingMessage }}<span v-if="pendingProgress" aria-hidden="true">{{ pendingProgress }}</span></span>
             <span v-else-if="home && changesSaved" class="workspace-editor-pending" role="status">{{ t('workspaceEditor.saved') }}</span>
             <UiButton
               appearance="application" class="panel-close" :aria-label="t('workspaceEditor.close')" :disabled="busy"
@@ -322,8 +332,7 @@ onBeforeUnmount(dispose)
             />
           </div>
           <WorkspaceSiteList
-            v-model="selectedOrigins" :origins="originOptions" :loading="storageState === 'loading'" :disabled="dismissBlocked"
-            @toggle-all="toggleAllOrigins"
+            v-model="selectedSites" :sites="siteOptions" :loading="storageState === 'loading'" :disabled="dismissBlocked"
           />
           <p class="workspace-editor-help">{{ t('workspaceEditor.overwriteDescription') }}</p>
           <div v-if="mode === 'transfer' && canImport" class="workspace-row">
@@ -354,8 +363,8 @@ onBeforeUnmount(dispose)
               </UiSelect>
               <p v-if="storageState === 'error'" class="error" role="alert">{{ storageMessage }}</p>
               <WorkspaceSiteList
-                v-else v-model="selectedOrigins" :origins="originOptions" :loading="storageState === 'loading'"
-                :disabled="dismissBlocked" @toggle-all="toggleAllOrigins"
+                v-else v-model="selectedSites" :sites="siteOptions" :loading="storageState === 'loading'"
+                :disabled="dismissBlocked"
               />
             </div>
           </section>
@@ -423,8 +432,11 @@ onBeforeUnmount(dispose)
         <footer v-if="copying || (home && mode === 'create')">
           <output v-if="copying" class="workspace-editor-note" :class="storageState" role="status">{{ copyNote }}</output>
           <UiButton
-            v-if="copying && storageState === 'error'" :disabled="dismissBlocked" @click="loadOrigins()"
+            v-if="copying && storageState === 'error'" :disabled="dismissBlocked" @click="loadSites()"
           >{{ t('workspaceEditor.reloadOrigins') }}</UiButton>
+          <UiButton
+            v-if="copying && reloadableTabs.length" :disabled="dismissBlocked" @click="keepFocusThrough(reloadTabs)"
+          >{{ t('browserImport.reload', { count: reloadableTabs.length }, reloadableTabs.length) }}</UiButton>
           <UiButton
             v-if="copying" class="workspace-transfer-button" variant="primary" type="submit" :disabled="transferDisabled"
           >{{ t(transferMode === 'move' ? 'workspaceEditor.move' : 'workspaceEditor.copy') }}</UiButton>

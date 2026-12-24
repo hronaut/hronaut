@@ -5,12 +5,13 @@ import type {
   BrowserWorkspaceCreateOptions,
   BrowserWorkspaceNavigationAuditEntry,
   BrowserWorkspaceNavigationPolicy,
+  BrowserWorkspaceSite,
   BrowserWorkspaceStorageTransferOptions,
   BrowserWorkspaceStorageTransferResult
 } from '../types.js'
 import type { WorkspaceContinuityReport } from '../workspace-continuity.js'
 import type { WorkspaceTemplateImportResult } from '../workspace-template.js'
-import type { InvokeChannel } from './channel.js'
+import type { EventChannel, InvokeChannel } from './channel.js'
 
 /** Workspaces: making, editing, archiving and closing them, their templates, data, navigation policy, continuity and the decisions agents ask the person for in them. */
 export const WORKSPACES_IPC = {
@@ -47,10 +48,12 @@ export const WORKSPACES_IPC = {
   updateNavigationPolicy: 'browser:update-workspace-navigation-policy' as InvokeChannel<[groupId: string, policy: BrowserWorkspaceNavigationPolicy], BrowserState>,
   /** Shell → main: the navigations the workspace's policy refused. */
   listNavigationAudit: 'browser:list-workspace-navigation-audit' as InvokeChannel<[groupId: string], BrowserWorkspaceNavigationAuditEntry[]>,
-  /** Shell → main: the origins the workspace keeps data for. */
-  listStorageOrigins: 'browser:list-workspace-storage-origins' as InvokeChannel<[workspaceId: string], string[]>,
+  /** Shell → main: the websites the workspace keeps data for. */
+  listSites: 'browser:list-workspace-sites' as InvokeChannel<[workspaceId: string], BrowserWorkspaceSite[]>,
   /** Shell → main: copies or moves site data from one workspace to another. */
   transferStorage: 'browser:transfer-workspace-storage' as InvokeChannel<[options: BrowserWorkspaceStorageTransferOptions], BrowserWorkspaceStorageTransferResult>,
+  /** Main → shell: how much of the copy or move the person started, or of the copy a new workspace starts with, is done, from 0 to 1. */
+  transferProgress: 'browser:workspace-transfer-progress' as EventChannel<[done: number]>,
   /** Shell → main: closes the workspace and deletes its data; undoable, it is archived until Undo is no longer offered. */
   close: 'browser:close-workspace' as InvokeChannel<[workspaceId: string, options: { undoable?: boolean } | undefined], BrowserState>,
   /** Shell → main: archives the workspace and closes its tabs. */

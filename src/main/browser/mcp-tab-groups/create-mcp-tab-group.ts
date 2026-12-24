@@ -7,12 +7,9 @@ import { uuidV7 } from '../../uuid-v7.js'
 import { RetainedBrowserWorkspaceError } from '../workspace-errors.js'
 import { normalizeWorkspaceNavigationPolicy } from '../workspace-navigation-policy.js'
 import type { ActiveWorkspace as BrowserTabGroup } from '../workspace-registry/workspace-registry.js'
-import {
-  destroyWorkspaceStorage,
-  normalizeWorkspaceStorageOrigins,
-  transferWorkspaceStorage,
-  workspacePartition
-} from '../workspace-storage.js'
+import { chosenWorkspaceSites, groupWorkspaceSites } from '../workspace-copy/sites.js'
+import { transferWorkspaceStorage } from '../workspace-copy/workspace-copy.js'
+import { destroyWorkspaceStorage, normalizeWorkspaceStorageOrigins, workspacePartition } from '../workspace-storage.js'
 import type { Browser } from '../browser.js'
 import { withGlobalWorkspaceStorageOperation, withSavedWorkspaceOperation, withWorkspaceOperation } from '../workspace-operations/workspace-operations.js'
 import { assertActiveWorkspaceCapacity } from '../workspace-creation/workspace-capacity.js'
@@ -55,6 +52,18 @@ function forkNavigationPolicy(
   throw new LocalizedError('appErrors.workspace.forkSiteAccess', { name: source.name })
 }
 
+/** What a new workspace copies from its source: everything, or only what an agent or the person chose. */
+export interface WorkspaceForkChoice {
+  /** An agent's choice: these exact origins and the cookies they receive, never more, since its profile can limit it to them. */
+  origins?: string[]
+  /** The person's choice: whole websites, with every host of theirs. */
+  sites?: string[]
+  /** Hears how much is copied, from 0 to 1. */
+  onProgress?: (done: number) => void
+  /** Hears which websites have a database that could not be copied. */
+  onIncomplete?: (sites: string[]) => void
+}
+
 /**
  * Creates an open workspace with clean scratch storage, or one that copies
  * another workspace's storage and opens a blank tab. A failed copy deletes the
@@ -66,7 +75,7 @@ export async function createMcpTabGroup(
   name: string,
   color?: BrowserTabGroupColor,
   storage: 'scratch' | 'fork-workspace' = 'scratch',
-  origins?: string[],
+  choice: WorkspaceForkChoice = {},
   allowDuplicateName = false,
   navigationPolicy?: BrowserWorkspaceNavigationPolicy,
   sourceWorkspaceId?: string,
@@ -110,17 +119,20 @@ export async function createMcpTabGroup(
       publishChange(browser, false)
       let selectedOrigins: string[] = []
       try {
-        selectedOrigins = normalizeWorkspaceStorageOrigins(origins ?? source.origins)
-        await withWorkspaceOperation(browser, group.id, 'forking workspace data', () => (
+        const { origins, sites, onProgress } = choice
+        const siteOrigins = sites && (await chosenWorkspaceSites(source.origins, sites)).flatMap((site) => site.origins)
+        selectedOrigins = normalizeWorkspaceStorageOrigins(origins ?? siteOrigins ?? source.origins)
+        const { incompleteOrigins } = await withWorkspaceOperation(browser, group.id, 'forking workspace data', () => (
           transferWorkspaceStorage({
             sourcePartition: workspacePartition(browser.options.partition, source.storageId),
             targetPartition: workspacePartition(browser.options.partition, storageId),
             origins: selectedOrigins,
-            copyAllCookies: origins === undefined,
-            copyLocalStorage: true,
-            configureSession: browser.options.configureSession
+            cookies: origins ? 'of-origins' : sites ? { sites } : 'all',
+            configureSession: browser.options.configureSession,
+            ...(onProgress ? { onProgress } : {})
           })
         ), true)
+        if (incompleteOrigins.length) choice.onIncomplete?.((await groupWorkspaceSites(incompleteOrigins)).map(({ site }) => site))
         group.origins = selectedOrigins
         if (storage === 'fork-workspace') await browser.createTab({ url: 'about:blank', active: false, mcpGroupId: group.id })
       } catch (error) {

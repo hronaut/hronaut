@@ -149,7 +149,7 @@ workspaceProfileTest('isolates workspace profiles and explicitly forks and copie
       return (await heldSession.cookies.get({ url: `${input.origin}/` })).length
     }, { origin })).toBe(0)
 
-    const partialState = await appWindow.evaluate(`window.hronaut.createWorkspace({ name: 'Partial fork', storage: 'fork-workspace', sourceWorkspaceId: ${JSON.stringify(defaultWorkspaceId)}, origins: [${JSON.stringify(origin)}] })`) as {
+    const partialState = await appWindow.evaluate(`window.hronaut.createWorkspace({ name: 'Partial fork', storage: 'fork-workspace', sourceWorkspaceId: ${JSON.stringify(defaultWorkspaceId)}, sites: [${JSON.stringify(origin)}] })`) as {
       activeTabId: string
       mcpTabGroups: Array<{ id: string; name: string }>
     }
@@ -199,7 +199,7 @@ workspaceProfileTest('isolates workspace profiles and explicitly forks and copie
     const directionWorkspace = directionState.mcpTabGroups.find((workspace) => workspace.name === 'Direction source')!
     const directionUrl = `${origin}/direction-source`
     await appWindow.evaluate(`window.hronaut.navigate({ tabId: ${JSON.stringify(directionState.activeTabId)}, url: ${JSON.stringify(directionUrl)} })`)
-    await expect.poll(() => appWindow.evaluate(`window.hronaut.listWorkspaceStorageOrigins(${JSON.stringify(directionWorkspace.id)})`)).toEqual([origin])
+    await expect.poll(() => appWindow.evaluate(`window.hronaut.listWorkspaceSites(${JSON.stringify(directionWorkspace.id)})`)).toEqual([{ site: origin, origins: [origin] }])
     await electronApp.evaluate(async ({ webContents }, url) => {
       const contents = webContents.getAllWebContents().find((candidate) => candidate.getURL() === url)
       if (!contents) throw new Error('Direction workspace page was not found')

@@ -1,13 +1,11 @@
 import { session, type Session } from 'electron'
-import type { BrowserWorkspaceStorageTransferOptions, BrowserWorkspaceStorageTransferResult } from '../../../shared/types.js'
+import type { BrowserWorkspaceSite, BrowserWorkspaceStorageTransferOptions, BrowserWorkspaceStorageTransferResult } from '../../../shared/types.js'
 import { LocalizedError } from '../../localized-error.js'
 import { keepSessionCookies, saveSessionCookies } from '../session-cookies/saved-session-cookies.js'
 import { withWorkspaceMoveGuard } from '../workspace-move-guard.js'
-import {
-  normalizeWorkspaceStorageOrigins,
-  transferWorkspaceStorage as transferPartitionStorage,
-  workspacePartition
-} from '../workspace-storage.js'
+import { chosenWorkspaceSites, groupWorkspaceSites, sitesWithData } from '../workspace-copy/sites.js'
+import { transferWorkspaceStorage as transferPartitionStorage } from '../workspace-copy/workspace-copy.js'
+import { normalizeWorkspaceStorageOrigins, workspacePartition } from '../workspace-storage.js'
 import type { Browser } from '../browser.js'
 import { withGlobalWorkspaceStorageOperation, withSavedWorkspaceOperation, withWorkspaceOperation, withWorkspaceStorageOperation } from '../workspace-operations/workspace-operations.js'
 import { publishChange } from '../browser-state/browser-state.js'
@@ -23,6 +21,11 @@ export function listWorkspaceStorageOrigins(browser: Browser, workspaceId: strin
   const workspace = browser.mcpTabGroups.get(workspaceId) ?? browser.savedTabGroups.get(workspaceId)
   if (!workspace) throw unknownWorkspace(workspaceId)
   return [...workspace.origins]
+}
+
+/** The websites an open or archived workspace keeps site data for, each with its origins. */
+export function listWorkspaceSites(browser: Browser, workspaceId: string): Promise<BrowserWorkspaceSite[]> {
+  return groupWorkspaceSites(listWorkspaceStorageOrigins(browser, workspaceId))
 }
 
 /** The configured session of an open workspace's isolated storage. */
@@ -64,11 +67,13 @@ export async function withWorkspaceSiteDataCleanup<T>(
 /**
  * Copies, or for two archived workspaces moves, sign-ins and site data from
  * one workspace to another, holding both and every workspace's storage busy,
- * and refusing a workspace the person just closed.
+ * and refusing a workspace the person just closed. `onProgress` hears how much
+ * is done, from 0 to 1.
  */
 export async function transferWorkspaceStorage(
   browser: Browser,
-  options: BrowserWorkspaceStorageTransferOptions
+  options: BrowserWorkspaceStorageTransferOptions,
+  onProgress?: (done: number) => void
 ): Promise<BrowserWorkspaceStorageTransferResult> {
   const sourceId = options.sourceWorkspaceId
   const targetId = options.targetWorkspaceId
@@ -87,16 +92,17 @@ export async function transferWorkspaceStorage(
       : withSavedWorkspaceOperation(browser, id, action, operation)
   )
   return withGlobalWorkspaceStorageOperation(browser, action, () => lock(sourceId, () => lock(targetId, async () => {
-    const origins = normalizeWorkspaceStorageOrigins(options.origins ?? source.origins)
+    const sites = await chosenWorkspaceSites(source.origins, options.sites)
+    const origins = normalizeWorkspaceStorageOrigins(sites.flatMap((site) => site.origins))
     const copy = (permissions = { allowCookieCleanup: false, allowLocalStorageCleanup: false }) => transferPartitionStorage({
       ...permissions,
       sourcePartition: workspacePartition(browser.options.partition, source.storageId),
       targetPartition: workspacePartition(browser.options.partition, target.storageId),
       mode,
       origins,
-      copyAllCookies: options.origins === undefined,
-      copyLocalStorage: true,
-      configureSession: browser.options.configureSession
+      cookies: options.sites ? { sites: options.sites } : 'all',
+      configureSession: browser.options.configureSession,
+      ...(onProgress ? { onProgress } : {})
     })
     const sourceSession = session.fromPartition(workspacePartition(browser.options.partition, source.storageId))
     const targetSession = session.fromPartition(workspacePartition(browser.options.partition, target.storageId))
@@ -110,7 +116,13 @@ export async function transferWorkspaceStorage(
       sourceWorkspaceId: sourceId,
       targetWorkspaceId: targetId,
       mode,
-      ...result
+      ...(result.cleanupStatus ? { cleanupStatus: result.cleanupStatus } : {}),
+      cookieCount: result.cookieCount,
+      ...(result.omittedPartitionedCookieCount ? { omittedPartitionedCookieCount: result.omittedPartitionedCookieCount } : {}),
+      localStorageItemCount: result.localStorageItemCount,
+      databaseCount: result.databaseCount,
+      sites: await sitesWithData(sites, result.cookieHosts, result.storedOrigins),
+      incompleteSites: (await groupWorkspaceSites(result.incompleteOrigins)).map(({ site }) => site)
     }
   })))
 }

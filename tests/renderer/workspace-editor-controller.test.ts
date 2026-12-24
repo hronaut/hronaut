@@ -1,5 +1,7 @@
 import { nextTick, ref, type Ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
+import { sites } from './workspace-sites.js'
+import type { BrowserWorkspaceSite } from '../../src/shared/types.js'
 import { useWorkspaceEditorController } from '../../src/renderer/src/features/workspaces/useWorkspaceEditorController.js'
 import { MAX_ARCHIVED_WORKSPACES } from '../../src/shared/undo.js'
 import type {
@@ -71,17 +73,20 @@ function createController(initialState = browserState()) {
       reason: 'no-match',
       source: 'page'
     }]),
-    listWorkspaceStorageOrigins: vi.fn(async (id: string) => id === 'default'
-      ? ['https://default.example', 'https://shared.example']
-      : ['https://agent.example']),
+    onWorkspaceTransferProgress: vi.fn(() => () => {}), listWorkspaceSites: vi.fn(async (id: string) => id === 'default'
+      ? sites('https://default.example', 'https://shared.example')
+      : sites('https://agent.example')),
+    reload: vi.fn(async (_id: string) => state.value),
     transferWorkspaceStorage: vi.fn(async (options: BrowserWorkspaceStorageTransferOptions): Promise<BrowserWorkspaceStorageTransferResult> => ({
       sourceWorkspaceId: options.sourceWorkspaceId,
       targetWorkspaceId: options.targetWorkspaceId,
       mode: options.mode,
       cookieCount: 2,
-      localStorageOriginCount: 1,
+     
       localStorageItemCount: 3,
-      origins: options.origins ?? []
+      databaseCount: 0,
+      sites: options.sites ?? ['https://default.example'],
+      incompleteSites: []
     })),
     closeWorkspace: vi.fn(async (_id: string, _options?: { undoable?: boolean }) => state.value)
   }
@@ -107,12 +112,12 @@ describe('workspace editor controller', () => {
     await controller.openNew()
     controller.storageMode.value = 'fork-workspace'
     controller.sourceWorkspaceId.value = 'agent'
-    await vi.waitFor(() => expect(controller.originOptions.value).toEqual(['https://agent.example']))
+    await vi.waitFor(() => expect(controller.siteOptions.value).toEqual(sites('https://agent.example')))
     controller.agentAccess.value = false
     await controller.create()
     expect(browser.createWorkspace).toHaveBeenCalledWith(expect.objectContaining({
       storage: 'fork-workspace',
-      sourceWorkspaceId: 'agent', agentAccess: false, origins: undefined
+      sourceWorkspaceId: 'agent', agentAccess: false
     }))
     expect(browser.createWorkspace.mock.calls[0][0]).not.toHaveProperty('tabs')
   })
@@ -145,13 +150,13 @@ describe('workspace editor controller', () => {
   it('blocks transfers while source inventory is loading and rejects a same or missing destination', async () => {
     const { controller, browser, state } = createController()
     await controller.openExisting('agent')
-    const pending = deferred<string[]>()
-    browser.listWorkspaceStorageOrigins.mockReturnValueOnce(pending.promise)
+    const pending = deferred<BrowserWorkspaceSite[]>()
+    browser.listWorkspaceSites.mockReturnValueOnce(pending.promise)
     controller.sourceWorkspaceId.value = 'agent'
     controller.targetWorkspaceId.value = 'default'
     await controller.transferStorage()
     expect(browser.transferWorkspaceStorage).not.toHaveBeenCalled()
-    pending.resolve(['https://agent.example'])
+    pending.resolve(sites('https://agent.example'))
     await vi.waitFor(() => expect(controller.storageState.value).toBe('idle'))
     controller.targetWorkspaceId.value = 'agent'
     await controller.transferStorage()
@@ -177,13 +182,13 @@ describe('workspace editor controller', () => {
     await controller.transferStorage()
     expect(browser.transferWorkspaceStorage).not.toHaveBeenCalled()
     browser.transferWorkspaceStorage.mockResolvedValueOnce({ sourceWorkspaceId: 'default', targetWorkspaceId: 'agent', mode: 'copy',
-      cookieCount: 2, localStorageOriginCount: 1, localStorageItemCount: 3, origins: [], cleanupStatus: 'incomplete' })
+      cookieCount: 2, localStorageItemCount: 3, databaseCount: 0, sites: ['https://default.example'], incompleteSites: [], cleanupStatus: 'incomplete' })
     await controller.transferStorage()
-    expect(browser.transferWorkspaceStorage).toHaveBeenCalledWith({ sourceWorkspaceId: 'archived', targetWorkspaceId: 'archived-target', mode: 'move', origins: undefined })
+    expect(browser.transferWorkspaceStorage).toHaveBeenCalledWith({ sourceWorkspaceId: 'archived', targetWorkspaceId: 'archived-target', mode: 'move' })
     expect(controller.storageState.value).toBe('warning')
     expect(controller.storageMessage.value).toContain('workspaceEditor.moveIncomplete')
-    expect(controller.storageMessage.value).not.toContain('workspaceEditor.moved')
-    expect(browser.listWorkspaceStorageOrigins).toHaveBeenCalledTimes(3)
+    expect(controller.storageMessage.value).not.toContain('workspaceEditor.movedWebsites')
+    expect(browser.listWorkspaceSites).toHaveBeenCalledTimes(3)
   })
 
   it('warns when copying omits partitioned cookies', async () => {
@@ -194,9 +199,9 @@ describe('workspace editor controller', () => {
       targetWorkspaceId: 'agent',
       mode: 'copy',
       cookieCount: 1,
-      localStorageOriginCount: 0,
+     
       localStorageItemCount: 0,
-      origins: [],
+      databaseCount: 0, sites: ['https://default.example'], incompleteSites: [],
       omittedPartitionedCookieCount: 1
     })
 
@@ -205,7 +210,7 @@ describe('workspace editor controller', () => {
     expect(controller.storageState.value).toBe('warning')
     expect(controller.storageMessage.value).toContain('workspaceEditor.partitionedCookiesOmitted')
     expect(controller.storageMessage.value).toContain('"count":"1"')
-    expect(controller.storageMessage.value).not.toContain('runtimeActions.workspace.copied')
+    expect(controller.storageMessage.value).not.toContain('workspaceEditor.copiedWebsites')
   })
 
   it('blocks moves from active sources but permits copying the same data', async () => {
@@ -231,7 +236,7 @@ describe('workspace editor controller', () => {
     expect(controller.workspaceId.value).toBeNull()
     controller.transferMode.value = 'move'
     await controller.transferStorage()
-    expect(browser.transferWorkspaceStorage).toHaveBeenCalledWith({ sourceWorkspaceId: 'target', targetWorkspaceId: 'source', mode: 'move', origins: undefined })
+    expect(browser.transferWorkspaceStorage).toHaveBeenCalledWith({ sourceWorkspaceId: 'target', targetWorkspaceId: 'source', mode: 'move' })
     expect(browser.createWorkspace).not.toHaveBeenCalled()
     expect(browser.updateTabGroup).not.toHaveBeenCalled()
   })
@@ -263,22 +268,22 @@ describe('workspace editor controller', () => {
 
   it('uses the latest source inventory when an earlier source load finishes late', async () => {
     const { controller, browser } = createController()
-    const pending = deferred<string[]>()
-    browser.listWorkspaceStorageOrigins.mockReturnValueOnce(pending.promise)
+    const pending = deferred<BrowserWorkspaceSite[]>()
+    browser.listWorkspaceSites.mockReturnValueOnce(pending.promise)
     const opening = controller.openNew()
     controller.storageMode.value = 'fork-workspace'
     controller.sourceWorkspaceId.value = 'agent'
-    await vi.waitFor(() => expect(controller.originOptions.value).toEqual(['https://agent.example']))
-    pending.resolve(['https://stale.example'])
+    await vi.waitFor(() => expect(controller.siteOptions.value).toEqual(sites('https://agent.example')))
+    pending.resolve(sites('https://stale.example'))
     await opening
-    expect(controller.originOptions.value).toEqual(['https://agent.example'])
-    expect(controller.selectedOrigins.value).toEqual(['https://agent.example'])
+    expect(controller.siteOptions.value).toEqual(sites('https://agent.example'))
+    expect(controller.selectedSites.value).toEqual(['https://agent.example'])
   })
 
   it('suggests a fresh editable name once per new dialog and preserves edits through async loading', async () => {
     const { state, browser, controller } = createController()
-    const pendingOrigins = deferred<string[]>()
-    browser.listWorkspaceStorageOrigins.mockReturnValueOnce(pendingOrigins.promise)
+    const pendingOrigins = deferred<BrowserWorkspaceSite[]>()
+    browser.listWorkspaceSites.mockReturnValueOnce(pendingOrigins.promise)
     const opening = controller.openNew()
     const suggestion = controller.name.value
     expect(suggestion).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/)
@@ -451,8 +456,8 @@ describe('workspace editor controller', () => {
 
   it('does not fork all Default data while the origin inventory is unresolved', async () => {
     const { browser, controller } = createController()
-    const pendingOrigins = deferred<string[]>()
-    browser.listWorkspaceStorageOrigins.mockReturnValueOnce(pendingOrigins.promise)
+    const pendingOrigins = deferred<BrowserWorkspaceSite[]>()
+    browser.listWorkspaceSites.mockReturnValueOnce(pendingOrigins.promise)
 
     const opening = controller.openNew()
     controller.storageMode.value = 'fork-workspace'
@@ -461,7 +466,7 @@ describe('workspace editor controller', () => {
     expect(controller.storageState.value).toBe('loading')
     expect(controller.saveDisabled.value).toBe(true)
     expect(browser.createWorkspace).not.toHaveBeenCalled()
-    pendingOrigins.resolve(['https://default.example'])
+    pendingOrigins.resolve(sites('https://default.example'))
     await opening
     expect(controller.saveDisabled.value).toBe(false)
     controller.dispose()
@@ -472,7 +477,7 @@ describe('workspace editor controller', () => {
     await controller.openNew()
     controller.name.value = 'Focused fork'
     controller.storageMode.value = 'fork-workspace'
-    controller.selectedOrigins.value = ['https://shared.example']
+    controller.selectedSites.value = ['https://shared.example']
 
     await controller.create()
 
@@ -485,7 +490,7 @@ describe('workspace editor controller', () => {
       storage: 'fork-workspace',
       sourceWorkspaceId: 'default',
       agentAccess: true,
-      origins: ['https://shared.example'],
+      sites: ['https://shared.example'],
       navigationPolicy: { mode: 'unrestricted', rules: [] }
     })
     expect(syncState).toHaveBeenCalledOnce()
@@ -496,23 +501,22 @@ describe('workspace editor controller', () => {
   it('reloads the inventory when the source workspace changes and saves through syncState', async () => {
     const { browser, syncState, controller } = createController()
     await controller.openExisting('agent')
-    expect(browser.listWorkspaceStorageOrigins).toHaveBeenCalledTimes(1)
-    expect(browser.listWorkspaceStorageOrigins).toHaveBeenLastCalledWith('default')
+    expect(browser.listWorkspaceSites).toHaveBeenCalledTimes(1)
+    expect(browser.listWorkspaceSites).toHaveBeenLastCalledWith('default')
 
     controller.targetWorkspaceId.value = 'default'
     controller.sourceWorkspaceId.value = 'agent'
-    await vi.waitFor(() => expect(browser.listWorkspaceStorageOrigins).toHaveBeenLastCalledWith('agent'))
-    await vi.waitFor(() => expect(controller.originOptions.value).toEqual(['https://agent.example']))
+    await vi.waitFor(() => expect(browser.listWorkspaceSites).toHaveBeenLastCalledWith('agent'))
+    await vi.waitFor(() => expect(controller.siteOptions.value).toEqual(sites('https://agent.example')))
     await controller.transferStorage()
 
     expect(browser.transferWorkspaceStorage).toHaveBeenCalledWith({
       sourceWorkspaceId: 'agent',
       targetWorkspaceId: 'default',
-      mode: 'copy',
-      origins: undefined
+      mode: 'copy'
     })
     expect(controller.storageState.value).toBe('saved')
-    expect(controller.storageMessage.value).toContain('"cookies":"2"')
+    expect(controller.storageMessage.value).toContain('copiedWebsites:{"count":"1"}')
     expect(syncState).toHaveBeenCalledTimes(2)
     controller.dispose()
   })
@@ -526,7 +530,7 @@ describe('workspace editor controller', () => {
 
     expect(browser.transferWorkspaceStorage).toHaveBeenCalledOnce()
     expect(controller.storageState.value).toBe('saved')
-    expect(controller.storageMessage.value).toContain('runtimeActions.workspace.copied')
+    expect(controller.storageMessage.value).toContain('workspaceEditor.copiedWebsites')
     controller.dispose()
   })
 
@@ -562,7 +566,7 @@ describe('workspace editor controller', () => {
 
     pending.resolve({
       sourceWorkspaceId: 'default', targetWorkspaceId: 'agent', mode: 'copy', cookieCount: 1,
-      localStorageOriginCount: 1, localStorageItemCount: 1, origins: []
+      localStorageItemCount: 1, databaseCount: 0, sites: ['https://default.example'], incompleteSites: []
     })
     await transferring
     expect(controller.storageState.value).toBe('saved')
@@ -585,7 +589,7 @@ describe('workspace editor controller', () => {
 
     pending.resolve({
       sourceWorkspaceId: 'default', targetWorkspaceId: 'agent', mode: 'copy', cookieCount: 1,
-      localStorageOriginCount: 1, localStorageItemCount: 1, origins: []
+      localStorageItemCount: 1, databaseCount: 0, sites: ['https://default.example'], incompleteSites: []
     })
     await transferring
     controller.dispose()
@@ -793,7 +797,7 @@ describe('workspace editor controller', () => {
     { id: 'archived-target', name: 'Archived destination', description: '', color: 'blue', savedAt: '',
       storageOriginCount: 0, navigationPolicy: { mode: 'unrestricted', rules: [] }, tabs: [] }]
     await controller.openExisting('agent')
-    browser.listWorkspaceStorageOrigins.mockRejectedValueOnce(wrapped('browser:list-workspace-storage-origins', 'Workspace storage is unavailable.'))
+    browser.listWorkspaceSites.mockRejectedValueOnce(wrapped('browser:list-workspace-sites', 'Workspace storage is unavailable.'))
     controller.sourceWorkspaceId.value = 'archived'
     await vi.waitFor(() => expect(controller.storageState.value).toBe('error'))
     expect(controller.storageMessage.value).toBe('Workspace storage is unavailable.')
@@ -809,5 +813,59 @@ describe('workspace editor controller', () => {
     browser.getState.mockRejectedValueOnce(wrapped('browser:get-state', 'Workspace state unavailable'))
     await controller.openTransfer()
     expect(controller.error.value).toBe('Workspace state unavailable')
+  })
+
+  it('copies nothing while no website is chosen', async () => {
+    const { controller, browser } = createController()
+    await controller.openTransfer('default')
+    expect(controller.transferDisabled.value).toBe(false)
+    controller.selectedSites.value = []
+    expect(controller.transferDisabled.value).toBe(true)
+    await controller.transferStorage()
+    expect(browser.transferWorkspaceStorage).not.toHaveBeenCalled()
+
+    await controller.openNew()
+    controller.storageMode.value = 'fork-workspace'
+    controller.selectedSites.value = []
+    expect(controller.saveDisabled.value).toBe(true)
+    controller.storageMode.value = 'scratch'
+    expect(controller.saveDisabled.value).toBe(false)
+  })
+
+  it('offers to reload the destination tabs that show a copied website, once', async () => {
+    const tab = (id: string, url: string, more = {}): BrowserState['tabs'][number] => (
+      { id, url, mcpGroupId: 'agent', sleeping: false, ...more } as BrowserState['tabs'][number]
+    )
+    const { controller, browser, state } = createController({ ...browserState(), tabs: [
+      tab('host', 'https://app.shop.example/cart'), tab('local', 'http://localhost:3000/a'), tab('port', 'http://localhost:4000/a'),
+      tab('lookalike', 'https://notshop.example/'), tab('asleep', 'https://shop.example/', { sleeping: true }),
+      tab('elsewhere', 'https://shop.example/', { mcpGroupId: 'default' }), tab('blank', 'about:blank')
+    ] })
+    browser.transferWorkspaceStorage.mockResolvedValueOnce({
+      sourceWorkspaceId: 'default', targetWorkspaceId: 'agent', mode: 'copy', cookieCount: 1, localStorageItemCount: 0,
+      databaseCount: 0, sites: ['shop.example', 'http://localhost:3000'], incompleteSites: []
+    })
+    await controller.openExisting('agent')
+    expect(controller.reloadableTabs.value).toEqual([])
+    await controller.transferStorage()
+    expect(controller.reloadableTabs.value.map(({ id }) => id)).toEqual(['host', 'local'])
+    await controller.reloadTabs()
+    expect(browser.reload.mock.calls).toEqual([['host'], ['local']])
+    expect(controller.reloadableTabs.value).toEqual([])
+    expect(state.value.tabs).toHaveLength(7)
+  })
+
+  it('names the websites whose data did not copy, and says when there was nothing to copy', async () => {
+    const { controller, browser } = createController()
+    const result = { sourceWorkspaceId: 'default', targetWorkspaceId: 'agent', mode: 'copy' as const, cookieCount: 0, localStorageItemCount: 0, databaseCount: 0 }
+    await controller.openExisting('agent')
+    browser.transferWorkspaceStorage.mockResolvedValueOnce({ ...result, sites: ['shop.example'], incompleteSites: ['shop.example', 'mail.example'] })
+    await controller.transferStorage()
+    expect(controller.storageState.value).toBe('warning')
+    expect(controller.storageMessage.value).toBe('workspaceEditor.dataSkipped:{"sites":"shop.example, mail.example"}')
+    browser.transferWorkspaceStorage.mockResolvedValueOnce({ ...result, sites: [], incompleteSites: [] })
+    await controller.transferStorage()
+    expect(controller.storageState.value).toBe('idle')
+    expect(controller.storageMessage.value).toBe('workspaceEditor.copiedNothing')
   })
 })

@@ -17,11 +17,6 @@ test('allows agent fork and scratch creation after a human renames a protected w
   })`) as BrowserState
   const seed = seedState.mcpTabGroups.find((workspace: { name: string }) => workspace.name === 'Empty seed')!
   const origins = Array.from({ length: 17 }, (_, index) => `https://site.example${index}.test`)
-  const created = await appWindow.evaluate(`window.hronaut.createWorkspace({
-    name: 'Original source', storage: 'fork-workspace', sourceWorkspaceId: ${JSON.stringify(seed.id)},
-    origins: ${JSON.stringify(origins)}, agentAccess: true, deletionProtected: true
-  })`) as BrowserState
-  const source = created.mcpTabGroups.find((workspace: { name: string }) => workspace.name === 'Original source')!
   const server = createServer((request, response) => {
     if (request.url === '/sw.js') {
       response.writeHead(200, { 'content-type': 'text/javascript', 'service-worker-allowed': '/' })
@@ -37,6 +32,18 @@ test('allows agent fork and scratch creation after a human renames a protected w
   const client = new Client({ name: 'rename-fork-reproduction', version: '1.0.0' })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   try {
+    await client.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${mcpPort}/mcp`), {
+      requestInit: { headers: { authorization: `Bearer ${mcpToken}` } }
+    }))
+    // An agent can name the websites its fork knows, so no page of theirs has to open.
+    const original = await client.callTool({
+      name: 'browser_workspaces',
+      arguments: { action: 'create', name: 'Original source', storage: 'fork-workspace', sourceWorkspaceId: seed.id, origins }
+    }) as CallToolResult
+    expect(original.isError, text(original)).not.toBe(true)
+    const created = await appWindow.evaluate('window.hronaut.getState()') as BrowserState
+    const source = created.mcpTabGroups.find((workspace: { name: string }) => workspace.name === 'Original source')!
+    await appWindow.evaluate(`window.hronaut.updateTabGroup(${JSON.stringify(source.id)}, { deletionProtected: true })`)
     const address = server.address()
     if (!address || typeof address === 'string') throw new Error('Missing fixture address')
     const sourceUrl = `http://127.0.0.1:${address.port}/source`
@@ -66,9 +73,6 @@ test('allows agent fork and scratch creation after a human renames a protected w
       const cookieCount = (await cookies.get({})).length
       if (cookieCount !== 219) throw new Error(`Expected 219 source cookies, found ${cookieCount}`)
     }, sourceUrl)
-    await client.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${mcpPort}/mcp`), {
-      requestInit: { headers: { authorization: `Bearer ${mcpToken}` } }
-    }))
     await electronApp.evaluate(({ Menu }) => {
       Menu.prototype.popup = function (): void {
         ;(globalThis as typeof globalThis & { __renameTestMenu?: Electron.Menu }).__renameTestMenu = this

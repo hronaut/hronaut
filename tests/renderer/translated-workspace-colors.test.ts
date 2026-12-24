@@ -27,7 +27,7 @@ describe('workspace colors in the interface language', () => {
   it('names the workspace editor’s color choices in German', async () => {
     Object.defineProperty(window, 'hronaut', { configurable: true, value: {
       getState: vi.fn(async () => state),
-      listWorkspaceStorageOrigins: vi.fn(async () => []),
+      onWorkspaceTransferProgress: vi.fn(() => () => {}), listWorkspaceSites: vi.fn(async () => []),
       listWorkspaceNavigationAudit: vi.fn(async () => [])
     } })
     const wrapper = mount(WorkspaceEditor, {

@@ -11,8 +11,8 @@ import { sendTo } from '../../typed-ipc.js'
 
 /**
  * The workspace's context menu items: a new tab in it, importing browser
- * cookies, editing, pinning, copying its key for an agent while agents may
- * use it, sleeping its tabs, archiving it and, last behind its own line, deleting
+ * cookies, copying sign-ins from another workspace while there is one, editing,
+ * pinning, copying its key for an agent while agents may use it, sleeping its tabs, archiving it and, last behind its own line, deleting
  * it with Undo unless it is protected from deletion. New tab asks the window to
  * open the tab, and the window reports its own failures; any other failed action
  * is logged and reported to the manager's onActionFailed option.
@@ -47,6 +47,12 @@ export function workspaceContextMenuItems(browser: Browser, group: ActiveWorkspa
       label: browser.text('browserImport.action'),
       click: () => sendTo(browser.window.webContents, SHELL_IPC.homeWorkspaceEditorRequested, { view: 'import', workspaceId: group.id })
     }] : []),
+    {
+      id: 'copy-from-workspace',
+      label: browser.text('native.context.copyFromWorkspace'),
+      enabled: browser.mcpTabGroups.size + browser.savedTabGroups.size > 1,
+      click: () => sendTo(browser.window.webContents, SHELL_IPC.homeWorkspaceEditorRequested, { view: 'copy', workspaceId: group.id })
+    },
     {
       id: 'edit-workspace',
       label: browser.text('native.context.editWorkspace'),

@@ -1,5 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { sites } from './workspace-sites.js'
+import type { BrowserWorkspaceSite } from '../../src/shared/types.js'
 import { nextTick, shallowRef } from 'vue'
 import WorkspaceEditor from '../../src/renderer/src/features/workspaces/WorkspaceEditor.vue'
 import { createHronautI18n } from '../../src/renderer/src/i18n.js'
@@ -32,7 +34,7 @@ function stateWith(ids = ['old', 'new', 'choice']): BrowserState {
 function setup(initial = stateWith(), refreshed = initial) {
   const browser = {
     getState: vi.fn(async () => refreshed),
-    listWorkspaceStorageOrigins: vi.fn(async () => [] as string[]),
+    onWorkspaceTransferProgress: vi.fn(() => () => {}), listWorkspaceSites: vi.fn(async () => [] as BrowserWorkspaceSite[]),
     listWorkspaceNavigationAudit: vi.fn(async () => [])
   }
   Object.defineProperty(window, 'hronaut', { configurable: true, value: browser })
@@ -60,9 +62,9 @@ describe('workspace transfer presentation ownership', () => {
     it.each(['success', 'failure'] as const)(`preserves a newer editor destination after stale transfer ${phase} %s`, async outcome => {
       const { browser, wrapper, editor } = setup()
       const state = deferred<BrowserState>()
-      const origins = deferred<string[]>()
+      const origins = deferred<BrowserWorkspaceSite[]>()
       if (phase === 'state') browser.getState.mockReturnValueOnce(state.promise)
-      else browser.listWorkspaceStorageOrigins.mockReturnValueOnce(origins.promise)
+      else browser.listWorkspaceSites.mockReturnValueOnce(origins.promise)
       try {
         const older = editor.openTransfer('old')
         await flushPromises()
@@ -71,7 +73,7 @@ describe('workspace transfer presentation ownership', () => {
         if (phase === 'state') {
           if (outcome === 'success') state.resolve(stateWith())
           else state.reject(new Error('Obsolete state read'))
-        } else if (outcome === 'success') origins.resolve(['https://stale.example'])
+        } else if (outcome === 'success') origins.resolve(sites('https://stale.example'))
         else origins.reject(new Error('Obsolete origin read'))
         await expect(older).resolves.toBeUndefined()
         await flushPromises()
@@ -85,14 +87,14 @@ describe('workspace transfer presentation ownership', () => {
 
   it.each(['success', 'failure'] as const)('preserves a user-selected import destination after origin loading %s', async outcome => {
     const { browser, wrapper, editor, destination } = setup()
-    const origins = deferred<string[]>()
-    browser.listWorkspaceStorageOrigins.mockReturnValueOnce(origins.promise)
+    const origins = deferred<BrowserWorkspaceSite[]>()
+    browser.listWorkspaceSites.mockReturnValueOnce(origins.promise)
     try {
       const opening = editor.openTransfer('old')
       await flushPromises()
       await wrapper.get('#workspace-transfer-target').setValue('choice')
       expect(destination()).toBe('choice')
-      if (outcome === 'success') origins.resolve(['https://source.example'])
+      if (outcome === 'success') origins.resolve(sites('https://source.example'))
       else origins.reject(new Error('Origin inventory unavailable'))
       await opening
       await flushPromises()
