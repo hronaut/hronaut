@@ -57,10 +57,10 @@ import {
 } from '../src/main/browser/page-drawing/page-drawing.js'
 
 function fakeTab(id: string) {
-  const webContents = {
+  const webContents = Object.assign(new EventEmitter(), {
     isDestroyed: () => false,
     setBackgroundThrottling: vi.fn()
-  }
+  })
   const readers = () => screencast.readers.get(webContents) ?? new Set<Listener>()
   const page = {
     readers,
@@ -127,6 +127,21 @@ describe('drawing pages out of sight', () => {
     // Also when the screencast had not started yet.
     await vi.advanceTimersByTimeAsync(0)
     expect(behind.page.readers().size).toBe(0)
+  })
+
+  it('has the page count as shown again each time it goes somewhere, until it is let go', () => {
+    const { browser, behind } = fixture()
+    const release = keepPageDrawn(browser, behind.tab)
+    behind.webContents.setBackgroundThrottling.mockClear()
+    // Another site, or a page after a crash, has a new renderer, which would draw nothing. Playwright's focus emulation
+    // hides that from the integration tests.
+    behind.webContents.emit('did-navigate')
+    expect(behind.webContents.setBackgroundThrottling.mock.calls).toEqual([[true], [false]])
+
+    release()
+    behind.webContents.emit('did-navigate')
+    expect(behind.webContents.setBackgroundThrottling).toHaveBeenLastCalledWith(true)
+    expect(behind.webContents.listenerCount('did-navigate')).toBe(0)
   })
 
   it('takes the frames again with the next call once the screencast ended', () => {

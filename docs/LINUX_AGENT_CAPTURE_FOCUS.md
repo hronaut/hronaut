@@ -31,7 +31,8 @@ page that animates all the time, two things together change that:
 | The same, while something takes the page's frames | 60 |
 
 Only a change of the throttling setting makes Chromium look again at whether
-the page shows, so it is turned on and off again after each move. Each page has
+the page shows, so it is turned on and off again after each move, and after each
+navigation: another site has a renderer of its own, which would draw nothing. Each page has
 a window of its own: on macOS only the first page of a shared one kept its frame
 rate. The window is as large as the main one, because a page that lies wholly
 outside its window never learns that its view was resized. Selecting a tab moves its page to the main window, so the page is moved

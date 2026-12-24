@@ -30,6 +30,8 @@ interface DrawnPage {
   window?: BaseWindow
   /** The reader of the page's screencast, until it is let go or the screencast ends. */
   reader?: { stop: () => void }
+  /** Counts the page as shown again once it has another renderer. */
+  navigated?: () => void
   presented: boolean
   waiting: Set<() => void>
 }
@@ -171,18 +173,27 @@ function startDrawing(browser: Browser, tab: BrowserTab, page: DrawnPage): void 
   const { width, height } = browser.window.getNormalBounds()
   page.window = new BaseWindow({ show: false, width, height, frame: false, focusable: false, skipTaskbar: true })
   drawInWindow(browser, tab, page, page.window)
+  // Another site, or a page loaded after a crash, comes with a renderer that Chromium takes for hidden and never draws.
+  page.navigated = () => countAsShown(tab)
+  tab.webContents.on('did-navigate', page.navigated)
+}
+
+/**
+ * Has Chromium count the page as shown though its window is not, as it does without throttling. Only a change of the
+ * setting makes it look again, and a page that was just moved may already have throttling off.
+ */
+function countAsShown({ webContents }: BrowserTab): void {
+  webContents.setBackgroundThrottling(true)
+  webContents.setBackgroundThrottling(false)
 }
 
 function drawInWindow(browser: Browser, tab: BrowserTab, page: DrawnPage, window: BaseWindow): void {
-  const { view, webContents } = tab
+  const { view } = tab
   try {
     // The view keeps its place and size, so the page's viewport stays the one it has in front.
     window.contentView.addChildView(view)
     view.setVisible(true)
-    // Without throttling Chromium counts the page as shown though its window is not. Only a change of the setting
-    // makes it look again, and a page that was just moved may already have throttling off.
-    webContents.setBackgroundThrottling(true)
-    webContents.setBackgroundThrottling(false)
+    countAsShown(tab)
     readFrames(browser, tab, page)
   } catch (error) {
     // Electron can tear a view down as its page closes or its renderer exits.
@@ -227,6 +238,7 @@ function stopDrawing(browser: Browser, tab: BrowserTab, page: DrawnPage): void {
   page.reader = undefined
   try {
     if (!tab.webContents.isDestroyed()) {
+      if (page.navigated) tab.webContents.removeListener('did-navigate', page.navigated)
       tab.webContents.setBackgroundThrottling(true)
     }
     const held = window.contentView.children.includes(tab.view)
