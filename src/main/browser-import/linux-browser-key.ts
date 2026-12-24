@@ -16,10 +16,11 @@ const KWALLET_QUERY = '/usr/bin/kwallet-query'
 // Both may ask to unlock the keyring or wallet first, and wait while the person types its password.
 const COMMAND_TIMEOUT_MS = 60_000
 
-/** Where Chrome and Chromium keep their cookie key: the Secret Service attribute, and the KDE Wallet folder and entry. */
+/** Where Chrome, Chromium and Brave keep their cookie key: the Secret Service attribute, and the KDE Wallet folder and entry. */
 const BROWSER_KEYS = {
   chrome: { application: 'chrome', folder: 'Chrome Keys', entry: 'Chrome Safe Storage' },
-  chromium: { application: 'chromium', folder: 'Chromium Keys', entry: 'Chromium Safe Storage' }
+  chromium: { application: 'chromium', folder: 'Chromium Keys', entry: 'Chromium Safe Storage' },
+  brave: { application: 'brave', folder: 'Brave Keys', entry: 'Brave Safe Storage' }
 } as const
 
 /** The bytes KWallet keeps as they are in a wallet's file name; it writes each other byte as ";XX". */
@@ -41,7 +42,7 @@ export interface LinuxBrowserKeyOptions {
  * the wallet service.
  */
 export async function readLinuxBrowserKey(application: string, options: LinuxBrowserKeyOptions = {}): Promise<Buffer> {
-  if (application !== 'chrome' && application !== 'chromium') throw new BrowserImportError('keyUnavailable')
+  if (application !== 'chrome' && application !== 'chromium' && application !== 'brave') throw new BrowserImportError('keyUnavailable')
   const run = options.run ?? runKeyStoreCommand
   const home = options.home ?? homedir()
   const environment = options.environment ?? process.env

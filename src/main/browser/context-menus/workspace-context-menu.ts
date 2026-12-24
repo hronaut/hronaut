@@ -39,11 +39,12 @@ export function workspaceContextMenuItems(browser: Browser, group: ActiveWorkspa
       click: () => runAction('open a new tab in the workspace', () => sendTo(browser.window.webContents, SHELL_IPC.newTabRequested, group.id))
     },
     { type: 'separator' },
-    {
+    // Hronaut can read another browser's sign-ins on Linux only.
+    ...(process.platform === 'linux' ? [{
       id: 'import-browser-cookies',
       label: browser.text('browserImport.action'),
       click: () => sendTo(browser.window.webContents, SHELL_IPC.homeWorkspaceEditorRequested, { view: 'import', workspaceId: group.id })
-    },
+    }] : []),
     {
       id: 'edit-workspace',
       label: browser.text('native.context.editWorkspace'),

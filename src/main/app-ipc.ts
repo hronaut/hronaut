@@ -19,7 +19,7 @@ import { browserState } from './browser/browser-state/browser-state.js'
 import { regionalPdfPageSize } from './browser/pdf-export/pdf-paper-size.js'
 import { applySitePermissionChanges } from './browser/site-permission-changes/site-permission-changes.js'
 import { focusPageAfterQuestion } from './browser/trusted-chrome-focus/trusted-chrome-focus.js'
-import { browserImportDestination, importBrowserCookies } from './browser/workspace-data/browser-cookie-import.js'
+import { browserImportDestination, importBrowserCookies, inspectImportDestination } from './browser/workspace-data/browser-cookie-import.js'
 import type { createClipboardOperations } from './clipboard-operations.js'
 import { registerCollectionIpc } from './collection-ipc.js'
 import { registerConfirmDialogIpc } from './confirm-dialog-ipc.js'
@@ -337,11 +337,12 @@ export function registerAppIpc(services: AppIpcServices): void {
       })
       return response === 1
     },
-    write: (destination, cookies) => fillCredentialWhileMcpPaused({
+    inspect: destination => inspectImportDestination(tabs(), destination),
+    write: (destination, sites, existing) => fillCredentialWhileMcpPaused({
       pausePersistently: () => { setMcpPaused(true) },
       acquireTemporaryPause: acquireTemporaryMcpPause,
       getActiveRequestCount: () => mcpRuntime.server?.getActiveRequestCount() ?? mcpActionTracker.activeCount,
-      fill: () => importBrowserCookies(tabs(), destination, cookies)
+      fill: () => importBrowserCookies(tabs(), destination, sites, existing)
     })
   })
   mainWindowRefs.window?.webContents.on('did-start-navigation', (_event, _url, _inPlace, isMainFrame) => { if (isMainFrame) cancelBrowserImport() })

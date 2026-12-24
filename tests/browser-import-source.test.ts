@@ -15,12 +15,12 @@ function encrypted(value: string, host: string, tag = 'v10', password = 'peanuts
 }
 function chromiumDatabase(path: string): DatabaseSync {
   const db = new DatabaseSync(path)
-  db.exec("PRAGMA journal_mode=WAL; CREATE TABLE meta(key TEXT, value TEXT); INSERT INTO meta VALUES('version','24'); CREATE TABLE cookies(host_key TEXT, name TEXT, value TEXT, encrypted_value BLOB, path TEXT, is_secure INTEGER, is_httponly INTEGER, expires_utc INTEGER, is_persistent INTEGER, has_expires INTEGER, samesite INTEGER, top_frame_site_key TEXT)")
+  db.exec("PRAGMA journal_mode=WAL; CREATE TABLE meta(key TEXT, value TEXT); INSERT INTO meta VALUES('version','24'); CREATE TABLE cookies(host_key TEXT, name TEXT, value TEXT, encrypted_value BLOB, path TEXT, is_secure INTEGER, is_httponly INTEGER, expires_utc INTEGER, is_persistent INTEGER, has_expires INTEGER, samesite INTEGER, top_frame_site_key TEXT, last_access_utc INTEGER DEFAULT 0)")
   return db
 }
 function profile(file: string, kind: ImportProfile['kind'] = 'chromium'): ImportProfile { return { id: 'profile', name: 'Work', browser: 'Browser', kind, file, keyApplication: 'chrome' } }
 function addChrome(db: DatabaseSync, host: string, value: Buffer, partition = '') {
-  db.prepare('INSERT INTO cookies VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(host, 'session', '', value, '/', 1, 1, (Math.floor(Date.now() / 1000) + 3600 + 11644473600) * 1e6, 1, 1, 1, partition)
+  db.prepare('INSERT INTO cookies VALUES(?,?,?,?,?,?,?,?,?,?,?,?,13400000000000000)').run(host, 'session', '', value, '/', 1, 1, (Math.floor(Date.now() / 1000) + 3600 + 11644473600) * 1e6, 1, 1, 1, partition)
 }
 describe('external cookie sources', () => {
   it('discovers separate named profiles without opening cookies or reading keys', async () => {
@@ -214,7 +214,7 @@ describe('external cookie sources', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-10-20T00:00:00Z') })
     try {
       const file = join(await directory(), 'Cookies'); const db = chromiumDatabase(file)
-      const insert = db.prepare('INSERT INTO cookies VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')
+      const insert = db.prepare('INSERT INTO cookies VALUES(?,?,?,?,?,?,?,?,?,?,?,?,13400000000000000)')
       // Max-Age cookies expire a whole number of microseconds after the moment they were set. Electron keeps whole
       // microseconds, so an imported cookie reads back as microseconds from 1970 divided by a million.
       const expiries = [13439494988416931n, ...Array.from({ length: 50 }, (_, index) => (
@@ -238,14 +238,14 @@ describe('external cookie sources', () => {
       const longest = Math.floor(now / 1000) + 400 * 24 * 60 * 60
       if (kind === 'chromium') {
         const db = chromiumDatabase(file)
-        const insert = db.prepare('INSERT INTO cookies VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')
+        const insert = db.prepare('INSERT INTO cookies VALUES(?,?,?,?,?,?,?,?,?,?,?,?,13400000000000000)')
         insert.run('.example.test', 'long', '', encrypted('signed-in', '.example.test'), '/', 1, 1, (BigInt(longest) + 100n * 86_400n) * 1_000_000n + 11_644_473_600_000_000n + 250_000n, 1, 1, 1, '')
         insert.run('.example.test', 'within', '', encrypted('signed-in', '.example.test'), '/', 1, 1, (BigInt(longest) - 1n) * 1_000_000n + 11_644_473_600_000_000n, 1, 1, 1, '')
         db.close()
       } else {
         const db = new DatabaseSync(file)
-        db.exec('PRAGMA user_version=16; CREATE TABLE moz_cookies(host TEXT, name TEXT, value TEXT, path TEXT, expiry INTEGER, isSecure INTEGER, isHttpOnly INTEGER, originAttributes TEXT, sameSite INTEGER, isPartitionedAttributeSet INTEGER)')
-        const insert = db.prepare('INSERT INTO moz_cookies VALUES(?,?,?,?,?,?,?,?,?,?)')
+        db.exec('PRAGMA user_version=16; CREATE TABLE moz_cookies(host TEXT, name TEXT, value TEXT, path TEXT, expiry INTEGER, isSecure INTEGER, isHttpOnly INTEGER, originAttributes TEXT, sameSite INTEGER, isPartitionedAttributeSet INTEGER, lastAccessed INTEGER DEFAULT 1700000000000000)')
+        const insert = db.prepare('INSERT INTO moz_cookies VALUES(?,?,?,?,?,?,?,?,?,?,1700000000000000)')
         insert.run('example.test', 'long', 'firefox', '/', now + 500 * 24 * 60 * 60 * 1000, 1, 1, '', 1, 0)
         insert.run('example.test', 'within', 'firefox', '/', (longest - 1) * 1000, 1, 1, '', 1, 0)
         // A malformed expiry stays invalid instead of becoming 400 days.
@@ -258,8 +258,8 @@ describe('external cookie sources', () => {
   })
   it('maps Firefox cookies and excludes container or partition identities', async () => {
     const file = join(await directory(), 'cookies.sqlite'); const db = new DatabaseSync(file)
-    db.exec('PRAGMA user_version=16; CREATE TABLE moz_cookies(host TEXT, name TEXT, value TEXT, path TEXT, expiry INTEGER, isSecure INTEGER, isHttpOnly INTEGER, originAttributes TEXT, sameSite INTEGER, isPartitionedAttributeSet INTEGER)')
-    const insert = db.prepare('INSERT INTO moz_cookies VALUES(?,?,?,?,?,?,?,?,?,?)')
+    db.exec('PRAGMA user_version=16; CREATE TABLE moz_cookies(host TEXT, name TEXT, value TEXT, path TEXT, expiry INTEGER, isSecure INTEGER, isHttpOnly INTEGER, originAttributes TEXT, sameSite INTEGER, isPartitionedAttributeSet INTEGER, lastAccessed INTEGER DEFAULT 1700000000000000)')
+    const insert = db.prepare('INSERT INTO moz_cookies VALUES(?,?,?,?,?,?,?,?,?,?,1700000000000000)')
     insert.run('example.test', 'session', 'firefox', '/', Date.now() + 3600000, 1, 1, '', 1, 0)
     insert.run('example.test', 'container', 'secret', '/', Date.now() + 3600000, 1, 1, '^userContextId=1', 1, 0)
     insert.run('expired.test', 'old', 'secret', '/', 1, 1, 1, '', 0, 0); db.close()
@@ -287,7 +287,7 @@ describe('external cookie sources', () => {
       const file = join(await directory(), 'Cookies')
       const db = kind === 'chromium' ? chromiumDatabase(file) : new DatabaseSync(file)
       try {
-        if (kind === 'firefox') db.exec('PRAGMA user_version=16; CREATE TABLE moz_cookies(host TEXT, name TEXT, value TEXT, path TEXT, expiry INTEGER, isSecure INTEGER, isHttpOnly INTEGER, originAttributes TEXT, sameSite INTEGER, isPartitionedAttributeSet INTEGER)')
+        if (kind === 'firefox') db.exec('PRAGMA user_version=16; CREATE TABLE moz_cookies(host TEXT, name TEXT, value TEXT, path TEXT, expiry INTEGER, isSecure INTEGER, isHttpOnly INTEGER, originAttributes TEXT, sameSite INTEGER, isPartitionedAttributeSet INTEGER, lastAccessed INTEGER DEFAULT 1700000000000000)')
         const value = encoding === 'multibyte' ? 'é'.repeat(9 * 1024 * 1024) : '\0' + 'x'.repeat(16 * 1024 * 1024)
         // Prove the fixture bypasses the old character-count budget while its
         // bytes exceed the import limit (well below the database file limit).
@@ -298,7 +298,7 @@ describe('external cookie sources', () => {
           addChrome(db, 'oversize.test', Buffer.alloc(0))
           db.prepare('UPDATE cookies SET value = ?').run(value)
         } else {
-          db.prepare('INSERT INTO moz_cookies VALUES(?,?,?,?,?,?,?,?,?,?)').run('oversize.test', 'session', value, '/', Date.now() + 3600000, 1, 1, '', 1, 0)
+          db.prepare('INSERT INTO moz_cookies VALUES(?,?,?,?,?,?,?,?,?,?,1700000000000000)').run('oversize.test', 'session', value, '/', Date.now() + 3600000, 1, 1, '', 1, 0)
         }
       } finally { db.close() }
       const readKey = vi.fn()
@@ -306,5 +306,32 @@ describe('external cookie sources', () => {
       expect(readKey).not.toHaveBeenCalled()
     })
   })
-
+  it.each([
+    ['Brave', '.config/BraveSoftware/Brave-Browser', 'brave'],
+    ['Microsoft Edge', '.config/microsoft-edge', 'chromium'],
+    ['Vivaldi', '.config/vivaldi', 'chrome'],
+    ['Opera', '.config/opera', 'chromium'],
+    ['Brave (Flatpak)', '.var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser', 'brave']
+  ])('finds %s profiles and the key its cookies use', async (browser, folder, keyApplication) => {
+    const home = await directory(); const root = join(home, folder)
+    await mkdir(join(root, 'Default'), { recursive: true }); await writeFile(join(root, 'Default/Cookies'), 'not SQLite')
+    expect(await discoverImportProfiles(home)).toEqual([expect.objectContaining({ browser, name: 'Default', keyApplication, file: join(root, 'Default/Cookies') })])
+  })
+  it.each([['Zen', '.zen'], ['Zen', '.config/zen'], ['LibreWolf', '.librewolf']])('finds %s profiles in %s', async (browser, folder) => {
+    const home = await directory(); const root = join(home, folder)
+    await mkdir(join(root, 'abcd.default'), { recursive: true }); await writeFile(join(root, 'abcd.default/cookies.sqlite'), 'not SQLite')
+    await writeFile(join(root, 'profiles.ini'), '[Profile0]\nName=default\nIsRelative=1\nPath=abcd.default\n')
+    expect(await discoverImportProfiles(home)).toEqual([expect.objectContaining({ browser, name: 'default · abcd.default', kind: 'firefox' })])
+  })
+  it('says when the browser last used a site', async () => {
+    const file = join(await directory(), 'Cookies'); const db = chromiumDatabase(file)
+    addChrome(db, '.used.test', encrypted('value', '.used.test')); db.close()
+    expect((await readImportCookies(profile(file))).lastUsed).toEqual(new Map([['used.test', (13_400_000_000 - 11_644_473_600) * 1000]]))
+  })
+  it('reports a key that opens none of the cookies instead of an empty list', async () => {
+    const file = join(await directory(), 'Cookies'); const db = chromiumDatabase(file)
+    addChrome(db, 'locked.test', encrypted('value', 'locked.test', 'v11', 'its-key')); db.close()
+    const otherKey = async () => pbkdf2Sync('another-key', 'saltysalt', 1, 16, 'sha1')
+    await expect(readImportCookies(profile(file), otherKey)).rejects.toMatchObject({ code: 'keyUnavailable' })
+  })
 })

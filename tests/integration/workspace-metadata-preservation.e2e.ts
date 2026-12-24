@@ -176,7 +176,7 @@ test('blocks delegated browser operations while the final startup save is held',
       const api = (window as unknown as { hronaut: HronautApi }).hronaut
       return Promise.all([
         api.browserImport.list(id), api.browserImport.preview(id, 'synthetic-profile'),
-        api.browserImport.commit('synthetic-preview', []), api.browserImport.cancel(),
+        api.browserImport.commit('synthetic-preview', [], 'keep'), api.browserImport.cancel(),
         api.setDiagnosticLogPreservation('synthetic-tab', true), api.discardIncident(),
         settings.setMcpPort(39876), settings.resetMcp(), credentials.fill('synthetic-tab', 'synthetic-credential')
       ].map(p => p.then(() => 'fulfilled', () => 'rejected')))

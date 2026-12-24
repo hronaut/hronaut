@@ -4,6 +4,20 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Import from browser…** reads Brave, Microsoft Edge, Vivaldi, Opera, Zen and LibreWolf on Linux, and Chrome installed from Flatpak.
+
+### Changed
+
+- **Import from browser…** has a new dialog in three steps: browser, sites, result. A site stands for all its hosts, the ones you used last come first, ad networks are listed apart, and the result names each site and offers to reload its open tabs.
+- **Import from browser…** is in the workspace menu on Linux only, where it works.
+
+### Fixed
+
+- **Import from browser…** can bring a sign-in to a site you already opened or imported in the workspace. It skipped every such site, so you stayed signed out; now it asks whether to replace what is there or keep it.
+- A key that does not open the other browser's cookies is reported, instead of an empty list of sites.
+
 ## [3.14.52] - 2026-12-24
 
 ### Changed

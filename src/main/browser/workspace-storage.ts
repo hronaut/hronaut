@@ -60,7 +60,7 @@ function cookiePartitionKey(cookie: Cookie): string {
   return typeof partitionKey === 'string' ? partitionKey : JSON.stringify(partitionKey)
 }
 
-function isPartitionedCookie(cookie: Cookie): boolean {
+export function isPartitionedCookie(cookie: Cookie): boolean {
   return cookiePartitionKey(cookie) !== ''
 }
 

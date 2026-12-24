@@ -2,18 +2,20 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import BrowserImportPanel from '../../src/renderer/src/components/BrowserImportPanel.vue'
 import { createHronautI18n } from '../../src/renderer/src/i18n.js'
-import type { BrowserImportApi, BrowserImportProfile } from '../../src/shared/browser-import.js'
+import type { BrowserImportApi, BrowserImportProfile, BrowserImportSite } from '../../src/shared/browser-import.js'
 import type { BrowserState, HronautApi } from '../../src/shared/types.js'
 const state = { tabs: [], mcpTabGroups: [], savedTabGroups: [{ id: 'chosen', name: 'Chosen workspace' }] } as unknown as BrowserState
 function setup(current = state, profiles: BrowserImportProfile[] = [{ id: 'source', browser: 'Chrome', name: 'Work' }]) {
-  const browserImport = { list: vi.fn(async () => ({ ok: true, value: profiles })), preview: vi.fn(async () => ({ ok: true, value: { id: 'preview', expiresAt: Date.now() + 10000, skipped: 3, sites: [{ domain: 'first.test', count: 2, includesSubdomains: true }, { domain: 'second.test', count: 1, includesSubdomains: false }] } })), cancel: vi.fn(async () => {}), commit: vi.fn<BrowserImportApi['commit']>(async () => ({ ok: true, value: { imported: 3, skipped: 0, failed: 0, recoveryRequired: false } })) }
+  const browserImport = { list: vi.fn(async () => ({ ok: true, value: profiles })), preview: vi.fn(async () => ({ ok: true, value: { id: 'preview', expiresAt: Date.now() + 10000, skipped: 3, sites: [{ domain: 'first.test', hosts: ['first.test', 'mail.first.test'], lastUsed: Date.now(), tracker: false, status: 'new' }, { domain: 'second.test', hosts: ['second.test'], lastUsed: null, tracker: false, status: 'new' }] as BrowserImportSite[] } })), cancel: vi.fn(async () => {}), commit: vi.fn<BrowserImportApi['commit']>(async () => ({ ok: true, value: { sites: [{ domain: 'first.test', outcome: 'imported' }, { domain: 'second.test', outcome: 'imported' }], recoveryRequired: false } })) }
   const archive = vi.fn(async () => current)
+  const reload = vi.fn(async () => current)
   const copyText = vi.fn<(text: string) => Promise<void>>(async () => {})
-  const browser = { browserImport, copyText, getState: vi.fn(async () => current), saveAndCloseTabGroup: archive, restoreSavedTabGroup: vi.fn(async () => current) } as unknown as HronautApi
+  const browser = { browserImport, reload, copyText, getState: vi.fn(async () => current), saveAndCloseTabGroup: archive, restoreSavedTabGroup: vi.fn(async () => current) } as unknown as HronautApi
   const wrapper = mount(BrowserImportPanel, { props: { workspaceId: 'chosen', state: current, browser, syncState: async value => { await value } }, global: { plugins: [createHronautI18n('en-US')] } })
   const button = (text: string) => wrapper.findAll('button').find(b => b.text() === text)!
-  return { wrapper, browserImport, button, archive, copyText }
+  return { wrapper, browserImport, button, archive, copyText, reload }
 }
+const selectAll = (wrapper: ReturnType<typeof setup>['wrapper']) => wrapper.get('.browser-import-toolbar input').setValue(true)
 describe('browser import picker', () => {
   it('keeps the destination visible and does not read cookies until Continue', async () => {
     const { wrapper, browserImport, button } = setup()
@@ -44,8 +46,8 @@ describe('browser import picker', () => {
     ])
     try {
       await flushPromises()
-      expect(wrapper.findAll('option').map(option => option.text())).toEqual(['Chrome · Avery · Default', 'Chrome · Avery · Profile 10'])
-      await wrapper.get('#browser-import-profile').setValue('second-id')
+      expect(wrapper.findAll('.browser-import-profiles label').map(option => `${option.get('strong').text()} · ${option.get('small').text()}`)).toEqual(['Chrome · Avery · Default', 'Chrome · Avery · Profile 10'])
+      await wrapper.get('input[name="browser-import-profile"][value="second-id"]').setValue()
       expect(browserImport.preview).not.toHaveBeenCalled()
       await button('Continue').trigger('click'); await flushPromises()
       expect(browserImport.preview).toHaveBeenCalledExactlyOnceWith('chosen', 'second-id')
@@ -56,10 +58,10 @@ describe('browser import picker', () => {
       { id: 'chrome-id', browser: 'Chrome', name: 'Default' },
       { id: 'chromium-id', browser: 'Chromium', name: 'Default' }
     ])
-    const chosenId = () => (wrapper.get('#browser-import-profile').element as HTMLSelectElement).value
+    const chosenId = () => (wrapper.findAll<HTMLInputElement>('input[name="browser-import-profile"]').find(option => option.element.checked)?.element.value ?? '')
     try {
       await flushPromises()
-      await wrapper.get('#browser-import-profile').setValue('chromium-id')
+      await wrapper.get('input[name="browser-import-profile"][value="chromium-id"]').setValue()
       await button('Continue').trigger('click'); await flushPromises()
       browserImport.list.mockResolvedValueOnce({ ok: true, value: [
         { id: 'new-chrome-id', browser: 'Chrome', name: 'Default' },
@@ -91,11 +93,11 @@ describe('browser import picker', () => {
     ])
     try {
       await flushPromises()
-      await wrapper.get('#browser-import-profile').setValue('work-id')
+      await wrapper.get('input[name="browser-import-profile"][value="work-id"]').setValue()
       await button('Continue').trigger('click'); await flushPromises()
       browserImport.list.mockResolvedValueOnce({ ok: true, value: [{ id: 'new-default-id', browser: 'Chrome', name: 'Default' }] })
       await button('Back').trigger('click'); await flushPromises()
-      expect((wrapper.get('#browser-import-profile').element as HTMLSelectElement).value).toBe('')
+      expect((wrapper.findAll<HTMLInputElement>('input[name="browser-import-profile"]').find(option => option.element.checked)?.element.value ?? '')).toBe('')
       expect(button('Continue').attributes('disabled')).toBeDefined()
     } finally { wrapper.unmount() }
   })
@@ -105,11 +107,11 @@ describe('browser import picker', () => {
       await flushPromises(); await button('Continue').trigger('click'); await flushPromises()
       await wrapper.get('input[value="first.test"]').setValue(true)
       await wrapper.get('#browser-import-filter').setValue('second')
-      await button('Select all matching sites').trigger('click')
+      await selectAll(wrapper)
       expect(wrapper.text()).toContain('2 of 2 sites selected')
       await button('Import into “Chosen workspace”').trigger('click'); await flushPromises()
-      expect(browserImport.commit).toHaveBeenCalledWith('preview', ['first.test', 'second.test'])
-      expect(wrapper.text()).toContain('Cookies imported: 3')
+      expect(browserImport.commit).toHaveBeenCalledWith('preview', ['first.test', 'second.test'], 'replace')
+      expect(wrapper.text()).toContain('Import finished')
     } finally { wrapper.unmount() }
   })
   it('imports into an active workspace without archiving or closing its tabs', async () => {
@@ -117,12 +119,53 @@ describe('browser import picker', () => {
     const { wrapper, browserImport, button, archive } = setup(active)
     try {
       await flushPromises(); await button('Continue').trigger('click'); await flushPromises()
-      await button('Select all').trigger('click')
+      await selectAll(wrapper)
       expect(button('Import into “Chosen workspace”').attributes('disabled')).toBeUndefined()
       await button('Import into “Chosen workspace”').trigger('click'); await flushPromises()
-      expect(browserImport.commit).toHaveBeenCalledWith('preview', ['first.test', 'second.test'])
+      expect(browserImport.commit).toHaveBeenCalledWith('preview', ['first.test', 'second.test'], 'replace')
       expect(archive).not.toHaveBeenCalled()
-      expect(wrapper.text()).toContain('Open tabs stay open')
+      expect(wrapper.text()).toContain('Import finished')
+    } finally { wrapper.unmount() }
+  })
+  it('asks what to do with sites that have data, keeps trackers out of Select all and names each result', async () => {
+    const active = {
+      ...state, mcpTabGroups: state.savedTabGroups, savedTabGroups: [],
+      tabs: [{ id: 'chat', mcpGroupId: 'chosen', url: 'https://chat.app.test/' }, { id: 'other', mcpGroupId: 'elsewhere', url: 'https://app.test/' }]
+    } as unknown as BrowserState
+    const { wrapper, browserImport, button, reload } = setup(active)
+    const site = (domain: string, more: Partial<BrowserImportSite> = {}): BrowserImportSite => ({ domain, hosts: [domain], lastUsed: null, tracker: false, status: 'new', ...more })
+    browserImport.preview.mockResolvedValueOnce({ ok: true, value: { id: 'preview', expiresAt: Date.now() + 10_000, skipped: 0, sites: [
+      site('app.test', { hosts: ['app.test', 'chat.app.test'], status: 'existing', lastUsed: Date.now() }), site('new.test'),
+      site('barred.test', { status: 'blocked' }), site('ads.test', { tracker: true })
+    ] } })
+    browserImport.commit.mockResolvedValueOnce({ ok: true, value: { recoveryRequired: false, sites: [
+      { domain: 'app.test', outcome: 'replaced' }, { domain: 'new.test', outcome: 'failed' }
+    ] } })
+    try {
+      await flushPromises(); await button('Continue').trigger('click'); await flushPromises()
+      expect(wrapper.text()).toContain('Today · chat.app.test')
+      expect(wrapper.text()).toContain('Ads and trackers · 1')
+      expect(wrapper.get('input[value="barred.test"]').attributes('disabled')).toBeDefined()
+      expect(wrapper.find('.browser-import-existing').exists()).toBe(false)
+      await selectAll(wrapper)
+      expect(wrapper.text()).toContain('2 of 4 sites selected')
+      expect(wrapper.get('.browser-import-existing').text()).toContain('Some of the selected sites already have data in “Chosen workspace”')
+      await wrapper.get('input[value="keep"]').setValue()
+      await wrapper.get('input[value="replace"]').setValue()
+      await button('Import into “Chosen workspace”').trigger('click'); await flushPromises()
+      expect(browserImport.commit).toHaveBeenCalledWith('preview', ['app.test', 'new.test'], 'replace')
+      expect(wrapper.findAll('.browser-import-results li').map(row => row.text())).toEqual(['app.testReplaced', 'new.testNot fully imported'])
+      await button('Reload 1 open tab').trigger('click'); await flushPromises()
+      expect(reload).toHaveBeenCalledExactlyOnceWith('chat')
+      expect(button('Reload 1 open tab')).toBeUndefined()
+    } finally { wrapper.unmount() }
+  })
+  it('says which browsers it looks for when it finds none', async () => {
+    const { wrapper, button } = setup(state, [])
+    try {
+      await flushPromises()
+      expect(wrapper.text()).toContain('No supported browser found')
+      expect(button('Continue').attributes('disabled')).toBeDefined()
     } finally { wrapper.unmount() }
   })
   it('cancels without writing and discards a late preview', async () => {
@@ -140,7 +183,7 @@ describe('browser import picker', () => {
     const { wrapper, browserImport, button } = setup()
     try {
       await flushPromises(); await button('Continue').trigger('click'); await flushPromises()
-      await button('Select all').trigger('click')
+      await selectAll(wrapper)
       if (failure === 'response') browserImport.commit.mockResolvedValueOnce({ ok: false, error: 'workspaceBusy' })
       else browserImport.commit.mockRejectedValueOnce(new Error('Connection lost'))
       await button('Import into “Chosen workspace”').trigger('click'); await flushPromises()
@@ -150,14 +193,14 @@ describe('browser import picker', () => {
       expect(browserImport.commit).toHaveBeenCalledTimes(1)
       await button('Back').trigger('click'); await flushPromises()
       expect(browserImport.list).toHaveBeenCalledTimes(2)
-      browserImport.preview.mockResolvedValueOnce({ ok: true, value: { id: 'fresh-preview', expiresAt: Date.now() + 10000, skipped: 0, sites: [{ domain: 'first.test', count: 1, includesSubdomains: false }] } })
+      browserImport.preview.mockResolvedValueOnce({ ok: true, value: { id: 'fresh-preview', expiresAt: Date.now() + 10000, skipped: 0, sites: [{ domain: 'first.test', hosts: ['first.test'], lastUsed: null, tracker: false, status: 'new' }] } })
       await button('Continue').trigger('click'); await flushPromises()
       expect(browserImport.preview).toHaveBeenCalledTimes(2)
-      await button('Select all').trigger('click')
+      await selectAll(wrapper)
       expect(button('Import into “Chosen workspace”').attributes('disabled')).toBeUndefined()
       await button('Import into “Chosen workspace”').trigger('click'); await flushPromises()
-      expect(browserImport.commit).toHaveBeenLastCalledWith('fresh-preview', ['first.test'])
-      expect(wrapper.text()).toContain('Cookies imported: 3')
+      expect(browserImport.commit).toHaveBeenLastCalledWith('fresh-preview', ['first.test'], 'replace')
+      expect(wrapper.text()).toContain('Import finished')
     } finally { wrapper.unmount() }
   })
   // Main forgets the listed profiles five minutes after listing them, and the picker never listed them again, so after a
@@ -169,7 +212,7 @@ describe('browser import picker', () => {
     ])
     try {
       await flushPromises()
-      await wrapper.get('#browser-import-profile').setValue('old-work')
+      await wrapper.get('input[name="browser-import-profile"][value="old-work"]').setValue()
       browserImport.preview.mockResolvedValueOnce({ ok: false, error: 'expired' } as never)
       browserImport.list.mockResolvedValueOnce({ ok: true, value: [
         { id: 'new-home', browser: 'Chrome', name: 'Home' },
@@ -192,10 +235,10 @@ describe('browser import picker', () => {
       await button('Continue').trigger('click'); await flushPromises()
       expect(browserImport.preview).toHaveBeenCalledTimes(1)
       expect(wrapper.find('[role="alert"]').text()).toBe('This preview expired or its workspace changed. Choose the profile again.')
-      expect(wrapper.findAll('option').map(option => option.text())).toEqual(['Firefox · Default'])
+      expect(wrapper.findAll('.browser-import-profiles label').map(option => `${option.get('strong').text()} · ${option.get('small').text()}`)).toEqual(['Firefox · Default'])
       // Nothing is chosen for the person, so a quick second Continue cannot read another profile.
       expect(button('Continue').attributes('disabled')).toBeDefined()
-      await wrapper.get('#browser-import-profile').setValue('other')
+      await wrapper.get('input[name="browser-import-profile"][value="other"]').setValue()
       await button('Continue').trigger('click'); await flushPromises()
       expect(browserImport.preview).toHaveBeenLastCalledWith('chosen', 'other')
       expect(wrapper.text()).toContain('Choose sites')
@@ -208,7 +251,7 @@ describe('browser import picker', () => {
     const { wrapper, browserImport, button } = setup(state, [{ id: 'old-first', ...twin }, { id: 'old-second', ...twin }])
     try {
       await flushPromises()
-      await wrapper.get('#browser-import-profile').setValue('old-second')
+      await wrapper.get('input[name="browser-import-profile"][value="old-second"]').setValue()
       browserImport.preview.mockResolvedValueOnce({ ok: false, error: 'expired' } as never)
       browserImport.list.mockResolvedValueOnce({ ok: true, value: [{ id: 'new-first', ...twin }, { id: 'new-second', ...twin }] })
       await button('Continue').trigger('click'); await flushPromises()

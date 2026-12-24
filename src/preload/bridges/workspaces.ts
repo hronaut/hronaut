@@ -30,7 +30,7 @@ export const workspacesApi: HronautWorkspacesApi = {
   browserImport: {
     list: (workspaceId) => invoke(BROWSER_IMPORT_IPC.list, workspaceId),
     preview: (workspaceId, profileId) => invoke(BROWSER_IMPORT_IPC.preview, workspaceId, profileId),
-    commit: (previewId, domains) => invoke(BROWSER_IMPORT_IPC.commit, previewId, domains),
+    commit: (previewId, domains, existing) => invoke(BROWSER_IMPORT_IPC.commit, previewId, domains, existing),
     cancel: () => invoke(BROWSER_IMPORT_IPC.cancel)
   }
 }
