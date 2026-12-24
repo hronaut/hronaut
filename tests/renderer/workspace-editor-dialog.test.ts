@@ -194,7 +194,7 @@ it.each(['success', 'failure'] as const)('keeps the current browser import desti
   } finally { wrapper.unmount() }
 })
 
-it('keeps Home templates open when an older workspace editor read finishes', async () => {
+it('keeps browser import open when an older workspace editor read finishes', async () => {
   const state = {
     revision: 1,
     tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false,
@@ -208,47 +208,46 @@ it('keeps Home templates open when an older workspace editor read finishes', asy
     onWorkspaceTransferProgress: vi.fn(() => () => {}), listWorkspaceSites: vi.fn(async () => []), listWorkspaceNavigationAudit: vi.fn(async () => [])
   } })
   const wrapper = mount(WorkspaceEditor, {
-    global: { plugins: [createHronautI18n('en-US')], stubs: { WorkspaceTemplatePanel: { template: '<div>Template content</div>' } } },
+    global: { plugins: [createHronautI18n('en-US')], stubs: { BrowserImportPanel: { template: '<div>Browser import</div>' } } },
     props: { open: false, readState: () => state, canPresent: true, formatNumber: String, syncState: async () => undefined,
       'onUpdate:open': (open: boolean) => { void wrapper.setProps({ open }) } }
   })
   try {
-    const editor = wrapper.vm as unknown as { openExisting: (id: string) => Promise<void>; openTemplates: () => void }
+    const editor = wrapper.vm as unknown as { openExisting: (id: string) => Promise<void>; openImport: (id: string) => void }
     const opening = editor.openExisting('old')
-    editor.openTemplates()
+    editor.openImport('destination')
     await flushPromises()
     resolve(state)
     await opening
     await flushPromises()
-    expect(wrapper.get('#tab-group-editor-title').text()).toBe('Portable workspace templates')
+    expect(wrapper.get('#tab-group-editor-title').text()).toContain('Import sign-ins into')
     expect(wrapper.find('#tab-group-name').exists()).toBe(false)
-    expect(wrapper.text()).toContain('Template content')
+    expect(wrapper.text()).toContain('Browser import')
   } finally { wrapper.unmount() }
 })
 
-it('keeps a busy template operation open when the native menu requests browser import', async () => {
+it('keeps a busy browser import open when a new workspace is requested', async () => {
   const state = { revision: 1, tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false,
     mcpUrl: '', profilePath: '', savedTabGroups: [], mcpTabGroups: [] } as BrowserState
   Object.defineProperty(window, 'hronaut', { configurable: true, value: { onWorkspaceTransferProgress: vi.fn(() => () => {}) } })
   const wrapper = mount(WorkspaceEditor, {
     global: { plugins: [createHronautI18n('en-US')], stubs: {
-      WorkspaceTemplatePanel: { name: 'WorkspaceTemplatePanel', template: '<div>Pending template</div>' },
-      BrowserImportPanel: { template: '<div>Browser import</div>' }
+      BrowserImportPanel: { name: 'BrowserImportPanel', template: '<div>Browser import</div>' }
     } },
     props: { open: false, readState: () => state, canPresent: true, formatNumber: String, syncState: async () => undefined,
       'onUpdate:open': (open: boolean) => { void wrapper.setProps({ open }) } }
   })
   try {
-    const editor = wrapper.vm as unknown as { openTemplates: () => void; openImport: (id: string) => void }
-    editor.openTemplates()
-    await flushPromises()
-    const template = wrapper.findComponent({ name: 'WorkspaceTemplatePanel' }).vm as unknown as { $emit(event: 'busy', value: boolean): void }
-    template.$emit('busy', true)
+    const editor = wrapper.vm as unknown as { openImport: (id: string) => void; openNew: () => Promise<void> }
     editor.openImport('destination')
     await flushPromises()
-    expect(wrapper.get('#tab-group-editor-title').text()).toBe('Portable workspace templates')
-    expect(wrapper.text()).toContain('Pending template')
-    expect(wrapper.text()).not.toContain('Browser import')
+    const panel = wrapper.findComponent({ name: 'BrowserImportPanel' }).vm as unknown as { $emit(event: 'busy', value: boolean): void }
+    panel.$emit('busy', true)
+    await editor.openNew()
+    await flushPromises()
+    expect(wrapper.get('#tab-group-editor-title').text()).toContain('Import sign-ins into')
+    expect(wrapper.text()).toContain('Browser import')
+    expect(wrapper.find('#tab-group-name').exists()).toBe(false)
   } finally { wrapper.unmount() }
 })
 

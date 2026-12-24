@@ -36,13 +36,8 @@ restoration. Permanent deletion removes that workspace and its website data.
 Page-level Site controls can clear selected storage without deleting the whole
 workspace. Use the application History controls separately for global history.
 
-Portable workspace templates are the supported way to move reviewed setup to
-another installation. A template can contain selected workspace names, colors,
-and HTTP(S) start pages. Review names and URLs before saving because either can
-contain private information. A template does not export cookies, credentials,
-saved passwords, or raw private page content. It also excludes local storage,
-tokens, workspace IDs, resume keys, site-access rules, permissions, and profile
-paths. Import creates fresh profiles with direct agent access disabled.
+Hronaut cannot move a workspace to another installation. Create new workspaces
+there and sign in again.
 
 The human-only Copy and Move controls can transfer the cookies, local
 storage and IndexedDB of selected websites between local workspaces. That operation is local profile maintenance,
@@ -61,8 +56,8 @@ management. Expiry does not delete local workspace data.
    MCP sessions and pending dispatches.
 2. Resume only the intended agent-owned workspace with its stable workspace ID
    and private resume key. A workspace name is a human label and grants no
-   access. If the resume key is unavailable, create a fresh workspace or use a
-   reviewed portable template; do not copy profile files into another workspace.
+   access. If the resume key is unavailable, create a fresh workspace; do not
+   copy profile files into another workspace.
 3. Before browser-backed work resumes, revalidate the named workspace, profile,
    account, origin, and tab, plus the current navigation and session generation.
    Recheck the current capability policy and any consequential-action approval.
@@ -81,9 +76,8 @@ After resuming, read-only inspection remains available, but each writer must use
 Use `action: "release-ownership"` for an intentional handoff. Disconnect and
 authentication rotation also revoke ownership automatically.
 
-Replacing a workspace means creating a new isolated profile. Importing a
-template restores reviewed structure and start pages, but does not recreate the
-old browser identity or authenticated sessions. Keep the old workspace archived
+Replacing a workspace means creating a new isolated profile, without the old
+browser identity or authenticated sessions. Keep the old workspace archived
 until the replacement is verified, then delete it from Hronaut when it is no
 longer needed.
 
@@ -95,8 +89,7 @@ enterprise access-control system, or hosted browser fleet. It does not issue an
 external identity, exchange provider tokens, define an organization's access
 policy, or provide records-retention governance.
 
-To stop using Hronaut, save any reviewed portable templates you need, archive or
-permanently delete local workspaces as appropriate, cancel future subscription
+To stop using Hronaut, archive or permanently delete local workspaces as appropriate, cancel future subscription
 renewal through <https://www.creem.io/my-orders/login>, and uninstall the desktop
 application. Cancellation and deletion are separate: canceling stops future
 billing according to the license, while workspace deletion removes local browser

@@ -143,9 +143,7 @@ export const itITAppErrors: AppErrorMessages = {
     sourceUnavailable: 'L’area di lavoro di origine non è disponibile.',
     sourceJustClosed: '“{name}” è stata appena chiusa. Annulla la chiusura per copiarla.',
     forkSiteAccess: 'Una copia di “{name}” può usare solo le regole di Accesso ai siti elencate da “{name}”. Scegli tra le sue regole oppure crea la copia e poi modificane l’Accesso ai siti.',
-    observerRequirements: 'Un osservatore pubblico richiede un’archiviazione temporanea pulita e un’unica origine HTTP(S) con restrizioni.',
-    templateCollisions: 'Risolvi i conflitti tra i nomi delle aree di lavoro prima di importare.',
-    templateRoom: 'Non c’è abbastanza spazio per questo modello. Schede necessarie: {tabs}, libere: {freeTabs}. Aree di lavoro aperte necessarie: {workspaces}, libere: {freeWorkspaces}. Chiudi alcune schede o aree di lavoro, oppure rimuovi aree di lavoro o pagine iniziali da questo modello.'
+    observerRequirements: 'Un osservatore pubblico richiede un’archiviazione temporanea pulita e un’unica origine HTTP(S) con restrizioni.'
   },
   workspaceStorage: {
     busyArchiving: 'L’archiviazione dell’area di lavoro è impegnata nell’archiviazione dell’area di lavoro. Riprova al termine dell’operazione.',

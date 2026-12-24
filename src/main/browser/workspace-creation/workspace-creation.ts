@@ -1,42 +1,11 @@
-import { MAX_BROWSER_TABS, type BrowserState, type BrowserWorkspaceCreateOptions } from '../../../shared/types.js'
-import type { WorkspaceTemplateImportResult } from '../../../shared/workspace-template.js'
+import type { BrowserState, BrowserWorkspaceCreateOptions } from '../../../shared/types.js'
 import { LocalizedError } from '../../localized-error.js'
 import { RetainedBrowserWorkspaceError } from '../workspace-errors.js'
-import { WorkspaceTemplateImporter } from '../workspace-template-import.js'
 import type { Browser } from '../browser.js'
-import { openWorkspaceRoom } from './workspace-capacity.js'
 import { browserState } from '../browser-state/browser-state.js'
 import { createMcpTabGroup, type WorkspaceForkChoice } from '../mcp-tab-groups/create-mcp-tab-group.js'
 import { updateMcpTabGroup } from '../mcp-tab-groups/mcp-tab-groups.js'
 import { closeMcpTabGroup } from '../mcp-tab-groups/close-mcp-tab-group.js'
-import { perBrowser } from '../per-browser.js'
-
-const templateImporter = perBrowser((browser) => new WorkspaceTemplateImporter({
-  existingWorkspaces: () => [...browser.mcpTabGroups.values(), ...browser.savedTabGroups.values()]
-    .map(({ id, name }) => ({ id, name })),
-  room: () => ({ tabs: MAX_BROWSER_TABS - browser.tabs.size, workspaces: openWorkspaceRoom(browser) }),
-  create: async (entry) => {
-    const workspace = await createMcpTabGroup(browser, entry.name, entry.color, 'scratch', undefined, false, undefined, undefined, entry.description)
-    updateMcpTabGroup(browser, workspace.id, { agentAccess: false })
-    return workspace.id
-  },
-  openStartPages: async (workspaceId, urls) => {
-    // A template can open many pages at once; they load a few at a time.
-    for (const url of urls) {
-      await browser.createTab({ url, active: false, focus: false, mcpGroupId: workspaceId, loadsInTurn: true })
-    }
-  },
-  remove: async (workspaceId) => { await closeMcpTabGroup(browser, workspaceId) }
-}))
-
-/**
- * Creates the workspaces a template describes, each without agent access
- * and with its start pages open in the background, using one importer for
- * every template.
- */
-export async function importWorkspaceTemplate(browser: Browser, text: string): Promise<WorkspaceTemplateImportResult> {
-  return templateImporter(browser).import(text)
-}
 
 /**
  * Creates a workspace from the workspace editor and shows its first tab,

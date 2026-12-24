@@ -147,9 +147,7 @@ export const enUSAppErrors = {
     sourceUnavailable: 'Source workspace is unavailable.',
     sourceJustClosed: '"{name}" was just closed. Undo the close to copy it.',
     forkSiteAccess: 'A copy of "{name}" can use only Site access rules that "{name}" lists. Choose from its rules, or create the copy and then change its Site access.',
-    observerRequirements: 'A public observer requires clean scratch storage and one restricted HTTP(S) origin.',
-    templateCollisions: 'Resolve workspace name collisions before importing.',
-    templateRoom: 'There is not enough room for this template. Tabs needed: {tabs}, free: {freeTabs}. Open workspaces needed: {workspaces}, free: {freeWorkspaces}. Close some tabs or workspaces, or remove workspaces or start pages from this template.'
+    observerRequirements: 'A public observer requires clean scratch storage and one restricted HTTP(S) origin.'
   },
   workspaceStorage: {
     busyArchiving: 'Workspace storage is busy archiving the workspace. Try again after that operation finishes.',

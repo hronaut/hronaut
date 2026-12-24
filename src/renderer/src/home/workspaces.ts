@@ -264,7 +264,7 @@ export function mountWorkspaces(data: HomeBootstrap, api: HronautHomeApi, signal
     const menu = control.closest<HTMLDetailsElement>('.card-menu')
     if (menu) { menu.open = false; menu.querySelector('summary')?.focus({ preventScroll: true }) }
     const actionView = control.dataset.workspaceAction
-    if (actionView === 'create' || actionView === 'templates') void action({ view: actionView })
+    if (actionView === 'create') void action({ view: actionView })
     else if (WORKSPACE_ACTIONS.includes(actionView as WorkspaceActionView) && control.dataset.workspaceId) {
       void action({ view: actionView as WorkspaceActionView, workspaceId: control.dataset.workspaceId })
     }

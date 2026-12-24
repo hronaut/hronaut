@@ -143,9 +143,7 @@ export const ptBRAppErrors: AppErrorMessages = {
     sourceUnavailable: 'O espaço de trabalho de origem está indisponível.',
     sourceJustClosed: '“{name}” acabou de ser fechado. Desfaça o fechamento para copiá-lo.',
     forkSiteAccess: 'Uma cópia de “{name}” só pode usar as regras de Acesso a sites que “{name}” lista. Escolha entre as regras dele ou crie a cópia e depois altere o Acesso a sites dela.',
-    observerRequirements: 'Um observador público requer um armazenamento temporário limpo e uma única origem HTTP(S) restrita.',
-    templateCollisions: 'Resolva os conflitos de nomes de espaços de trabalho antes de importar.',
-    templateRoom: 'Não há espaço suficiente para este modelo. Guias necessárias: {tabs}, livres: {freeTabs}. Espaços de trabalho abertos necessários: {workspaces}, livres: {freeWorkspaces}. Feche algumas guias ou espaços de trabalho, ou remova espaços de trabalho ou páginas iniciais deste modelo.'
+    observerRequirements: 'Um observador público requer um armazenamento temporário limpo e uma única origem HTTP(S) restrita.'
   },
   workspaceStorage: {
     busyArchiving: 'O armazenamento do espaço de trabalho está ocupado arquivando o espaço de trabalho. Tente novamente quando essa operação terminar.',

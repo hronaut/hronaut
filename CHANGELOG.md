@@ -29,6 +29,10 @@ All notable changes to Hronaut are documented in this file.
 - **Import from browser…** can bring a sign-in to a site you already opened or imported in the workspace. It skipped every such site, so you stayed signed out; now choosing a site that has data here replaces its cookies, and its row says so before you import.
 - A key that does not open the other browser's cookies is reported, instead of an empty list of sites.
 
+### Removed
+
+- Portable workspace templates are gone from Home, the workspace dialog and the docs. To set up a new workspace from one you have, create it with a copy of that workspace's data.
+
 ## [3.14.52] - 2026-12-24
 
 ### Changed

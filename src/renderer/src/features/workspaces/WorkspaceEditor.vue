@@ -20,7 +20,6 @@ import HumanWaitingPanel from './HumanWaitingPanel.vue'
 import WorkspaceContinuityPanel from './WorkspaceContinuityPanel.vue'
 import WorkspaceIdentity from './WorkspaceIdentity.vue'
 import WorkspaceSiteList from './WorkspaceSiteList.vue'
-import WorkspaceTemplatePanel from './WorkspaceTemplatePanel.vue'
 import WorkspaceWebsites from './WorkspaceWebsites.vue'
 import { useWorkspaceEditorController } from './useWorkspaceEditorController.js'
 
@@ -37,8 +36,6 @@ const { t, locale } = useI18n({ useScope: 'global' })
 const panel = ref<HTMLElement | null>(null)
 const importTarget = ref<string | null>(null)
 const importBusy = ref(false)
-const templateView = ref(false)
-const templateBusy = ref(false)
 const browser = window.hronaut
 // Cookies are read only from browsers on Linux.
 const canImport = (window.hronautShell?.windowChrome.platform ?? 'linux') === 'linux'
@@ -48,8 +45,8 @@ const page = ref<'workspace' | 'copy' | 'decisions'>('workspace')
 const importFrom = ref<string | null>(null)
 const decisionsWaiting = ref(0)
 const agentsSuspended = ref(false)
-watch(open, (value) => { if (!value) { templateView.value = false; importTarget.value = null } })
-function close(): void { if (!templateBusy.value && !importBusy.value) void closeEditor() }
+watch(open, (value) => { if (!value) importTarget.value = null })
+function close(): void { if (!importBusy.value) void closeEditor() }
 const {
   mode,
   workspaceId,
@@ -111,14 +108,13 @@ const {
 
 const workspaceName = (id: string | null): string => availableWorkspaces.value.find(group => group.id === id)?.name ?? ''
 const deletionBlocked = computed(() => deletionProtected.value || props.readState().mcpTabGroups.some(group => group.id === workspaceId.value && group.deletionProtected))
-const busy = computed(() => dismissBlocked.value || templateBusy.value || importBusy.value)
-const form = computed(() => !importTarget.value && !templateView.value && mode.value !== 'transfer')
+const busy = computed(() => dismissBlocked.value || importBusy.value)
+const form = computed(() => !importTarget.value && mode.value !== 'transfer')
 const home = computed(() => form.value && page.value === 'workspace')
-const copying = computed(() => !importTarget.value && !templateView.value && (mode.value === 'transfer' || page.value === 'copy'))
+const copying = computed(() => !importTarget.value && (mode.value === 'transfer' || page.value === 'copy'))
 const back = computed(() => importTarget.value ? importFrom.value !== null : form.value && page.value !== 'workspace')
 const heading = computed(() => {
   if (importTarget.value) return t('browserImport.title', { name: workspaceName(importTarget.value) })
-  if (templateView.value) return t('workspaceTemplates.title')
   if (copying.value) return t(transferMode.value === 'move' ? 'workspaceEditor.moveTitle' : 'workspaceEditor.copyTitle')
   return t('workspaceEditor.decisions')
 })
@@ -171,7 +167,7 @@ async function keepFocusThrough(action: () => Promise<unknown>): Promise<void> {
 function changed(): void { if (mode.value === 'edit') void commit() }
 function chooseAnyWebsite(): void { navigationMode.value = 'unrestricted'; changed() }
 function submit(): void {
-  if (importTarget.value || templateView.value) return
+  if (importTarget.value) return
   if (copying.value) void keepFocusThrough(transferStorage)
   else if (mode.value === 'create') void keepFocusThrough(create)
   else changed()
@@ -195,7 +191,6 @@ async function goBack(): Promise<void> {
 async function openAt(id: string, next: typeof page.value): Promise<void> {
   if (busy.value) return
   importTarget.value = null
-  templateView.value = false
   page.value = next
   decisionsWaiting.value = 0
   agentsSuspended.value = false
@@ -224,33 +219,23 @@ async function openDecisions(id: string): Promise<void> {
 async function openNew(): Promise<void> {
   if (busy.value) return
   importTarget.value = null
-  templateView.value = false
   page.value = 'workspace'
   await openNewEditor()
 }
 async function openTransfer(sourceWorkspaceId?: string): Promise<void> {
   if (busy.value) return
   importTarget.value = null
-  templateView.value = false
   await openTransferEditor(sourceWorkspaceId)
 }
 
 async function openImport(id: string, from: string | null = null): Promise<void> {
   if (busy.value || !props.canPresent) return
   if (!(await closeEditor())) return
-  templateView.value = false
   importFrom.value = from
   importTarget.value = id
   open.value = true
 }
-async function openTemplates(): Promise<void> {
-  if (busy.value || !props.canPresent) return
-  if (!(await closeEditor())) return
-  importTarget.value = null
-  templateView.value = true
-  open.value = true
-}
-defineExpose({ openImport, openExisting, openCopy, openDecisions, openNew, openTransfer, openTemplates, close })
+defineExpose({ openImport, openExisting, openCopy, openDecisions, openNew, openTransfer, close })
 onBeforeUnmount(dispose)
 </script>
 
@@ -291,13 +276,12 @@ onBeforeUnmount(dispose)
             ><IconClose aria-hidden="true" /></UiButton>
           </div>
         </header>
-        <UiNotice v-if="error && !importTarget && !templateView" class="workspace-editor-error" tone="danger" role="alert">{{ error }}</UiNotice>
+        <UiNotice v-if="error && !importTarget" class="workspace-editor-error" tone="danger" role="alert">{{ error }}</UiNotice>
 
         <BrowserImportPanel
           v-if="importTarget" :key="importTarget" :workspace-id="importTarget" :state="readState()" :browser="browser"
           :sync-state="syncState" @busy="importBusy = $event" @close="close"
         />
-        <WorkspaceTemplatePanel v-else-if="templateView" :state="readState()" :browser="browser" :sync-state="syncState" @busy="templateBusy = $event" />
 
         <div v-else-if="copying" class="workspace-editor-body">
           <div class="workspace-row">

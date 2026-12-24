@@ -317,11 +317,7 @@ export function registerAppIpc(services: AppIpcServices): void {
     userAttention: userAttentionState,
     mcpServer: () => mcpRuntime.server,
     quietUserAttention,
-    endUserAttention,
-    mainWindow: () => mainWindowRefs.window,
-    showOpenDialog: (window, options) => dialog.showOpenDialog(window, options),
-    showSaveDialog: (window, options) => dialog.showSaveDialog(window, options),
-    text
+    endUserAttention
   })
   const cancelBrowserImport = registerBrowserImportIpc({
     ipcMain: ipc,

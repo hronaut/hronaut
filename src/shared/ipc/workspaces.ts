@@ -10,19 +10,12 @@ import type {
   BrowserWorkspaceStorageTransferResult
 } from '../types.js'
 import type { WorkspaceContinuityReport } from '../workspace-continuity.js'
-import type { WorkspaceTemplateImportResult } from '../workspace-template.js'
 import type { EventChannel, InvokeChannel } from './channel.js'
 
-/** Workspaces: making, editing, archiving and closing them, their templates, data, navigation policy, continuity and the decisions agents ask the person for in them. */
+/** Workspaces: making, editing, archiving and closing them, their data, navigation policy, continuity and the decisions agents ask the person for in them. */
 export const WORKSPACES_IPC = {
   /** Shell → main: makes a workspace, starting empty or with a copy of another workspace's data. */
   create: 'browser:create-workspace' as InvokeChannel<[options: BrowserWorkspaceCreateOptions], BrowserState>,
-  /** Shell → main: reads a template file the person picks; null when they picked none. */
-  openTemplateFile: 'browser:open-workspace-template-file' as InvokeChannel<[], string | null>,
-  /** Shell → main: saves the reviewed template text to a file the person picks; false when they picked none. */
-  saveTemplateFile: 'browser:save-workspace-template-file' as InvokeChannel<[reviewedText: string], boolean>,
-  /** Shell → main: makes the workspaces a template describes. */
-  importTemplate: 'browser:import-workspace-template' as InvokeChannel<[text: string], WorkspaceTemplateImportResult & { state: BrowserState }>,
   /** Shell → main: renames the workspace. */
   rename: 'browser:rename-tab-group' as InvokeChannel<[groupId: string, name: string], BrowserState>,
   /** Shell → main: changes the workspace's name, description, color, preferences or agent access. */

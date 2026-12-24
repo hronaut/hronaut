@@ -48,7 +48,7 @@ export async function runHomeWorkspaceAction(
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new TypeError('Invalid workspace action')
   const request = input as HomeWorkspaceAction
   const state = buildBrowserState(manager)
-  if (request.view === 'create' || request.view === 'templates') {
+  if (request.view === 'create') {
     edit({ view: request.view })
     return homeWorkspaceState(manager)
   }

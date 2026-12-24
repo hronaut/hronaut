@@ -33,7 +33,7 @@ async function exposed(name: string, path: string): Promise<Method> {
   return method as Method
 }
 
-// Values as main sends and takes them: a state with no tabs open, an Undo offer's token, a workspace template, emulation and incident ids, a reproduction checkpoint.
+// Values as main sends and takes them: a state with no tabs open, an Undo offer's token, emulation and incident ids, a reproduction checkpoint.
 const browserState = { tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false, mcpUrl: 'http://127.0.0.1:47321/mcp', profilePath: '/home/person/.config/Hronaut', mcpTabGroups: [], savedTabGroups: [] }
 const undoToken = 'c0ffee00-0000-4000-8000-000000000001'
 const phoneViewport = { width: 390, height: 844, deviceScaleFactor: 3, mobile: true, touch: true, orientation: 'portrait' }
@@ -41,7 +41,6 @@ const darkEnvironment = { ...DEFAULT_BROWSER_ENVIRONMENT, colorScheme: 'dark' }
 const draftId = 'c0ffee00-0000-4000-8000-000000000004'
 const previewId = 'c0ffee00-0000-4000-8000-000000000005'
 const reproCheckpoint = { context: 'c0ffee00-0000-4000-8000-000000000006', condition: 'urlPath', path: '/checkout', reviewed: true }
-const workspaceTemplate = JSON.stringify({ format: 'hronaut-workspace-template', version: 1, sourcePlatform: 'linux', workspaces: [{ name: 'Research', color: 'blue', startPages: ['https://example.com/'] }] })
 
 // Each call the shell makes, with the channel and arguments main receives; the names are the wire's and stay as they were.
 const invokes: Array<[api: string, method: string, args: unknown[], channel: string, sent: unknown[]]> = [
@@ -138,9 +137,6 @@ const invokes: Array<[api: string, method: string, args: unknown[], channel: str
   ['hronaut', 'discardIncident', [], 'browser:incident-discard', []],
   ['hronaut', 'saveIncident', [{ draftId, previewId, reviewed: true }], 'browser:incident-save', [{ draftId, previewId, reviewed: true }]],
   ['hronaut', 'createWorkspace', [{ name: 'Research', color: 'blue', storage: 'scratch' }], 'browser:create-workspace', [{ name: 'Research', color: 'blue', storage: 'scratch' }]],
-  ['hronaut', 'openWorkspaceTemplateFile', [], 'browser:open-workspace-template-file', []],
-  ['hronaut', 'saveWorkspaceTemplateFile', [workspaceTemplate], 'browser:save-workspace-template-file', [workspaceTemplate]],
-  ['hronaut', 'importWorkspaceTemplate', [workspaceTemplate], 'browser:import-workspace-template', [workspaceTemplate]],
   ['hronaut', 'renameTabGroup', ['workspace-1', 'Research'], 'browser:rename-tab-group', ['workspace-1', 'Research']],
   ['hronaut', 'updateTabGroup', ['workspace-1', { color: 'green', agentAccess: false }], 'browser:update-tab-group', ['workspace-1', { color: 'green', agentAccess: false }]],
   ['hronaut', 'reviewWorkspaceContinuity', ['workspace-1'], 'browser:review-workspace-continuity', ['workspace-1']],

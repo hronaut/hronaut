@@ -2470,12 +2470,5 @@
   "workspace-switcher.e2e.ts › switches, finds and restores workspaces from the rail, Ctrl/Cmd+K and the command palette": 4.6,
   "workspace-tabs-design.e2e.ts › backward Tab reveals a previous workspace trailing creation button beyond its sticky name": 3.1,
   "workspace-tabs-design.e2e.ts › nests tabs and trailing creation inside each horizontal workspace": 6.6,
-  "workspace-tabs-design.e2e.ts › nests tabs and trailing creation inside each vertical workspace": 9.1,
-  "workspace-template.e2e.ts › imports fresh isolated profiles without sharing authenticated storage or selecting their tabs": 2.4,
-  "workspace-template.e2e.ts › invalid file selection hides filesystem paths and invalid export preserves its destination": 1.8,
-  "workspace-template.e2e.ts › keeps a maximum-size template preview usable in dark mode without creating profiles": 3.6,
-  "workspace-template.e2e.ts › native file selection previews without profile changes and export writes only reviewed metadata": 1.8,
-  "workspace-template.e2e.ts › refuses a template that needs more tabs than Hronaut can open, before creating any workspace": 4.6,
-  "workspace-template.e2e.ts › rejects collisions and rolls back new profiles when initial tab rendering fails": 2.2,
-  "workspace-template.e2e.ts › reviews templates through the editor before export and resolves import collisions without implicit submission": 2.9
+  "workspace-tabs-design.e2e.ts › nests tabs and trailing creation inside each vertical workspace": 9.1
 }
