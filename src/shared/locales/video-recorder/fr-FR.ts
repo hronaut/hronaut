@@ -52,7 +52,7 @@ export const frFRVideoRecorder = {
   title: 'Enregistreur vidéo',
   description: 'Composez des clips avec son, légendes et mouvements de caméra',
   privacy: 'Le démarrage enregistre le contenu de la page de l’onglet cible, y compris les données personnelles. Utilisez un compte de démonstration et vérifiez avant de partager.',
-  limits: 'WebM / VP9 + audio Opus facultatif · jusqu’à 2 minutes · 1280 × 720 · jusqu’à 30 fps. Jusqu’à trois onglets peuvent enregistrer indépendamment. Gardez Hronaut visible et ne modifiez pas la taille de chaque source. Les fenêtres masquées, les superpositions de confiance et la mise en veille suspendent la capture. Les enregistrements bruts disparaissent à la fermeture de l’onglet.',
+  limits: 'WebM / VP9 + audio Opus facultatif · jusqu’à 2 minutes · 1920 × 1080 · jusqu’à 30 fps. Jusqu’à trois onglets peuvent enregistrer indépendamment. Gardez Hronaut visible et ne modifiez pas la taille de chaque source. Les fenêtres masquées, les superpositions de confiance et la mise en veille suspendent la capture. Les enregistrements bruts disparaissent à la fermeture de l’onglet.',
   status: {
     idle: 'Prêt à enregistrer',
     recording: 'Enregistrement vidéo en cours',

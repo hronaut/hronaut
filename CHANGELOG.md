@@ -6,6 +6,7 @@ All notable changes to Hronaut are documented in this file.
 
 ### Changed
 
+- Video recordings keep the page's own size up to 1920 × 1080, instead of 1280 × 720, with sharper text. Recording takes about a third of the main process time it took and a fifth of the memory.
 - Thumbnails in Home's Tabs view are sharp on high-density displays.
 
 ### Fixed

@@ -9,23 +9,24 @@ Recording is explicitly started for a specific HTTP(S) tab, including a backgrou
 pixels (including any personal data on screen), without browser chrome or audio.
 Use a demo account and review the result before sharing. Nothing is uploaded.
 
-A recording samples the page 30 times a second, fitting the viewport inside
-1280 × 720 without upscaling. While Hronaut shows the tab, each sample takes the newest frame
-from Chromium's screencast of the page, already encoded as JPEG, so the video follows the page's own
-paints and recording costs the main process no capture or encoding; a sample with nothing newly drawn
-repeats the last frame and shares its bytes. A tab in the background, which Chromium draws for no
-screencast, is copied instead, at most 12 times a second, and its other samples repeat the last copy;
-so is a shown tab until its screencast runs and while it cannot, as with the page's Developer Tools
-open, when it is tried again each second. Samples keep a fixed 30-a-second cadence; one more than a
-sample late starts the cadence again instead of catching up in a burst. The two ways of capturing may
-round the scaled size a pixel or two apart, and the export scales every frame to the first frame's size;
-a larger change is a changed viewport, also on resume, which checks the page against the sizes the
+A recording samples the page 30 times a second at its own size, scaled down only to fit inside
+1920 × 1080. While Hronaut shows the tab, a hidden page of Hronaut's own receives the tab's frames from
+Chromium as they are drawn and encodes them as they come (H.264, or VP9 where the computer encodes no
+H.264), so recording costs the main process no capture or encoding, and a recording stays small in
+memory. That page is sandboxed, has no Node, preload or network, may capture only the recorded tab, and
+goes away when the recording pauses or stops. A sample with nothing newly drawn repeats the last frame
+and shares its bytes; a picture that stays is first encoded a few more times, which sharpens it. The
+first frame is a copy of the page, and so are those of a tab Chromium does not draw or whose frames
+have not started or have ended, when they are asked for again each second; copies are made at most
+12 times a second, and the samples between them repeat the last one. Samples keep a fixed 30-a-second
+cadence; one more than a sample late starts the cadence again instead of catching up in a burst. A
+changed viewport pauses the recording, also on resume, which checks the page against the sizes the
 recording started with. A frame drawn while the page loads or for a document it replaced, and a sample
 while the page loads, add none, and the last frame never repeats for another document: a new document
 that drew nothing since it loaded is copied. So a load that takes over three seconds pauses capture as
 a gap, and a renderer that crashed pauses it at once.
-Each recording is limited to two minutes and 256 MiB of distinct JPEG frames; at most three recordings
-are retained and may capture concurrently. Exports encode VP9 at 6 Mbit/s and 30 frames a second. Each recording keeps its original tab and workspace. A stopped recording stays
+Each recording is limited to two minutes and 256 MiB of encoded frames; at most three recordings
+are retained and may capture concurrently. Exports encode VP9 at 10 Mbit/s and 30 frames a second. Each recording keeps its original tab and workspace. A stopped recording stays
 open to edit, render, inspect and export after its tab moves to another site; a
 paused one resumes only at its origin. Video control calls do not
 trigger Follow agent; other tools retain their normal follow behavior without
@@ -35,7 +36,7 @@ on discard, tab closure, workspace closure/archive, or application exit. Explici
 exports are saved in the configured download directory with collision-safe filenames; one exported from
 Hronaut's own controls into a download directory Hronaut cannot write to asks where to save it instead,
 and `browser_video` then reports its filename without the folder the person chose. An export may take
-five minutes, or 150 ms a frame for a longer video, and ends at once if its encoder's renderer stops.
+five minutes, or 300 ms a frame for a longer video, and ends at once if its encoder's renderer stops.
 
 Keep Hronaut visible and each recording viewport at a fixed size. The source tab
 need not be selected. Background frames reuse the existing per-tab rendering
@@ -90,11 +91,11 @@ recorder or encoder bridge.
   Clear/new/edit/close, workspace changes, cancellation and authority loss
   invalidate an in-flight result.
 
-  Operational limits: at most 12 selected JPEGs, 4 MiB per JPEG and **8 MiB aggregate
-  selected bytes**, intrinsic dimensions at most 1280×720, output at most 2048×2048,
+  Operational limits: at most 12 selected frames and **48 MiB of encoded frames
+  that they decode from**, frames at most 1920×1080, output at most 2048×2048,
   and returned PNG at most 4 MiB (checked before arrayBuffer/base64/IPC). Frames are
-  decoded sequentially and their decoded dimensions checked before drawing. One
-  inspection runs at a time with no queue. A five-second deadline initiates rejection
+  decoded in order, a few at a time, and their decoded dimensions checked before drawing. One
+  inspection runs at a time with no queue. A ten-second deadline initiates rejection
   and teardown; the slot and selected-frame references remain held until renderer
   exit is confirmed, unless the job ended before its renderer took any frame.
   Uncertain cleanup quarantines inspection until Hronaut restarts.

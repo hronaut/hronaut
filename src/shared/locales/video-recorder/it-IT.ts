@@ -52,7 +52,7 @@ export const itITVideoRecorder = {
   title: 'Registratore video',
   description: 'Componi clip con suoni, didascalie e movimenti dell’inquadratura',
   privacy: 'Avviando la registrazione verrà registrato il contenuto della pagina nella scheda di destinazione, inclusi i dati personali. Usa un account demo e controlla il risultato prima di condividerlo.',
-  limits: 'WebM / VP9 + audio Opus facoltativo · fino a 2 minuti · 1280 × 720 · fino a 30 fps. Fino a tre schede possono registrare in modo indipendente. Mantieni Hronaut visibile e non cambiare le dimensioni di ciascuna sorgente. Finestre nascoste, overlay affidabili e sospensione del computer mettono in pausa l’acquisizione. Le registrazioni non elaborate scompaiono quando la scheda viene chiusa.',
+  limits: 'WebM / VP9 + audio Opus facoltativo · fino a 2 minuti · 1920 × 1080 · fino a 30 fps. Fino a tre schede possono registrare in modo indipendente. Mantieni Hronaut visibile e non cambiare le dimensioni di ciascuna sorgente. Finestre nascoste, overlay affidabili e sospensione del computer mettono in pausa l’acquisizione. Le registrazioni non elaborate scompaiono quando la scheda viene chiusa.',
   status: {
     idle: 'Pronto per registrare',
     recording: 'Registrazione video in corso',

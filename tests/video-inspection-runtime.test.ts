@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { SelectedVideoFrame } from '../src/main/browser/video-inspection-frames.js'
+import type { VideoFrameSelection } from '../src/main/browser/video-inspection-frames.js'
 const runtime = vi.hoisted(() => ({ alive: false, exitConfirmed: true, calls: [] as string[], mode: 'normal', abort: undefined as (()=>void)|undefined, output: '', pid: 101 }))
 vi.mock('electron', async () => {
   const { EventEmitter } = await import('node:events')
@@ -28,12 +28,12 @@ beforeEach(()=>{
   const png=Buffer.alloc(33);Buffer.from('89504e470d0a1a0a','hex').copy(png);png.writeUInt32BE(13,8);png.write('IHDR',12);png.writeUInt32BE(512,16);png.writeUInt32BE(312,20);runtime.output=png.toString('base64')
 })
 afterEach(()=>vi.useRealTimers())
-const frames: SelectedVideoFrame[] = [{data:new Uint8Array([1]),sequence:1,sourceTimeMs:0,width:64,height:32}]
+const frames: VideoFrameSelection = { frames: [{chunk:0,sequence:1,sourceTimeMs:0}], chunks: [{id:0,timeMs:0,data:new Uint8Array([1]),key:true,codec:'vp8'}] }
 it('validates between every sequential transport and accepts only the expected PNG geometry',async()=>{
   const {inspectVideoFrames}=await import('../src/main/browser/video-inspection.js')
   const validate=vi.fn();const result=await inspectVideoFrames(frames,new AbortController().signal,validate)
   expect(result.byteLength).toBe(33);expect(validate.mock.calls.length).toBeGreaterThan(5)
-  expect(runtime.calls.map(code=>code.split('.')[2]?.split('(')[0])).toEqual(['begin','frame','finish'])
+  expect(runtime.calls.map(code=>code.split('.')[2]?.split('(')[0])).toEqual(['begin','chunks','frame','finish'])
   expect(runtime.alive).toBe(false)
   const oversized=Buffer.from(runtime.output,'base64');oversized.writeUInt32BE(9999,16);runtime.output=oversized.toString('base64')
   await expect(inspectVideoFrames(frames,new AbortController().signal,()=>{})).rejects.toThrow('dimensions')
@@ -50,7 +50,7 @@ it.each(['deadline','abort','authority','crash'] as const)('settles %s, rejects 
   await vi.advanceTimersByTimeAsync(1)
   if(mode==='abort')controller.abort()
   if(mode==='authority')current=false
-  await vi.advanceTimersByTimeAsync(mode==='deadline'?5000:100)
+  await vi.advanceTimersByTimeAsync(mode==='deadline'?10_000:100)
   await rejection
   expect(runtime.alive).toBe(false)
   runtime.mode='normal';await expect(inspectVideoFrames(frames,new AbortController().signal,()=>{})).resolves.toBeInstanceOf(Uint8Array)

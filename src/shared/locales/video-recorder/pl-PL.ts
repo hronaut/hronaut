@@ -52,7 +52,7 @@ export const plPLVideoRecorder = {
   title: 'Rejestrator wideo',
   description: 'Twórz klipy z dźwiękiem, napisami i ruchami kamery',
   privacy: 'Po rozpoczęciu nagrywana jest zawartość strony w docelowej karcie, w tym dane osobowe. Użyj konta demonstracyjnego i sprawdź nagranie przed udostępnieniem.',
-  limits: 'WebM / VP9 + opcjonalny dźwięk Opus · do 2 minut · 1280 × 720 · do 30 fps. Niezależnie mogą nagrywać maksymalnie trzy karty. Pozostaw Hronaut widoczny i nie zmieniaj rozmiaru żadnego źródła. Ukryte okna, zaufane nakładki i uśpienie wstrzymują przechwytywanie. Surowe nagrania znikają po zamknięciu karty.',
+  limits: 'WebM / VP9 + opcjonalny dźwięk Opus · do 2 minut · 1920 × 1080 · do 30 fps. Niezależnie mogą nagrywać maksymalnie trzy karty. Pozostaw Hronaut widoczny i nie zmieniaj rozmiaru żadnego źródła. Ukryte okna, zaufane nakładki i uśpienie wstrzymują przechwytywanie. Surowe nagrania znikają po zamknięciu karty.',
   status: {
     idle: 'Gotowe do nagrywania',
     recording: 'Nagrywanie wideo',

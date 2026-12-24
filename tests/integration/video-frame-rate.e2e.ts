@@ -1,7 +1,9 @@
+import { readFile } from 'node:fs/promises'
+import type { Page } from '@playwright/test'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import type { HronautApi } from '../../src/shared/types.js'
 import type { BrowserVideoState } from '../../src/shared/video.js'
-import { videoJpegDimensions } from '../../src/main/browser/video-inspection-frames.js'
+import { jpegDimensions } from '../../src/main/browser/page-screencast/jpeg-dimensions.js'
 import { test, expect, text } from './capability-fixtures.js'
 
 type ApiWindow = Window & { hronaut: HronautApi }
@@ -16,7 +18,29 @@ async function animate(electronApp: Parameters<typeof waitForSettledPageBounds>[
     : 'window.spin=false;void 0'), { url, running })
 }
 
-test('a video of an animating page keeps 30 samples a second from page paints, beside a frame stream', async ({ capabilities, electronApp }, testInfo) => {
+/** The color at one point 100 px from the top in each of `count` consecutive frames of the clip, from this time on. */
+function framesOf(page: Page, data: string, fromMs: number, count: number, x = 100): Promise<string[]> {
+  return page.evaluate(async ({ data, fromMs, count, x }) => {
+    const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))], { type: 'video/webm' }))
+    const video = document.createElement('video')
+    try {
+      video.src = url; video.muted = true
+      await new Promise<void>((resolve, reject) => { video.onloadeddata = () => resolve(); video.onerror = () => reject(new Error('Decode failed')) })
+      const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1
+      const context = canvas.getContext('2d')!
+      const colors: string[] = []
+      for (let index = 0; index < count; index += 1) {
+        video.currentTime = (fromMs + (index + 0.5) * 1000 / 30) / 1000
+        await new Promise<void>(resolve => { video.onseeked = () => resolve() })
+        context.drawImage(video, x, 100, 1, 1, 0, 0, 1, 1)
+        colors.push(context.getImageData(0, 0, 1, 1).data.join())
+      }
+      return colors
+    } finally { video.removeAttribute('src'); video.load(); URL.revokeObjectURL(url) }
+  }, { data, fromMs, count, x })
+}
+
+test('a video of an animating page keeps 30 samples a second from page paints, beside a frame stream', async ({ capabilities, electronApp, appWindow }, testInfo) => {
   const { client, tabId, fixtureUrl } = capabilities
   await waitForSettledPageBounds(electronApp, fixtureUrl)
   await animate(electronApp, fixtureUrl, true)
@@ -37,9 +61,9 @@ test('a video of an animating page keeps 30 samples a second from page paints, b
     const first = await video('start')
     expect(first.frameCount).toBe(1)
     await expect.poll(async () => (await video('get')).durationMs, { timeout: 10_000 }).toBeGreaterThanOrEqual(2000)
-    // While the recording runs, the page's screencast is at its 1280 x 720; the stream still returns its own size.
+    // The recording takes the page's frames beside the stream, which still returns its own size.
     const during = await streamCall({ action: 'read', maxFrames: 2, waitMs: 2000 })
-    const sizes = during.content.filter(item => item.type === 'image').map(item => videoJpegDimensions(Buffer.from((item as { data: string }).data, 'base64')))
+    const sizes = during.content.filter(item => item.type === 'image').map(item => jpegDimensions(Buffer.from((item as { data: string }).data, 'base64')))
     expect(sizes.length).toBeGreaterThan(0)
     for (const size of sizes) expect(size.width <= 320 && size.height <= 180, JSON.stringify(size)).toBe(true)
     const stopped = await video('stop')
@@ -47,9 +71,11 @@ test('a video of an animating page keeps 30 samples a second from page paints, b
     // The old capture copied the page every 83 ms plus its own ~30 ms, about 9 frames a second.
     expect(stopped.frameCount * 1000 / stopped.durationMs).toBeGreaterThanOrEqual(24)
     expect(stopped.width).toBeGreaterThan(0)
-    // Repeats share bytes, so the bytes show the page's own new frames: well over ten a second of them.
-    expect(stopped.bytes).toBeGreaterThan(first.bytes * 10 * stopped.durationMs / 1000)
-    // The frame stream shares the page's screencast and keeps running after the recording stops.
+    // The canvas has another color in each of the page's own frames, so distinct ones show frames that are not repeats.
+    const exported = await video('export')
+    const colors = await framesOf(appWindow, (await readFile(exported.exported!.path)).toString('base64'), 1000, 30)
+    expect(new Set(colors).size, JSON.stringify(colors)).toBeGreaterThanOrEqual(20)
+    // The frame stream keeps running after the recording stops.
     const before = await stream({ action: 'read', waitMs: 0 })
     const after = await stream({ action: 'read', after: before.cursor, waitMs: 2000 })
     expect(after.status).toBe('FRAMES')
@@ -79,7 +105,7 @@ test('a video of a still page keeps its time by repeating the last frame without
   await video('clear')
 })
 
-test('a video keeps recording, by copying the page, while its tab is in the background or its Developer Tools are open', async ({ capabilities, electronApp, appWindow }, testInfo) => {
+test('a video keeps recording while its tab is in the background or its Developer Tools are open', async ({ capabilities, electronApp, appWindow }, testInfo) => {
   const { client, tabId, fixtureUrl } = capabilities
   await waitForSettledPageBounds(electronApp, fixtureUrl)
   await animate(electronApp, fixtureUrl, true)
@@ -106,19 +132,15 @@ test('a video keeps recording, by copying the page, while its tab is in the back
     const background = await grows('background', drawn)
     await appWindow.evaluate(id => (window as unknown as ApiWindow).hronaut.selectTab(id), tabId)
     const back = await grows('shown again', background)
-    // The app's own way: it hands the page from its debugger to Developer Tools, so the screencast ends and copies go on.
-    const pageDebugger = () => electronApp.evaluate(({ webContents }, url) => {
-      const page = webContents.getAllWebContents().find(contents => contents.getURL() === url)!
-      return { devTools: page.isDevToolsOpened(), attached: page.debugger.isAttached() }
-    }, fixtureUrl)
+    const devToolsOpen = () => electronApp.evaluate(({ webContents }, url) => (
+      webContents.getAllWebContents().find(contents => contents.getURL() === url)!.isDevToolsOpened()
+    ), fixtureUrl)
     expect(await appWindow.evaluate(id => (window as unknown as ApiWindow).hronaut.toggleDevTools(id), tabId)).toBe(true)
-    await expect.poll(async () => (await pageDebugger()).devTools).toBe(true)
+    await expect.poll(devToolsOpen).toBe(true)
     const devTools = await grows('Developer Tools open', back)
-    expect(await pageDebugger()).toEqual({ devTools: true, attached: false })
     await electronApp.evaluate(({ webContents }, url) => webContents.getAllWebContents().find(page => page.getURL() === url)!.closeDevTools(), fixtureUrl)
+    await expect.poll(devToolsOpen).toBe(false)
     await grows('Developer Tools closed', devTools)
-    // The screencast runs again once Developer Tools close.
-    await expect.poll(async () => (await pageDebugger()).attached).toBe(true)
     const stopped = await video('stop')
     await testInfo.attach('video-background', { body: JSON.stringify(stopped), contentType: 'application/json' })
     expect(stopped.notice).toBeUndefined()
@@ -137,5 +159,33 @@ test('a video of a page whose renderer crashed pauses instead of repeating its l
   await expect.poll(async () => (await video('get')).frameCount).toBeGreaterThanOrEqual(2)
   await electronApp.evaluate(({ webContents }, url) => webContents.getAllWebContents().find(page => page.getURL() === url)!.forcefullyCrashRenderer(), fixtureUrl)
   await expect.poll(async () => (await video('get')).status, { timeout: 10_000 }).toBe('paused')
+  await video('clear')
+})
+
+test('a video shows the colors of the page, in its first frame and in those Chromium draws later', async ({ capabilities, electronApp, appWindow }) => {
+  const { client, tabId, fixtureUrl } = capabilities
+  await waitForSettledPageBounds(electronApp, fixtureUrl)
+  const colors = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [13, 17, 23], [124, 58, 237], [255, 204, 0], [128, 128, 128]]
+  await electronApp.evaluate(async ({ webContents }, { url, colors }) => webContents.getAllWebContents().find(p => p.getURL() === url)!.executeJavaScript(
+    `document.body.innerHTML=${JSON.stringify(colors.map((color, index) => `<div style="position:fixed;top:0;left:${index * 60}px;width:60px;height:200px;background:rgb(${color})"></div>`).join('')
+      + '<p id="count" style="position:fixed;top:220px"></p>')};let count=0;setInterval(()=>{document.getElementById('count').textContent=count++},30);`
+      + 'new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(0))))'), { url: fixtureUrl, colors })
+  const video = async (action: string): Promise<BrowserVideoState> => {
+    const result = await client.callTool({ name: 'browser_video', arguments: { tabId, action } }) as CallToolResult
+    expect(result.isError, text(result)).not.toBe(true)
+    return JSON.parse(text(result)) as BrowserVideoState
+  }
+  await video('start')
+  await expect.poll(async () => (await video('get')).durationMs, { timeout: 10_000 }).toBeGreaterThanOrEqual(2000)
+  await video('stop')
+  const data = (await readFile((await video('export')).exported!.path)).toString('base64')
+  for (const fromMs of [0, 1500]) {
+    for (const [index, color] of colors.entries()) {
+      const [shown] = await framesOf(appWindow, data, fromMs, 1, index * 60 + 30)
+      for (const [channel, value] of shown!.split(',').slice(0, 3).entries()) {
+        expect(Math.abs(Number(value) - color[channel]!), `${fromMs} ms: rgb(${color}) shows as ${shown}`).toBeLessThanOrEqual(12)
+      }
+    }
+  }
   await video('clear')
 })

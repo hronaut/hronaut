@@ -4,7 +4,7 @@ import { videoSourceTime, type BrowserVideoOptions } from '../src/shared/video.j
 
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(10_000) })
 afterEach(() => vi.useRealTimers())
-const frame = { data: new Uint8Array([1]), width: 2, height: 2 }
+const frame = { data: new Uint8Array([1]), key: true, codec: 'vp8', width: 2, height: 2 }
 function fixture() {
   const recorder = new BrowserVideoRecorder({ now: () => Date.now(), changed() {}, render: async () => new Uint8Array([1]), save: async () => ({ filename: 'test.webm', path: '/test.webm' }) })
   const capture = vi.fn<() => Promise<typeof frame | null>>(async () => frame)

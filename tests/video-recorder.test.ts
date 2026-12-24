@@ -7,7 +7,7 @@ afterEach(() => vi.useRealTimers())
 function fixture() {
   const host = { changed: vi.fn(), render: vi.fn<VideoRecorderHost['render']>(async () => new Uint8Array([1, 2, 3])), save: vi.fn<VideoRecorderHost['save']>(async () => ({ filename: 'video.webm', path: '/downloads/video.webm' })), now: () => Date.now() }
   const recorder = new BrowserVideoRecorder(host)
-  const capture = vi.fn(async (): Promise<VideoCaptureResult> => ({ data: new Uint8Array([4, 5, 6]), width: 640, height: 360 }))
+  const capture = vi.fn(async (): Promise<VideoCaptureResult> => ({ data: new Uint8Array([4, 5, 6]), key: true, codec: 'vp8', width: 640, height: 360 }))
   const validate = vi.fn()
   const source = vi.fn()
   const manage = (action: 'get' | 'start' | 'pause' | 'resume' | 'stop' | 'render' | 'export' | 'clear') => recorder.manage('tab', { action }, capture, validate, source)
@@ -58,12 +58,12 @@ it('saves an export through the writer its caller chose, and keeps none when the
 it('drops an in-flight frame after pause and resume instead of appending it to the new timeline', async () => {
   const { recorder, manage, capture } = fixture()
   await manage('start')
-  let release!: (value: { data: Uint8Array<ArrayBuffer>; width: number; height: number }) => void
+  let release!: (value: { data: Uint8Array<ArrayBuffer>; key: boolean; codec: string; width: number; height: number }) => void
   capture.mockImplementationOnce(() => new Promise(resolve => { release = resolve }))
   await vi.advanceTimersByTimeAsync(100)
   await manage('pause')
   await manage('resume')
-  release({ data: new Uint8Array([99]), width: 640, height: 360 })
+  release({ data: new Uint8Array([99]), key: true, codec: 'vp8', width: 640, height: 360 })
   await vi.advanceTimersByTimeAsync(1)
   expect(recorder.state('tab').frameCount).toBe(1)
   recorder.destroy()
@@ -72,7 +72,7 @@ it('drops an in-flight frame after pause and resume instead of appending it to t
 it('pauses without retaining pixels when authority changes during a capture', async () => {
   const { recorder, manage, capture, validate } = fixture()
   await manage('start')
-  capture.mockImplementationOnce(async () => { validate.mockImplementation(() => { throw new Error('revoked') }); return { data: new Uint8Array([99]), width: 640, height: 360 } })
+  capture.mockImplementationOnce(async () => { validate.mockImplementation(() => { throw new Error('revoked') }); return { data: new Uint8Array([99]), key: true, codec: 'vp8', width: 640, height: 360 } })
   await vi.advanceTimersByTimeAsync(100)
   expect(recorder.state('tab')).toMatchObject({ status: 'paused', frameCount: 1, notice: VIDEO_RECORDING_NOTICES.conditions })
   recorder.destroy()
@@ -80,11 +80,11 @@ it('pauses without retaining pixels when authority changes during a capture', as
 
 it('cleans up timers and late captures when a tab closes', async () => {
   const { recorder, manage, capture } = fixture()
-  let release!: (value: { data: Uint8Array<ArrayBuffer>; width: number; height: number }) => void
+  let release!: (value: { data: Uint8Array<ArrayBuffer>; key: boolean; codec: string; width: number; height: number }) => void
   capture.mockImplementationOnce(() => new Promise(resolve => { release = resolve }))
   const started = manage('start')
   recorder.clear('tab')
-  release({ data: new Uint8Array([1]), width: 640, height: 360 })
+  release({ data: new Uint8Array([1]), key: true, codec: 'vp8', width: 640, height: 360 })
   await started
   await vi.advanceTimersByTimeAsync(1000)
   expect(recorder.state('tab')).toMatchObject({ status: 'idle', frameCount: 0 })
@@ -118,7 +118,7 @@ it('applies a pause asked for during the first frame once that frame is taken', 
   await vi.advanceTimersByTimeAsync(100)
   expect(paused).toBe(false)
   expect(recorder.state('tab').status).toBe('recording')
-  frame({ data: new Uint8Array([4, 5, 6]), width: 640, height: 360 })
+  frame({ data: new Uint8Array([4, 5, 6]), key: true, codec: 'vp8', width: 640, height: 360 })
   await starting
   await pausing
   expect(recorder.state('tab')).toMatchObject({ status: 'paused', frameCount: 1 })
@@ -164,7 +164,7 @@ it('lets a caller that cancels stop waiting for an export', async () => {
 
 it('bounds memory, duration and number of retained recordings', async () => {
   const { recorder, capture, validate, manage } = fixture()
-  capture.mockResolvedValueOnce({ data: new Uint8Array(VIDEO_LIMITS.bytes), width: 640, height: 360 })
+  capture.mockResolvedValueOnce({ data: new Uint8Array(VIDEO_LIMITS.bytes), key: true, codec: 'vp8', width: 640, height: 360 })
   await manage('start'); await vi.advanceTimersByTimeAsync(100)
   expect(recorder.state('tab')).toMatchObject({ status: 'stopped', bytes: VIDEO_LIMITS.bytes, frameCount: 1, notice: VIDEO_RECORDING_NOTICES.sizeLimit })
   await manage('clear'); await manage('start')
@@ -324,8 +324,8 @@ it('drops why capture paused by itself once the person stops it, and keeps a lim
   expect(recorder.state('tab')).toMatchObject({ status: 'stopped' })
   expect(recorder.state('tab').notice).toBeUndefined()
   await manage('clear')
-  capture.mockImplementation(async () => ({ data: new Uint8Array([4, 5, 6]), width: 640, height: 360 }))
-  capture.mockResolvedValueOnce({ data: new Uint8Array(VIDEO_LIMITS.bytes), width: 640, height: 360 })
+  capture.mockImplementation(async () => ({ data: new Uint8Array([4, 5, 6]), key: true, codec: 'vp8', width: 640, height: 360 }))
+  capture.mockResolvedValueOnce({ data: new Uint8Array(VIDEO_LIMITS.bytes), key: true, codec: 'vp8', width: 640, height: 360 })
   await manage('start'); await vi.advanceTimersByTimeAsync(100)
   expect(recorder.state('tab').status).toBe('stopped')
   await manage('stop')
@@ -335,7 +335,7 @@ it('drops why capture paused by itself once the person stops it, and keeps a lim
 
 it('keeps 30 samples a second when each capture takes 20 ms', async () => {
   const { recorder, manage, capture } = fixture()
-  capture.mockImplementation(() => new Promise(resolve => { setTimeout(() => resolve({ data: new Uint8Array([4]), width: 640, height: 360 }), 20) }))
+  capture.mockImplementation(() => new Promise(resolve => { setTimeout(() => resolve({ data: new Uint8Array([4]), key: true, codec: 'vp8', width: 640, height: 360 }), 20) }))
   const started = manage('start')
   await vi.advanceTimersByTimeAsync(1000)
   await started
@@ -382,7 +382,7 @@ it('resumes with the capture of the call that resumes, given the sizes of the on
   const { recorder, capture, validate, source } = fixture()
   await recorder.manage('tab', { action: 'start' }, capture, validate, source)
   await recorder.manage('tab', { action: 'pause' }, capture, validate, source)
-  const resumed: VideoCapture = Object.assign(vi.fn(async (): Promise<VideoCaptureResult> => ({ data: new Uint8Array([7]), width: 640, height: 360 })), {
+  const resumed: VideoCapture = Object.assign(vi.fn(async (): Promise<VideoCaptureResult> => ({ data: new Uint8Array([7]), key: true, codec: 'vp8', width: 640, height: 360 })), {
     continueFrom: vi.fn()
   })
   const before = capture.mock.calls.length
@@ -419,11 +419,11 @@ it('reports a repeat of the last frame as the newest retained frame', async () =
 it('keeps the recording\'s size across a rounding difference between capture paths, and pauses for a changed viewport', async () => {
   const { recorder, manage, capture } = fixture()
   await manage('start')
-  capture.mockImplementation(async () => ({ data: new Uint8Array([8]), width: 640, height: 358 }))
+  capture.mockImplementation(async () => ({ data: new Uint8Array([8]), key: true, codec: 'vp8', width: 640, height: 358 }))
   await vi.advanceTimersByTimeAsync(100)
   expect(recorder.state('tab')).toMatchObject({ status: 'recording', width: 640, height: 360 })
   expect(recorder.state('tab').frameCount).toBeGreaterThan(1)
-  capture.mockImplementation(async () => ({ data: new Uint8Array([9]), width: 600, height: 338 }))
+  capture.mockImplementation(async () => ({ data: new Uint8Array([9]), key: true, codec: 'vp8', width: 600, height: 338 }))
   await vi.advanceTimersByTimeAsync(100)
   expect(recorder.state('tab')).toMatchObject({ status: 'paused', width: 640, height: 360, notice: VIDEO_RECORDING_NOTICES.conditions })
   recorder.destroy()

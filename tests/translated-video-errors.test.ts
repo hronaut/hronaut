@@ -70,7 +70,7 @@ afterEach(() => vi.useRealTimers())
 function recorder(extra: { loadAudio?: () => Promise<Uint8Array> } = {}) {
   const host = { ...extra, changed: vi.fn(), render: vi.fn(async () => new Uint8Array([1])), save: vi.fn(async () => ({ filename: 'video.webm', path: '/downloads/video.webm' })), now: () => Date.now() }
   const video = new BrowserVideoRecorder(host)
-  const capture = vi.fn(async () => ({ data: new Uint8Array([4, 5, 6]), width: 640, height: 360 }))
+  const capture = vi.fn(async () => ({ data: new Uint8Array([4, 5, 6]), key: true, codec: 'vp8', width: 640, height: 360 }))
   const manage = (tabId: string, options: Parameters<BrowserVideoRecorder['manage']>[1]) => video.manage(tabId, options, capture, vi.fn(), vi.fn())
   return { video, manage }
 }

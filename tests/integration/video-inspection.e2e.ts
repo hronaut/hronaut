@@ -130,7 +130,7 @@ for(const mode of ['timeout','crash'] as const){
       const busy=await video(client,tabId,'inspect',request(state));expect(busy.isError).toBe(true);expect(text(busy)).toContain('already running')
       if(mode==='crash')await electronApp.evaluate(({webContents})=>webContents.getAllWebContents().find(contents=>contents.getURL().includes('video-inspection.html'))!.forcefullyCrashRenderer())
       const result=await pending;expect(result.isError).toBe(true);expect(result.content.some(item=>item.type==='image')).toBe(false)
-      if(mode==='timeout')expect(text(result)).toContain('five-second')
+      if(mode==='timeout')expect(text(result)).toContain('ten-second')
       await release(electronApp)
       await expect.poll(()=>electronApp.evaluate(({webContents})=>webContents.getAllWebContents().filter(contents=>contents.getURL().includes('video-inspection.html')).length)).toBe(0)
       const next=await video(client,tabId,'inspect',request(state));expect(next.isError,text(next)).not.toBe(true)
@@ -159,44 +159,32 @@ test('revokes an actual capability while an inspection is pending',async({capabi
   }finally{await release(electronApp);await pending?.catch(()=>undefined);await client.close()}
 })
 
-for(const bound of ['dimensions','aggregate','png'] as const){
-  test(`rejects actual retained ${bound} bounds without returning pixels`,async({capabilities,electronApp,appWindow})=>{
-    const {client,tabId,fixtureUrl,fixtureOrigin}=capabilities
-    // A tab Hronaut draws is recorded from its screencast; a background tab is copied, whose copies this test replaces.
-    await appWindow.evaluate(async url=>(window as unknown as {hronaut:HronautApi}).hronaut.newTab({url,active:true}),`${fixtureOrigin}/?human`)
-    // Replace only recorder capture responses with generated pixels; thumbnail/page data stays untouched.
-    await electronApp.evaluate(({webContents,nativeImage},{url,bound})=>{
-      const page=webContents.getAllWebContents().find(contents=>contents.getURL()===url)!
-      const original=page.capturePage.bind(page)
-      const width=bound==='aggregate'?1280:512,height=bound==='aggregate'?720:288
-      const pixels=Buffer.alloc(width*height*4);let seed=42
-      page.capturePage=async(...args:Parameters<Electron.WebContents['capturePage']>)=>{
-        if(!args[1]?.stayHidden||!args[1]?.stayAwake)return original(...args)
-      for(let offset=0;offset<pixels.length;offset+=4){for(let channel=0;channel<3;channel++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;pixels[offset+channel]=seed>>>24}pixels[offset+3]=255}
-        const image=nativeImage.createFromBitmap(pixels,{width,height}),resize=image.resize.bind(image)
-        image.resize=options=>{
-          const resized=resize(options),encode=resized.toJPEG.bind(resized)
-          resized.toJPEG=()=>{
-            const bytes=encode(bound==='aggregate'?100:95)
-            if(bound==='dimensions')for(let i=2;i<bytes.length-8;i++){if(bytes[i]===255&&bytes[i+1]===192){bytes.writeUInt16BE(2000,i+7);break}}
-            return bytes
-          }
-          return resized
-        }
-        return image
-      }
-      ;(globalThis as typeof globalThis & {__restoreVideoFixture?:()=>void}).__restoreVideoFixture=()=>{page.capturePage=original}
-    },{url:fixtureUrl,bound})
-    try{
-      expect((await video(client,tabId,'start')).isError).not.toBe(true)
-      await expect.poll(async()=>JSON.parse(text(await video(client,tabId,'get'))).frameCount).toBeGreaterThanOrEqual(bound==='dimensions'?1:36)
-      const state=JSON.parse(text(await video(client,tabId,'stop'))) as BrowserVideoState
-      const result=await video(client,tabId,'inspect',request(state))
-      expect(result.isError).toBe(true);expect(result.content.some(item=>item.type==='image')).toBe(false)
-      expect(text(result)).toContain(bound==='dimensions'?'JPEG':bound==='aggregate'?'8 MiB':'4 MiB')
-      expect(await electronApp.evaluate(({webContents})=>webContents.getAllWebContents().filter(contents=>contents.getURL().includes('video-inspection.html')).length)).toBe(0)
-    }finally{
-      await electronApp.evaluate(()=>{const globals=globalThis as typeof globalThis & {__restoreVideoFixture?:()=>void};globals.__restoreVideoFixture?.();delete globals.__restoreVideoFixture})
+test('rejects an inspection sheet over its size limit without returning pixels',async({capabilities,electronApp,appWindow})=>{
+  const {client,tabId,fixtureUrl,fixtureOrigin}=capabilities
+  // A tab Hronaut draws is recorded as Chromium draws it; a background tab is copied, whose copies this test replaces.
+  await appWindow.evaluate(async url=>(window as unknown as {hronaut:HronautApi}).hronaut.newTab({url,active:true}),`${fixtureOrigin}/?human`)
+  // Replace only recorder capture responses with generated pixels; thumbnail/page data stays untouched.
+  await electronApp.evaluate(({webContents,nativeImage},{url})=>{
+    const page=webContents.getAllWebContents().find(contents=>contents.getURL()===url)!
+    const original=page.capturePage.bind(page)
+    const width=512,height=288
+    const pixels=Buffer.alloc(width*height*4);let seed=42
+    page.capturePage=async(...args:Parameters<Electron.WebContents['capturePage']>)=>{
+      if(!args[1]?.stayHidden||!args[1]?.stayAwake)return original(...args)
+    for(let offset=0;offset<pixels.length;offset+=4){for(let channel=0;channel<3;channel++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;pixels[offset+channel]=seed>>>24}pixels[offset+3]=255}
+      return nativeImage.createFromBitmap(pixels,{width,height})
     }
-  })
-}
+    ;(globalThis as typeof globalThis & {__restoreVideoFixture?:()=>void}).__restoreVideoFixture=()=>{page.capturePage=original}
+  },{url:fixtureUrl})
+  try{
+    expect((await video(client,tabId,'start')).isError).not.toBe(true)
+    await expect.poll(async()=>JSON.parse(text(await video(client,tabId,'get'))).frameCount).toBeGreaterThanOrEqual(36)
+    const state=JSON.parse(text(await video(client,tabId,'stop'))) as BrowserVideoState
+    const result=await video(client,tabId,'inspect',request(state))
+    expect(result.isError).toBe(true);expect(result.content.some(item=>item.type==='image')).toBe(false)
+    expect(text(result)).toContain('4 MiB')
+    expect(await electronApp.evaluate(({webContents})=>webContents.getAllWebContents().filter(contents=>contents.getURL().includes('video-inspection.html')).length)).toBe(0)
+  }finally{
+    await electronApp.evaluate(()=>{const globals=globalThis as typeof globalThis & {__restoreVideoFixture?:()=>void};globals.__restoreVideoFixture?.();delete globals.__restoreVideoFixture})
+  }
+})

@@ -52,7 +52,7 @@ export const viVNVideoRecorder = {
   title: 'Trình quay video',
   description: 'Dựng đoạn video với âm thanh, phụ đề và chuyển động máy quay',
   privacy: 'Khi bắt đầu, nội dung trang của thẻ mục tiêu sẽ được ghi lại, bao gồm cả dữ liệu cá nhân. Hãy dùng tài khoản minh họa và xem lại trước khi chia sẻ.',
-  limits: 'WebM / VP9 + âm thanh Opus tùy chọn · tối đa 2 phút · 1280 × 720 · tối đa 30 fps. Tối đa ba thẻ có thể quay độc lập. Hãy giữ Hronaut hiển thị và giữ nguyên kích thước của từng nguồn. Cửa sổ bị ẩn, lớp phủ đáng tin cậy và chế độ ngủ sẽ tạm dừng việc ghi. Bản ghi thô sẽ biến mất khi thẻ đóng.',
+  limits: 'WebM / VP9 + âm thanh Opus tùy chọn · tối đa 2 phút · 1920 × 1080 · tối đa 30 fps. Tối đa ba thẻ có thể quay độc lập. Hãy giữ Hronaut hiển thị và giữ nguyên kích thước của từng nguồn. Cửa sổ bị ẩn, lớp phủ đáng tin cậy và chế độ ngủ sẽ tạm dừng việc ghi. Bản ghi thô sẽ biến mất khi thẻ đóng.',
   status: {
     idle: 'Sẵn sàng quay',
     recording: 'Đang quay video',

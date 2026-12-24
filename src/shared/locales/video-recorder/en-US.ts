@@ -52,7 +52,7 @@ export const enUSVideoRecorder = {
   title: 'Video recorder',
   description: 'Compose clips with sound, captions and camera moves',
   privacy: 'Starting records the target tab’s page content, including personal data. Use a demo account and review before sharing.',
-  limits: 'WebM / VP9 + optional Opus audio · up to 2 minutes · 1280 × 720 · up to 30 fps. Up to three tabs can record independently. Keep Hronaut visible and each source size unchanged. Hidden windows, trusted overlays and sleep pause capture. Raw recordings disappear when the tab closes.',
+  limits: 'WebM / VP9 + optional Opus audio · up to 2 minutes · 1920 × 1080 · up to 30 fps. Up to three tabs can record independently. Keep Hronaut visible and each source size unchanged. Hidden windows, trusted overlays and sleep pause capture. Raw recordings disappear when the tab closes.',
   status: {
     idle: 'Ready to record',
     recording: 'Recording video',

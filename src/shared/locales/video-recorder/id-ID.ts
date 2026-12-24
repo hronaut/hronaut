@@ -52,7 +52,7 @@ export const idIDVideoRecorder = {
   title: 'Perekam video',
   description: 'Susun klip dengan suara, teks keterangan, dan gerakan kamera',
   privacy: 'Memulai perekaman akan merekam konten halaman tab target, termasuk data pribadi. Gunakan akun demo dan tinjau sebelum membagikan.',
-  limits: 'WebM / VP9 + audio Opus opsional · maksimal 2 menit · 1280 × 720 · maksimal 30 fps. Hingga tiga tab dapat merekam secara terpisah. Biarkan Hronaut tetap terlihat dan ukuran setiap sumber tidak berubah. Jendela tersembunyi, overlay tepercaya, dan mode tidur akan menjeda pengambilan. Rekaman mentah hilang saat tab ditutup.',
+  limits: 'WebM / VP9 + audio Opus opsional · maksimal 2 menit · 1920 × 1080 · maksimal 30 fps. Hingga tiga tab dapat merekam secara terpisah. Biarkan Hronaut tetap terlihat dan ukuran setiap sumber tidak berubah. Jendela tersembunyi, overlay tepercaya, dan mode tidur akan menjeda pengambilan. Rekaman mentah hilang saat tab ditutup.',
   status: {
     idle: 'Siap merekam',
     recording: 'Merekam video',

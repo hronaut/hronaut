@@ -1,5 +1,5 @@
 import { VIDEO_INSPECTION_LIMITS, videoInspectionSchema, type BrowserVideoInspectionOptions, type VideoInspectionReport } from '../../shared/video-inspection.js'
-import { selectVideoFrames, type SelectedVideoFrame } from './video-inspection-frames.js'
+import { selectVideoFrames, type VideoFrameSelection } from './video-inspection-frames.js'
 import { randomUUID } from 'node:crypto'
 import { LocalizedError } from '../localized-error.js'
 import type { ExportFileWriter } from './unique-download-file.js'
@@ -14,22 +14,24 @@ export interface PendingVideoInspection {
   discard(): void
 }
 
-interface CapturedFrame { data: Uint8Array; width: number; height: number }
+interface CapturedFrame { data: Uint8Array; key: boolean; codec: string; width: number; height: number }
 /** How far a frame's size may differ from the recording's before it counts as a changed viewport. */
 const VIDEO_SIZE_ROUNDING_PX = 4
 /** The page's newest frame: null before there is one, 'unchanged' when the page drew nothing new since the last. */
 export type VideoCaptureResult = CapturedFrame | 'unchanged' | null
 /** The page sizes a capture checks each frame against, fixed by the recording's first frames. */
 export interface VideoCaptureSizes {
-  viewport?: { width: number; height: number }
+  view?: { width: number; height: number }
   copy?: { width: number; height: number }
   frame?: { width: number; height: number }
 }
 /**
- * Takes a frame; release stops whatever the capture keeps running while the recording does not, and continueFrom gives
- * a resume's capture the sizes of the one before.
+ * Takes a frame. prepare readies what the first frame needs, so that costs the recording no time; release stops
+ * whatever the capture keeps running while the recording does not; and continueFrom gives a resume's capture the sizes
+ * of the one before.
  */
 export type VideoCapture = (() => Promise<VideoCaptureResult>) & {
+  prepare?: () => Promise<void>
   release?: () => void
   sizes?: VideoCaptureSizes
   continueFrom?: (previous: VideoCapture) => void
@@ -61,7 +63,7 @@ interface Recording {
   audioAssets: Map<string, Uint8Array>
 }
 export interface VideoRecorderHost {
-  inspect?(frames: readonly SelectedVideoFrame[], signal: AbortSignal, validate: () => void): Promise<Uint8Array>
+  inspect?(selection: VideoFrameSelection, signal: AbortSignal, validate: () => void): Promise<Uint8Array>
   changed(): void
   render(plan: VideoRenderPlan, frames: readonly VideoFrame[], signal: AbortSignal, validate: () => void, assets?: readonly { id: string; data: Uint8Array }[]): Promise<Uint8Array>
   /** Saves the rendered video through saveFile when the caller chose one; undefined when the person chose not to save it. */
@@ -141,7 +143,7 @@ export class BrowserVideoRecorder {
     let image: Uint8Array | undefined
     if (selected.frames.length) {
       if (!this.host.inspect) throw new Error('Video inspection is unavailable')
-      image = await this.host.inspect(selected.frames, signal ? AbortSignal.any([signal, recording.abort.signal]) : recording.abort.signal, assertCurrent)
+      image = await this.host.inspect(selected, signal ? AbortSignal.any([signal, recording.abort.signal]) : recording.abort.signal, assertCurrent)
     }
     assertCurrent()
     const pending: PendingVideoInspection = { report, image, assertCurrent, discard: () => { pending.image = undefined } }
@@ -188,6 +190,11 @@ export class BrowserVideoRecorder {
       this.holdBusy(r)
       this.host.changed()
       try {
+        if (capture.prepare) {
+          // A capture that cannot start leaves the recording paused, as one whose first frame fails.
+          await capture.prepare().catch(() => undefined)
+          r.clockOrigin = r.runningSince = r.lastFrameAt = this.now()
+        }
         await this.sample(tabId, r)
       } finally { this.releaseBusy(r) }
       this.schedule(tabId, r)
@@ -216,6 +223,16 @@ export class BrowserVideoRecorder {
       // The capture of this call, which checks this call's authority while it starts the page's frames again.
       r.validate = validate
       capture.continueFrom?.(r.capture)
+      if (capture.prepare) {
+        this.holdBusy(r)
+        try {
+          await capture.prepare().catch(() => undefined)
+          current()
+        } catch (error) {
+          capture.release?.()
+          throw error
+        } finally { this.releaseBusy(r) }
+      }
       r.capture = capture
       r.captureRevision += 1
       r.runningSince = this.now()
@@ -371,20 +388,19 @@ export class BrowserVideoRecorder {
         const last = r.frames.at(-1)
         if (!last) return
         r.lastFrameAt = this.now()
-        r.frames.push(Object.freeze({ timeMs, data: last.data }))
+        r.frames.push(Object.freeze({ ...last, timeMs }))
         r.lastFrameTiming = this.frameTiming(r, startedAt, completedAt, revision)
         r.state.frameCount = r.frames.length
         return
       }
       if (r.state.bytes + frame.data.byteLength > VIDEO_LIMITS.bytes) { this.halt(r, 'stopped', VIDEO_RECORDING_NOTICES.sizeLimit); return }
       if (!frame.data.byteLength || !frame.width || !frame.height) throw new Error('Empty frame')
-      // The screencast and a copy of the page round its scaled size apart by a pixel or two; the export scales each frame
-      // to the recording's size, the first frame's. A larger difference is a viewport that changed.
+      // Frames keep the recording's size, the first frame's; another size is a viewport that changed.
       const resized = Math.abs(frame.width - r.state.width) > VIDEO_SIZE_ROUNDING_PX || Math.abs(frame.height - r.state.height) > VIDEO_SIZE_ROUNDING_PX
       if (r.frames.length && resized) throw new Error('Viewport changed')
       r.lastFrameAt = this.now()
       if (!r.frames.length) Object.assign(r.state, { width: frame.width, height: frame.height })
-      r.frames.push(Object.freeze({ timeMs: r.frames.length ? timeMs : 0, data: Uint8Array.from(frame.data) }))
+      r.frames.push(Object.freeze({ timeMs: r.frames.length ? timeMs : 0, data: Uint8Array.from(frame.data), key: frame.key, codec: frame.codec }))
       r.lastFrameTiming = this.frameTiming(r, startedAt, completedAt, revision)
       Object.assign(r.state, { frameCount: r.frames.length, bytes: r.state.bytes + frame.data.byteLength })
       if (r.frames.length % VIDEO_LIMITS.framesPerSecond === 0) this.host.changed()

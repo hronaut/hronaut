@@ -1,7 +1,7 @@
 import type { WebContents } from 'electron'
 import type { Browser } from '../browser.js'
 import { withDebugger } from '../debugger-lease/debugger-lease.js'
-import { videoJpegDimensions } from '../video-inspection-frames.js'
+import { jpegDimensions } from './jpeg-dimensions.js'
 
 export interface ScreencastSettings { maxWidth: number; maxHeight: number; quality: number; everyNthFrame: number }
 
@@ -72,7 +72,7 @@ function encodedBefore(hub: Hub, data: string): ScreencastSettings | undefined {
   const before = hub.before
   if (!before) return undefined
   let size: { width: number; height: number } | undefined
-  try { size = videoJpegDimensions(Buffer.from(data, 'base64')) } catch { size = undefined }
+  try { size = jpegDimensions(Buffer.from(data, 'base64')) } catch { size = undefined }
   if (size && size.width <= before.settings.maxWidth && size.height <= before.settings.maxHeight && before.frames < CHROMIUM_FRAMES_IN_FLIGHT) {
     before.frames += 1
     return before.settings

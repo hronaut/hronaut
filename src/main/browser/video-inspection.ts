@@ -2,21 +2,23 @@ import { app, BrowserWindow } from 'electron'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { VIDEO_INSPECTION_LIMITS as LIMITS } from '../../shared/video-inspection.js'
-import type { SelectedVideoFrame } from './video-inspection-frames.js'
+import { videoChunkBatches } from './video-chunks.js'
+import type { VideoFrameSelection } from './video-inspection-frames.js'
 
 // A quarantined job deliberately retains its pins and admission until application exit.
-let activeJob: { frames: readonly SelectedVideoFrame[]; quarantined: boolean } | undefined
+let activeJob: { selection: VideoFrameSelection; quarantined: boolean } | undefined
 
 /**
  * One transient sandboxed compositor; no queue, page access, file exports or persistent image cache. Every inspection
  * shares one in-memory session, since Electron keeps each session it creates until Hronaut quits.
  */
-export async function inspectVideoFrames(frames: readonly SelectedVideoFrame[], signal: AbortSignal, validate: () => void): Promise<Uint8Array> {
+export async function inspectVideoFrames(selection: VideoFrameSelection, signal: AbortSignal, validate: () => void): Promise<Uint8Array> {
+  const { frames, chunks } = selection
   if (activeJob) throw new Error(activeJob.quarantined ? 'Video inspection cleanup is uncertain; restart Hronaut before inspecting again' : 'A video inspection is already running; wait for it to finish')
-  if (!frames.length || frames.length > LIMITS.frames || frames.reduce((sum, frame) => sum + frame.data.byteLength, 0) > LIMITS.selectedBytes) throw new Error('Video inspection exceeds its frame or byte limit')
+  if (!frames.length || frames.length > LIMITS.frames || chunks.reduce((sum, chunk) => sum + chunk.data.byteLength, 0) > LIMITS.selectedBytes) throw new Error('Video inspection exceeds its frame or byte limit')
   validate()
   if (signal.aborted) throw new Error('Video inspection cancelled')
-  const job = { frames, quarantined: false }
+  const job = { selection, quarantined: false }
   activeJob = job
   let window: BrowserWindow | undefined
   let pid = 0
@@ -40,11 +42,11 @@ export async function inspectVideoFrames(frames: readonly SelectedVideoFrame[], 
     if (signal.aborted) throw new Error('Video inspection cancelled')
     validate()
   }
-  const deadline = setTimeout(() => interrupt(new Error('Video inspection exceeded its five-second processing deadline')), LIMITS.deadlineMs)
+  const deadline = setTimeout(() => interrupt(new Error('Video inspection exceeded its ten-second processing deadline')), LIMITS.deadlineMs)
   const validity = setInterval(() => { try { assertCurrent() } catch { interrupt(new Error('Video inspection source or authority changed')) } }, 50)
   signal.addEventListener('abort', abort, { once: true })
   const cleanup = async (): Promise<void> => {
-    // Preserve admission and JPEG pins during teardown. A destroy request alone is not exit proof.
+    // Preserve admission and frame pins during teardown. A destroy request alone is not exit proof.
     try {
       if (window && !window.isDestroyed()) { pid ||= window.webContents.getOSProcessId(); window.destroy() }
       const start = performance.now()
@@ -64,7 +66,7 @@ export async function inspectVideoFrames(frames: readonly SelectedVideoFrame[], 
     contents.on('will-navigate', event => event.preventDefault())
     contents.on('render-process-gone', () => interrupt(new Error('Video inspection renderer stopped')))
     contents.on('dom-ready', () => { if (!contents.isDestroyed()) pid ||= contents.getOSProcessId() })
-    const call = async (method: 'begin' | 'frame' | 'finish', args: unknown[] = []): Promise<unknown> => {
+    const call = async (method: 'begin' | 'chunks' | 'frame' | 'finish', args: unknown[] = []): Promise<unknown> => {
       assertCurrent()
       const result: unknown = await Promise.race([contents.executeJavaScript(`window.hronautVideoInspection.${method}(...${JSON.stringify(args)})`), interrupted])
       assertCurrent()
@@ -76,11 +78,11 @@ export async function inspectVideoFrames(frames: readonly SelectedVideoFrame[], 
       : window.loadFile(join(__dirname, '../renderer/video-inspection.html')), interrupted])
     pid ||= contents.getOSProcessId()
     await call('begin', [frames.length])
-    // Only one JPEG string/transport and one decoded bitmap at a time.
-    for (const [index, frame] of frames.entries()) {
+    for (const batch of videoChunkBatches(chunks)) {
       delivered = true
-      await call('frame', [Buffer.from(frame.data.buffer, frame.data.byteOffset, frame.data.byteLength).toString('base64'), index, frame.sequence, frame.sourceTimeMs, frame.width, frame.height])
+      await call('chunks', [batch])
     }
+    for (const [index, frame] of frames.entries()) await call('frame', [frame.chunk, index, frame.sequence, frame.sourceTimeMs])
     const encoded = await call('finish')
     if (typeof encoded !== 'string' || encoded.length > Math.ceil(LIMITS.pngBytes / 3) * 4 || !/^[A-Za-z0-9+/]+={0,2}$/u.test(encoded)) throw new Error('Invalid video inspection image')
     const image = Buffer.from(encoded, 'base64')

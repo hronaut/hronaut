@@ -52,7 +52,7 @@ export const deDEVideoRecorder = {
   title: 'Videorekorder',
   description: 'Clips mit Ton, Beschriftungen und Kamerafahrten gestalten',
   privacy: 'Beim Start wird der Seiteninhalt des Ziel-Tabs aufgenommen, einschließlich personenbezogener Daten. Verwenden Sie ein Demokonto und prüfen Sie die Aufnahme vor dem Teilen.',
-  limits: 'WebM / VP9 + optionales Opus-Audio · bis zu 2 Minuten · 1280 × 720 · bis zu 30 fps. Bis zu drei Tabs können unabhängig voneinander aufnehmen. Lassen Sie Hronaut sichtbar und die Größe jeder Quelle unverändert. Ausgeblendete Fenster, vertrauenswürdige Overlays und der Ruhezustand pausieren die Aufnahme. Rohaufnahmen verschwinden, wenn der Tab geschlossen wird.',
+  limits: 'WebM / VP9 + optionales Opus-Audio · bis zu 2 Minuten · 1920 × 1080 · bis zu 30 fps. Bis zu drei Tabs können unabhängig voneinander aufnehmen. Lassen Sie Hronaut sichtbar und die Größe jeder Quelle unverändert. Ausgeblendete Fenster, vertrauenswürdige Overlays und der Ruhezustand pausieren die Aufnahme. Rohaufnahmen verschwinden, wenn der Tab geschlossen wird.',
   status: {
     idle: 'Bereit zur Aufnahme',
     recording: 'Video wird aufgenommen',
