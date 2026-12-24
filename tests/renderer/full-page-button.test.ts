@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import FullPageButton from '../../src/renderer/src/components/FullPageButton.vue'
 
@@ -26,7 +26,7 @@ it('offers full screen where the toolbar has room, and always the way out', asyn
   // A window that narrows gives the address the button's room.
   window.innerWidth = 1319
   window.dispatchEvent(new Event('resize'))
-  await wide.wrapper.vm.$nextTick()
+  await nextTick()
   expect(wide.wrapper.find('button').exists()).toBe(false)
   wide.wrapper.unmount()
   const narrow = button({ window: 800, fullScreen: true })
