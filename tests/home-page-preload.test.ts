@@ -109,6 +109,7 @@ describe('Hronaut Home page preload', () => {
     ['useMcpPort', [47322], 'hronaut-home:use-mcp-port', [47322]],
     ['getTabs', [], 'hronaut-home:tabs', []],
     ['getTabPreviews', [['news', 'docs']], 'hronaut-home:tab-previews', [['news', 'docs']]],
+    ['refreshTabPreviews', [['news', 'docs']], 'hronaut-home:refresh-tab-previews', [['news', 'docs']]],
     ['getTabPagePreview', ['news'], 'hronaut-home:tab-page-preview', ['news']],
     ['tabAction', [{ kind: 'open', tabId: 'news' }], 'hronaut-home:tab-action', [{ kind: 'open', tabId: 'news' }]]
   ] as const)('Home\'s %s asks main on its channel with its arguments and returns main\'s answer', async (method, args, channel, sent) => {

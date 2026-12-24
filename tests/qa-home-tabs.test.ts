@@ -434,6 +434,20 @@ describe('Home Tabs view', () => {
     expect(tabs.getTabPreviews).toHaveBeenLastCalledWith(['cart', 'news'])
   })
 
+  it('asks for new pictures of the open tabs whose cards are in view, once the view has settled', async () => {
+    const refreshTabPreviews = vi.fn(async (_tabIds: string[]) => undefined)
+    const tabs = mountTabs(tabsState(), { refreshTabPreviews })
+    expect(refreshTabPreviews).not.toHaveBeenCalled()
+    await tabs.showTabs()
+    card('news').getBoundingClientRect = () => ({ top: window.innerHeight + 1, bottom: window.innerHeight + 200 }) as DOMRect
+    await vi.waitFor(() => expect(refreshTabPreviews).toHaveBeenCalledExactlyOnceWith(['cart', 'docs']))
+    card('news').getBoundingClientRect = () => ({ top: 10, bottom: 200 }) as DOMRect
+    window.dispatchEvent(new Event('scroll'))
+    window.dispatchEvent(new Event('scroll'))
+    await vi.waitFor(() => expect(refreshTabPreviews).toHaveBeenCalledTimes(2))
+    expect(refreshTabPreviews).toHaveBeenLastCalledWith(['cart', 'docs', 'news'])
+  })
+
   it('reads the tabs again when Home comes into view, and not while it is hidden', async () => {
     let tabsChanged: (() => void) | undefined
     const tabs = mountTabs(tabsState(), { onTabsChanged: listener => { tabsChanged = listener; return () => { tabsChanged = undefined } } })
