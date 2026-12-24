@@ -6,8 +6,8 @@ import { hasSiteIconChanges, isSiteIcon, setChange, type SiteIconChanges, type S
 import { normalizeHistoryUrl } from '../../shared/visit-history.js'
 
 const SITE_ICONS_VERSION = 1
-/** The most pages whose icons are kept: the history holds at most 2,000 pages, and the rest are for bookmarks. */
-export const MAX_SITE_ICON_PAGES = 5_000
+/** The most pages whose icons are kept: as many as the history and the bookmarks hold. */
+export const MAX_SITE_ICON_PAGES = 15_000
 /** The most icons kept, in memory only, for pages the history and bookmarks do not hold; see `unlisted`. */
 export const MAX_UNLISTED_SITE_ICONS = 200
 // Icons change far less often than visits, and losing the last few to a crash costs only a globe until the next visit.
@@ -29,7 +29,7 @@ export interface SiteIconSyncOptions {
   keepLetGo?: boolean
   /**
    * The person or an agent removed the pages, so their icons leave the file at once, leaving no trace of them in it; a
-   * page that grew too old for the history or past its 2,000 leaves with the next timed save.
+   * page that grew too old for the history or past its limit leaves with the next timed save.
    */
   saveAtOnce?: boolean
 }

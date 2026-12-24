@@ -65,6 +65,37 @@ export async function withWorkspaceSiteDataCleanup<T>(
 }
 
 /**
+ * Runs a website data cleanup on the session of every workspace, archived ones too, one after another, while it holds
+ * them all and refuses when one is busy, so none is left half done. The sites each is known to keep data for become the
+ * ones `keepsData` names, or stay when it is left out.
+ */
+export async function withEveryWorkspaceDataCleanup(
+  browser: Browser,
+  operation: (browserSession: Session) => Promise<void>,
+  keepsData?: (workspaceId: string) => string[]
+): Promise<void> {
+  const action = 'clearing website data'
+  const open = [...browser.mcpTabGroups.values()]
+  const archived = [...browser.savedTabGroups.values()]
+  const clearAll = async (): Promise<void> => {
+    for (const workspace of [...open, ...archived]) {
+      const browserSession = session.fromPartition(workspacePartition(browser.options.partition, workspace.storageId), { cache: true })
+      browser.options.configureSession?.(browserSession)
+      await keepSessionCookies(browserSession)
+      try {
+        await operation(browserSession)
+      } finally {
+        await saveSessionCookies(browserSession)
+      }
+      if (keepsData) workspace.origins = normalizeWorkspaceStorageOrigins(keepsData(workspace.id))
+    }
+  }
+  const holdArchived = archived.reduce((held, { id }) => () => withSavedWorkspaceOperation(browser, id, action, held), clearAll)
+  const holdAll = open.reduce((held, { id }) => () => withWorkspaceOperation(browser, id, action, held), holdArchived)
+  await withGlobalWorkspaceStorageOperation(browser, action, holdAll)
+}
+
+/**
  * Copies, or for two archived workspaces moves, sign-ins and site data from
  * one workspace to another, holding both and every workspace's storage busy,
  * and refusing a workspace the person just closed. `onProgress` hears how much

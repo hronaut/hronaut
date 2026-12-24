@@ -57,6 +57,7 @@ import type {
   BrowserHistoryChanges,
   BrowserHistoryEntry,
   BrowsingDataClearOptions,
+  WebsiteDataKind,
   BrowsingDataSiteSummary,
   BrowsingDataSummary,
   BrowsingDataWebsiteSummary
@@ -153,6 +154,7 @@ export interface HronautBrowsingDataApi {
   summary(): Promise<BrowsingDataSummary>
   siteSummary(url: string, tabId: string): Promise<BrowsingDataSiteSummary>
   clearSite(url: string, tabId: string): Promise<BrowsingDataSiteSummary>
+  clearAllSites(kind: WebsiteDataKind): Promise<void>
   websites(): Promise<BrowsingDataWebsiteSummary[]>
   clear(options: BrowsingDataClearOptions): Promise<BrowsingDataSummary>
 }

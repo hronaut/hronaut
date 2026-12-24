@@ -645,6 +645,14 @@ export const frFR: MessageSchema = {
       signOut: 'Peut vous déconnecter',
       cache: 'Fichiers en cache',
       slower: 'Les rechargements peuvent être plus lents',
+      websiteData: {
+        heading: 'Cookies et cache',
+        description: 'Pour tous les sites web, dans tous les espaces de travail, y compris archivés.',
+        cookiesCleared: 'Les cookies et données de sites ont été effacés dans tous les espaces de travail. Rechargez les pages ouvertes quand vous le souhaitez.',
+        cacheCleared: 'Les fichiers en cache ont été effacés dans tous les espaces de travail.',
+        confirmCookies: 'Effacer les cookies et données de tous les sites web ?\n\nLes sites web peuvent vous déconnecter dans tous les espaces de travail, y compris archivés. L’historique, les favoris et les mots de passe enregistrés sont conservés.',
+        confirmCache: 'Effacer les fichiers en cache de tous les sites web ?\n\nÀ sa prochaine ouverture, une page peut se charger plus lentement.'
+      },
       clearingAll: 'Tout effacer…',
       clearAll: 'Effacer l’historique…',
       totals: '{history} page d’historique | {history} pages d’historique',

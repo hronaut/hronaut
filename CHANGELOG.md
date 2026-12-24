@@ -7,6 +7,7 @@ All notable changes to Hronaut are documented in this file.
 ### Added
 
 - Full screen for the current tab: the **Full screen** button in the toolbar, **F11** on Windows and Linux, or **Toggle full screen** in the command palette. The page takes the whole screen, and resting the pointer on the top edge brings the tabs and the toolbar back.
+- **Settings → Workspaces & data → Cookies and cache** clears the cookies and site data, or the cached files, of all websites in every workspace.
 
 ### Changed
 
@@ -15,11 +16,14 @@ All notable changes to Hronaut are documented in this file.
 - Snapshots list elements a page lets a person press without marking them as controls, such as a table row or an icon, as `clickable`.
 - The text of a snapshot keeps its lines: a table row is one line with its cells apart, and headings are marked. A delta compares it line by line.
 - A button without text takes its name from the icon or image inside it, or shows a hint from its markup.
+- The address bar suggests the pages you visit most and lately first, instead of the last visited ones.
+- History keeps 10,000 pages instead of 2,000, and bookmarks 5,000 instead of 500.
 
 ### Fixed
 
 - The bar above an emulated page names its size as Chrome DevTools does: **Mobile S**, **Mobile M**, **Mobile L**, **Tablet**, **Laptop**, **Laptop L** or **4K**, and **Desktop** from 1920 pixels. A phone-sized page an agent made with `browser_resize` said **Desktop**. Rest the pointer on the name for the rendering and input the page gets.
 - `browser_resize` tells the page it is in landscape when it is wider than tall, as Chrome does, instead of always portrait.
+- **Back to tab** on a picture-in-picture video shows the tab the video plays in. It closed the video's window and did nothing else.
 
 ## [3.14.53] - 2026-12-24
 

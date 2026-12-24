@@ -23,8 +23,9 @@ interface BrowserCollectionsControllerOptions {
 
 export function useBrowserCollectionsController(options: BrowserCollectionsControllerOptions) {
   const downloads = ref<BrowserDownloadState[]>([])
-  const bookmarks = ref<BrowserBookmark[]>([])
-  const history = ref<BrowserHistoryEntry[]>([])
+  // Replaced whole, never changed in place, and long: following every field of every page slowed each search of them.
+  const bookmarks = shallowRef<BrowserBookmark[]>([])
+  const history = shallowRef<BrowserHistoryEntry[]>([])
   /** The icons tabs showed for the pages in the history and bookmarks, once History or Bookmarks first opens. */
   const siteIconList = shallowRef<SiteIcons>({ pages: {}, icons: {} })
   const siteIcons = computed(() => new SiteIconIndex(siteIconList.value))

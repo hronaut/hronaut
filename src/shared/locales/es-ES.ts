@@ -645,6 +645,14 @@ export const esES: MessageSchema = {
       signOut: 'Puede cerrar tu sesión',
       cache: 'Archivos en caché',
       slower: 'Las recargas pueden ser más lentas',
+      websiteData: {
+        heading: 'Cookies y caché',
+        description: 'De todos los sitios web, en todos los espacios de trabajo, también los archivados.',
+        cookiesCleared: 'Se borraron las cookies y los datos de sitios en todos los espacios de trabajo. Recarga las páginas abiertas cuando quieras.',
+        cacheCleared: 'Se borraron los archivos en caché en todos los espacios de trabajo.',
+        confirmCookies: '¿Borrar las cookies y los datos de todos los sitios web?\n\nPuede que se cierre tu sesión en los sitios web de todos los espacios de trabajo, también los archivados. El historial, los marcadores y las contraseñas guardadas se conservan.',
+        confirmCache: '¿Borrar los archivos en caché de todos los sitios web?\n\nLa próxima vez que abras una página, puede tardar más en cargar.'
+      },
       clearingAll: 'Borrando todo…',
       clearAll: 'Borrar historial…',
       totals: '{history} página del historial | {history} páginas del historial',

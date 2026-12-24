@@ -122,6 +122,10 @@ export interface BrowsingDataWebsiteSummary extends BrowsingDataSiteSummary {
 export const HISTORY_TIME_RANGES = ['lastHour', 'last24Hours', 'last7Days', 'last4Weeks', 'allTime'] as const
 export type HistoryTimeRange = (typeof HISTORY_TIME_RANGES)[number]
 
+/** What Settings clears for all websites at once: their cookies with everything they store, or the cached files. */
+export const WEBSITE_DATA_KINDS = ['cookies-and-storage', 'cache'] as const
+export type WebsiteDataKind = (typeof WEBSITE_DATA_KINDS)[number]
+
 export interface BrowsingDataClearOptions {
   history: boolean
   origin?: string

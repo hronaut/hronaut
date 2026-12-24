@@ -645,6 +645,14 @@ export const zhCN: MessageSchema = {
       signOut: '可能会让您退出登录',
       cache: '缓存的文件',
       slower: '重新加载可能会变慢',
+      websiteData: {
+        heading: 'Cookie 和缓存',
+        description: '适用于所有网站，涵盖每个工作区，包括已归档的工作区。',
+        cookiesCleared: '已清除所有工作区中的 Cookie 和网站数据。准备好后，请重新加载已打开的页面。',
+        cacheCleared: '已清除所有工作区中缓存的文件。',
+        confirmCookies: '要清除所有网站的 Cookie 和网站数据吗？\n\n您可能会在所有工作区（包括已归档的工作区）中退出网站登录。历史记录、书签和已保存的密码会保留。',
+        confirmCache: '要清除所有网站缓存的文件吗？\n\n下次打开页面时，加载可能会变慢。'
+      },
       clearingAll: '正在全部清除…',
       clearAll: '清除历史记录…',
       totals: '{history} 个历史记录页面',

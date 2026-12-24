@@ -645,6 +645,14 @@ export const viVN: MessageSchema = {
       signOut: 'Có thể khiến bạn bị đăng xuất',
       cache: 'Tệp trong bộ nhớ đệm',
       slower: 'Tải lại có thể chậm hơn',
+      websiteData: {
+        heading: 'Cookie và bộ nhớ đệm',
+        description: 'Cho mọi trang web, trong mọi không gian làm việc, kể cả đã lưu trữ.',
+        cookiesCleared: 'Đã xóa cookie và dữ liệu trang web trong mọi không gian làm việc. Hãy tải lại các trang đang mở khi bạn sẵn sàng.',
+        cacheCleared: 'Đã xóa tệp trong bộ nhớ đệm trong mọi không gian làm việc.',
+        confirmCookies: 'Xóa cookie và dữ liệu của mọi trang web?\n\nBạn có thể bị đăng xuất khỏi các trang web trong mọi không gian làm việc, kể cả đã lưu trữ. Lịch sử, dấu trang và mật khẩu đã lưu vẫn được giữ lại.',
+        confirmCache: 'Xóa tệp trong bộ nhớ đệm của mọi trang web?\n\nLần tới khi bạn mở một trang, trang đó có thể tải chậm hơn.'
+      },
       clearingAll: 'Đang xóa tất cả…',
       clearAll: 'Xóa lịch sử…',
       totals: '{history} trang trong lịch sử',

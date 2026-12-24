@@ -12,11 +12,13 @@ import type { McpHttpServer } from '../mcp/server.js'
 import type { SitePermissionStore } from './site-permission-store.js'
 import {
   HISTORY_TIME_RANGES,
+  WEBSITE_DATA_KINDS,
   type BrowsingDataClearOptions,
   type BrowsingDataSiteSummary,
   type BrowsingDataSummary,
   type BrowsingDataWebsiteSummary,
-  type HistoryTimeRange
+  type HistoryTimeRange,
+  type WebsiteDataKind
 } from '../../shared/types.js'
 import { workspaceSession } from '../browser/workspace-data/workspace-data.js'
 import { forgetTrustedCertificates } from '../browser/certificate-errors/certificate-errors.js'
@@ -46,6 +48,8 @@ interface BrowsingDataIpcHost {
   currentBrowsingDataSiteSummary(value: string, browserSession: Session | undefined): Promise<BrowsingDataSiteSummary>
   /** Clears a website's cookies, storage and cache in one workspace, answering with what it keeps after. */
   clearWebsiteData(workspaceId: string, value: string): Promise<BrowsingDataSiteSummary>
+  /** Clears one kind of data of all websites in every workspace. */
+  clearAllWebsiteData(kind: WebsiteDataKind): Promise<void>
 }
 
 function closedTabOrigin(url: string): string | undefined {
@@ -154,6 +158,10 @@ export function registerBrowsingDataIpc(host: BrowsingDataIpcHost): void {
   })
   host.handleBrowserIpc(BROWSING_DATA_IPC.clearSite, host.assertTrustedSender, (_event, url: unknown, tabId: unknown) => {
     return host.clearWebsiteData(siteTabWorkspace(url, tabId), url as string)
+  })
+  host.handleBrowserIpc(BROWSING_DATA_IPC.clearAllSites, host.assertTrustedSender, (_event, kind: unknown) => {
+    if (!WEBSITE_DATA_KINDS.includes(kind as WebsiteDataKind)) throw new TypeError('Invalid website data')
+    return host.clearAllWebsiteData(kind as WebsiteDataKind)
   })
   host.handleBrowserIpc(BROWSING_DATA_IPC.websites, host.assertTrustedSender, () => {
     return currentBrowsingDataWebsites()

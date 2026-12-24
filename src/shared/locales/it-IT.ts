@@ -645,6 +645,14 @@ export const itIT: MessageSchema = {
       signOut: 'Potrebbe disconnetterti',
       cache: 'File memorizzati nella cache',
       slower: 'Il ricaricamento potrebbe essere più lento',
+      websiteData: {
+        heading: 'Cookie e cache',
+        description: 'Per tutti i siti web, in ogni area di lavoro, anche archiviata.',
+        cookiesCleared: 'Cookie e dati dei siti sono stati cancellati in tutte le aree di lavoro. Ricarica le pagine aperte quando vuoi.',
+        cacheCleared: 'I file memorizzati nella cache sono stati cancellati in tutte le aree di lavoro.',
+        confirmCookies: 'Cancellare i cookie e i dati di tutti i siti web?\n\nI siti web potrebbero disconnetterti in tutte le aree di lavoro, anche archiviate. Cronologia, preferiti e password salvate restano.',
+        confirmCache: 'Cancellare i file nella cache di tutti i siti web?\n\nAlla prossima apertura una pagina potrebbe caricarsi più lentamente.'
+      },
       clearingAll: 'Cancellazione di tutto…',
       clearAll: 'Cancella cronologia…',
       totals: '{history} pagina nella cronologia | {history} pagine nella cronologia',

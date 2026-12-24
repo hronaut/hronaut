@@ -8,15 +8,16 @@ import { writeTextFileAtomically } from '../atomic-file.js'
 import { DelayedSave, fileQueue } from '../file-saves.js'
 
 const HISTORY_VERSION = 1
-const MAX_HISTORY_ENTRIES = 2_000
+/** The most pages kept; a history of about 90 days for most people, saved and listed in tens of milliseconds. */
+const MAX_HISTORY_ENTRIES = 10_000
 const MAX_HISTORY_TITLE = 200
 const HISTORY_RETENTION_MS = 90 * 24 * 60 * 60 * 1_000
 // Last 4 weeks is the longest time range Settings clears but All time, so a page keeps the times of its visits from then.
 const RECENT_VISITS_MS = 28 * 24 * 60 * 60 * 1_000
 const MAX_RECENT_VISITS = 100
-// Visits and new titles are saved together at most once a second: saving the whole history for each one, while dozens of
-// pages loaded, kept the main process busy writing.
-const SAVE_DELAY_MS = 1_000
+// Visits and new titles are saved together at most every five seconds, where Chrome waits ten: saving the whole history
+// for each one, while dozens of pages loaded, kept the main process busy writing. Quitting saves what still waits.
+const SAVE_DELAY_MS = 5_000
 // A save that failed, as on a full disk, is tried again later, less often after each failure.
 const MAX_SAVE_RETRY_MS = 60_000
 

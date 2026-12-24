@@ -2,10 +2,12 @@ import type { Session } from 'electron'
 import { cookieAvailableToOrigin } from './browsing-data-websites.js'
 import { keepSessionCookies } from '../browser/session-cookies/saved-session-cookies.js'
 import type { Browser } from '../browser/browser.js'
+import type { BrowserTab } from '../browser/browser-tab.js'
+import { isWebUrl } from '../browser/url.js'
 import type { HistoryStore } from '../bookmarks-history/history-store.js'
 import type { SiteDataOperations, SiteDataType } from '../mcp/server.js'
-import type { BrowsingDataSiteSummary } from '../../shared/types.js'
-import { withWorkspaceSiteDataCleanup, workspaceSession } from '../browser/workspace-data/workspace-data.js'
+import type { BrowsingDataSiteSummary, WebsiteDataKind } from '../../shared/types.js'
+import { withEveryWorkspaceDataCleanup, withWorkspaceSiteDataCleanup, workspaceSession } from '../browser/workspace-data/workspace-data.js'
 import { forgetHistoryPages } from '../browser/tab-history-pages/forget-history-pages.js'
 import { forgetTrustedCertificates } from '../browser/certificate-errors/certificate-errors.js'
 import { publishChange } from '../browser/browser-state/browser-state.js'
@@ -29,11 +31,12 @@ interface SiteDataHost {
 /**
  * One website's stored data in a browser session: what it holds, as the shell's site summary and agents read it, and
  * clearing chosen kinds of it from one workspace for an agent or the person. `agentSiteData` is what the MCP server
- * offers agents; `clearWebsiteData` is Site controls' Clear data for this website.
+ * offers agents; `clearWebsiteData` is Site controls' Clear data for this website, and `clearAllWebsiteData` Settings' for all of them.
  */
 export function createSiteData(host: SiteDataHost): {
   currentBrowsingDataSiteSummary(value: string, browserSession: Session | undefined): Promise<BrowsingDataSiteSummary>
   clearWebsiteData(workspaceId: string, value: string): Promise<BrowsingDataSiteSummary>
+  clearAllWebsiteData(kind: WebsiteDataKind): Promise<void>
   agentSiteData: SiteDataOperations
 } {
   async function currentBrowsingDataSiteSummary(
@@ -119,16 +122,49 @@ export function createSiteData(host: SiteDataHost): {
    */
   async function clearWebsiteData(workspaceId: string, value: string): Promise<BrowsingDataSiteSummary> {
     const { origin, remaining } = await clearWorkspaceSiteData(workspaceId, value, ['cookies-and-storage', 'cache'])
+    offerReload((tab) => tab.mcpGroupId === workspaceId && closedTabOrigin(tab.url) === origin)
+    return remaining
+  }
+
+  /** Offers to reload the open pages that still hold what they read before it was cleared. */
+  function offerReload(holdsClearedData: (tab: BrowserTab) => boolean): void {
     const browser = host.tabs()
     let offered = false
     for (const tab of browser.tabs.values()) {
-      if (tab.mcpGroupId !== workspaceId || tab.sleeping || tab.webContents.isDestroyed()) continue
-      if (closedTabOrigin(tab.url) !== origin || tab.permissionReloadOffered === tab.documentGeneration) continue
+      if (tab.sleeping || tab.webContents.isDestroyed() || !holdsClearedData(tab)) continue
+      if (tab.permissionReloadOffered === tab.documentGeneration) continue
       tab.permissionReloadOffered = tab.documentGeneration
       offered = true
     }
     if (offered) publishChange(browser, false)
-    return remaining
+  }
+
+  /**
+   * The person's Clear for the cookies and site data, or the cached files, of all websites in every workspace, archived
+   * ones too. Cookies take the storage, service workers and HTTP sign-ins with them, as in Chrome, and leave each
+   * workspace knowing only the websites its tabs still show. Clearing the cache keeps what a website stored itself to
+   * work offline.
+   */
+  async function clearAllWebsiteData(kind: WebsiteDataKind): Promise<void> {
+    const browser = host.tabs()
+    if (kind === 'cache') {
+      await withEveryWorkspaceDataCleanup(browser, async (browserSession) => {
+        await browserSession.clearCache()
+        await browserSession.clearCodeCaches({})
+      })
+      return
+    }
+    await withEveryWorkspaceDataCleanup(browser, async (browserSession) => {
+      await browserSession.clearData({
+        dataTypes: ['backgroundFetch', 'cookies', 'fileSystems', 'indexedDB', 'localStorage', 'serviceWorkers', 'webSQL']
+      })
+      await browserSession.clearStorageData({ storages: ['cachestorage'] })
+      await browserSession.clearAuthCache()
+    }, (workspaceId) => [...browser.tabs.values()]
+      .filter((tab) => tab.mcpGroupId === workspaceId && isWebUrl(tab.url))
+      .map((tab) => new URL(tab.url).origin))
+    publishChange(browser)
+    offerReload((tab) => isWebUrl(tab.url))
   }
 
   /** Agents' site data operations, each in the session of the workspace they name. */
@@ -142,5 +178,5 @@ export function createSiteData(host: SiteDataHost): {
     clear: (workspaceId, origin, dataTypes: SiteDataType[]) => clearWorkspaceSiteData(workspaceId, origin, dataTypes)
   }
 
-  return { currentBrowsingDataSiteSummary, clearWebsiteData, agentSiteData }
+  return { currentBrowsingDataSiteSummary, clearWebsiteData, clearAllWebsiteData, agentSiteData }
 }

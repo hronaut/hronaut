@@ -645,6 +645,14 @@ export const koKR: MessageSchema = {
       signOut: '로그아웃될 수 있음',
       cache: '캐시된 파일',
       slower: '새로고침이 느려질 수 있음',
+      websiteData: {
+        heading: '쿠키 및 캐시',
+        description: '보관처리된 작업 공간을 포함한 모든 작업 공간의 모든 웹사이트에 적용됩니다.',
+        cookiesCleared: '모든 작업 공간에서 쿠키 및 사이트 데이터를 삭제했습니다. 준비되면 열린 페이지를 새로고침하세요.',
+        cacheCleared: '모든 작업 공간에서 캐시된 파일을 삭제했습니다.',
+        confirmCookies: '모든 웹사이트의 쿠키 및 사이트 데이터를 삭제하시겠습니까?\n\n보관처리된 작업 공간을 포함한 모든 작업 공간에서 웹사이트에서 로그아웃될 수 있습니다. 방문 기록, 북마크, 저장된 비밀번호는 유지됩니다.',
+        confirmCache: '모든 웹사이트의 캐시된 파일을 삭제하시겠습니까?\n\n다음에 페이지를 열 때 로드가 느려질 수 있습니다.'
+      },
       clearingAll: '모두 삭제하는 중…',
       clearAll: '방문 기록 삭제…',
       totals: '방문 기록 페이지 {history}개',
