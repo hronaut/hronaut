@@ -37,14 +37,14 @@ test('frames a tab emulated smaller than its space, then rotates and returns it 
   await expect.poll(viewBounds).toEqual(centered(frame, 600, 360))
   await expect.poll(innerSize).toEqual([600, 360])
   const bar = appWindow.getByRole('group', { name: 'Emulated viewport 600 × 360' })
-  await expect(bar).toContainText('600 × 360 · Phone')
+  await expect(bar).toContainText('600 × 360 · Mobile S')
 
   await bar.getByRole('button', { name: 'Rotate viewport' }).click()
   await expect.poll(innerSize).toEqual([360, 600])
   const rotatedFrame = await frameFor(360, 600)
   await expect.poll(viewBounds).toEqual(centered(rotatedFrame, 360, 600))
   const rotated = appWindow.getByRole('group', { name: 'Emulated viewport 360 × 600' })
-  await expect(rotated).toContainText('360 × 600 · Phone')
+  await expect(rotated).toContainText('360 × 600 · Mobile S')
 
   // Without a viewport emulation the page fills the space again, and the frame goes away.
   await rotated.getByRole('button', { name: 'Use window size' }).click()
