@@ -68,21 +68,15 @@ test('Home manages workspaces across themes and narrow windows', async ({ appWin
       }, width)
       await expect.poll(() => appWindow.evaluate(() => innerWidth)).toBe(width)
       expect(await home.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
-      const alignment = await home.evaluate(() => {
-        const search = document.querySelector('#workspace-search')!.getBoundingClientRect()
-        const buttons = [...document.querySelectorAll('.workspace-toolbar > button')].map(button => {
-          const rect = button.getBoundingClientRect()
-          return { top: rect.top, bottom: rect.bottom, height: rect.height }
-        })
-        return { search: { top: search.top, bottom: search.bottom, height: search.height }, buttons }
-      })
-      for (const button of alignment.buttons) expect(button.height).toBe(alignment.search.height)
-      if (width >= 1000) {
-        for (const button of alignment.buttons) {
-          expect(Math.abs(button.top - alignment.search.top)).toBeLessThanOrEqual(1)
-          expect(Math.abs(button.bottom - alignment.search.bottom)).toBeLessThanOrEqual(1)
-        }
-      } else expect(alignment.buttons[0]!.top).toBe(alignment.buttons[1]!.top)
+      const alignment = await home.evaluate(() => [
+        document.querySelector('#workspace-search')!, document.querySelector('.workspace-toolbar > button')!
+      ].map(element => {
+        const rect = element.getBoundingClientRect()
+        return { top: rect.top, height: rect.height }
+      }))
+      // Create workspace stays beside the search field, also in a narrow window.
+      expect(alignment[1]!.height).toBe(alignment[0]!.height)
+      expect(Math.abs(alignment[1]!.top - alignment[0]!.top)).toBeLessThanOrEqual(1)
 
       // The last card can be reached and opened, and its ⋯ menu stays in view, in narrow windows too.
       const lastCard = library.getByRole('article').last()
@@ -112,9 +106,6 @@ test('Home manages workspaces across themes and narrow windows', async ({ appWin
     (child as unknown as { webContents?: { getURL(): string } }).webContents?.getURL().startsWith('hronaut://home') === true && child.getVisible()
   ))))).toBe(true)
   await expect(library.getByRole('article', { name: 'Personal browsing' })).toBeVisible()
-  await library.getByRole('button', { name: 'Portable workspace templates', exact: true }).click()
-  await expect(appWindow.getByRole('dialog', { name: 'Portable workspace templates', exact: true })).toBeVisible()
-  await appWindow.getByRole('button', { name: 'Close workspace editor', exact: true }).click()
   await expect(appWindow.getByRole('dialog')).toHaveCount(0)
 })
 

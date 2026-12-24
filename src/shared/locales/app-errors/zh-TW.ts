@@ -143,9 +143,7 @@ export const zhTWAppErrors: AppErrorMessages = {
     sourceUnavailable: '無法使用來源工作區。',
     sourceJustClosed: '「{name}」剛剛已關閉。請復原關閉作業，才能複製該工作區。',
     forkSiteAccess: '「{name}」的複本只能使用「{name}」列出的「網站存取權」規則。請從其規則中選擇，或先建立複本，再變更其網站存取權。',
-    observerRequirements: '公開觀察者需要乾淨的暫存儲存空間，以及一個受限的 HTTP(S) 來源。',
-    templateCollisions: '匯入前，請先解決工作區名稱衝突。',
-    templateRoom: '空間不足，無法套用這個範本。需要的分頁：{tabs}，可用：{freeTabs}。需要開啟的工作區：{workspaces}，可用：{freeWorkspaces}。請關閉部分分頁或工作區，或從這個範本中移除工作區或起始網頁。'
+    observerRequirements: '公開觀察者需要乾淨的暫存儲存空間，以及一個受限的 HTTP(S) 來源。'
   },
   workspaceStorage: {
     busyArchiving: '工作區儲存空間正在封存工作區，請在該作業完成後再試一次。',

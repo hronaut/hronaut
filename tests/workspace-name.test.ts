@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 import { plainWorkspaceName } from '../src/shared/plain-workspace-name.js'
-import { previewWorkspaceTemplate } from '../src/shared/workspace-template.js'
 
 vi.mock('electron', () => ({ app: { getPath: () => '' } }))
 
@@ -52,14 +51,6 @@ describe('workspace names', () => {
     expect(name).toBe('Caf\u00E9 QA')
     expect(name).toBe(plainWorkspaceName(name))
     expect(() => normalizedWorkspaceName('\uFDD0\uFFFF')).toThrow()
-    // A template's workspace gets the same name, so its preview finds the same collisions.
-    const template = JSON.stringify({
-      format: 'hronaut-workspace-template',
-      version: 1,
-      sourcePlatform: 'linux',
-      workspaces: [{ name: 'Client A\uFDD0', color: 'blue', startPages: [] }]
-    })
-    expect(previewWorkspaceTemplate(template, ['Client A'])).toMatchObject({ canImport: false, collisions: ['Client A'] })
   })
 
   it('refuses a name that is empty once plain, or too long', () => {
@@ -90,19 +81,5 @@ describe('workspace names', () => {
     // A changed name is made plain and checked.
     expect(() => updateMcpTabGroup(tabManager as never, 'agent', { name: 'Client\u2066 A' })).toThrow('A workspace named "Client A" already exists.')
     expect(group.name).toBe('Personal')
-  })
-
-  it('finds a template workspace whose plain name another workspace has before importing it', () => {
-    // The preview compared names as written, and the import, which makes them plain, then refused one and rolled back
-    // without a reason.
-    const template = JSON.stringify({
-      format: 'hronaut-workspace-template',
-      version: 1,
-      sourcePlatform: 'linux',
-      workspaces: [{ name: 'Client\u200B A', color: 'blue', startPages: [] }]
-    })
-    const preview = previewWorkspaceTemplate(template, ['Client A'])
-    expect(preview).toMatchObject({ canImport: false, collisions: ['Client A'] })
-    expect(preview.template.workspaces[0]!.name).toBe(plainWorkspaceName('Client\u200B A'))
   })
 })

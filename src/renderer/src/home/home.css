@@ -300,7 +300,6 @@ pre { min-height: 88px; margin: 0; padding: 16px 74px 16px 16px; overflow: auto;
 .workspace-empty h2 { font-size: var(--type-heading-size); color: var(--text); }
 #workspace-error { margin: -8px 0 16px; color: var(--danger); }
 .workspace-feedback { display: flex; align-items: center; gap: 12px; font-size: var(--type-body-size); color: var(--accent-2); }
-@media (max-width: 760px) { .workspace-toolbar .search-field { flex-basis: 100%; } .workspace-toolbar > button { flex: 1; } }
 /* The connected agents beside their live activity; the activity moves under them on narrower windows. */
 .connected-layout { display: grid; grid-template-columns: minmax(280px, 400px) minmax(0, 1fr); align-items: start; gap: 24px; }
 .live-feed { display: flex; flex-direction: column; min-height: 180px; padding-bottom: 14px; }

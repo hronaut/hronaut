@@ -361,8 +361,7 @@ describe('the code the e2e tests load', { timeout: SCAN_TIMEOUT }, () => {
       'src/main/browser/workspace-storage-deletion.ts',
       'src/main/incident/incident-package-ipc.ts',
       'src/main/startup-launch.ts',
-      'src/main/wallet/signer/vault.ts',
-      'src/main/workspace-template-file.ts'
+      'src/main/wallet/signer/vault.ts'
     ]
     const unqueued = files.filter((file) => {
       const code = readFileSync(join(ROOT, file), 'utf8')

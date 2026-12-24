@@ -143,9 +143,7 @@ export const plPLAppErrors: AppErrorMessages = {
     sourceUnavailable: 'Źródłowy obszar roboczy jest niedostępny.',
     sourceJustClosed: 'Obszar „{name}” został właśnie zamknięty. Cofnij zamknięcie, aby go skopiować.',
     forkSiteAccess: 'Kopia obszaru „{name}” może używać tylko reguł dostępu do witryn, które wymienia „{name}”. Wybierz spośród jego reguł albo utwórz kopię, a potem zmień jej dostęp do witryn.',
-    observerRequirements: 'Publiczny obserwator wymaga czystej pamięci tymczasowej i jednego ograniczonego źródła HTTP(S).',
-    templateCollisions: 'Przed importem rozwiąż konflikty nazw obszarów roboczych.',
-    templateRoom: 'Za mało miejsca na ten szablon. Potrzebne karty: {tabs}, wolne: {freeTabs}. Potrzebne otwarte obszary robocze: {workspaces}, wolne: {freeWorkspaces}. Zamknij część kart lub obszarów roboczych albo usuń z tego szablonu obszary robocze lub strony startowe.'
+    observerRequirements: 'Publiczny obserwator wymaga czystej pamięci tymczasowej i jednego ograniczonego źródła HTTP(S).'
   },
   workspaceStorage: {
     busyArchiving: 'Pamięć obszarów roboczych jest zajęta: trwa archiwizowanie obszaru roboczego. Spróbuj ponownie po zakończeniu tej operacji.',

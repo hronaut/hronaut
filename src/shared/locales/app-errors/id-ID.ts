@@ -143,9 +143,7 @@ export const idIDAppErrors: AppErrorMessages = {
     sourceUnavailable: 'Ruang kerja sumber tidak tersedia.',
     sourceJustClosed: '"{name}" baru saja ditutup. Urungkan penutupan untuk menyalinnya.',
     forkSiteAccess: 'Salinan "{name}" hanya dapat menggunakan aturan Akses situs yang tercantum di "{name}". Pilih dari aturannya, atau buat salinan lalu ubah Akses situsnya.',
-    observerRequirements: 'Pengamat publik memerlukan penyimpanan scratch yang bersih dan satu origin HTTP(S) yang dibatasi.',
-    templateCollisions: 'Selesaikan konflik nama ruang kerja sebelum mengimpor.',
-    templateRoom: 'Tidak ada cukup ruang untuk template ini. Tab yang diperlukan: {tabs}, tersedia: {freeTabs}. Ruang kerja terbuka yang diperlukan: {workspaces}, tersedia: {freeWorkspaces}. Tutup beberapa tab atau ruang kerja, atau hapus ruang kerja atau halaman awal dari template ini.'
+    observerRequirements: 'Pengamat publik memerlukan penyimpanan scratch yang bersih dan satu origin HTTP(S) yang dibatasi.'
   },
   workspaceStorage: {
     busyArchiving: 'Penyimpanan ruang kerja sedang sibuk mengarsipkan ruang kerja. Coba lagi setelah operasi tersebut selesai.',

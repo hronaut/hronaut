@@ -143,9 +143,7 @@ export const zhCNAppErrors: AppErrorMessages = {
     sourceUnavailable: '来源工作区不可用。',
     sourceJustClosed: '“{name}”刚刚被关闭。请撤消关闭操作后再复制它。',
     forkSiteAccess: '“{name}”的副本只能使用“{name}”列出的网站访问规则。请从其规则中选择，或者先创建副本，再更改其网站访问权限。',
-    observerRequirements: '公开观察者需要干净的临时存储和一个受限的 HTTP(S) 来源。',
-    templateCollisions: '导入前请解决工作区名称冲突。',
-    templateRoom: '空间不足，无法使用此模板。需要的标签页：{tabs}，空闲：{freeTabs}。需要打开的工作区：{workspaces}，空闲：{freeWorkspaces}。请关闭一些标签页或工作区，或者从此模板中移除工作区或起始页。'
+    observerRequirements: '公开观察者需要干净的临时存储和一个受限的 HTTP(S) 来源。'
   },
   workspaceStorage: {
     busyArchiving: '工作区存储正忙于归档工作区。请在该操作完成后重试。',

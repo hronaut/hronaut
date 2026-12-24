@@ -143,9 +143,7 @@ export const koKRAppErrors: AppErrorMessages = {
     sourceUnavailable: '원본 작업 공간을 사용할 수 없습니다.',
     sourceJustClosed: '‘{name}’이(가) 방금 닫혔습니다. 복사하려면 닫기를 실행취소하세요.',
     forkSiteAccess: '‘{name}’의 사본은 ‘{name}’에 나열된 사이트 액세스 규칙만 사용할 수 있습니다. 해당 규칙 중에서 선택하거나, 사본을 만든 후 사이트 액세스를 변경하세요.',
-    observerRequirements: '공개 관찰자에는 깨끗한 임시 저장소와 제한된 HTTP(S) 출처 하나가 필요합니다.',
-    templateCollisions: '가져오기 전에 작업 공간 이름 충돌을 해결하세요.',
-    templateRoom: '이 템플릿을 사용할 공간이 부족합니다. 필요한 탭: {tabs}, 남은 탭: {freeTabs}. 필요한 열린 작업 공간: {workspaces}, 남은 작업 공간: {freeWorkspaces}. 일부 탭이나 작업 공간을 닫거나, 이 템플릿에서 작업 공간 또는 시작 페이지를 삭제하세요.'
+    observerRequirements: '공개 관찰자에는 깨끗한 임시 저장소와 제한된 HTTP(S) 출처 하나가 필요합니다.'
   },
   workspaceStorage: {
     busyArchiving: '작업 공간 저장소에서 작업 공간을 보관처리하는 중입니다. 해당 작업이 끝난 후 다시 시도하세요.',
