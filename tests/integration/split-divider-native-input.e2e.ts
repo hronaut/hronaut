@@ -52,25 +52,27 @@ for (const compact of [false, true]) for (const scale of [1, 1.25]) for (const o
     await expect(divider).toHaveAttribute('aria-valuenow', '64')
     await divider.press('Enter')
     await expect(divider).toHaveAttribute('aria-valuenow', '50')
-    // Hold the physical mouse across native content, then cancel without committing.
+    // Hold the physical mouse across native content, then cancel with Escape, or go on under a lock.
     const physical = async (action: string, x: number, y: number) => exec('python3', [join(process.cwd(), 'tests/integration/x11-input.py'), String(x), String(y), action])
     const currentPoint = async () => {
       const rect = (await divider.boundingBox())!
       return { x: origin.x + Math.round((rect.x + rect.width / 2) * scale), y: origin.y + Math.round((rect.y + rect.height / 2) * scale) }
     }
-    for (const cancel of ['escape', 'lock']) {
+    for (const during of ['escape', 'lock']) {
       const point = await currentPoint()
       const moved = { x: point.x + (orientation === 'vertical' ? delta : 0), y: point.y + (orientation === 'horizontal' ? delta : 0) }
       await physical('--down', point.x, point.y)
       await physical('--move', moved.x, moved.y)
       await expect(divider).toHaveAttribute('aria-valuenow', '65')
-      if (cancel === 'escape') await physical('--shortcut=Escape', moved.x, moved.y)
+      if (during === 'escape') await physical('--shortcut=Escape', moved.x, moved.y)
       else await appWindow.evaluate('window.hronaut.setAllHumanInteractionLocked(true)')
       await physical('--up', moved.x, moved.y)
-      await expect.poll(() => appWindow.evaluate('window.hronaut.getState().then(state => state.splitView.ratio)')).toBe(0.5)
-      if (cancel === 'lock') await appWindow.evaluate('window.hronaut.setAllHumanInteractionLocked(false)')
-      await expect(divider).toHaveAttribute('aria-valuenow', '50')
+      // The lock holds back the pages' input, not the divider: a drag under way goes on and saves its proportion.
+      const kept = during === 'escape' ? 50 : 65
+      await expect.poll(() => appWindow.evaluate('window.hronaut.getState().then(state => Math.round(state.splitView.ratio * 100))')).toBe(kept)
+      await expect(divider).toHaveAttribute('aria-valuenow', String(kept))
     }
+    await appWindow.evaluate('window.hronaut.setAllHumanInteractionLocked(false)')
     expect((await pageCounts()).every(page => page.clicks === 0)).toBe(true)
     await divider.focus()
     await divider.press('Home')

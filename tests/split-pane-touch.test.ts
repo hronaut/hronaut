@@ -98,7 +98,7 @@ function browser() {
     options: { partition: 'persist:hronaut' },
     window: {
       isDestroyed: () => false, isFocused: () => true, getContentBounds: () => ({ x: 0, y: 0, width: 1440, height: 900 }),
-      webContents: { isDestroyed: () => false, getZoomFactor: () => 1, focus: () => { focused.push('shell') } },
+      webContents: { isDestroyed: () => false, send: () => undefined, getZoomFactor: () => 1, focus: () => { focused.push('shell') } },
       contentView: { children: [], addChildView: vi.fn(), removeChildView: vi.fn() }
     },
     tabs: new Map(), closedTabs: [], detachedClosedTabs: new Set(), workspaceOperations: new Map(),
