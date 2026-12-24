@@ -1,7 +1,7 @@
 import type { Rectangle, WebContentsView } from 'electron'
 import { PAGE_CARD_RADIUS } from '../../../shared/page-card.js'
 import { SPLIT_VIEW_GAP, splitViewBounds, splitViewGeometry, type SplitDividerGeometry } from '../../../shared/split-view.js'
-import { browserViewBounds, shownPageFullscreenTab } from './content-area.js'
+import { browserViewBounds, pagesFillScreen, shownPageFullscreenTab } from './content-area.js'
 import type { Browser } from '../browser.js'
 import { findTab } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
@@ -65,7 +65,7 @@ export function roundPageCorners(browser: Browser, view: WebContentsView): void 
   pageCornersOf(browser).set(view, radius)
 }
 
-/** Squares a page view's corners, for a page in full screen that fills the window. */
+/** Squares a page view's corners, for a page that fills the window in full screen. */
 function squarePageCorners(browser: Browser, view: WebContentsView): void {
   if (pageCornersOf(browser).get(view) === 0) return
   view.setBorderRadius(0)
@@ -115,8 +115,10 @@ export function layout(browser: Browser): void {
       if (placeViews) {
         firstTab.view.setBounds(tabViewBounds(browser, firstTab, splitBounds.first))
         secondTab.view.setBounds(tabViewBounds(browser, secondTab, splitBounds.second))
-        roundPageCorners(browser, firstTab.view)
-        roundPageCorners(browser, secondTab.view)
+        for (const { view } of [firstTab, secondTab]) {
+          if (pagesFillScreen(browser)) squarePageCorners(browser, view)
+          else roundPageCorners(browser, view)
+        }
       }
       showView(firstTab, browserContentVisible && splitBounds.first.width > 0 && splitBounds.first.height > 0)
       showView(secondTab, browserContentVisible && splitBounds.second.width > 0 && splitBounds.second.height > 0)
@@ -135,7 +137,7 @@ export function layout(browser: Browser): void {
   // The page in view: the split view's pane in full screen, or the active tab.
   const shownTab = browser.splitView ? fullscreenTab! : tab
   // Closing the split view can leave the pane in full screen out of view, with the active tab in its card.
-  const fillsWindow = shownPageFullscreenTab(browser) === shownTab
+  const fillsWindow = shownPageFullscreenTab(browser) === shownTab || pagesFillScreen(browser)
   if (placeViews) {
     shownTab.view.setBounds(tabViewBounds(browser, shownTab, browserViewBounds(browser)))
     if (fillsWindow) squarePageCorners(browser, shownTab.view)

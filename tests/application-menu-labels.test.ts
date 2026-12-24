@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-type Item = { label?: string; type?: string; role?: string; submenu?: Item[] }
+type Item = { label?: string; type?: string; role?: string; accelerator?: string; submenu?: Item[] }
 const installed = vi.hoisted(() => ({ template: [] as Item[] }))
 vi.mock('electron', () => ({
   app: { on: () => undefined },
@@ -48,5 +48,7 @@ it.each(['linux', 'win32', 'darwin'] as const)('labels the Edit menu\'s roles wi
     ['selectAll', 'native.context.selectAll']
   ])
   const view = menu(on).find((entry) => entry.label === 'native.menu.view')!.submenu!
-  expect(view.find((entry) => entry.role === 'togglefullscreen')?.label).toBe('native.menu.toggleFullScreen')
+  // Elsewhere than macOS full screen is Hronaut's own: the page in view gets the whole screen.
+  const fullScreen = view.find((entry) => entry.label === 'native.menu.toggleFullScreen')!
+  expect([fullScreen.role, fullScreen.accelerator]).toEqual(on === 'darwin' ? ['togglefullscreen', undefined] : [undefined, 'F11'])
 })

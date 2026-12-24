@@ -6,9 +6,11 @@ import { perBrowser } from '../per-browser.js'
 
 interface ContentAreaState {
   insets: { top: number; right: number; bottom: number; left: number }
+  /** The shell shows nothing beside the pages, so in full screen they may have the whole screen. */
+  shellHidden: boolean
 }
 
-export const contentAreaOf = perBrowser((): ContentAreaState => ({ insets: { top: 0, right: 0, bottom: 0, left: 0 } }))
+export const contentAreaOf = perBrowser((): ContentAreaState => ({ insets: { top: 0, right: 0, bottom: 0, left: 0 }, shellHidden: false }))
 
 /** The shortest the shell's toolbar can be, in window pixels. */
 const MIN_SHELL_HEIGHT = 44
@@ -24,8 +26,15 @@ export function setToolbarHeight(browser: Browser, height: number): void {
   browser.layout()
 }
 
-/** Records how far the shell reaches into the window below the toolbar, each inset whole, at least zero and short of the window, and lays the pages out again. */
-export function setContentInsets(browser: Browser, insets: { top: number; right: number; bottom: number; left: number }): void {
+/**
+ * Records how far the shell reaches into the window below the toolbar, each inset whole, at least zero and short of the
+ * window, and whether the shell is hidden, and lays the pages out again.
+ */
+export function setContentInsets(
+  browser: Browser,
+  insets: { top: number; right: number; bottom: number; left: number },
+  shellHidden = false
+): void {
   if (browser.destroyed || browser.window.isDestroyed()) return
   const bounds = browser.window.getContentBounds()
   const finiteInset = (value: number, maximum: number): number => Math.min(
@@ -38,7 +47,13 @@ export function setContentInsets(browser: Browser, insets: { top: number; right:
     bottom: finiteInset(insets.bottom, bounds.height - browser.toolbarHeight - 1),
     left: finiteInset(insets.left, bounds.width - 1)
   }
+  contentAreaOf(browser).shellHidden = shellHidden
   browser.layout()
+}
+
+/** Whether the pages have the whole screen: the window is in full screen and the shell hides its tabs and toolbar. */
+export function pagesFillScreen(browser: Browser): boolean {
+  return contentAreaOf(browser).shellHidden && !browser.destroyed && !browser.window.isDestroyed() && browser.window.isFullScreen()
 }
 
 /** Where pages show, below the toolbar and beside the tab rail, in window coordinates; null once the window is gone. */
@@ -66,12 +81,14 @@ export function browserViewBounds(browser: Browser): Rectangle {
 }
 
 /**
- * The space of the page card: the window below the toolbar, inside the shell's insets, at least one pixel each way.
+ * The space of the page card: the window below the toolbar, inside the shell's insets, at least one pixel each way, or
+ * all of a window in full screen whose shell is hidden.
  * A tab the window does not show is sized for it, even while a shown page in full screen fills the window, so the
  * page, such as one an agent works in, keeps the size it has in front.
  */
 export function contentAreaBounds(browser: Browser): Rectangle {
   const bounds = browser.window.getContentBounds()
+  if (pagesFillScreen(browser)) return { x: 0, y: 0, width: Math.max(1, bounds.width), height: Math.max(1, bounds.height) }
   return {
     x: contentAreaOf(browser).insets.left,
     y: browser.toolbarHeight + contentAreaOf(browser).insets.top,

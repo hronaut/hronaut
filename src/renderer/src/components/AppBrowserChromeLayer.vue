@@ -26,6 +26,7 @@ import type { BrowserTabActionsController } from '../features/tabs/useBrowserTab
 import type { SiteDataSummaryController } from '../features/site-controls/useSiteDataSummaryController.js'
 import type { FullPageView } from '../composables/useFullPageView.js'
 import { useChromeSidebarOverlay } from '../composables/useChromeSidebarOverlay.js'
+import IconFullscreen from '~icons/material-symbols/fullscreen-rounded'
 import IconFullscreenExit from '~icons/material-symbols/fullscreen-exit-rounded'
 import UiButton from '../ui/UiButton.vue'
 import { vTooltip } from '../ui/tooltip.js'
@@ -380,7 +381,7 @@ function unpinLiveStrip(): void {
   })
 }
 
-const { active: fullPageActive, concealed: fullPageConcealed } = props.fullPage
+const { active: fullPageActive, concealed: fullPageConcealed, fullScreen: tabFullScreen } = props.fullPage
 // An agent card sits under its avatar, so the chrome stays in view while one is open. The avatars own that
 // state: a toolbar that leaves and comes back starts with no card.
 props.fullPage.holdWhile(() => agentPresenceAvatars.value?.cardOpen === true)
@@ -396,8 +397,8 @@ const fullPageTitle = computed(() => agentTakeOver.value?.offerText
 
 // The exit button leaves with the view, whether it is pressed or the view ends by shortcut, menu or palette
 // while it has focus; focus moves to the active tab, or the address field, rather than out of the window.
-watch(props.fullPage.enabled, (enabled) => {
-  if (enabled || !document.activeElement?.closest('.full-page-exit-button')) return
+watch(fullPageActive, (active) => {
+  if (active || !document.activeElement?.closest('.full-page-exit-button')) return
   void nextTick(() => {
     if (document.activeElement && document.activeElement !== document.body) return
     const target = document.querySelector<HTMLElement>('[data-active-tab="true"]')
@@ -736,7 +737,7 @@ defineExpose({ expandTabGroup, expandTabGroupForTab, openAgentCard, takeOverFrom
             @split-error="actions.handleSplitViewError"
           />
           <UiButton
-            v-if="fullPageActive"
+            v-if="fullPageActive && !tabFullScreen"
             appearance="application"
             class="icon-button full-page-exit-button"
             type="button"
@@ -745,6 +746,15 @@ defineExpose({ expandTabGroup, expandTabGroupForTab, openAgentCard, takeOverFrom
             aria-keyshortcuts="Control+Shift+F Meta+Shift+F"
             @click="fullPage.toggle()"
           ><IconFullscreenExit aria-hidden="true" /></UiButton>
+          <UiButton
+            v-else
+            appearance="application"
+            class="icon-button full-screen-button"
+            type="button"
+            v-tooltip="t(tabFullScreen ? 'shell.fullPage.exitFullScreen' : 'shell.fullPage.fullScreen')"
+            :aria-label="t(tabFullScreen ? 'shell.fullPage.exitFullScreen' : 'shell.fullPage.fullScreen')"
+            @click="fullPage.toggleFullScreen()"
+          ><component :is="tabFullScreen ? IconFullscreenExit : IconFullscreen" aria-hidden="true" /></UiButton>
         </template>
       </BrowserNavigationControls>
     </div>

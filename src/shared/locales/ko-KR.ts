@@ -1079,6 +1079,10 @@ export const koKR: MessageSchema = {
         label: '개발자 도구 전환',
         description: '현재 웹사이트의 Chromium DevTools 열기'
       },
+      'full-screen': {
+        label: '전체 화면 전환',
+        description: '탭과 도구 모음 없이 현재 탭을 화면 전체에 표시합니다'
+      },
       'full-page-view': {
         label: '전체 페이지 보기 전환',
         description: '탭과 툴바를 숨겨 웹사이트가 창 전체를 채우도록 표시'
@@ -1178,6 +1182,7 @@ export const koKR: MessageSchema = {
       lastTab: '마지막 웹사이트 탭으로 이동',
       resetZoom: '페이지 확대/축소 재설정',
       settings: '설정 열기',
+      fullScreen: '현재 탭 전체 화면',
       fullPage: '전체 페이지 보기 전환',
       takeOver: '페이지에서 작업 중인 에이전트로부터 직접 제어',
       switchWorkspace: '작업 공간 전환',
@@ -1917,7 +1922,10 @@ export const koKR: MessageSchema = {
       unpin: '실시간 상태 고정 해제'
     },
     fullPage: {
-      exit: '전체 페이지 보기 종료'
+      exit: '전체 페이지 보기 종료',
+      fullScreen: '전체 화면',
+      exitFullScreen: '전체 화면 종료',
+      fullScreenHint: '{key} 키를 누르면 전체 화면이 종료됩니다. 포인터를 위쪽 가장자리에 두면 탭과 도구 모음이 표시됩니다.'
     },
     takeOver: {
       offer: '{name}에게서 직접 제어를 가져오시겠습니까?',

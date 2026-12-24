@@ -77,7 +77,8 @@ function press(accelerator: string, mac: boolean): BrowserShortcutInput {
 
 describe('the application menu\'s keys', () => {
   // Showing Hronaut's window and quitting act on no page, and quitting stays open to the person under a dialog.
-  const windowKeys = new Set(['native.menu.show', 'native.menu.quit'])
+  // Full screen is the window's too, so a person can leave it from a dialog.
+  const windowKeys = new Set(['native.menu.show', 'native.menu.quit', 'native.menu.toggleFullScreen'])
 
   for (const on of ['linux', 'win32', 'darwin'] as const) {
     it(`are all keys Hronaut's window keeps under its dialogs on ${on}`, () => {

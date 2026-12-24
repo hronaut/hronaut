@@ -58,6 +58,7 @@ export interface BrowserShortcutControllerOptions {
   showDeveloperToolsConsole: ShortcutCallback
   openAgentCard?: ShortcutCallback
   toggleFullPageView?: ShortcutCallback
+  toggleTabFullScreen?: ShortcutCallback
   takeOverFromAgent?: ShortcutCallback
   toggleWorkspaceSwitcher?: ShortcutCallback
   onError: (action: BrowserShortcutAction, error: unknown) => void
@@ -338,6 +339,9 @@ export function useBrowserShortcutController(options: BrowserShortcutControllerO
       case 'toggle-full-page':
         await options.toggleFullPageView?.()
         return
+      case 'toggle-tab-full-screen':
+        await options.toggleTabFullScreen?.()
+        return
       case 'take-over':
         await options.takeOverFromAgent?.()
         return
@@ -352,7 +356,8 @@ export function useBrowserShortcutController(options: BrowserShortcutControllerO
       || !options.canRunAction(action)
       || (options.settingsOpen.value && [
         'reload', 'reload-ignoring-cache', 'find', 'find-next', 'find-previous', 'bookmark', 'bookmark-all-tabs', 'pick-element',
-        'toggle-devtools', 'open-console', 'zoom-in', 'zoom-out', 'zoom-reset', 'agent-card', 'toggle-full-page', 'take-over',
+        'toggle-devtools', 'open-console', 'zoom-in', 'zoom-out', 'zoom-reset', 'agent-card', 'toggle-full-page',
+        'toggle-tab-full-screen', 'take-over',
         'move-tab-next', 'move-tab-previous', 'focus-next-pane'
       ].includes(action))
     ) return false

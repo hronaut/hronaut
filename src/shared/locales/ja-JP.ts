@@ -1079,6 +1079,10 @@ export const jaJP: MessageSchema = {
         label: 'デベロッパー ツールの切り替え',
         description: '現在のウェブサイトの Chromium DevTools を開きます'
       },
+      'full-screen': {
+        label: 'フルスクリーンの切り替え',
+        description: 'タブとツールバーを隠して、現在のタブを画面全体に表示します'
+      },
       'full-page-view': {
         label: '全画面表示の切り替え',
         description: 'タブとツールバーを非表示にして、ウェブサイトをウィンドウ全体に表示します'
@@ -1178,6 +1182,7 @@ export const jaJP: MessageSchema = {
       lastTab: '最後のウェブサイトのタブに移動',
       resetZoom: 'ページのズームをリセット',
       settings: '設定を開く',
+      fullScreen: '現在のタブをフルスクリーン表示',
       fullPage: '全画面表示の切り替え',
       takeOver: 'ページで作業中のエージェントから操作を引き継ぐ',
       switchWorkspace: 'ワークスペースを切り替え',
@@ -1917,7 +1922,10 @@ export const jaJP: MessageSchema = {
       unpin: 'ライブ ステータスの固定を解除'
     },
     fullPage: {
-      exit: '全画面表示を終了'
+      exit: '全画面表示を終了',
+      fullScreen: 'フルスクリーン',
+      exitFullScreen: 'フルスクリーンを終了',
+      fullScreenHint: '{key} キーでフルスクリーンを終了します。ポインターを画面の上端に置くと、タブとツールバーが表示されます。'
     },
     takeOver: {
       offer: '{name} から操作を引き継ぎますか？',

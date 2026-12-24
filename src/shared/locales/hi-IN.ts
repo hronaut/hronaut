@@ -1079,6 +1079,10 @@ export const hiIN: MessageSchema = {
         label: 'डेवलपर टूल चालू/बंद करें',
         description: 'मौजूदा वेबसाइट के लिए Chromium DevTools खोलें'
       },
+      'full-screen': {
+        label: 'फ़ुल स्क्रीन चालू/बंद करें',
+        description: 'मौजूदा टैब को टैब और टूलबार के बिना पूरी स्क्रीन दें'
+      },
       'full-page-view': {
         label: 'फ़ुल-पेज व्यू चालू/बंद करें',
         description: 'टैब और टूलबार छिपाएं, ताकि वेबसाइट पूरी विंडो में दिखे'
@@ -1178,6 +1182,7 @@ export const hiIN: MessageSchema = {
       lastTab: 'आखिरी वेबसाइट टैब पर जाएं',
       resetZoom: 'पेज का ज़ूम रीसेट करें',
       settings: 'सेटिंग खोलें',
+      fullScreen: 'मौजूदा टैब के लिए फ़ुल स्क्रीन',
       fullPage: 'फ़ुल-पेज व्यू चालू/बंद करें',
       takeOver: 'पेज पर काम कर रहे एजेंट से काम खुद संभालें',
       switchWorkspace: 'वर्कस्पेस बदलें',
@@ -1917,7 +1922,10 @@ export const hiIN: MessageSchema = {
       unpin: 'लाइव स्थिति अनपिन करें'
     },
     fullPage: {
-      exit: 'फ़ुल-पेज व्यू से बाहर निकलें'
+      exit: 'फ़ुल-पेज व्यू से बाहर निकलें',
+      fullScreen: 'फ़ुल स्क्रीन',
+      exitFullScreen: 'फ़ुल स्क्रीन से बाहर निकलें',
+      fullScreenHint: 'फ़ुल स्क्रीन से बाहर निकलने के लिए {key} दबाएँ। टैब और टूलबार के लिए पॉइंटर को ऊपरी किनारे पर रखें।'
     },
     takeOver: {
       offer: '{name} से काम खुद संभालें?',

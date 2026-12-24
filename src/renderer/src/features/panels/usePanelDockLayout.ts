@@ -1,6 +1,6 @@
 import { nextTick, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { shellHeightForBrowserContent } from '../../../../shared/update-presentation.js'
-import { pageCardInsets } from '../../../../shared/page-card.js'
+import { pageCardInsets, type ContentInsets } from '../../../../shared/page-card.js'
 import type { PanelDock } from '../../../../shared/types.js'
 import {
   readLocalPreference,
@@ -12,7 +12,7 @@ type DockedPanelPosition = Exclude<PanelDock, 'window'>
 
 interface ShellLayoutApi {
   setToolbarHeight(height: number): void
-  setContentInsets(insets: { top: number; right: number; bottom: number; left: number }): void
+  setContentInsets(insets: ContentInsets): void
 }
 
 interface PanelDockLayoutOptions {
@@ -21,6 +21,8 @@ interface PanelDockLayoutOptions {
   dockedPanelOpen: ComputedRef<boolean>
   fullModalOpen: ComputedRef<boolean>
   tabRailWidth: ComputedRef<number>
+  /** The full-page view hides the tabs and the toolbar, so in full screen the pages have the whole screen. */
+  chromeHidden?: Readonly<Ref<boolean>>
   detachedWindow: boolean
   shellApi: ShellLayoutApi
 }
@@ -107,21 +109,23 @@ export function usePanelDockLayout(options: PanelDockLayoutOptions) {
       modalOpen
     })
     options.shellApi.setToolbarHeight(toolbarHeight)
-    if (modalOpen) {
-      // Pages keep their place under a full modal.
-      options.shellApi.setContentInsets({ top: 0, right: 0, bottom: 0, left: 0 })
-      return
-    }
     const sidePanelInset = Array.from(
       options.shell.value.querySelectorAll<HTMLElement>('[data-shell-side-panel]')
     ).reduce((inset, panel) => Math.max(inset, window.innerWidth - panel.getBoundingClientRect().left), 0)
+    // A panel beside the page still needs its room in full screen.
+    const shellHidden = options.chromeHidden?.value && !options.dockedPanelOpen.value && sidePanelInset <= 0 ? { shellHidden: true } : {}
+    if (modalOpen) {
+      // Pages keep their place under a full modal.
+      options.shellApi.setContentInsets({ top: 0, right: 0, bottom: 0, left: 0, ...shellHidden })
+      return
+    }
     const insets = pageCardInsets({
       railWidth: options.tabRailWidth.value,
       dock,
       dockSize: options.dockedPanelOpen.value ? size.value : 0,
       sidePanelInset: Math.ceil(sidePanelInset)
     })
-    options.shellApi.setContentInsets(insets)
+    options.shellApi.setContentInsets({ ...insets, ...shellHidden })
   }
 
   function setSize(nextSize: number, persist: boolean, dock: DockedPanelPosition): void {
@@ -245,7 +249,7 @@ export function usePanelDockLayout(options: PanelDockLayoutOptions) {
     if (!disposed) reportShellHeight()
   })
 
-  const stopTabRailWidthWatch = watch(options.tabRailWidth, async () => {
+  const stopTabRailWidthWatch = watch([options.tabRailWidth, () => options.chromeHidden?.value], async () => {
     await nextTick()
     if (!disposed) reportShellHeight()
   })

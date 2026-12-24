@@ -1079,6 +1079,10 @@ export const idID: MessageSchema = {
         label: 'Buka/tutup Alat Developer',
         description: 'Buka Chromium DevTools untuk situs saat ini'
       },
+      'full-screen': {
+        label: 'Aktifkan/nonaktifkan layar penuh',
+        description: 'Tampilkan tab saat ini di seluruh layar, tanpa tab dan bilah alat'
+      },
       'full-page-view': {
         label: 'Buka/tutup tampilan halaman penuh',
         description: 'Sembunyikan tab dan toolbar agar situs memenuhi jendela'
@@ -1178,6 +1182,7 @@ export const idID: MessageSchema = {
       lastTab: 'Pindah ke tab situs terakhir',
       resetZoom: 'Setel ulang zoom halaman',
       settings: 'Buka Setelan',
+      fullScreen: 'Layar penuh untuk tab saat ini',
       fullPage: 'Buka/tutup tampilan halaman penuh',
       takeOver: 'Ambil alih dari agen yang bekerja di halaman',
       switchWorkspace: 'Beralih ruang kerja',
@@ -1917,7 +1922,10 @@ export const idID: MessageSchema = {
       unpin: 'Lepas sematan status langsung'
     },
     fullPage: {
-      exit: 'Keluar dari tampilan halaman penuh'
+      exit: 'Keluar dari tampilan halaman penuh',
+      fullScreen: 'Layar penuh',
+      exitFullScreen: 'Keluar dari layar penuh',
+      fullScreenHint: 'Tekan {key} untuk keluar dari layar penuh. Diamkan penunjuk di tepi atas untuk menampilkan tab dan bilah alat.'
     },
     takeOver: {
       offer: 'Ambil alih dari {name}?',

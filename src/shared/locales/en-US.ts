@@ -1077,6 +1077,10 @@ export const enUS = {
         label: 'Toggle Developer Tools',
         description: 'Open Chromium DevTools for the current website'
       },
+      'full-screen': {
+        label: 'Toggle full screen',
+        description: 'Give the current tab the whole screen, without tabs and toolbar'
+      },
       'full-page-view': {
         label: 'Toggle full-page view',
         description: 'Hide the tabs and toolbar so the website fills the window'
@@ -1176,6 +1180,7 @@ export const enUS = {
       lastTab: 'Move to the last website tab',
       resetZoom: 'Reset page zoom',
       settings: 'Open Settings',
+      fullScreen: 'Full screen for the current tab',
       fullPage: 'Toggle full-page view',
       takeOver: 'Take over from the agent working on the page',
       switchWorkspace: 'Switch workspace',
@@ -1915,7 +1920,10 @@ export const enUS = {
       unpin: 'Unpin live status'
     },
     fullPage: {
-      exit: 'Exit full-page view'
+      exit: 'Exit full-page view',
+      fullScreen: 'Full screen',
+      exitFullScreen: 'Exit full screen',
+      fullScreenHint: 'Press {key} to exit full screen. Rest the pointer on the top edge for tabs and the toolbar.'
     },
     takeOver: {
       offer: 'Take over from {name}?',

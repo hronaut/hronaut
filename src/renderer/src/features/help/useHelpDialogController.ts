@@ -52,6 +52,8 @@ export function useHelpDialogController(options: HelpDialogControllerOptions) {
     { label: options.translate('runtime.shortcuts.findFollowLink'), keys: mac ? ['Control', 'Return'] : ['Ctrl', 'Enter'] },
     { label: options.translate('runtime.shortcuts.savePage'), keys: ['Ctrl/Cmd', 'S'] },
     { label: options.translate('runtime.shortcuts.print'), keys: ['Ctrl/Cmd', 'P'] },
+    // On macOS the system's full screen key keeps the toolbar.
+    ...(mac ? [] : [{ label: options.translate('runtime.shortcuts.fullScreen'), keys: ['F11'] }]),
     { label: options.translate('runtime.shortcuts.fullPage'), keys: ['Ctrl/Cmd', 'Shift', 'F'] },
     { label: options.translate('runtime.shortcuts.takeOver'), keys: ['Ctrl/Cmd', 'Shift', 'O'] },
     { label: options.translate('runtime.shortcuts.bookmark'), keys: ['Ctrl/Cmd', 'D'] },

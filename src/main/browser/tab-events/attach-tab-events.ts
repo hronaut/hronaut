@@ -13,6 +13,7 @@ import { allowPinchZoom } from '../page-zoom/pinch-zoom.js'
 import { guardPageCallsDuringPrintDialog } from '../print-dialog-guard.js'
 import { guardPageCallsAcrossRendererExit } from '../renderer-exit-guard.js'
 import { refusePageScriptsInSourceView } from '../source-view-guard.js'
+import { attachFullScreenEdgeEvents } from '../tab-full-screen/tab-full-screen.js'
 import { guardPageCallsDuringWebsiteDialog } from '../website-dialog-guard.js'
 import { agentAnswersWebsiteDialogs, ensureDialogMonitoring } from '../website-dialogs/website-dialogs.js'
 import { attachDebuggerEvents } from './debugger-events.js'
@@ -49,6 +50,7 @@ export function attachTabEvents(browser: Browser, tab: BrowserTab, openedBy?: We
   attachPageKeyboardEvents(browser, tab, webContents)
   attachPagePointerEvents(browser, tab, webContents)
   attachPageTargetUrlEvents(browser, tab, webContents)
+  attachFullScreenEdgeEvents(browser, tab, webContents)
   attachPageWheelZoom(browser, tab, webContents)
   allowPinchZoom(webContents, tab.url, () => tab.emulation.viewport?.mobile === true)
   attachPageContextMenuEvents(browser, tab, webContents)

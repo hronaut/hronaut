@@ -1079,6 +1079,10 @@ export const ptBR: MessageSchema = {
         label: 'Alternar Ferramentas do desenvolvedor',
         description: 'Abre o DevTools do Chromium para o site atual'
       },
+      'full-screen': {
+        label: 'Ativar/desativar tela cheia',
+        description: 'Mostrar a guia atual na tela inteira, sem guias nem barra de ferramentas'
+      },
       'full-page-view': {
         label: 'Alternar modo de página inteira',
         description: 'Oculta as guias e a barra de ferramentas para que o site ocupe a janela'
@@ -1178,6 +1182,7 @@ export const ptBR: MessageSchema = {
       lastTab: 'Ir para a última guia de site',
       resetZoom: 'Redefinir o zoom da página',
       settings: 'Abrir Configurações',
+      fullScreen: 'Tela cheia para a guia atual',
       fullPage: 'Alternar modo de página inteira',
       takeOver: 'Assumir o controle do agente que está trabalhando na página',
       switchWorkspace: 'Trocar de espaço de trabalho',
@@ -1917,7 +1922,10 @@ export const ptBR: MessageSchema = {
       unpin: 'Desafixar status ao vivo'
     },
     fullPage: {
-      exit: 'Sair do modo de página inteira'
+      exit: 'Sair do modo de página inteira',
+      fullScreen: 'Tela cheia',
+      exitFullScreen: 'Sair da tela cheia',
+      fullScreenHint: 'Pressione {key} para sair da tela cheia. Deixe o ponteiro na borda superior para ver as guias e a barra de ferramentas.'
     },
     takeOver: {
       offer: 'Assumir o controle de {name}?',

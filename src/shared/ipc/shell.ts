@@ -1,6 +1,8 @@
 import type { Confirmation } from '../confirmation.js'
 import type { BrowserShortcutAction } from '../browser-shortcuts.js'
 import type { HomeWorkspaceEditorRequest } from '../home-workspaces.js'
+import type { FullScreenEdge } from '../full-screen-edge.js'
+import type { ContentInsets } from '../page-card.js'
 import type { ShellTabField } from '../tab-field.js'
 import type { BrowserActionFailure, BrowserOcclusionSnapshot, HelpMenuAction } from '../types.js'
 import type { EventChannel, InvokeChannel, SendChannel } from './channel.js'
@@ -13,8 +15,14 @@ export const SHELL_IPC = {
   confirm: 'shell:confirm' as InvokeChannel<[question: Confirmation], boolean>,
   /** Main window → main: the toolbar's height, in the shell's CSS pixels, which the pages go below. */
   toolbarHeight: 'browser:toolbar-height' as SendChannel<[height: number]>,
-  /** Main window → main: how far the pages keep in from each side, in CSS pixels, as for a docked panel. */
-  contentInsets: 'browser:content-insets' as SendChannel<[insets: { top: number; right: number; bottom: number; left: number }]>,
+  /** Main window → main: how far the pages keep in from each side, in CSS pixels, as for a docked panel, and whether the shell shows nothing. */
+  contentInsets: 'browser:content-insets' as SendChannel<[insets: ContentInsets]>,
+  /** Main window → main: gives the page in view the whole screen, or takes the window out of full screen. */
+  tabFullScreen: 'shell:tab-full-screen' as SendChannel<[on: boolean]>,
+  /** Main → main window: the window went into full screen for the page in view, or left full screen. */
+  tabFullScreenChanged: 'shell:tab-full-screen-changed' as EventChannel<[on: boolean]>,
+  /** Main → main window: the pointer came to an edge of the screen a page fills, or left it. */
+  fullScreenEdge: 'shell:full-screen-edge' as EventChannel<[edge: FullScreenEdge]>,
   /** Main window → main: hides or shows the page views under trusted chrome, for the request with this number. */
   contentOccluded: 'browser:content-occluded' as SendChannel<[occluded: boolean, request: number]>,
   /** Main → main window: a still image of the pages to show while trusted chrome covers them, or null for none. */

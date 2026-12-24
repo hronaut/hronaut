@@ -206,8 +206,8 @@ export interface AppShellInteractionFeatureControllerOptions {
     showDeveloperToolsConsole: () => void | Promise<void>
     /** Opens the agent card for the workspace in view; nothing happens when it has no agents. */
     openAgentCard?: () => unknown
-    /** Hides or shows the tabs, rail and toolbar over a website. */
-    toggleFullPageView?: () => unknown
+    /** Hides or shows the tabs, rail and toolbar over a website, in the window or in full screen. */
+    fullPageView?: { toggle: () => unknown; toggleFullScreen: () => unknown }
     /** Takes over from the agent working on the page you just touched; nothing happens without an offer. */
     takeOverFromAgent?: () => unknown
     /** The tab strip: the tabs selected together in it while there are several, and the workspaces folded in it. */
@@ -426,7 +426,8 @@ export function useAppShellInteractionFeatureController(
     toggleDeveloperTools: navigation.toggleDeveloperTools,
     showDeveloperToolsConsole: navigation.showDeveloperToolsConsole,
     ...(navigation.openAgentCard ? { openAgentCard: async () => { await navigation.openAgentCard?.() } } : {}),
-    ...(navigation.toggleFullPageView ? { toggleFullPageView: () => { navigation.toggleFullPageView?.() } } : {}),
+    toggleFullPageView: () => { navigation.fullPageView?.toggle() },
+    toggleTabFullScreen: () => { navigation.fullPageView?.toggleFullScreen() },
     ...(navigation.takeOverFromAgent ? { takeOverFromAgent: () => { navigation.takeOverFromAgent?.() } } : {}),
     onError: actions.reportShortcutError
   })

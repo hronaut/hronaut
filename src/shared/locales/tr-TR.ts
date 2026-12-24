@@ -1079,6 +1079,10 @@ export const trTR: MessageSchema = {
         label: 'Geliştirici araçlarını aç/kapat',
         description: 'Geçerli web sitesi için Chromium DevTools’u açın'
       },
+      'full-screen': {
+        label: 'Tam ekranı aç/kapat',
+        description: 'Geçerli sekmeyi, sekmeler ve araç çubuğu olmadan tüm ekranda göster'
+      },
       'full-page-view': {
         label: 'Tam sayfa görünümünü aç/kapat',
         description: 'Web sitesinin pencereyi doldurması için sekmeleri ve araç çubuğunu gizleyin'
@@ -1178,6 +1182,7 @@ export const trTR: MessageSchema = {
       lastTab: 'Son web sitesi sekmesine geç',
       resetZoom: 'Sayfa yakınlaştırmasını sıfırla',
       settings: 'Ayarları aç',
+      fullScreen: 'Geçerli sekme için tam ekran',
       fullPage: 'Tam sayfa görünümünü aç/kapat',
       takeOver: 'Sayfada çalışan ajandan devral',
       switchWorkspace: 'Çalışma alanı değiştir',
@@ -1917,7 +1922,10 @@ export const trTR: MessageSchema = {
       unpin: 'Canlı durumun sabitlemesini kaldır'
     },
     fullPage: {
-      exit: 'Tam sayfa görünümünden çık'
+      exit: 'Tam sayfa görünümünden çık',
+      fullScreen: 'Tam ekran',
+      exitFullScreen: 'Tam ekrandan çık',
+      fullScreenHint: 'Tam ekrandan çıkmak için {key} tuşuna basın. Sekmeler ve araç çubuğu için işaretçiyi üst kenarda bekletin.'
     },
     takeOver: {
       offer: '{name} ajanından devralınsın mı?',

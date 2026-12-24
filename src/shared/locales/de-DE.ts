@@ -1079,6 +1079,10 @@ export const deDE: MessageSchema = {
         label: 'Entwicklertools umschalten',
         description: 'Chromium DevTools für die aktuelle Website öffnen'
       },
+      'full-screen': {
+        label: 'Vollbild umschalten',
+        description: 'Dem aktuellen Tab den ganzen Bildschirm geben, ohne Tabs und Symbolleiste'
+      },
       'full-page-view': {
         label: 'Ganzseitenansicht umschalten',
         description: 'Tabs und Symbolleiste ausblenden, damit die Website das Fenster füllt'
@@ -1178,6 +1182,7 @@ export const deDE: MessageSchema = {
       lastTab: 'Zum letzten Website-Tab wechseln',
       resetZoom: 'Seitenzoom zurücksetzen',
       settings: 'Einstellungen öffnen',
+      fullScreen: 'Vollbild für den aktuellen Tab',
       fullPage: 'Ganzseitenansicht umschalten',
       takeOver: 'Vom Agenten auf der Seite übernehmen',
       switchWorkspace: 'Arbeitsbereich wechseln',
@@ -1917,7 +1922,10 @@ export const deDE: MessageSchema = {
       unpin: 'Live-Status lösen'
     },
     fullPage: {
-      exit: 'Ganzseitenansicht beenden'
+      exit: 'Ganzseitenansicht beenden',
+      fullScreen: 'Vollbild',
+      exitFullScreen: 'Vollbild beenden',
+      fullScreenHint: 'Mit {key} beenden Sie das Vollbild. Halten Sie den Zeiger an den oberen Rand, um Tabs und Symbolleiste einzublenden.'
     },
     takeOver: {
       offer: 'Von {name} übernehmen?',

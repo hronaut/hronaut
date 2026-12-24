@@ -139,6 +139,7 @@ export function useAppCommandPaletteFeatureController<
       'cpu-profile': options.pageTools.toggleCpuProfile,
       memory: options.pageTools.toggleMemoryReport,
       'developer-tools': options.browser.toggleDeveloperTools,
+      'full-screen': () => options.browser.runShortcut('toggle-tab-full-screen'),
       'full-page-view': () => options.browser.runShortcut('toggle-full-page'),
       settings: () => options.settings.openSection('general'),
       privacy: options.site.openPrivacySettings,

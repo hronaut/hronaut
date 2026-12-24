@@ -71,6 +71,7 @@ import type {
 } from '../../shared/split-view.js'
 import { layout } from './window-layout/window-layout.js'
 import { watchWindowFullScreen, pageFullscreenShown } from './page-fullscreen/page-fullscreen.js'
+import { watchTabFullScreen } from './tab-full-screen/tab-full-screen.js'
 import { selectTab, type BrowserTabSelectionOptions } from './tab-selection/tab-selection.js'
 import type { BrowserTabGroupColor } from '../../shared/tab-groups.js'
 import type { MemorySaverTimeoutMinutes } from '../../shared/memory-saver.js'
@@ -390,6 +391,7 @@ export class Browser {
       onError: (error) => console.error('[browser] Could not follow MCP activity:', error)
     })
     watchWindowFullScreen(this)
+    watchTabFullScreen(this)
   }
 
   text(key: MessageKey, parameters?: MessageParameters): string {

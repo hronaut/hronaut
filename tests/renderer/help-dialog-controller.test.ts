@@ -158,7 +158,7 @@ describe('help dialog controller', () => {
       label: 'translated:runtime.shortcuts.bookmarkAllTabs',
       keys: ['Ctrl/Cmd', 'Shift', 'D']
     })
-    expect(controller.shortcuts.value).toHaveLength(46)
+    expect(controller.shortcuts.value).toHaveLength(47)
     controller.dispose()
   })
 })

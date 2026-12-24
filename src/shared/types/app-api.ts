@@ -22,6 +22,8 @@ import type {
 import type { CommercialLicenseState } from './license.js'
 import type { BrowserActionFailure } from './page-problems.js'
 import type { ShellTabField } from '../tab-field.js'
+import type { FullScreenEdge } from '../full-screen-edge.js'
+import type { ContentInsets } from '../page-card.js'
 import type { TaskManagerProcess } from './task-manager.js'
 import type {
   McpCapabilityCredentialResult,
@@ -249,7 +251,13 @@ export interface HronautShellApi {
    */
   confirm(question: Confirmation): Promise<boolean>
   setToolbarHeight(height: number): void
-  setContentInsets(insets: { top: number; right: number; bottom: number; left: number }): void
+  setContentInsets(insets: ContentInsets): void
+  /** Gives the page in view the whole screen, or takes the window out of full screen. */
+  setTabFullScreen(on: boolean): void
+  /** The window went into full screen for the page in view, or left full screen. */
+  onTabFullScreenChanged(listener: (on: boolean) => void): () => void
+  /** The pointer came to an edge of the screen a page fills, or left it. */
+  onFullScreenEdge(listener: (edge: FullScreenEdge) => void): () => void
   /** Hides or shows the page views under trusted chrome; main's report that they left the screen names `request`. */
   setBrowserContentOccluded(occluded: boolean, request: number): void
   onOcclusionSnapshot(listener: (snapshot: BrowserOcclusionSnapshot | null) => void): () => void

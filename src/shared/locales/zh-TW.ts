@@ -1079,6 +1079,10 @@ export const zhTW: MessageSchema = {
         label: '切換開發人員工具',
         description: '為目前的網站開啟 Chromium DevTools'
       },
+      'full-screen': {
+        label: '切換全螢幕',
+        description: '讓目前分頁占滿整個螢幕，隱藏分頁和工具列'
+      },
       'full-page-view': {
         label: '切換全頁檢視',
         description: '隱藏分頁和工具列，讓網站填滿視窗'
@@ -1178,6 +1182,7 @@ export const zhTW: MessageSchema = {
       lastTab: '移至最後一個網站分頁',
       resetZoom: '重設網頁縮放',
       settings: '開啟設定',
+      fullScreen: '目前分頁全螢幕',
       fullPage: '切換全頁檢視',
       takeOver: '從正在處理網頁的代理程式接手',
       switchWorkspace: '切換工作區',
@@ -1917,7 +1922,10 @@ export const zhTW: MessageSchema = {
       unpin: '取消固定即時狀態'
     },
     fullPage: {
-      exit: '結束全頁檢視'
+      exit: '結束全頁檢視',
+      fullScreen: '全螢幕',
+      exitFullScreen: '結束全螢幕',
+      fullScreenHint: '按 {key} 結束全螢幕。將指標停在螢幕上緣即可顯示分頁和工具列。'
     },
     takeOver: {
       offer: '要從 {name} 接手嗎？',

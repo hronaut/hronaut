@@ -108,7 +108,6 @@
     "src/main/browser/visual-compare/visual-capture.ts": 4,
     "src/main/browser/visual-compare/visual-compare.ts": 5,
     "src/main/browser/web-storage-operation.ts": 1,
-    "src/main/browser/window-layout/content-area.ts": 1,
     "src/main/browser/window-layout/window-layout.ts": 1,
     "src/main/browser/worker-evaluation/browser-worker-evaluations.ts": 1,
     "src/main/browser/worker-evaluation/worker-evaluation.ts": 6,
