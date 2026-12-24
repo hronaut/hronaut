@@ -9,13 +9,14 @@ import { targetCoveredInPage } from './page-frames.page.js'
 
 export interface TargetPoint { x: number; y: number; tag: string }
 
-/** Where the target is in the tab's page once it is scrolled into view, also when it is in a frame. */
+/** Where the target is in the tab's page for real input, once it is scrolled into view, also when it is in a frame. */
 export async function targetPoint(webContents: WebContents, target: ActionTarget): Promise<TargetPoint> {
   const page = targetDocument(webContents, target)
   const point = await page.run(targetPointScript(page.target), false) as TargetPoint
   if (!page.framed) return point
   const placed = await page.place(point)
   assertClickTargetUncovered(placed)
+  await page.drawn()
   return { x: placed.x, y: placed.y, tag: String(point.tag).slice(0, 40) }
 }
 

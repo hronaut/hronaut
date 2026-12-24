@@ -7,7 +7,7 @@ import { targetElementInPage } from '../page-scripts/target-action.page.js'
 import type { SnapshotFrame } from '../page-scripts/snapshot.page.js'
 import { coveringElementInPage } from '../press-target.page.js'
 import { untilWebsiteDialogOpens } from '../website-dialog-guard.js'
-import { framePointInPage, type FramePoint } from './page-frames.page.js'
+import { drawnInPage, framePointInPage, type FramePoint } from './page-frames.page.js'
 
 /**
  * The frames a snapshot found, by the ref it gave each: a frame's ref is a control's, and what is inside is named after
@@ -18,6 +18,9 @@ const framesByPage = new WeakMap<WebContents, Map<string, { processId: number; f
 
 /** How long an action in a frame waits for it to answer, as a frame whose scripts are blocked or busy never does. */
 const FRAME_ANSWER_MS = 10_000
+
+/** How long real input into a frame waits for the frame and the pages around it to be drawn. */
+const DRAWN_MS = 500
 
 const FRAME_GONE = 'The frame of this ref is gone or shows another page. Take a fresh browser_snapshot and use its ref.'
 
@@ -90,6 +93,11 @@ export interface TargetDocument<T extends ActionTarget> {
   look(script: string): Promise<unknown>
   /** Where a point of that document is in the tab's page, with what covers it outside the document's frame. */
   place(point: { x: number; y: number }): Promise<FramePoint>
+  /**
+   * Waits until the document and those around it are drawn where they are now. Chromium sends the mouse to the frame that
+   * was at the point when the page was last drawn, so just after a scroll a frame of another site would miss it.
+   */
+  drawn(): Promise<void>
 }
 
 /** The document an action's target is in: the tab's page, or the frame its ref names. */
@@ -101,7 +109,8 @@ export function targetDocument<T extends ActionTarget>(webContents: WebContents,
       framed: false,
       run: (script, userGesture) => webContents.executeJavaScript(script, userGesture),
       look: script => webContents.executeJavaScript(script, false),
-      place: async point => point
+      place: async point => point,
+      drawn: async () => undefined
     }
   }
   const frame = frameAt(webContents, parts.frame)
@@ -146,6 +155,10 @@ export function targetDocument<T extends ActionTarget>(webContents: WebContents,
         if (settled) break
       }
       return point
+    },
+    drawn: async () => {
+      const script = pageScript(drawnInPage, DRAWN_MS)
+      await Promise.all([runInFrame(webContents, frame, script, false), ...around.map(({ run }) => run(script))])
     }
   }
 }

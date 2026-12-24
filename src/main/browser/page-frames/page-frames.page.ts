@@ -45,3 +45,11 @@ export function targetCoveredInPage(
   const element = elementOf(target)
   return element && coveringElement(element)
 }
+
+/** Runs in a page: waits until what it scrolled to is drawn, or for `limitMs` where the page draws nothing. */
+export function drawnInPage(limitMs: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, limitMs)
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+  })
+}
