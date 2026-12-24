@@ -20,24 +20,25 @@ app.whenReady().then(async () => {
   const mk = async (path = '/') => { const v = new WebContentsView(); v.setBounds({ x: 10, y: 50, width: 1000, height: 600 }); await v.webContents.loadURL(`http://127.0.0.1:${port}${path}`); return v }
   const rate = async v => { const g = () => v.webContents.executeJavaScript('raf'); const a = await g(); await sleep(1500); return Math.round((await g() - a) / 1.5) }
   const cap = async v => { const t = Date.now(); const i = await Promise.race([v.webContents.capturePage().catch(e => e.message), sleep(4000)]); return `${Date.now() - t}ms ${i?.getSize ? JSON.stringify(i.getSize()) : i}` }
-  const vs = []; for (let i = 0; i < 4; i++) { const v = await mk(); console.log('first', i, await draw(v)); vs.push(v) }
   const tog = c => { c.setBackgroundThrottling(true); c.setBackgroundThrottling(false) }
   const cast = async c => { await c.debugger.sendCommand('Page.stopScreencast').catch(() => {}); await c.debugger.sendCommand('Page.startScreencast', { format: 'jpeg', quality: 1, maxWidth: 16, maxHeight: 16, everyNthFrame: 1 }) }
   const readd = v => { v.host.contentView.removeChildView(v); v.host.contentView.addChildView(v); v.setVisible(true); tog(v.webContents) }
-  const fresh = v => { const old = v.host; v.host = new BaseWindow({ show: false, width: 1200, height: 800, frame: false, focusable: false, skipTaskbar: true }); v.host.contentView.addChildView(v); v.setVisible(true); tog(v.webContents); old.destroy() }
-  const go = (v, n) => v.webContents.loadURL(`http://${n % 2 ? 'localhost' : '127.0.0.1'}:${port}/`)
   let n = 0
-  for (const state of ['shown', 'hidden', 'minimized', 'shown again']) {
-    if (state === 'hidden') w.hide(); if (state === 'minimized') { w.show(); w.minimize() } if (state === 'shown again') { w.restore(); w.show() } await sleep(500)
-    const r = []; for (let k = 0; k < 3; k++) r.push(await Promise.all(vs.map(rate)))
-    console.log('R', state, JSON.stringify(r), await cap(vs[3])); n++
-    const label = ['nav+tog', 'then tog', 'then cast', 'then readd', 'then fresh']
-    await Promise.all(vs.map(v => go(v, n))); await sleep(300)
-    const after = [await Promise.all(vs.map(rate)), await Promise.all(vs.map(rate))]
-    const [a, b, c, d] = vs; tog(a.webContents); await cast(b.webContents); readd(c); fresh(d); await sleep(300)
-    console.log('R', state, 'other site', JSON.stringify(after), 'tog,cast,readd,fresh', JSON.stringify([await Promise.all(vs.map(rate)), await Promise.all(vs.map(rate))]))
-    await cast(a.webContents); await cast(c.webContents); await cast(d.webContents); await sleep(300)
-    console.log('R', state, 'all recast', JSON.stringify(await Promise.all(vs.map(rate))))
+  const go = v => v.webContents.loadURL(`http://${++n % 2 ? 'localhost' : '127.0.0.1'}:${port}/`)
+  const keep = await mk(); await draw(keep)
+  w.hide(); await sleep(300)
+  // What a page of the newest window needs after it went to another site.
+  const once = { nothing() {}, toggle: v => tog(v.webContents), recast: v => cast(v.webContents), invalidate: v => v.webContents.invalidate(), visible: v => { v.setVisible(false); v.setVisible(true) }, readd, resize: v => { const b = v.getBounds(); v.setBounds({ ...b, width: b.width - 1 }); v.setBounds(b) }, capture: v => v.webContents.capturePage() }
+  for (const [name, fix] of Object.entries(once)) {
+    const v = await mk(); await draw(v); await sleep(300); const before = await rate(v); await go(v); await sleep(300); const after = await rate(v); await fix(v); await sleep(200)
+    console.log('R once', name, before, after, await rate(v), await rate(v), 'other', await rate(keep), await v.webContents.executeJavaScript('document.visibilityState')); v.host.destroy(); v.webContents.close()
+  }
+  // The same, done as each navigation is reported; three changes of site.
+  const events = { toggleDomReady: ['dom-ready', v => tog(v.webContents)], toggleLoad: ['did-finish-load', v => tog(v.webContents)], recastNavigate: ['did-navigate', v => cast(v.webContents)], recastDomReady: ['dom-ready', v => cast(v.webContents)], readdNavigate: ['did-navigate', readd], readdDomReady: ['dom-ready', readd], toggleNext: ['did-navigate', v => setTimeout(() => tog(v.webContents), 50)] }
+  for (const [name, [event, fix]] of Object.entries(events)) {
+    const v = await mk(); await draw(v); v.webContents.on(event, () => { void fix(v) }); await sleep(300)
+    const r = []; for (let k = 0; k < 3; k++) { await go(v); await sleep(300); r.push(await rate(v)) }
+    console.log('R event', name, JSON.stringify(r)); v.host.destroy(); v.webContents.close()
   }
   app.exit()
 })
