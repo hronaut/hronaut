@@ -40,9 +40,14 @@ interface PageDrawingState {
   pages: Map<BrowserTab, DrawnPage>
   /** Whether the pages follow the main window as it shows and hides, which they do from the first page on. */
   following: boolean
+  /**
+   * Set once a window goes that this did not close. Only quitting closes them, which Hronaut never takes back, and
+   * quitting waits for every window, so no page gets one from then on.
+   */
+  quitting: boolean
 }
 
-const pageDrawingOf = perBrowser((): PageDrawingState => ({ pages: new Map(), following: false }))
+const pageDrawingOf = perBrowser((): PageDrawingState => ({ pages: new Map(), following: false, quitting: false }))
 
 /** Has a page go back to the main window as that window shows, and be drawn out of sight again once it is gone. */
 function followMainWindow(browser: Browser): void {
@@ -54,6 +59,11 @@ function followMainWindow(browser: Browser): void {
   browser.window.on('restore', follow)
   browser.window.on('hide', follow)
   browser.window.on('minimize', follow)
+  // An agent's call can still open a page's window between quitting closing the others and the main window.
+  browser.window.on('closed', () => {
+    drawing.quitting = true
+    disposePageDrawing(browser)
+  })
 }
 
 /** Whether the main window is on screen, neither hidden in the tray nor minimized. */
@@ -139,8 +149,9 @@ export function disposePageDrawing(browser: Browser): void {
   for (const page of pages.values()) {
     clearTimeout(page.linger)
     page.reader?.stop()
-    page.window?.destroy()
+    const { window } = page
     page.window = undefined
+    window?.destroy()
   }
   pages.clear()
 }
@@ -161,7 +172,9 @@ function reconcilePage(browser: Browser, tab: BrowserTab, page: DrawnPage): void
   const wanted = tabIsLive(browser, tab) && !pageShownInWindow(browser, tab)
     && !tab.sleeping && tab.pageLifecycleState === 'active' && tab.pageLifecycleOperation?.requestedState !== 'frozen'
   if (!wanted) stopDrawing(browser, tab, page)
-  else if (!page.window) startDrawing(browser, tab, page)
+  else if (!page.window) {
+    if (!pageDrawingOf(browser).quitting) startDrawing(browser, tab, page)
+  }
   // Selecting the tab puts its page in the main window, which draws nothing while it is in the tray.
   else if (!page.window.contentView.children.includes(tab.view)) drawInWindow(browser, tab, page, page.window)
   else if (!page.reader) readFrames(browser, tab, page)
@@ -171,8 +184,16 @@ function startDrawing(browser: Browser, tab: BrowserTab, page: DrawnPage): void 
   // As large as the main window, whose places the views keep: a page wholly outside its window never learns that its
   // view was resized. A minimized window on Windows reports no content area, so this goes by its restored size.
   const { width, height } = browser.window.getNormalBounds()
-  page.window = new BaseWindow({ show: false, width, height, frame: false, focusable: false, skipTaskbar: true })
-  drawInWindow(browser, tab, page, page.window)
+  const window = new BaseWindow({ show: false, width, height, frame: false, focusable: false, skipTaskbar: true })
+  page.window = window
+  window.once('closed', () => {
+    if (page.window !== window) return
+    pageDrawingOf(browser).quitting = true
+    page.window = undefined
+    page.reader?.stop()
+    page.reader = undefined
+  })
+  drawInWindow(browser, tab, page, window)
   // Another site, or a page loaded after a crash, comes with a renderer that Chromium takes for hidden and never draws.
   page.navigated = () => countAsShown(tab)
   tab.webContents.on('did-navigate', page.navigated)

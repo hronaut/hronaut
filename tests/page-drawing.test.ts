@@ -7,7 +7,9 @@ const electron = vi.hoisted(() => {
     destroyed = false
     readonly contentView = contentView()
     constructor(readonly options: Record<string, unknown>) { windows.push(this) }
-    destroy(): void { this.destroyed = true }
+    private closed: (() => void) | undefined
+    once(_event: 'closed', listener: () => void): void { this.closed = listener }
+    destroy(): void { this.destroyed = true; this.closed?.() }
   }
   /** Like Electron's, a view added to one window leaves the one it was in. */
   const owners = new Map<unknown, { children: unknown[] }>()
@@ -142,6 +144,28 @@ describe('drawing pages out of sight', () => {
     behind.webContents.emit('did-navigate')
     expect(behind.webContents.setBackgroundThrottling).toHaveBeenLastCalledWith(true)
     expect(behind.webContents.listenerCount('did-navigate')).toBe(0)
+  })
+
+  it('leaves a page alone once quitting closed its window, and opens no other', async () => {
+    const { browser, behind } = fixture()
+    keepPageDrawn(browser, behind.tab)
+    await vi.advanceTimersByTimeAsync(0)
+    electron.windows[0]!.destroy()
+    expect(behind.page.readers().size).toBe(0)
+
+    // The shell still lays out while the main window closes after it.
+    reconcilePageDrawing(browser)
+    keepPageDrawn(browser, behind.tab)()
+    expect(electron.windows).toHaveLength(1)
+  })
+
+  it('closes the windows of pages with the main window, for which quitting would wait', () => {
+    const { browser, window, behind } = fixture()
+    keepPageDrawn(browser, behind.tab)
+    window.emit('closed')
+    expect(openWindows()).toHaveLength(0)
+    keepPageDrawn(browser, behind.tab)
+    expect(electron.windows).toHaveLength(1)
   })
 
   it('takes the frames again with the next call once the screencast ended', () => {
