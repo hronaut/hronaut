@@ -1,5 +1,6 @@
 import { effectScope, ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { FullScreenEdge } from '../../src/shared/full-screen-edge.js'
 import { useFullPageView } from '../../src/renderer/src/composables/useFullPageView.js'
 
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); document.body.replaceChildren() })
@@ -9,7 +10,25 @@ function harness(options: { available?: boolean } = {}) {
   const scope = effectScope()
   const available = ref(options.available ?? true)
   const attention = ref(false)
-  const view = scope.run(() => useFullPageView({ available, attention }))!
+  let changed: (on: boolean) => void = () => undefined
+  let edgeChanged: (edge: FullScreenEdge) => void = () => undefined
+  const setTabFullScreen = vi.fn()
+  const showToast = vi.fn()
+  const view = scope.run(() => useFullPageView({
+    available,
+    attention,
+    fullScreen: {
+      api: {
+        windowChrome: { platform: 'linux', mode: 'overlay', mainWindow: true },
+        setTabFullScreen,
+        onTabFullScreenChanged: (listener) => { changed = listener; return () => undefined },
+        onFullScreenEdge: (listener) => { edgeChanged = listener; return () => undefined }
+      },
+      translate: (key, parameters) => typeof parameters?.key === 'string' ? `${key} ${parameters.key}` : key,
+      showToast
+    }
+  }))!
+  const fullScreen = { changed: (on: boolean) => changed(on), edge: (edge: FullScreenEdge) => edgeChanged(edge), setTabFullScreen, showToast }
   const chrome = document.createElement('div')
   const field = document.createElement('input')
   const outside = document.createElement('input')
@@ -20,7 +39,7 @@ function harness(options: { available?: boolean } = {}) {
   chrome.addEventListener('focusin', view.reveal)
   chrome.addEventListener('focusout', view.focusOut)
   vi.spyOn(document, 'hasFocus').mockReturnValue(true)
-  return { view, available, attention, chrome, field, outside, dispose: () => scope.stop() }
+  return { view, fullScreen, available, attention, chrome, field, outside, dispose: () => scope.stop() }
 }
 
 describe('full-page view', () => {
@@ -218,6 +237,64 @@ describe('full-page view', () => {
       expect(h.view.concealed.value).toBe(false)
       owner.stop()
       expect(h.view.concealed.value).toBe(true)
+    } finally { h.dispose() }
+  })
+
+  it('gives the tab the whole screen once the window is in full screen, and the usual window back after it', () => {
+    const h = harness()
+    try {
+      h.field.focus()
+      h.view.toggleFullScreen()
+      expect(h.fullScreen.setTabFullScreen.mock.calls).toEqual([[true]])
+      expect(h.view.concealed.value).toBe(false)
+      h.fullScreen.changed(true)
+      // The field or button that asked for it does not keep the bars in view.
+      h.view.sync(h.chrome)
+      expect(h.view.concealed.value).toBe(true)
+      expect(h.fullScreen.showToast.mock.calls).toEqual([['info', 'shell.fullPage.fullScreen', 'shell.fullPage.fullScreenHint F11']])
+      h.view.toggleFullScreen()
+      expect(h.fullScreen.setTabFullScreen).toHaveBeenLastCalledWith(false)
+      h.fullScreen.changed(false)
+      expect(h.view.active.value).toBe(false)
+    } finally { h.dispose() }
+  })
+
+  it('shows the chrome in full screen while the pointer rests on the edge main reports', () => {
+    const h = harness()
+    try {
+      h.fullScreen.changed(true)
+      h.fullScreen.edge('top')
+      vi.advanceTimersByTime(100)
+      h.fullScreen.edge(null)
+      vi.advanceTimersByTime(500)
+      expect(h.view.concealed.value).toBe(true)
+      h.fullScreen.edge('top')
+      vi.advanceTimersByTime(180)
+      expect(h.view.concealed.value).toBe(false)
+      h.fullScreen.edge(null)
+      vi.advanceTimersByTime(260)
+      expect(h.view.concealed.value).toBe(true)
+    } finally { h.dispose() }
+  })
+
+  it('keeps the window in full screen when the full-page keys bring the chrome back', () => {
+    const h = harness()
+    try {
+      h.fullScreen.changed(true)
+      h.view.toggle()
+      expect(h.view.active.value).toBe(false)
+      expect(h.fullScreen.setTabFullScreen).not.toHaveBeenCalled()
+    } finally { h.dispose() }
+  })
+
+  it('does not enter full screen over Home, nor welcome it with a hint there', () => {
+    const h = harness({ available: false })
+    try {
+      h.view.toggleFullScreen()
+      expect(h.fullScreen.setTabFullScreen).not.toHaveBeenCalled()
+      h.fullScreen.changed(true)
+      expect(h.fullScreen.showToast).not.toHaveBeenCalled()
+      expect(h.view.concealed.value).toBe(false)
     } finally { h.dispose() }
   })
 

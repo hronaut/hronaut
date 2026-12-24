@@ -16,6 +16,7 @@ import { cancelElementPicker } from '../element-picker/element-picker.js'
 import { cancelScreenshotArea } from '../screenshot-area/screenshot-area.js'
 import { noteShellHeldKey } from './shell-held-keys.js'
 import { personHoldsTab } from '../person-typed-text/person-typed-text.js'
+import { toggleTabFullScreen } from '../tab-full-screen/tab-full-screen.js'
 import { perBrowser } from '../per-browser.js'
 
 interface PageKeyboardState {
@@ -46,7 +47,9 @@ function toggleFullScreenFromPage(browser: Browser, input: Input): void {
   if (input.isAutoRepeat) return
   noteShellHeldKey(browser.shellHeldKeys, input)
   browser.options.onUserInteraction?.()
-  browser.window.setFullScreen(!browser.window.isFullScreen())
+  // On macOS the key is the system's full screen, which keeps the toolbar, as Chrome does there.
+  if (process.platform === 'darwin') browser.window.setFullScreen(!browser.window.isFullScreen())
+  else toggleTabFullScreen(browser)
 }
 
 /** After a click, key or scroll on the page in view, its overview preview waits this long for the page to settle. The pointer listeners keep their own copy. */

@@ -1079,6 +1079,10 @@ export const esES: MessageSchema = {
         label: 'Mostrar u ocultar herramientas de desarrollo',
         description: 'Abrir Chromium DevTools para el sitio actual'
       },
+      'full-screen': {
+        label: 'Activar o desactivar pantalla completa',
+        description: 'Mostrar la pestaña actual en toda la pantalla, sin pestañas ni barra de herramientas'
+      },
       'full-page-view': {
         label: 'Alternar vista de página completa',
         description: 'Ocultar las pestañas y la barra de herramientas para que el sitio web ocupe la ventana'
@@ -1178,6 +1182,7 @@ export const esES: MessageSchema = {
       lastTab: 'Ir a la última pestaña web',
       resetZoom: 'Restablecer el zoom de la página',
       settings: 'Abrir Configuración',
+      fullScreen: 'Pantalla completa para la pestaña actual',
       fullPage: 'Alternar vista de página completa',
       takeOver: 'Tomar el control del agente que trabaja en la página',
       switchWorkspace: 'Cambiar de espacio de trabajo',
@@ -1917,7 +1922,10 @@ export const esES: MessageSchema = {
       unpin: 'Dejar de fijar el estado en vivo'
     },
     fullPage: {
-      exit: 'Salir de la vista de página completa'
+      exit: 'Salir de la vista de página completa',
+      fullScreen: 'Pantalla completa',
+      exitFullScreen: 'Salir de pantalla completa',
+      fullScreenHint: 'Pulsa {key} para salir de pantalla completa. Deja el puntero en el borde superior para ver las pestañas y la barra de herramientas.'
     },
     takeOver: {
       offer: '¿Tomar el control de {name}?',

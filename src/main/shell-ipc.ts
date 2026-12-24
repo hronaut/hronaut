@@ -7,6 +7,7 @@ import type { ToastOverlay } from './overlays/toast-overlay.js'
 import type { SidebarOverlay } from './overlays/sidebar-overlay.js'
 import { scaleShellMetric } from '../shared/interface-scale.js'
 import { parseScrimColor, type ScrimColor } from '../shared/title-bar.js'
+import { setTabFullScreen } from './browser/tab-full-screen/tab-full-screen.js'
 import { setContentInsets, setToolbarHeight } from './browser/window-layout/content-area.js'
 import { setFollowAgentActivitySuspended, setBrowserContentOccluded } from './browser/trusted-chrome-occlusion/trusted-chrome-occlusion.js'
 import { SHELL_IPC } from '../shared/ipc/shell.js'
@@ -69,7 +70,7 @@ export function registerShellIpc(ipcMain: Pick<TypedIpcMain, 'handle' | 'on'>, h
   })
   ipcMain.on(SHELL_IPC.contentInsets, host.acceptMainShellMessage, (event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid browser content insets')
-    const { top, right, bottom, left } = value as Record<string, unknown>
+    const { top, right, bottom, left, shellHidden } = value as Record<string, unknown>
     if (![top, right, bottom, left].every((inset) => typeof inset === 'number' && Number.isFinite(inset))) {
       throw new TypeError('Invalid browser content insets')
     }
@@ -78,8 +79,12 @@ export function registerShellIpc(ipcMain: Pick<TypedIpcMain, 'handle' | 'on'>, h
       right: scaleShellMetric(right as number, event.sender.getZoomFactor()),
       bottom: scaleShellMetric(bottom as number, event.sender.getZoomFactor()),
       left: scaleShellMetric(left as number, event.sender.getZoomFactor())
-    })
+    }, shellHidden === true)
     host.toastOverlay().relayout()
+  })
+  ipcMain.on(SHELL_IPC.tabFullScreen, host.acceptMainShellMessage, (_event, on: unknown) => {
+    if (typeof on !== 'boolean') throw new TypeError('Invalid full screen state')
+    setTabFullScreen(host.tabs(), on)
   })
   ipcMain.on(SHELL_IPC.contentOccluded, host.acceptMainShellMessage, (_event, occluded: unknown, request: unknown) => {
     if (typeof occluded !== 'boolean') throw new TypeError('Invalid browser content occlusion state')

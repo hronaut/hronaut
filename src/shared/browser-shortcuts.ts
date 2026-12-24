@@ -34,6 +34,7 @@ export type BrowserShortcutAction =
   | 'open-console'
   | 'agent-card'
   | 'toggle-full-page'
+  | 'toggle-tab-full-screen'
   | 'take-over'
   | 'switch-workspace'
   | `select-workspace-${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}`

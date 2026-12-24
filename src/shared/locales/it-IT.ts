@@ -1079,6 +1079,10 @@ export const itIT: MessageSchema = {
         label: 'Attiva/disattiva Strumenti per sviluppatori',
         description: 'Apri Chromium DevTools per il sito web attuale'
       },
+      'full-screen': {
+        label: 'Attiva/disattiva schermo intero',
+        description: 'Mostra la scheda corrente su tutto lo schermo, senza schede e barra degli strumenti'
+      },
       'full-page-view': {
         label: 'Attiva/disattiva visualizzazione a pagina intera',
         description: 'Nascondi schede e barra degli strumenti in modo che il sito web riempia la finestra'
@@ -1178,6 +1182,7 @@ export const itIT: MessageSchema = {
       lastTab: 'Passa all’ultima scheda di sito web',
       resetZoom: 'Ripristina lo zoom della pagina',
       settings: 'Apri Impostazioni',
+      fullScreen: 'Schermo intero per la scheda corrente',
       fullPage: 'Attiva/disattiva la visualizzazione a pagina intera',
       takeOver: 'Prendi il controllo dall’agente che lavora sulla pagina',
       switchWorkspace: 'Cambia area di lavoro',
@@ -1917,7 +1922,10 @@ export const itIT: MessageSchema = {
       unpin: 'Non fissare più lo stato in tempo reale'
     },
     fullPage: {
-      exit: 'Esci dalla visualizzazione a pagina intera'
+      exit: 'Esci dalla visualizzazione a pagina intera',
+      fullScreen: 'Schermo intero',
+      exitFullScreen: 'Esci da schermo intero',
+      fullScreenHint: 'Premi {key} per uscire da schermo intero. Tieni il puntatore sul bordo superiore per vedere le schede e la barra degli strumenti.'
     },
     takeOver: {
       offer: 'Prendere il controllo da {name}?',

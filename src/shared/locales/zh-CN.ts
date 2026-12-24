@@ -1079,6 +1079,10 @@ export const zhCN: MessageSchema = {
         label: '切换开发者工具',
         description: '为当前网站打开 Chromium DevTools'
       },
+      'full-screen': {
+        label: '切换全屏',
+        description: '让当前标签页占满整个屏幕，隐藏标签页和工具栏'
+      },
       'full-page-view': {
         label: '切换全页视图',
         description: '隐藏标签页和工具栏，让网站填满窗口'
@@ -1178,6 +1182,7 @@ export const zhCN: MessageSchema = {
       lastTab: '切换到最后一个网站标签页',
       resetZoom: '重置页面缩放',
       settings: '打开设置',
+      fullScreen: '当前标签页全屏',
       fullPage: '切换全页视图',
       takeOver: '从正在此页面上工作的智能体手中接管',
       switchWorkspace: '切换工作区',
@@ -1917,7 +1922,10 @@ export const zhCN: MessageSchema = {
       unpin: '取消固定实时状态'
     },
     fullPage: {
-      exit: '退出全页视图'
+      exit: '退出全页视图',
+      fullScreen: '全屏',
+      exitFullScreen: '退出全屏',
+      fullScreenHint: '按 {key} 退出全屏。将指针停在屏幕顶部边缘可显示标签页和工具栏。'
     },
     takeOver: {
       offer: '要从 {name} 手中接管吗？',

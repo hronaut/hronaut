@@ -15,6 +15,12 @@ export interface PageCardInsets {
   left: number
 }
 
+/** The page's insets as the shell reports them. */
+export interface ContentInsets extends PageCardInsets {
+  /** The shell shows nothing beside the pages, so in full screen they have the whole screen. */
+  shellHidden?: boolean
+}
+
 export interface PageCardInsetOptions {
   /** The vertical tab rail's width, or 0 when the tabs sit above the page. */
   railWidth: number

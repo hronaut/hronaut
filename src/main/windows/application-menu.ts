@@ -9,6 +9,7 @@ import { back, forward, reload, reloadIgnoringCache, stopFocusedPageLoading } fr
 import { printShownPage } from '../browser/page-print/page-print.js'
 import { saveShownPage } from '../browser/page-save/page-save.js'
 import { viewShownPageSource } from '../browser/page-source/page-source.js'
+import { toggleTabFullScreen } from '../browser/tab-full-screen/tab-full-screen.js'
 import { newTab } from '../browser/new-tabs/open-new-tab.js'
 import { UPDATES_IPC } from '../../shared/ipc/updates.js'
 import { SHELL_IPC } from '../../shared/ipc/shell.js'
@@ -507,7 +508,18 @@ export function createApplicationMenu(host: ApplicationMenuHost): {
               accelerator: 'CmdOrCtrl+-',
               click: zoomShownPage('zoom-out')
             },
-            { role: 'togglefullscreen', label: host.text('native.menu.toggleFullScreen') }
+            // The system's own full screen keeps the toolbar on macOS, as in Chrome, whose key there is Control+Command+F.
+            // Elsewhere F11 gives the page in view the whole screen; a panel's own window goes alone.
+            process.platform === 'darwin'
+              ? { role: 'togglefullscreen', label: host.text('native.menu.toggleFullScreen') }
+              : {
+                  label: host.text('native.menu.toggleFullScreen'),
+                  accelerator: 'F11',
+                  click: oncePerKeyPress((_item, window) => {
+                    if (window && window.id !== host.mainWindow()?.id) window.setFullScreen(!window.isFullScreen())
+                    else if (host.mainWindow()) toggleTabFullScreen(host.tabs())
+                  })
+                }
           ]
         },
         ...macWindowMenu(),

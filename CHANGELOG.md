@@ -4,6 +4,14 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Full screen for the current tab: the **Full screen** button in the toolbar, **F11** on Windows and Linux, or **Toggle full screen** in the command palette. The page takes the whole screen, and resting the pointer on the top edge brings the tabs and the toolbar back.
+
+### Changed
+
+- On Windows and Linux **F11** hides the tabs and the toolbar too, as in Chrome, instead of only enlarging the window. **Ctrl+Shift+F** brings them back to stay.
+
 ## [3.14.53] - 2026-12-24
 
 ### Added

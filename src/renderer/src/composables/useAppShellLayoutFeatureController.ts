@@ -19,6 +19,8 @@ export interface AppShellLayoutFeatureControllerOptions {
     shell: Ref<HTMLElement | null>
     dockedPanelOpen: ComputedRef<boolean>
     tabRailWidth: ComputedRef<number>
+    /** The full-page view hides the tabs and the toolbar. */
+    chromeHidden?: Readonly<Ref<boolean>>
     detachedWindow: boolean
     shellApi: Pick<HronautShellApi, 'setToolbarHeight' | 'setContentInsets' | 'setBrowserContentOccluded' | 'setWindowControlsScrim'>
   }

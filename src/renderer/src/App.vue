@@ -166,7 +166,8 @@ useWorkspaceShellTint({ state, settingsOpen, tabOrientation, detachedWindow: isD
 const fullPageView = useFullPageView({
   available: computed(() => !isDetachedPanelWindow && !settingsOpen.value
     && Boolean(state.value.activeTabId) && isHronautHomeUrl(activeTab.value?.url) !== true),
-  attention: computed(() => attentionRequests.value.length > 0)
+  attention: computed(() => attentionRequests.value.length > 0),
+  fullScreen: isDetachedPanelWindow ? undefined : { api: window.hronautShell, translate, showToast: feedback.showToast }
 })
 const { active: fullPageActive, concealed: fullPageConcealed } = fullPageView
 // A hidden rail gives the page its room; the tabs keep their vertical layout for when it shows again.
@@ -398,7 +399,7 @@ const shellInteraction = useAppShellInteractionFeatureController({
     showDeveloperToolsConsole,
     openAgentCard: () => browserChromeLayer.value?.openAgentCard(),
     takeOverFromAgent: () => browserChromeLayer.value?.takeOverFromAgent(),
-    toggleFullPageView: fullPageView.toggle,
+    fullPageView,
     tabStrip: () => browserChromeLayer.value ?? undefined
   },
   actions: {
@@ -465,6 +466,7 @@ const shellLayout = useAppShellLayoutFeatureController({
     shell,
     dockedPanelOpen,
     tabRailWidth: pageRailWidth,
+    chromeHidden: fullPageConcealed,
     detachedWindow: isDetachedPanelWindow,
     shellApi: window.hronautShell
   },

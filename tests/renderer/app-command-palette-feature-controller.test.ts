@@ -158,6 +158,7 @@ describe('useAppCommandPaletteFeatureController', () => {
       ['bookmark-all-tabs'],
       ['reload'],
       ['reload-ignoring-cache'],
+      ['toggle-tab-full-screen'],
       ['toggle-full-page'],
       ['agent-card'],
       ['take-over']

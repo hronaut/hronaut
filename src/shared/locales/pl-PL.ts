@@ -1079,6 +1079,10 @@ export const plPL: MessageSchema = {
         label: 'Pokaż lub ukryj narzędzia deweloperskie',
         description: 'Otwórz Chromium DevTools dla bieżącej witryny'
       },
+      'full-screen': {
+        label: 'Przełącz pełny ekran',
+        description: 'Pokaż bieżącą kartę na całym ekranie, bez kart i paska narzędzi'
+      },
       'full-page-view': {
         label: 'Przełącz widok pełnej strony',
         description: 'Ukryj karty i pasek narzędzi, aby witryna wypełniła okno'
@@ -1178,6 +1182,7 @@ export const plPL: MessageSchema = {
       lastTab: 'Przejdź do ostatniej karty internetowej',
       resetZoom: 'Zresetuj powiększenie strony',
       settings: 'Otwórz ustawienia',
+      fullScreen: 'Pełny ekran dla bieżącej karty',
       fullPage: 'Przełącz widok pełnej strony',
       takeOver: 'Przejmij kontrolę od agenta pracującego na stronie',
       switchWorkspace: 'Przełącz obszar roboczy',
@@ -1917,7 +1922,10 @@ export const plPL: MessageSchema = {
       unpin: 'Odepnij stan na żywo'
     },
     fullPage: {
-      exit: 'Wyjdź z widoku pełnej strony'
+      exit: 'Wyjdź z widoku pełnej strony',
+      fullScreen: 'Pełny ekran',
+      exitFullScreen: 'Zamknij pełny ekran',
+      fullScreenHint: 'Naciśnij {key}, aby zamknąć pełny ekran. Przytrzymaj wskaźnik przy górnej krawędzi, aby zobaczyć karty i pasek narzędzi.'
     },
     takeOver: {
       offer: 'Przejąć kontrolę od agenta {name}?',

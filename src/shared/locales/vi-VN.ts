@@ -1079,6 +1079,10 @@ export const viVN: MessageSchema = {
         label: 'Bật/tắt Công cụ cho nhà phát triển',
         description: 'Mở Chromium DevTools cho trang web hiện tại'
       },
+      'full-screen': {
+        label: 'Bật/tắt toàn màn hình',
+        description: 'Hiển thị thẻ hiện tại trên toàn màn hình, không có thẻ và thanh công cụ'
+      },
       'full-page-view': {
         label: 'Bật/tắt chế độ xem toàn trang',
         description: 'Ẩn thẻ và thanh công cụ để trang web lấp đầy cửa sổ'
@@ -1178,6 +1182,7 @@ export const viVN: MessageSchema = {
       lastTab: 'Chuyển tới thẻ trang web cuối cùng',
       resetZoom: 'Đặt lại mức thu phóng trang',
       settings: 'Mở Cài đặt',
+      fullScreen: 'Toàn màn hình cho thẻ hiện tại',
       fullPage: 'Bật/tắt chế độ xem toàn trang',
       takeOver: 'Tiếp quản từ tác nhân đang làm việc trên trang',
       switchWorkspace: 'Chuyển không gian làm việc',
@@ -1917,7 +1922,10 @@ export const viVN: MessageSchema = {
       unpin: 'Bỏ ghim trạng thái trực tiếp'
     },
     fullPage: {
-      exit: 'Thoát chế độ xem toàn trang'
+      exit: 'Thoát chế độ xem toàn trang',
+      fullScreen: 'Toàn màn hình',
+      exitFullScreen: 'Thoát toàn màn hình',
+      fullScreenHint: 'Nhấn {key} để thoát toàn màn hình. Giữ con trỏ ở cạnh trên để xem các thẻ và thanh công cụ.'
     },
     takeOver: {
       offer: 'Tiếp quản từ {name}?',

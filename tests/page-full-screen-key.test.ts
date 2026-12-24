@@ -25,6 +25,7 @@ function pageWith(state: { fullScreen: boolean, locked?: boolean, occluded?: boo
   Object.defineProperty(process, 'platform', { value: state.platform ?? 'linux' })
   const window = {
     isFullScreen: () => state.fullScreen,
+    isDestroyed: () => false,
     setFullScreen: vi.fn((value: boolean) => { state.fullScreen = value })
   }
   const browser = {

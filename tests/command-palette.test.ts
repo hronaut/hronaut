@@ -10,7 +10,7 @@ describe('filterCommandPaletteCommands', () => {
 
   it('offers the full-page view over a website, found by its usual names', () => {
     expect(filterCommandPaletteCommands('', false).some((command) => command.id === 'full-page-view')).toBe(false)
-    expect(filterCommandPaletteCommands('fullscreen', true)[0]?.id).toBe('full-page-view')
+    expect(filterCommandPaletteCommands('fullscreen', true)[0]?.id).toBe('full-screen')
     expect(filterCommandPaletteCommands('hide toolbar', true)[0]?.id).toBe('full-page-view')
     expect(filterCommandPaletteCommands('full-page view', true)[0]?.id).toBe('full-page-view')
   })

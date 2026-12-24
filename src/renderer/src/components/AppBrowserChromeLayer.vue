@@ -24,11 +24,9 @@ import type { AppSiteManagementFeatureController } from '../composables/useAppSi
 import type { AppTabRuntimeFeatureController } from '../composables/useAppTabRuntimeFeatureController.js'
 import type { BrowserTabActionsController } from '../features/tabs/useBrowserTabActionsController.js'
 import type { SiteDataSummaryController } from '../features/site-controls/useSiteDataSummaryController.js'
+import FullPageButton from './FullPageButton.vue'
 import type { FullPageView } from '../composables/useFullPageView.js'
 import { useChromeSidebarOverlay } from '../composables/useChromeSidebarOverlay.js'
-import IconFullscreenExit from '~icons/material-symbols/fullscreen-exit-rounded'
-import UiButton from '../ui/UiButton.vue'
-import { vTooltip } from '../ui/tooltip.js'
 import AgentLiveStrip from '../features/agents/AgentLiveStrip.vue'
 import AgentPresenceAvatars from '../features/agents/AgentPresenceAvatars.vue'
 import AgentTakeOverPrompt, { type AgentTakeOverBadge } from '../features/agents/AgentTakeOverPrompt.vue'
@@ -735,16 +733,7 @@ defineExpose({ expandTabGroup, expandTabGroupForTab, openAgentCard, takeOverFrom
             @toggle-page-tools="actions.togglePageTools"
             @split-error="actions.handleSplitViewError"
           />
-          <UiButton
-            v-if="fullPageActive"
-            appearance="application"
-            class="icon-button full-page-exit-button"
-            type="button"
-            v-tooltip="t('shell.fullPage.exit')"
-            :aria-label="t('shell.fullPage.exit')"
-            aria-keyshortcuts="Control+Shift+F Meta+Shift+F"
-            @click="fullPage.toggle()"
-          ><IconFullscreenExit aria-hidden="true" /></UiButton>
+          <FullPageButton :view="fullPage" :rail-width="shellController.tabRailWidth.value" />
         </template>
       </BrowserNavigationControls>
     </div>

@@ -1079,6 +1079,10 @@ export const frFR: MessageSchema = {
         label: 'Afficher ou masquer les outils de développement',
         description: 'Ouvrir Chromium DevTools pour le site actuel'
       },
+      'full-screen': {
+        label: 'Activer ou désactiver le plein écran',
+        description: 'Afficher l’onglet actuel sur tout l’écran, sans onglets ni barre d’outils'
+      },
       'full-page-view': {
         label: 'Activer ou désactiver la vue pleine page',
         description: 'Masquer les onglets et la barre d’outils pour que le site remplisse la fenêtre'
@@ -1178,6 +1182,7 @@ export const frFR: MessageSchema = {
       lastTab: 'Passer au dernier onglet web',
       resetZoom: 'Réinitialiser le zoom de la page',
       settings: 'Ouvrir les paramètres',
+      fullScreen: 'Plein écran pour l’onglet actuel',
       fullPage: 'Activer ou désactiver la vue pleine page',
       takeOver: 'Prendre la main sur l’agent qui travaille sur la page',
       switchWorkspace: 'Changer d’espace de travail',
@@ -1917,7 +1922,10 @@ export const frFR: MessageSchema = {
       unpin: 'Détacher l’état en direct'
     },
     fullPage: {
-      exit: 'Quitter la vue pleine page'
+      exit: 'Quitter la vue pleine page',
+      fullScreen: 'Plein écran',
+      exitFullScreen: 'Quitter le plein écran',
+      fullScreenHint: 'Appuyez sur {key} pour quitter le plein écran. Laissez le pointeur sur le bord supérieur pour afficher les onglets et la barre d’outils.'
     },
     takeOver: {
       offer: 'Prendre la main sur {name} ?',

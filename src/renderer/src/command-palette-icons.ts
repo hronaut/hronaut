@@ -40,6 +40,7 @@ import IconDonutLargeRounded from '~icons/material-symbols/donut-large-rounded'
 import IconMemoryRounded from '~icons/material-symbols/memory-rounded'
 import IconMemoryAltOutlineRounded from '~icons/material-symbols/memory-alt-outline-rounded'
 import IconCodeRounded from '~icons/material-symbols/code-rounded'
+import IconExpandContentRounded from '~icons/material-symbols/expand-content-rounded'
 import IconFullscreenRounded from '~icons/material-symbols/fullscreen-rounded'
 import IconSettingsOutlineRounded from '~icons/material-symbols/settings-outline-rounded'
 import IconShieldPersonOutlineRounded from '~icons/material-symbols/shield-person-outline-rounded'
@@ -95,7 +96,8 @@ export const COMMAND_PALETTE_ICONS: Record<CommandPaletteCommandId, Component> =
   'cpu-profile': IconMemoryRounded,
   memory: IconMemoryAltOutlineRounded,
   'developer-tools': IconCodeRounded,
-  'full-page-view': IconFullscreenRounded,
+  'full-screen': IconFullscreenRounded,
+  'full-page-view': IconExpandContentRounded,
   settings: IconSettingsOutlineRounded,
   privacy: IconShieldPersonOutlineRounded,
   'site-permissions': IconAdminPanelSettingsOutlineRounded,
