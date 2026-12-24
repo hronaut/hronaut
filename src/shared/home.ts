@@ -93,6 +93,8 @@ export interface HronautHomeApi {
   getTabs?(): Promise<HomeTabsState>
   /** The last frames kept of the tabs; tabs without one are left out. */
   getTabPreviews?(tabIds: string[]): Promise<BrowserTabOverviewPreview[]>
+  /** Asks for new pictures of the background tabs among the cards in view, where theirs is missing or old. */
+  refreshTabPreviews?(tabIds: string[]): Promise<void>
   /** A bounded full-page picture of an awake, loaded tab. */
   getTabPagePreview?(tabId: string): Promise<BrowserTabOverviewPreview>
   tabAction?(action: HomeTabAction): Promise<HomeTabsState>

@@ -3,6 +3,7 @@ import { sendTo, type TypedIpcMain } from '../typed-ipc.js'
 import { homeWorkspaceState, runHomeWorkspaceAction } from './home-workspace-actions.js'
 import { homeTabsState, runHomeTabAction } from './home-tabs.js'
 import { getTabOverviewPagePreview, getTabOverviewPreviews } from '../browser/tab-overview-previews/tab-overview-previews.js'
+import { refreshBackgroundTabPreviews } from '../browser/tab-overview-previews/background-tab-previews.js'
 import { isHronautHomeUrl } from '../browser/url.js'
 import { openVsCodeMcpInstall } from '../agents/vscode-mcp-install.js'
 import { ClaudeCodeSetup, claudeCodeConfigPath } from '../agents/claude-code-setup.js'
@@ -148,6 +149,9 @@ export function registerHomeIpc(host: HomeIpcHost): void {
     // Home's own tab has no preview; the frames are of website tabs only.
     const tabIds = validateTabOverviewPreviewIds(value).filter(tabId => !isHronautHomeUrl(browser.tabs.get(tabId)?.url))
     return getTabOverviewPreviews(browser, tabIds)
+  })
+  host.handleBrowserIpc(HOME_IPC.refreshTabPreviews, assertHomePageSender, (_event, value: unknown) => {
+    refreshBackgroundTabPreviews(host.tabs(), validateTabOverviewPreviewIds(value))
   })
   host.handleBrowserIpc(HOME_IPC.tabPagePreview, assertHomePageSender, async (_event, tabId: unknown) => {
     const browser = host.tabs()

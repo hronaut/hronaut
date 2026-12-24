@@ -4,6 +4,15 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Thumbnails in Home's Tabs view are sharp on high-density displays.
+
+### Fixed
+
+- Home's Tabs view shows a thumbnail for tabs an agent opened in the background, and brings old ones up to date while it is open.
+- A tab keeps its thumbnail when an agent opens another page in it while you work in another application.
+
 ## [3.14.51] - 2026-12-23
 
 ### Changed
