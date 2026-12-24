@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { searchSnapshot, type SnapshotSearchOptions, type SnapshotSearchResult } from '../../../shared/snapshot-search.js'
+import { MAX_SEARCH_SOURCE_CHARS, searchSnapshot, type SnapshotSearchOptions, type SnapshotSearchResult } from '../../../shared/snapshot-search.js'
 import type { BrowserSnapshot } from '../../../shared/snapshot.js'
 import {
   classifyBrowserObservationQuality,
@@ -13,7 +13,7 @@ import { redactNetworkUrl } from '../../../shared/network-details.js'
 import { urlWithoutDetail } from '../../../shared/url-detail.js'
 import { LocalizedError } from '../../localized-error.js'
 import { ISOLATED_WORLDS } from '../isolated-worlds.js'
-import { snapshotScript } from '../page-scripts.js'
+import { snapshotScript, type SnapshotFind } from '../page-scripts/snapshot-script.js'
 import { isHronautHomeUrl } from '../url.js'
 import type { Browser } from '../browser.js'
 import { findTab, getTab } from '../browser-core.js'
@@ -57,7 +57,9 @@ export async function snapshot(browser: Browser, tabId?: string, maxChars = 30_0
  * for the shell. It throws when the tab or its observation context changed
  * during the capture.
  */
-export async function snapshotDetails(browser: Browser, tabId?: string, maxChars = 30_000, rootSelector?: string): Promise<BrowserSnapshot> {
+export async function snapshotDetails(
+  browser: Browser, tabId?: string, maxChars = 30_000, rootSelector?: string, find?: SnapshotFind
+): Promise<BrowserSnapshot> {
   const tab = getTab(browser, tabId)
   if (rootSelector !== undefined && (!rootSelector.trim() || rootSelector.length > 512)) {
     throw new TypeError('Snapshot root must be a non-empty CSS selector of at most 512 characters')
@@ -68,7 +70,7 @@ export async function snapshotDetails(browser: Browser, tabId?: string, maxChars
   // document without exposing it to, or accepting it from, page JavaScript.
   const snapshot = await tab.webContents.executeJavaScriptInIsolatedWorld(
     SNAPSHOT_WORLD_ID,
-    [{ code: snapshotScript(Math.min(Math.max(maxChars, 1_000), 100_000), rootSelector, omitUrlDetail) }],
+    [{ code: snapshotScript(find ? MAX_SEARCH_SOURCE_CHARS : Math.min(Math.max(maxChars, 1_000), 100_000), rootSelector, omitUrlDetail, find) }],
     false
   ) as BrowserSnapshot & { scopeError?: string; targetNames?: unknown }
   if (snapshot.scopeError) {
@@ -374,12 +376,12 @@ export function deleteSnapshotBaselineForTab(browser: Browser, tabId: string): v
   snapshotsOf(browser).baselineIdsByTab.delete(tabId)
 }
 
-/** Searches a full-size snapshot of the tab's page, or of one component of it, for text. */
+/** Searches the whole of the tab's page as a snapshot reads it, or of one component of it, for text. */
 export async function findSnapshot(browser: Browser, options: SnapshotSearchOptions & { tabId?: string; rootSelector?: string }): Promise<SnapshotSearchResult & { tabId: string; sourceSnapshot: Omit<BrowserSnapshot, 'text'> }> {
   const tab = getTab(browser, options.tabId)
-  const snapshot = options.rootSelector === undefined
-    ? await snapshotDetails(browser, tab.id, 100_000)
-    : await snapshotDetails(browser, tab.id, 100_000, options.rootSelector)
+  const query = options.query.trim()
+  const snapshot = await snapshotDetails(browser, tab.id, MAX_SEARCH_SOURCE_CHARS, options.rootSelector,
+    { query, caseSensitive: options.caseSensitive === true })
   const { text, ...sourceSnapshot } = snapshot
   const result = searchSnapshot(text, {
     query: options.query,

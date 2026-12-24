@@ -32,6 +32,18 @@ export function assertClickTargetEnabled(result: unknown): void {
   }
 }
 
+/** Whether the page script pressed nothing because another element covers the target. */
+export function clickTargetCovered(result: unknown): result is { coveredBy: string } {
+  return Boolean(result) && typeof result === 'object' && typeof (result as { coveredBy?: unknown }).coveredBy === 'string'
+}
+
+/** Rejects a click on a target another element covers, naming that element. */
+export function assertClickTargetUncovered(result: unknown): void {
+  if (!clickTargetCovered(result)) return
+  throw new Error(`Nothing was clicked: another element covers the target: ${result.coveredBy.slice(0, 300)}. `
+    + 'Close or click that element first, such as a dialog, cookie banner or loading overlay, then try again.')
+}
+
 /** Rejects a form write to a target, or numbered form field, the page script found natively disabled or read-only. */
 export function assertNativeEditability(result: unknown): void {
   if (!result || typeof result !== 'object' || !('nativeEditability' in result)) return

@@ -14,6 +14,7 @@ import IconSearch from '~icons/material-symbols/search-rounded'
 import IconStarOutline from '~icons/material-symbols/star-outline-rounded'
 import type { BookmarkImportResult, BrowserBookmark, HronautBookmarkCollectionsApi, PanelDock } from '../../../../shared/types.js'
 import type { SiteIconIndex } from '../../../../shared/site-icons.js'
+import { useGrowingList } from '../../composables/useGrowingList.js'
 import { useBookmarksPanelController } from './useBookmarksPanelController.js'
 import { isImeCompositionEvent } from '../../keyboard-composition.js'
 import { asMiddleClick, openClickTab } from '../../open-click.js'
@@ -135,6 +136,11 @@ function addCurrentBookmark(url: string, title: string): Promise<BrowserBookmark
   return props.addBookmark(url, title, collectionController.selected.value?.id)
 }
 const visibleBookmarks = computed(() => filteredBookmarks.value.filter(bookmark => collectionController.includes(bookmark.id)))
+// The bookmark edited last stays shown, as a new name can move it far down the list while it has the focus.
+const editedBookmarkId = ref<string | null>(null)
+watch(editingBookmarkId, (id) => { if (id) editedBookmarkId.value = id }, { flush: 'sync' })
+const { shown: shownBookmarks, more: moreBookmarks, end: listEnd } = useGrowingList(visibleBookmarks, [open, query, sortOrder, selection],
+  () => editedBookmarkId.value ? visibleBookmarks.value.findIndex(bookmark => bookmark.id === editedBookmarkId.value) : -1)
 const openAll = useBookmarksOpenAll({
   bookmarks: visibleBookmarks,
   open,
@@ -387,7 +393,7 @@ function handleRenameKeydown(event: KeyboardEvent, bookmarkId: string): void {
       <span>{{ t(!query.trim() && selection !== 'all' ? 'bookmarks.collectionEmptyHint' : 'bookmarks.tryAnother') }}</span>
     </div>
     <div v-else class="bookmarks-list">
-      <article v-for="bookmark in visibleBookmarks" :key="bookmark.id" class="bookmark-item" :class="{ current: bookmark.id === currentBookmark?.id, editing: editingBookmarkId === bookmark.id }">
+      <article v-for="bookmark in shownBookmarks" :key="bookmark.id" class="bookmark-item" :class="{ current: bookmark.id === currentBookmark?.id, editing: editingBookmarkId === bookmark.id }">
         <div v-if="editingBookmarkId === bookmark.id" class="bookmark-open bookmark-editor">
           <span class="bookmark-site-icon" aria-hidden="true"><SiteIcon :url="bookmark.url" :icons="siteIcons" /></span>
           <span class="bookmark-copy">
@@ -455,6 +461,7 @@ function handleRenameKeydown(event: KeyboardEvent, bookmarkId: string): void {
           </select>
         </label>
       </article>
+      <div v-if="moreBookmarks" ref="listEnd" aria-hidden="true"></div>
     </div>
     <!-- As in Chrome's bookmark manager, bookmarks move to and from other browsers in an HTML bookmarks file. -->
     <BookmarksFileActions :count="bookmarks.length" :blocked="anyPending" :export-bookmarks="exportBookmarks" :import-bookmarks="importBookmarks" :format-number="formatNumber" />

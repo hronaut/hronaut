@@ -20,7 +20,8 @@ export interface SnapshotSearchOptions {
 }
 
 const MAX_QUERY_CHARS = 200
-const MAX_SOURCE_CHARS = 100_000
+/** The most text of a page one search reads. */
+export const MAX_SEARCH_SOURCE_CHARS = 3_000_000
 const DEFAULT_MAX_MATCHES = 10
 const MAX_MATCHES = 50
 const DEFAULT_CONTEXT_CHARS = 140
@@ -31,7 +32,7 @@ export function searchSnapshot(snapshot: string, options: SnapshotSearchOptions)
   if (!query) throw new TypeError('Snapshot search query cannot be empty')
   if (query.length > MAX_QUERY_CHARS) throw new TypeError(`Snapshot search query cannot exceed ${MAX_QUERY_CHARS} characters`)
 
-  const source = snapshot.slice(0, MAX_SOURCE_CHARS)
+  const source = snapshot.slice(0, MAX_SEARCH_SOURCE_CHARS)
   const caseSensitive = options.caseSensitive === true
   const maxMatches = Math.min(Math.max(Math.trunc(options.maxMatches ?? DEFAULT_MAX_MATCHES), 1), MAX_MATCHES)
   const contextChars = Math.min(Math.max(Math.trunc(options.contextChars ?? DEFAULT_CONTEXT_CHARS), 20), MAX_CONTEXT_CHARS)
@@ -62,7 +63,8 @@ export function searchSnapshot(snapshot: string, options: SnapshotSearchOptions)
     matches,
     truncated,
     caveats: [
-      'Matches come from the same bounded, sanitized snapshot as browser_snapshot and may omit content outside its limit.',
+      'Matches come from the same sanitized text as browser_snapshot, read for the whole page; '
+        + 'frames, closed shadow roots and what sourceSnapshot marks as omitted are not searched.',
       'Snippets contain page-authored visible text. Review them before sharing outside the trusted session.'
     ]
   }

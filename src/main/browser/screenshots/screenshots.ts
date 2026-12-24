@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { nativeImage, type NativeImage, type WebContents } from 'electron'
 import { annotateScreenshotBitmap, normalizeScreenshotRefs, screenshotAnnotationScript, type ScreenshotAnnotationReport } from '../../../shared/screenshot-annotations.js'
-import { boundedScreenshotSize, cssScreenshotBounds, fullPageScreenshotBounds, type ScreenshotLayoutMetrics } from '../../../shared/screenshot.js'
+import {
+  boundedScreenshotSize, cssScreenshotBounds, fullPagePart, fullPageScreenshotBounds, MAX_JPEG_EDGE, type FullPagePart, type ScreenshotLayoutMetrics
+} from '../../../shared/screenshot.js'
 import { snapshotDeltaInvalidationReason } from '../../../shared/snapshot-delta.js'
 import type { BrowserScreenshotFormat, BrowserScreenshotOptions } from '../../../shared/types.js'
 import { LocalizedError } from '../../localized-error.js'
@@ -49,6 +51,8 @@ export interface Screenshot {
   data: Buffer
   mimeType: 'image/png' | 'image/jpeg'
   pixels?: EncodedPng['pixels']
+  /** Which part of a full page too tall for one image this is. */
+  fullPagePart?: { part: number; parts: number }
 }
 
 /**
@@ -68,6 +72,7 @@ export async function screenshot(browser: Browser, options: BrowserScreenshotOpt
   if (options.fullPage && (hasTarget || options.clip)) {
     throw new Error('fullPage cannot be combined with ref, selector, or clip')
   }
+  if (options.part !== undefined && !options.fullPage) throw new Error('part names a part of a full page; provide fullPage')
   if (hasTarget && options.clip) throw new Error('Provide an element target or clip rectangle, not both')
   if (options.omitBackground) {
     if (format !== 'png') throw new Error('omitBackground needs a PNG, which has transparency; omit format or use png')
@@ -107,14 +112,23 @@ export async function screenshot(browser: Browser, options: BrowserScreenshotOpt
     }
     if (options.fullPage) {
       let data = ''
+      let part: FullPagePart | undefined
       await withDebugger(browser, webContents, async () => {
         const metrics = await webContents.debugger.sendCommand('Page.getLayoutMetrics') as ScreenshotLayoutMetrics
         const bounds = fullPageScreenshotBounds(metrics, webContents.getZoomFactor())
         const pixelRatio = screenshotPixelRatio(browser, tab)
         const bounded = boundedScreenshotSize(bounds.width * pixelRatio, bounds.height * pixelRatio, options.maxWidth, options.maxHeight)
-        data = await captureClip(webContents, { ...bounds, scale: bounded.scale }, format, quality, options.omitBackground)
+        if (options.part !== undefined) part = fullPagePart(bounds, bounded.height, options.part)
+        if (format === 'jpeg' && !part && bounded.height > MAX_JPEG_EDGE) {
+          throw new Error(`The page is ${bounded.height} pixels tall and a JPEG holds ${MAX_JPEG_EDGE}; use png or a smaller maxHeight`)
+        }
+        const area = part ? { ...bounds, y: part.y, height: part.height } : bounds
+        data = await captureClip(webContents, { ...area, scale: bounded.scale }, format, quality, options.omitBackground)
       })
-      return { data: Buffer.from(data, 'base64'), mimeType: format === 'jpeg' ? 'image/jpeg' : 'image/png' }
+      return {
+        data: Buffer.from(data, 'base64'), mimeType: format === 'jpeg' ? 'image/jpeg' : 'image/png',
+        ...(part ? { fullPagePart: { part: part.part, parts: part.parts } } : {})
+      }
     }
     const navigationGeneration = tab.navigationGeneration
     // A screenshot of a tab in the background is also its picture in Home's Tabs view, once its page has settled in its
@@ -175,6 +189,8 @@ async function captureClip(
       captureBeyondViewport: true,
       fromSurface: true
     }) as { data: string }
+    // Chromium answers an image it could not encode with no data, which read as a successful empty screenshot.
+    if (!result.data) throw new Error('Chromium returned no image for this area; capture a smaller one')
     return result.data
   } finally {
     if (omitBackground && !webContents.isDestroyed()) {

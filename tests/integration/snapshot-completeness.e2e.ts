@@ -55,11 +55,13 @@ test('reports snapshot and search source limits through MCP without exposing for
       expect(result.content).toContainEqual({ type: 'text', text: metadata.text })
       for (const secret of ['form-value-canary', 'url-secret-canary', 'omitted-tail-canary']) expect(JSON.stringify(result)).not.toContain(secret)
     }
-    const search = parse<{ truncated: boolean; sourceSnapshot: { truncated: boolean; maxChars: number; returnedChars: number } }>(await call(client, 'browser_find', {
+    // Finding reads past the text a snapshot returns.
+    const search = parse<{ truncated: boolean; matches: unknown[]; sourceSnapshot: { truncated: boolean; maxChars: number; returnedChars: number } }>(await call(client, 'browser_find', {
       workspaceId: workspace.id, tabId: longTabId, query: 'omitted-tail-canary'
     }))
     expect(search.truncated).toBe(false)
-    expect(search.sourceSnapshot).toMatchObject({ truncated: true, maxChars: 100000, returnedChars: 100000 })
+    expect(search.matches).toHaveLength(1)
+    expect(search.sourceSnapshot).toMatchObject({ truncated: false, maxChars: 3_000_000 })
     const capped = parse<BrowserState>(await call(client, 'browser_new_tab', { workspaceId: workspace.id, url: `${origin}/caps` }))
     const copied = await appWindow.evaluate(tabId => (window as unknown as { hronaut: HronautApi }).hronaut.copySnapshot(tabId), capped.activeTabId!)
     expect(copied.characters).toBeLessThan(30000)

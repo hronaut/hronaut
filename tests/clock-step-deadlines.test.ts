@@ -17,6 +17,7 @@ function browserWithTab(): Browser {
   let stepped = false
   const webContents = Object.assign(new EventEmitter(), {
     isDestroyed: () => false,
+    executeJavaScriptInIsolatedWorld: vi.fn(() => new Promise(() => undefined)),
     executeJavaScript: vi.fn(async () => {
       if (!stepped) stepWallClockBack()
       stepped = true

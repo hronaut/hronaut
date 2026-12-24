@@ -81,6 +81,8 @@ export interface BrowserScreenshotOptions {
   annotateRefs?: string[]
   tabId?: string
   fullPage?: boolean
+  /** Which part of a full page to capture, from 1; given, a page too tall for one image comes in parts. */
+  part?: number
   ref?: string
   selector?: string
   clip?: BrowserScreenshotClip
