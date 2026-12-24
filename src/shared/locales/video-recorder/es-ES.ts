@@ -52,7 +52,7 @@ export const esESVideoRecorder = {
   title: 'Grabador de vídeo',
   description: 'Compón clips con sonido, rótulos y movimientos de cámara',
   privacy: 'Al iniciar se graba el contenido de la página de la pestaña de destino, incluidos los datos personales. Usa una cuenta de demostración y revisa antes de compartir.',
-  limits: 'WebM / VP9 + audio Opus opcional · hasta 2 minutos · 1280 × 720 · hasta 30 fps. Hasta tres pestañas pueden grabar de forma independiente. Mantén Hronaut visible y no cambies el tamaño de cada fuente. Las ventanas ocultas, las superposiciones de confianza y la suspensión pausan la captura. Las grabaciones sin procesar desaparecen al cerrar la pestaña.',
+  limits: 'WebM / VP9 + audio Opus opcional · hasta 2 minutos · 1920 × 1080 · hasta 30 fps. Hasta tres pestañas pueden grabar de forma independiente, también en segundo plano y con Hronaut en la bandeja. No cambies el tamaño de cada fuente. Las superposiciones de confianza sobre una pestaña visible y la suspensión pausan la captura. Las grabaciones sin procesar desaparecen al cerrar la pestaña.',
   status: {
     idle: 'Listo para grabar',
     recording: 'Grabando vídeo',
@@ -62,7 +62,7 @@ export const esESVideoRecorder = {
   },
   notices: {
     gap: 'Grabación en pausa tras un intervalo sin fotogramas. Reanuda el vídeo para continuar.',
-    conditions: 'Grabación en pausa. Mantén Hronaut visible y la pestaña fuente despierta, en el origen del sitio y con el tamaño con los que empezó, con el acceso de grabación disponible.',
+    conditions: 'Grabación en pausa. Mantén la pestaña fuente despierta y sin cubrir, en el origen del sitio y con el tamaño con los que empezó, con el acceso de grabación disponible.',
     sleep: 'Grabación en pausa mientras el equipo estaba suspendido. Reanuda el vídeo para continuar.',
     durationLimit: 'La grabación alcanzó su límite de dos minutos.',
     sizeLimit: 'La grabación alcanzó su límite de 256 MiB.'

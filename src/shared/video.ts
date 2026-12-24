@@ -1,11 +1,16 @@
 import { z } from 'zod'
 import { videoInspectionFields } from './video-inspection.js'
 
-export const VIDEO_LIMITS = { durationMs: 120_000, framesPerSecond: 30, width: 1280, height: 720, bytes: 256 * 1024 * 1024, recordings: 3, annotations: 100, clips: 30 } as const
+export const VIDEO_LIMITS = { durationMs: 120_000, framesPerSecond: 30, width: 1920, height: 1080, bytes: 256 * 1024 * 1024, recordings: 3, annotations: 100, clips: 30 } as const
+/**
+ * How a recording's frames are encoded while it runs: the first codec the computer encodes, a key frame at least every
+ * `keyFrameInterval` frames, so showing any one frame decodes few others.
+ */
+export const VIDEO_ENCODING = { codecs: ['avc1.640028', 'avc1.42E028', 'vp09.00.40.08'], bitrate: 8_000_000, keyFrameInterval: 30 } as const
 /** Why capture paused or stopped by itself; browser_video keeps this English, the recorder panel names it in the interface language. */
 export const VIDEO_RECORDING_NOTICES = {
   gap: 'Capture paused after a gap without frames; resume explicitly',
-  conditions: 'Capture paused: keep Hronaut visible and the source tab awake, at its original origin and size, with recording access available',
+  conditions: 'Capture paused: keep the source tab awake and uncovered, at its original origin and size, with recording access available',
   sleep: 'Capture paused for system sleep; resume explicitly',
   durationLimit: 'Recording reached its two-minute limit',
   sizeLimit: 'Recording reached its 256 MiB limit'
@@ -139,7 +144,14 @@ export interface BrowserVideoState {
   previewReady: boolean
   exported?: { filename: string; path: string; bytes: number; mimeType: 'video/webm'; codec: 'vp9'; audioCodec?: 'opus'; durationMs: number }
 }
-export interface VideoFrame { timeMs: number; data: Uint8Array }
+/** One encoded frame as the hidden recorder page gives it; data is base64. */
+export interface EncodedVideoFrame { data: string; key: boolean; codec: string }
+/** One encoded frame and when it shows. A repeat shares the bytes of the frame before; the others decode from the key frame before them. */
+export interface VideoFrame { timeMs: number; data: Uint8Array; key: boolean; codec: string }
+/** One distinct encoded frame as a hidden page decodes it; data is base64 and ids follow the recording's order. */
+export interface VideoChunk { id: number; key: boolean; codec: string; data: string }
+/** One frame of an export: the chunk it shows, its time in the recording and in the output. */
+export interface VideoOutputFrame { chunk: number; sourceMs: number; outputMs: number; durationMs: number }
 export interface VideoRenderPlan { width: number; height: number; durationMs: number; annotations: VideoAnnotation[]; clips: VideoClip[]; audio?: VideoAudioEvent[]; cameras?: VideoCamera[]; transition?: VideoTransition }
 
 /** Why an edit does not fit its recording, with the English that browser_video reports. */

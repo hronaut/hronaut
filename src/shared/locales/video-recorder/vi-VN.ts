@@ -52,7 +52,7 @@ export const viVNVideoRecorder = {
   title: 'Trình quay video',
   description: 'Dựng đoạn video với âm thanh, phụ đề và chuyển động máy quay',
   privacy: 'Khi bắt đầu, nội dung trang của thẻ mục tiêu sẽ được ghi lại, bao gồm cả dữ liệu cá nhân. Hãy dùng tài khoản minh họa và xem lại trước khi chia sẻ.',
-  limits: 'WebM / VP9 + âm thanh Opus tùy chọn · tối đa 2 phút · 1280 × 720 · tối đa 30 fps. Tối đa ba thẻ có thể quay độc lập. Hãy giữ Hronaut hiển thị và giữ nguyên kích thước của từng nguồn. Cửa sổ bị ẩn, lớp phủ đáng tin cậy và chế độ ngủ sẽ tạm dừng việc ghi. Bản ghi thô sẽ biến mất khi thẻ đóng.',
+  limits: 'WebM / VP9 + âm thanh Opus tùy chọn · tối đa 2 phút · 1920 × 1080 · tối đa 30 fps. Tối đa ba thẻ có thể quay độc lập, kể cả khi ở chế độ nền và khi Hronaut nằm trong khay hệ thống. Hãy giữ nguyên kích thước của từng nguồn. Lớp phủ đáng tin cậy trên thẻ đang hiển thị và chế độ ngủ sẽ tạm dừng việc ghi. Bản ghi thô sẽ biến mất khi thẻ đóng.',
   status: {
     idle: 'Sẵn sàng quay',
     recording: 'Đang quay video',
@@ -62,7 +62,7 @@ export const viVNVideoRecorder = {
   },
   notices: {
     gap: 'Đã tạm dừng ghi sau một khoảng không có khung hình. Hãy tiếp tục video để quay tiếp.',
-    conditions: 'Đã tạm dừng ghi. Hãy giữ Hronaut hiển thị và thẻ nguồn luôn thức, ở nguồn gốc trang web và kích thước như lúc bắt đầu, với quyền ghi hình khả dụng.',
+    conditions: 'Đã tạm dừng ghi. Hãy giữ thẻ nguồn luôn thức và không bị che, ở nguồn gốc trang web và kích thước như lúc bắt đầu, với quyền ghi hình khả dụng.',
     sleep: 'Đã tạm dừng ghi trong khi máy tính ngủ. Hãy tiếp tục video để quay tiếp.',
     durationLimit: 'Bản ghi đã đạt giới hạn hai phút.',
     sizeLimit: 'Bản ghi đã đạt giới hạn 256 MiB.'

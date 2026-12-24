@@ -52,7 +52,7 @@ export const itITVideoRecorder = {
   title: 'Registratore video',
   description: 'Componi clip con suoni, didascalie e movimenti dell’inquadratura',
   privacy: 'Avviando la registrazione verrà registrato il contenuto della pagina nella scheda di destinazione, inclusi i dati personali. Usa un account demo e controlla il risultato prima di condividerlo.',
-  limits: 'WebM / VP9 + audio Opus facoltativo · fino a 2 minuti · 1280 × 720 · fino a 30 fps. Fino a tre schede possono registrare in modo indipendente. Mantieni Hronaut visibile e non cambiare le dimensioni di ciascuna sorgente. Finestre nascoste, overlay affidabili e sospensione del computer mettono in pausa l’acquisizione. Le registrazioni non elaborate scompaiono quando la scheda viene chiusa.',
+  limits: 'WebM / VP9 + audio Opus facoltativo · fino a 2 minuti · 1920 × 1080 · fino a 30 fps. Fino a tre schede possono registrare in modo indipendente, anche in background e con Hronaut nell’area di notifica. Non cambiare le dimensioni di ciascuna sorgente. Gli overlay affidabili sopra una scheda visualizzata e la sospensione del computer mettono in pausa l’acquisizione. Le registrazioni non elaborate scompaiono quando la scheda viene chiusa.',
   status: {
     idle: 'Pronto per registrare',
     recording: 'Registrazione video in corso',
@@ -62,7 +62,7 @@ export const itITVideoRecorder = {
   },
   notices: {
     gap: 'Acquisizione in pausa dopo un intervallo senza fotogrammi. Riprendi il video per continuare.',
-    conditions: 'Acquisizione in pausa. Mantieni Hronaut visibile e la scheda di origine attiva, sull’origine del sito web e con le dimensioni iniziali, con l’accesso alla registrazione disponibile.',
+    conditions: 'Acquisizione in pausa. Mantieni la scheda di origine attiva e non coperta, sull’origine del sito web e con le dimensioni iniziali, con l’accesso alla registrazione disponibile.',
     sleep: 'Acquisizione in pausa durante la sospensione del computer. Riprendi il video per continuare.',
     durationLimit: 'La registrazione ha raggiunto il limite di due minuti.',
     sizeLimit: 'La registrazione ha raggiunto il limite di 256 MiB.'

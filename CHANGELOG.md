@@ -6,6 +6,8 @@ All notable changes to Hronaut are documented in this file.
 
 ### Changed
 
+- A tab behind another one, or recorded while Hronaut is in the tray or minimized, is recorded at up to 30 frames a second like the tab in front. Hiding Hronaut no longer pauses a recording.
+- Video recordings keep the page's own size up to 1920 × 1080, instead of 1280 × 720, with sharper text. Recording takes about a third of the main process time it took and a fifth of the memory.
 - A page an agent works in runs at full speed when nobody sees it: behind another tab, and while Hronaut is in the tray, minimized or started hidden. Its animations, transitions, timers and lazy loading go on during the agent's calls and for 5 seconds after them, where they used to stop or slow to once a second. A page no agent uses still rests.
 - Agents can hold keys, play key sequences, turn the wheel, use touch and watch a page's frames while Hronaut is in the tray or minimized.
 - Several agents can wait for you at the same time. A new request no longer replaces another agent's: each keeps its mark and is answered on its own.

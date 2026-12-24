@@ -52,7 +52,7 @@ export const ptBRVideoRecorder = {
   title: 'Gravador de vídeo',
   description: 'Componha clipes com som, legendas e movimentos de câmera',
   privacy: 'Ao iniciar, o conteúdo da página da guia de destino é gravado, incluindo dados pessoais. Use uma conta de demonstração e revise antes de compartilhar.',
-  limits: 'WebM / VP9 + áudio Opus opcional · até 2 minutos · 1280 × 720 · até 30 fps. Até três guias podem gravar de forma independente. Mantenha o Hronaut visível e o tamanho de cada origem inalterado. Janelas ocultas, sobreposições confiáveis e suspensão pausam a captura. As gravações brutas desaparecem quando a guia é fechada.',
+  limits: 'WebM / VP9 + áudio Opus opcional · até 2 minutos · 1920 × 1080 · até 30 fps. Até três guias podem gravar de forma independente, também em segundo plano e com o Hronaut na bandeja. Mantenha o tamanho de cada origem inalterado. Sobreposições confiáveis sobre uma guia exibida e a suspensão pausam a captura. As gravações brutas desaparecem quando a guia é fechada.',
   status: {
     idle: 'Pronto para gravar',
     recording: 'Gravando vídeo',
@@ -62,7 +62,7 @@ export const ptBRVideoRecorder = {
   },
   notices: {
     gap: 'A captura foi pausada após um intervalo sem frames. Retome o vídeo para continuar.',
-    conditions: 'A captura foi pausada. Mantenha o Hronaut visível e a guia de origem ativa, na origem do site e no tamanho inicial, com o acesso de gravação disponível.',
+    conditions: 'A captura foi pausada. Mantenha a guia de origem ativa e descoberta, na origem do site e no tamanho inicial, com o acesso de gravação disponível.',
     sleep: 'A captura foi pausada enquanto o computador estava suspenso. Retome o vídeo para continuar.',
     durationLimit: 'A gravação atingiu o limite de dois minutos.',
     sizeLimit: 'A gravação atingiu o limite de 256 MiB.'

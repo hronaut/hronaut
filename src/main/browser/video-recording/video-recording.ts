@@ -28,7 +28,7 @@ export async function videoRecording(
     validateAuthority()
     if (browser.destroyed || findTab(browser, tab.id) !== tab || tab.mcpGroupId !== workspaceId || tab.webContents.isDestroyed()) throw new LocalizedError('video.errors.tabUnavailable')
   }
-  const capture = videoCaptureSource(browser, tab, origin, workspaceId, valid)
+  const capture = videoCaptureSource(browser, tab, origin, workspaceId)
   // A stopped recording takes no more frames, so it stays open to edit, render, inspect and export after its tab leaves the origin.
   const validateSource = (): void => {
     if (findTab(browser, tab.id) !== tab || tab.mcpGroupId !== workspaceId) throw new LocalizedError('video.errors.returnToOrigin')

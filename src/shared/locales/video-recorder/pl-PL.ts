@@ -52,7 +52,7 @@ export const plPLVideoRecorder = {
   title: 'Rejestrator wideo',
   description: 'Twórz klipy z dźwiękiem, napisami i ruchami kamery',
   privacy: 'Po rozpoczęciu nagrywana jest zawartość strony w docelowej karcie, w tym dane osobowe. Użyj konta demonstracyjnego i sprawdź nagranie przed udostępnieniem.',
-  limits: 'WebM / VP9 + opcjonalny dźwięk Opus · do 2 minut · 1280 × 720 · do 30 fps. Niezależnie mogą nagrywać maksymalnie trzy karty. Pozostaw Hronaut widoczny i nie zmieniaj rozmiaru żadnego źródła. Ukryte okna, zaufane nakładki i uśpienie wstrzymują przechwytywanie. Surowe nagrania znikają po zamknięciu karty.',
+  limits: 'WebM / VP9 + opcjonalny dźwięk Opus · do 2 minut · 1920 × 1080 · do 30 fps. Niezależnie mogą nagrywać maksymalnie trzy karty, także w tle i gdy Hronaut jest w zasobniku. Nie zmieniaj rozmiaru żadnego źródła. Zaufane nakładki nad wyświetlaną kartą i uśpienie wstrzymują przechwytywanie. Surowe nagrania znikają po zamknięciu karty.',
   status: {
     idle: 'Gotowe do nagrywania',
     recording: 'Nagrywanie wideo',
@@ -62,7 +62,7 @@ export const plPLVideoRecorder = {
   },
   notices: {
     gap: 'Nagrywanie wstrzymane po przerwie bez klatek. Wznów nagrywanie, aby kontynuować.',
-    conditions: 'Nagrywanie wstrzymane. Pozostaw Hronaut widoczny, a kartę źródłową aktywną, w pochodzeniu witryny i rozmiarze, z którymi zaczęła, z dostępem do nagrywania.',
+    conditions: 'Nagrywanie wstrzymane. Pozostaw kartę źródłową aktywną i niezasłoniętą, w pochodzeniu witryny i rozmiarze, z którymi zaczęła, z dostępem do nagrywania.',
     sleep: 'Nagrywanie wstrzymane podczas uśpienia komputera. Wznów nagrywanie, aby kontynuować.',
     durationLimit: 'Nagranie osiągnęło limit dwóch minut.',
     sizeLimit: 'Nagranie osiągnęło limit 256 MiB.'

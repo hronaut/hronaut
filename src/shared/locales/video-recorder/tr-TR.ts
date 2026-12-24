@@ -52,7 +52,7 @@ export const trTRVideoRecorder = {
   title: 'Video kaydedici',
   description: 'Ses, altyazı ve kamera hareketleriyle klipler oluşturun',
   privacy: 'Kayıt başladığında hedef sekmenin, kişisel veriler dahil sayfa içeriği kaydedilir. Demo hesabı kullanın ve paylaşmadan önce gözden geçirin.',
-  limits: 'WebM / VP9 + isteğe bağlı Opus ses · en fazla 2 dakika · 1280 × 720 · en fazla 30 fps. En fazla üç sekme bağımsız olarak kayıt yapabilir. Hronaut’u görünür tutun ve her kaynağın boyutunu değiştirmeyin. Gizli pencereler, güvenilir katmanlar ve uyku modu yakalamayı duraklatır. Ham kayıtlar sekme kapandığında silinir.',
+  limits: 'WebM / VP9 + isteğe bağlı Opus ses · en fazla 2 dakika · 1920 × 1080 · en fazla 30 fps. En fazla üç sekme, arka planda ve Hronaut sistem tepsisindeyken de bağımsız olarak kayıt yapabilir. Her kaynağın boyutunu değiştirmeyin. Gösterilen sekmenin üzerindeki güvenilir katmanlar ve uyku modu yakalamayı duraklatır. Ham kayıtlar sekme kapandığında silinir.',
   status: {
     idle: 'Kayda hazır',
     recording: 'Video kaydediliyor',
@@ -62,7 +62,7 @@ export const trTRVideoRecorder = {
   },
   notices: {
     gap: 'Kare gelmeyen bir aralıktan sonra yakalama duraklatıldı. Devam etmek için videoyu sürdürün.',
-    conditions: 'Yakalama duraklatıldı. Hronaut’u görünür, kaynak sekmeyi uyanık tutun; sekme web sitesi kaynağında ve başladığı boyutta kalmalı, kayıt erişimi de kullanılabilir olmalıdır.',
+    conditions: 'Yakalama duraklatıldı. Kaynak sekmeyi uyanık ve üzeri açık tutun; sekme web sitesi kaynağında ve başladığı boyutta kalmalı, kayıt erişimi de kullanılabilir olmalıdır.',
     sleep: 'Bilgisayar uykudayken yakalama duraklatıldı. Devam etmek için videoyu sürdürün.',
     durationLimit: 'Kayıt iki dakikalık sınırına ulaştı.',
     sizeLimit: 'Kayıt 256 MiB sınırına ulaştı.'

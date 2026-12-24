@@ -4,7 +4,7 @@ import type { Browser } from '../browser.js'
 import type { BrowserTab } from '../browser-tab.js'
 import { getTab } from '../browser-core.js'
 import { subscribePageScreencast, type ScreencastSettings } from '../page-screencast/page-screencast.js'
-import { videoJpegDimensions } from '../video-inspection-frames.js'
+import { jpegDimensions } from '../page-screencast/jpeg-dimensions.js'
 
 export const FRAME_STREAM_LIMITS = { maxWidth: 1280, maxHeight: 720, bufferFrames: 30, readFrames: 4, waitMs: 2000, idleMs: 60_000 } as const
 const DEFAULTS = { maxWidth: 640, maxHeight: 360, quality: 60, everyNthFrame: 1, bufferFrames: 10 } as const
@@ -74,7 +74,7 @@ function streamImage(data: string, settings: ScreencastSettings): string {
   const bytes = Buffer.from(data, 'base64')
   let size: { width: number; height: number }
   try {
-    size = videoJpegDimensions(bytes)
+    size = jpegDimensions(bytes)
   } catch {
     // A frame whose header the bounded preflight does not read is passed on as Chromium drew it.
     return data
