@@ -4199,10 +4199,10 @@ test('keeps the Tabs view grouped, responsive, lock-safe, and passive for sleepi
       if (!contents) throw new Error('Could not navigate background preview fixture')
       await contents.executeJavaScript("history.pushState({}, '', '#background')")
     }, qaUrl)
-    await appWindow.waitForTimeout(500)
-    expect(await electronApp.evaluate(() => (
+    // An agent changes a page mostly while the person works in another application, so its picture follows there too.
+    await expect.poll(() => electronApp.evaluate(() => (
       globalThis as typeof globalThis & { __hronautBackgroundPreviewCaptures?: number }
-    ).__hronautBackgroundPreviewCaptures ?? 0)).toBe(0)
+    ).__hronautBackgroundPreviewCaptures ?? 0)).toBeGreaterThan(0)
     await electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.focus())
     await expect.poll(() => electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isFocused())).toBe(true)
     await electronApp.evaluate(async ({ webContents }, url) => {
