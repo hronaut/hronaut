@@ -143,9 +143,7 @@ export const trTRAppErrors: AppErrorMessages = {
     sourceUnavailable: 'Kaynak çalışma alanı kullanılamıyor.',
     sourceJustClosed: '"{name}" az önce kapatıldı. Kopyalamak için kapatma işlemini geri alın.',
     forkSiteAccess: '"{name}" kopyası yalnızca "{name}" alanında listelenen Site erişimi kurallarını kullanabilir. Bu kurallar arasından seçim yapın veya kopyayı oluşturup ardından Site erişimini değiştirin.',
-    observerRequirements: 'Herkese açık bir gözlemci, temiz bir geçici depolama alanı ve kısıtlı tek bir HTTP(S) kaynağı gerektirir.',
-    templateCollisions: 'İçe aktarmadan önce çalışma alanı adı çakışmalarını giderin.',
-    templateRoom: 'Bu şablon için yeterli yer yok. Gereken sekme: {tabs}, boş: {freeTabs}. Gereken açık çalışma alanı: {workspaces}, boş: {freeWorkspaces}. Bazı sekmeleri veya çalışma alanlarını kapatın ya da bu şablondan çalışma alanlarını veya başlangıç sayfalarını kaldırın.'
+    observerRequirements: 'Herkese açık bir gözlemci, temiz bir geçici depolama alanı ve kısıtlı tek bir HTTP(S) kaynağı gerektirir.'
   },
   workspaceStorage: {
     busyArchiving: 'Çalışma alanı depolaması şu anda çalışma alanını arşivliyor. Bu işlem bittikten sonra tekrar deneyin.',
