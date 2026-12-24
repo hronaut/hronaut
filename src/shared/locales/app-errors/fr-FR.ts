@@ -143,9 +143,7 @@ export const frFRAppErrors: AppErrorMessages = {
     sourceUnavailable: 'L’espace de travail source est indisponible.',
     sourceJustClosed: '« {name} » vient d’être fermé. Annulez la fermeture pour le copier.',
     forkSiteAccess: 'Une copie de « {name} » ne peut utiliser que des règles d’accès aux sites que « {name} » liste. Choisissez parmi ses règles, ou créez la copie puis modifiez son accès aux sites.',
-    observerRequirements: 'Un observateur public nécessite un stockage temporaire vierge et une seule origine HTTP(S) restreinte.',
-    templateCollisions: 'Résolvez les conflits de noms d’espaces de travail avant l’importation.',
-    templateRoom: 'Il n’y a pas assez de place pour ce modèle. Onglets nécessaires : {tabs}, libres : {freeTabs}. Espaces de travail ouverts nécessaires : {workspaces}, libres : {freeWorkspaces}. Fermez des onglets ou des espaces de travail, ou retirez des espaces de travail ou des pages de démarrage de ce modèle.'
+    observerRequirements: 'Un observateur public nécessite un stockage temporaire vierge et une seule origine HTTP(S) restreinte.'
   },
   workspaceStorage: {
     busyArchiving: 'Le stockage des espaces de travail est occupé : un espace de travail est en cours d’archivage. Réessayez une fois l’opération terminée.',

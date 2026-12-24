@@ -221,12 +221,9 @@ export interface HronautShellRequestsApi {
   onAddressPasteAndGo(listener: (text: string) => void): () => void
 }
 
-/** Workspaces and their templates, data, navigation policy, continuity and agents' decisions, and importing another browser's sign-ins into one. */
+/** Workspaces and their data, navigation policy, continuity and agents' decisions, and importing another browser's sign-ins into one. */
 export interface HronautWorkspacesApi {
   createWorkspace(options: BrowserWorkspaceCreateOptions): Promise<BrowserState>
-  openWorkspaceTemplateFile(): Promise<string | null>
-  saveWorkspaceTemplateFile(reviewedText: string): Promise<boolean>
-  importWorkspaceTemplate(text: string): Promise<import('../workspace-template.js').WorkspaceTemplateImportResult & { state: BrowserState }>
   renameTabGroup(groupId: string, name: string): Promise<BrowserState>
   updateTabGroup(groupId: string, updates: BrowserTabGroupUpdate): Promise<BrowserState>
   reviewWorkspaceContinuity(workspaceId: string): Promise<import('../workspace-continuity.js').WorkspaceContinuityReport>
