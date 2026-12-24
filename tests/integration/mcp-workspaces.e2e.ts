@@ -105,7 +105,7 @@ test('keeps empty workspaces visible and opens a tab from each workspace action'
     await createWorkspaceLabel.click()
     const createWorkspaceDialog = appWindow.getByRole('dialog', { name: 'Create workspace' })
     await expect(createWorkspaceDialog).toBeVisible()
-    await createWorkspaceDialog.getByRole('button', { name: 'Cancel' }).click()
+    await createWorkspaceDialog.getByRole('button', { name: 'Close workspace editor' }).click()
 
     await workspaceNewTab.click()
     await expect.poll(() => appWindow.evaluate(`window.hronaut.getState().then((state) => ({

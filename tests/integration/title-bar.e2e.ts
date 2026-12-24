@@ -61,7 +61,7 @@ test('uses the horizontal tab strip as the title bar without swallowing tab or a
   await createWorkspaceLabel.click()
   const createWorkspaceDialog = appWindow.getByRole('dialog', { name: 'Create workspace' })
   await expect(createWorkspaceDialog).toBeVisible()
-  await createWorkspaceDialog.getByRole('button', { name: 'Cancel' }).click()
+  await createWorkspaceDialog.getByRole('button', { name: 'Close workspace editor' }).click()
 
   const address = appWindow.getByRole('combobox', { name: 'Address' })
   await expect(address).toBeVisible()
