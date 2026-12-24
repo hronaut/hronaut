@@ -1,8 +1,8 @@
-import { defineComponent, nextTick, ref } from 'vue'
+import { defineComponent, nextTick, ref, toRef } from 'vue'
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useModalDialogFocus } from '../../src/renderer/src/composables/useModalDialogFocus.js'
+import { dialogGivesFocusBack, useModalDialogFocus } from '../../src/renderer/src/composables/useModalDialogFocus.js'
 
 function deferred<Value>() {
   let resolve!: (value: Value) => void
@@ -78,8 +78,42 @@ const BackgroundModalHarness = defineComponent({
   `
 })
 
+const ModalFromFieldHarness = defineComponent({
+  props: { open: { type: Boolean, required: true } },
+  setup(props) {
+    const panel = ref<HTMLElement | null>(null)
+    useModalDialogFocus({ open: toRef(props, 'open'), panel })
+    return { panel }
+  },
+  template: `
+    <section v-if="open" ref="panel" role="dialog" aria-modal="true" aria-label="From the field" tabindex="-1"></section>
+  `
+})
+
 describe('modal dialog focus lifecycle', () => {
   afterEach(() => vi.restoreAllMocks())
+
+  it('says it is giving the focus back only while the control that had it takes it from a closed dialog', async () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+    const field = document.createElement('input')
+    document.body.append(field)
+    const givenBack: boolean[] = []
+    try {
+      field.addEventListener('focus', () => givenBack.push(dialogGivesFocusBack()))
+      field.focus()
+      expect(givenBack).toEqual([false])
+      const trap = render(ModalFromFieldHarness, { props: { open: false } })
+      await trap.rerender({ open: true })
+      await vi.waitFor(() => expect(screen.getByRole('dialog', { name: 'From the field' })).toHaveFocus())
+      await trap.rerender({ open: false })
+      await vi.waitFor(() => expect(field).toHaveFocus())
+      expect(givenBack).toEqual([false, true])
+      expect(dialogGivesFocusBack()).toBe(false)
+      trap.unmount()
+    } finally {
+      field.remove()
+    }
+  })
 
   it('returns focus to a visible fallback when the opener was removed', async () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(true)

@@ -30,6 +30,17 @@ const electron = vi.hoisted(() => {
   return { PageWindow, windows, contentView }
 })
 vi.mock('electron', () => ({ BaseWindow: electron.PageWindow }))
+type Listener = { frame(): void; stopped(reason: string): void }
+/** The page's readers, as the screencast that several features share keeps them. */
+const screencast = vi.hoisted(() => ({ readers: new Map<unknown, Set<Listener>>(), started: 0 }))
+vi.mock('../src/main/browser/page-screencast/page-screencast.js', () => ({
+  subscribePageScreencast: async (_browser: unknown, webContents: unknown, _settings: unknown, listener: Listener) => {
+    const readers = screencast.readers.get(webContents) ?? new Set<Listener>()
+    screencast.readers.set(webContents, readers.add(listener))
+    screencast.started += 1
+    return () => { readers.delete(listener) }
+  }
+}))
 
 import type { Browser } from '../src/main/browser/browser.js'
 import type { BrowserTab } from '../src/main/browser/browser-tab.js'
@@ -46,13 +57,15 @@ import {
 } from '../src/main/browser/page-drawing/page-drawing.js'
 
 function fakeTab(id: string) {
-  const page = { frame: () => undefined as void, throttled: true }
   const webContents = {
     isDestroyed: () => false,
-    invalidate: vi.fn(),
-    beginFrameSubscription: vi.fn((_onlyDirty: boolean, frame: () => void) => { page.frame = frame }),
-    endFrameSubscription: vi.fn(() => { page.frame = () => undefined }),
-    setBackgroundThrottling: vi.fn((throttled: boolean) => { page.throttled = throttled })
+    setBackgroundThrottling: vi.fn()
+  }
+  const readers = () => screencast.readers.get(webContents) ?? new Set<Listener>()
+  const page = {
+    readers,
+    frame: () => { for (const reader of readers()) reader.frame() },
+    endScreencast: () => { for (const reader of readers()) { readers().delete(reader); reader.stopped('debugger-detached') } }
   }
   const view = { id: `${id}-view`, setVisible: vi.fn(), getVisible: () => true }
   const tab = { id, view, webContents, sleeping: false, pageLifecycleState: 'active' } as unknown as BrowserTab
@@ -96,7 +109,7 @@ describe('drawing pages out of sight', () => {
   })
   afterEach(() => { vi.useRealTimers() })
 
-  it('draws a page behind the shown one in a window that is never shown, until it is let go', () => {
+  it('draws a page behind the shown one in a window that is never shown, until it is let go', async () => {
     const { browser, behind } = fixture()
     const release = keepPageDrawn(browser, behind.tab)
 
@@ -105,12 +118,28 @@ describe('drawing pages out of sight', () => {
     expect(electron.windows[0]!.contentView.children).toEqual([behind.tab.view])
     // Chromium looks at whether the page shows only as the setting changes.
     expect(behind.webContents.setBackgroundThrottling.mock.calls).toEqual([[true], [false]])
+    expect(behind.page.readers().size).toBe(1)
 
     release()
     release()
     expect(openWindows()).toHaveLength(0)
-    expect(behind.page.throttled).toBe(true)
-    expect(behind.webContents.endFrameSubscription).toHaveBeenCalledOnce()
+    expect(behind.webContents.setBackgroundThrottling).toHaveBeenLastCalledWith(true)
+    // Also when the screencast had not started yet.
+    await vi.advanceTimersByTimeAsync(0)
+    expect(behind.page.readers().size).toBe(0)
+  })
+
+  it('takes the frames again with the next call once the screencast ended', () => {
+    const { browser, behind } = fixture()
+    keepPageDrawn(browser, behind.tab)
+    const started = screencast.started
+    behind.page.endScreencast()
+    expect(behind.page.readers().size).toBe(0)
+    keepPageDrawn(browser, behind.tab)
+    keepPageDrawn(browser, behind.tab)
+    expect(behind.page.readers().size).toBe(1)
+    expect(screencast.started).toBe(started + 1)
+    expect(electron.windows).toHaveLength(1)
   })
 
   it('leaves a page the window shows where it is', () => {

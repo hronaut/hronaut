@@ -99,3 +99,26 @@ test('draws a page behind the shown tab while its agent works in it, then lets i
   expect(await framesInHalfSecond(electronApp, fixtureUrl)).toBeGreaterThan(8)
   await expect.poll(() => pageHost(electronApp, fixtureUrl), { timeout: 15_000 }).toBe('none')
 })
+
+test('goes on drawing a page behind the shown tab as it goes to another site, and after its renderer crashed', async ({ appWindow, capabilities, electronApp }) => {
+  const { client, tabId, address, fixtureUrl } = capabilities
+  await appWindow.evaluate(() => (window as unknown as { hronaut: HronautApi }).hronaut.newTab({ url: 'about:blank', active: true }))
+  const navigate = async (url: string): Promise<void> => {
+    const result = await client.callTool({ name: 'browser_navigate', arguments: { tabId, url } }) as CallToolResult
+    expect(result.isError, text(result)).not.toBe(true)
+  }
+  // Another site gets a renderer of its own, while the calls before still have the page drawn.
+  const otherSite = `http://localhost:${address.port}/?other-site`
+  await navigate(otherSite)
+  expect(await pageHost(electronApp, otherSite)).toBe('own')
+  expect(await framesInHalfSecond(electronApp, otherSite)).toBeGreaterThan(8)
+
+  await electronApp.evaluate(async ({ webContents }, url) => {
+    const page = webContents.getAllWebContents().find((contents) => contents.getURL() === url)!
+    const gone = new Promise((resolve) => page.once('render-process-gone', resolve))
+    page.forcefullyCrashRenderer()
+    await gone
+  }, otherSite)
+  await navigate(fixtureUrl)
+  expect(await framesInHalfSecond(electronApp, fixtureUrl)).toBeGreaterThan(8)
+})

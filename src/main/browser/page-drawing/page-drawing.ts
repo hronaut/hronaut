@@ -2,6 +2,7 @@ import { BaseWindow } from 'electron'
 import type { Browser } from '../browser.js'
 import { findTab } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
+import { subscribePageScreencast } from '../page-screencast/page-screencast.js'
 import { perBrowser } from '../per-browser.js'
 
 /**
@@ -9,6 +10,13 @@ import { perBrowser } from '../per-browser.js'
  * transition or a picture loading as it scrolls into view, finishes while the agent decides what to do next.
  */
 export const AGENT_DRAWING_LINGER_MS = 5_000
+
+/**
+ * Chromium slows a page whose frames nobody takes to one a second, so a drawn page has a reader of its screencast, as
+ * small as can be because only that there is one counts. Electron's own `beginFrameSubscription` would copy each frame
+ * whole, and ends Hronaut when the page's renderer crashes meanwhile.
+ */
+const DRAWING_SCREENCAST = { maxWidth: 16, maxHeight: 16, quality: 1, everyNthFrame: 1 }
 
 /** A page drawn out of sight: whether it is, the frames it presented, and who waits for the first. */
 interface DrawnPage {
@@ -20,6 +28,8 @@ interface DrawnPage {
    * or the taskbar. Each page has its own: on macOS only the first page of such a window keeps its frame rate.
    */
   window?: BaseWindow
+  /** The reader of the page's screencast, until it is let go or the screencast ends. */
+  reader?: { stop: () => void }
   presented: boolean
   waiting: Set<() => void>
 }
@@ -126,6 +136,7 @@ export function disposePageDrawing(browser: Browser): void {
   const { pages } = pageDrawingOf(browser)
   for (const page of pages.values()) {
     clearTimeout(page.linger)
+    page.reader?.stop()
     page.window?.destroy()
     page.window = undefined
   }
@@ -150,7 +161,8 @@ function reconcilePage(browser: Browser, tab: BrowserTab, page: DrawnPage): void
   if (!wanted) stopDrawing(browser, tab, page)
   else if (!page.window) startDrawing(browser, tab, page)
   // Selecting the tab puts its page in the main window, which draws nothing while it is in the tray.
-  else if (!page.window.contentView.children.includes(tab.view)) drawInWindow(tab, page, page.window)
+  else if (!page.window.contentView.children.includes(tab.view)) drawInWindow(browser, tab, page, page.window)
+  else if (!page.reader) readFrames(browser, tab, page)
 }
 
 function startDrawing(browser: Browser, tab: BrowserTab, page: DrawnPage): void {
@@ -158,11 +170,11 @@ function startDrawing(browser: Browser, tab: BrowserTab, page: DrawnPage): void 
   // view was resized. A minimized window on Windows reports no content area, so this goes by its restored size.
   const { width, height } = browser.window.getNormalBounds()
   page.window = new BaseWindow({ show: false, width, height, frame: false, focusable: false, skipTaskbar: true })
-  drawInWindow(tab, page, page.window)
+  drawInWindow(browser, tab, page, page.window)
 }
 
-function drawInWindow({ id, view, webContents }: BrowserTab, page: DrawnPage, window: BaseWindow): void {
-  page.presented = false
+function drawInWindow(browser: Browser, tab: BrowserTab, page: DrawnPage, window: BaseWindow): void {
+  const { view, webContents } = tab
   try {
     // The view keeps its place and size, so the page's viewport stays the one it has in front.
     window.contentView.addChildView(view)
@@ -171,27 +183,50 @@ function drawInWindow({ id, view, webContents }: BrowserTab, page: DrawnPage, wi
     // makes it look again, and a page that was just moved may already have throttling off.
     webContents.setBackgroundThrottling(true)
     webContents.setBackgroundThrottling(false)
-    // A page nobody takes frames from is slowed to one a second. Only the first frame is of use here.
-    webContents.beginFrameSubscription(false, () => {
-      if (page.presented) return
+    readFrames(browser, tab, page)
+  } catch (error) {
+    // Electron can tear a view down as its page closes or its renderer exits.
+    console.warn(`[browser] Could not draw tab ${tab.id} out of sight:`, error)
+  }
+}
+
+/** Takes the page's frames from now on, anew when it already does, and tells who waits of the first. */
+function readFrames(browser: Browser, { webContents }: BrowserTab, page: DrawnPage): void {
+  page.reader?.stop()
+  page.presented = false
+  let stopped = false
+  let unsubscribe: (() => void) | undefined
+  const reader = {
+    stop: (): void => {
+      stopped = true
+      unsubscribe?.()
+    }
+  }
+  page.reader = reader
+  // As while the page's Developer Tools are open, which use its only debugger connection: the page draws slowly then.
+  const ended = (): void => { if (page.reader === reader) page.reader = undefined }
+  subscribePageScreencast(browser, webContents, DRAWING_SCREENCAST, {
+    frame: () => {
+      if (page.presented || page.reader !== reader) return
       page.presented = true
       for (const presented of [...page.waiting]) presented()
       page.waiting.clear()
-    })
-    webContents.invalidate()
-  } catch (error) {
-    // Electron can tear a view down as its page closes or its renderer exits.
-    console.warn(`[browser] Could not draw tab ${id} out of sight:`, error)
-  }
+    },
+    stopped: ended
+  }).then((stop) => {
+    unsubscribe = stop
+    if (stopped) stop()
+  }, ended)
 }
 
 function stopDrawing(browser: Browser, tab: BrowserTab, page: DrawnPage): void {
   const { window } = page
   if (!window) return
   page.window = undefined
+  page.reader?.stop()
+  page.reader = undefined
   try {
     if (!tab.webContents.isDestroyed()) {
-      tab.webContents.endFrameSubscription()
       tab.webContents.setBackgroundThrottling(true)
     }
     const held = window.contentView.children.includes(tab.view)
