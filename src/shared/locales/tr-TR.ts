@@ -4226,6 +4226,8 @@ export const trTR: MessageSchema = {
       unmuteTabs: 'Sekmelerin sesini aç',
       pinTabs: 'Sekmeleri sabitle',
       unpinTabs: 'Sekmelerin sabitlemesini kaldır',
+      wakeTabs: 'Sekmeleri uyandır',
+      sleepTabs: 'Sekmeleri uyut',
       closeTabs: 'Sekmeleri kapat',
       openLink: 'Bağlantıyı yeni sekmede aç',
       openLinkSplit: 'Bağlantıyı bölünmüş görünümde aç',

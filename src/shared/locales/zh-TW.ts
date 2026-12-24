@@ -4226,6 +4226,8 @@ export const zhTW: MessageSchema = {
       unmuteTabs: '將所選分頁取消靜音',
       pinTabs: '固定所選分頁',
       unpinTabs: '取消固定所選分頁',
+      wakeTabs: '喚醒所選分頁',
+      sleepTabs: '讓所選分頁休眠',
       closeTabs: '關閉所選分頁',
       openLink: '在新分頁中開啟連結',
       openLinkSplit: '以分割檢視開啟連結',

@@ -4226,6 +4226,8 @@ export const itIT: MessageSchema = {
       unmuteTabs: 'Riattiva audio schede',
       pinTabs: 'Blocca schede',
       unpinTabs: 'Sblocca schede',
+      wakeTabs: 'Riattiva schede',
+      sleepTabs: 'Sospendi schede',
       closeTabs: 'Chiudi schede',
       openLink: 'Apri link in una nuova scheda',
       openLinkSplit: 'Apri link in visualizzazione divisa',

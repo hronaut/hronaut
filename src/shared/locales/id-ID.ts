@@ -4226,6 +4226,8 @@ export const idID: MessageSchema = {
       unmuteTabs: 'Bunyikan tab terpilih',
       pinTabs: 'Sematkan tab terpilih',
       unpinTabs: 'Lepas sematan tab terpilih',
+      wakeTabs: 'Bangunkan tab terpilih',
+      sleepTabs: 'Tidurkan tab terpilih',
       closeTabs: 'Tutup tab terpilih',
       openLink: 'Buka link di tab baru',
       openLinkSplit: 'Buka link dalam tampilan terpisah',

@@ -4226,6 +4226,8 @@ export const hiIN: MessageSchema = {
       unmuteTabs: 'चुने गए टैब अनम्यूट करें',
       pinTabs: 'चुने गए टैब पिन करें',
       unpinTabs: 'चुने गए टैब अनपिन करें',
+      wakeTabs: 'चुने गए टैब को जगाएं',
+      sleepTabs: 'चुने गए टैब को स्लीप मोड में डालें',
       closeTabs: 'चुने गए टैब बंद करें',
       openLink: 'लिंक को नए टैब में खोलें',
       openLinkSplit: 'लिंक को स्प्लिट व्यू में खोलें',

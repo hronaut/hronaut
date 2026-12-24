@@ -22,7 +22,9 @@ vi.mock('../src/main/browser/context-menus/workspace-context-menu.js', async (im
 vi.mock('../src/main/browser/tab-sleep/tab-sleep.js', async (importOriginal) => ({
   ...await importOriginal<typeof import('../src/main/browser/tab-sleep/tab-sleep.js')>(),
   sleepBlockReason: (browser: { sleepBlockReason: (...args: unknown[]) => unknown }, ...args: unknown[]) => browser.sleepBlockReason(...args),
-  sleepFallbackTab: (browser: { sleepFallbackTab: (...args: unknown[]) => unknown }, ...args: unknown[]) => browser.sleepFallbackTab(...args)
+  sleepFallbackTab: (browser: { sleepFallbackTab: (...args: unknown[]) => unknown }, ...args: unknown[]) => browser.sleepFallbackTab(...args),
+  // Checked in the real app by sleep-selected-tabs.e2e.ts.
+  canSleepSelectedTabs: () => true
 }))
 vi.mock('../src/main/browser/site-muting/site-muting.js', async (importOriginal) => ({
   ...await importOriginal<typeof import('../src/main/browser/site-muting/site-muting.js')>(),
@@ -122,7 +124,7 @@ describe('the tab menu of several selected tabs', () => {
     const fake = menuBrowser(tabs)
     showTabContextMenu(fake.browser, 'c', undefined, ['b', 'c'])
     expect(ids()).toEqual([
-      'new-tab', 'reload-tabs', 'duplicate-tabs', '|', 'mute-tabs', 'pin-tabs', 'workspace', '|',
+      'new-tab', 'reload-tabs', 'duplicate-tabs', '|', 'mute-tabs', 'pin-tabs', 'sleep-tabs', 'workspace', '|',
       'close-tabs', 'close-other-tabs', 'close-tabs-to-right', '|', 'reopen-closed-tab', 'bookmark-all-tabs'
     ])
     expect(item('reload-tabs').label).toBe('native.context.reloadTabs')

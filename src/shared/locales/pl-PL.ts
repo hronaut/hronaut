@@ -4226,6 +4226,8 @@ export const plPL: MessageSchema = {
       unmuteTabs: 'Włącz dźwięk kart',
       pinTabs: 'Przypnij karty',
       unpinTabs: 'Odepnij karty',
+      wakeTabs: 'Wybudź karty',
+      sleepTabs: 'Uśpij karty',
       closeTabs: 'Zamknij karty',
       openLink: 'Otwórz łącze w nowej karcie',
       openLinkSplit: 'Otwórz łącze w widoku dzielonym',

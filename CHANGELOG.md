@@ -7,6 +7,7 @@ All notable changes to Hronaut are documented in this file.
 ### Added
 
 - **Protect from Deletion** in a workspace's right-click menu, which shows why **Delete Workspace** is off and turns it on.
+- **Put Tabs to Sleep** and **Wake Tabs** in the right-click menu of several selected tabs.
 
 ### Changed
 

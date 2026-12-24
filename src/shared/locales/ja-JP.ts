@@ -4226,6 +4226,8 @@ export const jaJP: MessageSchema = {
       unmuteTabs: '選択したタブのミュートを解除',
       pinTabs: '選択したタブを固定',
       unpinTabs: '選択したタブの固定を解除',
+      wakeTabs: '選択したタブを復帰',
+      sleepTabs: '選択したタブをスリープ',
       closeTabs: '選択したタブを閉じる',
       openLink: 'リンクを新しいタブで開く',
       openLinkSplit: 'リンクを分割ビューで開く',

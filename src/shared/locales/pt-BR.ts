@@ -4226,6 +4226,8 @@ export const ptBR: MessageSchema = {
       unmuteTabs: 'Ativar som das guias',
       pinTabs: 'Fixar guias',
       unpinTabs: 'Liberar guias',
+      wakeTabs: 'Reativar guias',
+      sleepTabs: 'Suspender guias',
       closeTabs: 'Fechar guias',
       openLink: 'Abrir link em nova guia',
       openLinkSplit: 'Abrir link na visualização dividida',

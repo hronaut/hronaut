@@ -401,6 +401,30 @@ export async function sleepWorkspaceTabs(browser: Browser, groupId: string): Pro
   for (const tab of workspaceTabs) await putTabToSleep(browser, tab, false)
 }
 
+/** Whether the active tab may sleep with the selected tabs: another tab, awake and not one of them, takes its place. */
+function activeTabSleepsWith(browser: Browser, tab: BrowserTab, selected: readonly BrowserTab[]): boolean {
+  const fallback = sleepFallbackTab(browser, tab)
+  return fallback !== undefined && !fallback.sleeping && !selected.includes(fallback)
+}
+
+/** Whether Put Tabs to Sleep has one of these selected tabs to put to sleep. */
+export function canSleepSelectedTabs(browser: Browser, selected: readonly BrowserTab[]): boolean {
+  return selected.some((tab) => !tab.sleeping && sleepBlockReason(browser, tab, (
+    tab.id === browser.activeTabId && activeTabSleepsWith(browser, tab, selected)
+  )) === undefined)
+}
+
+/**
+ * Puts the selected tabs that may sleep to sleep, skipping the others. The active tab goes last, once the others sleep,
+ * and stays awake when only one of them could take its place, as showing that one would wake it again.
+ */
+export async function sleepSelectedTabs(browser: Browser, selected: readonly BrowserTab[]): Promise<void> {
+  for (const tab of selected) if (tab.id !== browser.activeTabId && !tab.sleeping) await putTabToSleep(browser, tab, false)
+  const active = selected.find((tab) => tab.id === browser.activeTabId && !tab.sleeping)
+  if (!active || !activeTabSleepsWith(browser, active, selected) || sleepBlockReason(browser, active, true)) return
+  await setTabSleepingFromContextMenu(browser, active.id, true)
+}
+
 /**
  * The message key of why the tab must stay awake, in words for the person, or
  * undefined when it may sleep. The active tab may sleep only when

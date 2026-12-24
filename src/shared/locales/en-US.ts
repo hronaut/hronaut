@@ -4224,6 +4224,8 @@ export const enUS = {
       unmuteTabs: 'Unmute Tabs',
       pinTabs: 'Pin Tabs',
       unpinTabs: 'Unpin Tabs',
+      wakeTabs: 'Wake Tabs',
+      sleepTabs: 'Put Tabs to Sleep',
       closeTabs: 'Close Tabs',
       openLink: 'Open Link in New Tab',
       openLinkSplit: 'Open Link in Split View',

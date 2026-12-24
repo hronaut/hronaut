@@ -4226,6 +4226,8 @@ export const frFR: MessageSchema = {
       unmuteTabs: 'Réactiver le son des onglets',
       pinTabs: 'Épingler les onglets',
       unpinTabs: 'Désépingler les onglets',
+      wakeTabs: 'Réveiller les onglets',
+      sleepTabs: 'Mettre les onglets en veille',
       closeTabs: 'Fermer les onglets',
       openLink: 'Ouvrir le lien dans un nouvel onglet',
       openLinkSplit: 'Ouvrir le lien en vue fractionnée',

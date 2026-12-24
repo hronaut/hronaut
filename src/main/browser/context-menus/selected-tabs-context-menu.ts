@@ -7,6 +7,7 @@ import { historyMenuLabel } from './history-menu.js'
 import { workspaceContextMenuItems } from './workspace-context-menu.js'
 import { reload } from '../page-navigation/page-navigation.js'
 import { setTabPinned } from '../tab-arrangement/tab-arrangement.js'
+import { canSleepSelectedTabs, sleepSelectedTabs, wakeTab } from '../tab-sleep/tab-sleep.js'
 import { setTabMuted } from '../tab-muting/tab-muting.js'
 import { closeTabsForPerson } from '../tab-close/close-tabs-for-person.js'
 import { duplicateTab, reopenClosedTab } from '../tab-reopening/tab-reopening.js'
@@ -29,6 +30,7 @@ export function selectedMenuTabs(browser: Browser, tab: BrowserTab, selectedTabI
 
 /**
  * Shows the menu of several selected tabs, as Chrome does: new tab, reloading, duplicating, muting and pinning them all,
+ * putting them to sleep,
  * the workspace's own menu, closing them, the workspace's other tabs or those after them, reopening a closed tab and
  * bookmarking all tabs. Each action acts on the selected tabs still open when it runs. A failed action is logged and
  * reported, never thrown.
@@ -53,6 +55,7 @@ export function showSelectedTabsContextMenu(browser: Browser, tab: BrowserTab, s
     }
   }
   const allMuted = selected.every((candidate) => candidate.muted)
+  const allSleeping = selected.every((candidate) => candidate.sleeping)
   const allPinned = selected.every((candidate) => candidate.pinned)
   const verticalTabs = browser.options.getTabPosition() === 'left'
   const currentGroup = tab.mcpGroupId ? browser.mcpTabGroups.get(tab.mcpGroupId) : undefined
@@ -112,6 +115,14 @@ export function showSelectedTabsContextMenu(browser: Browser, tab: BrowserTab, s
           if (findTab(browser, candidate.id) === candidate && candidate.pinned === allPinned) await setTabPinned(browser, candidate.id, !allPinned)
         }
       })
+    },
+    {
+      id: allSleeping ? 'wake-tabs' : 'sleep-tabs',
+      label: browser.text(allSleeping ? 'native.context.wakeTabs' : 'native.context.sleepTabs'),
+      enabled: allSleeping || canSleepSelectedTabs(browser, selected),
+      click: () => runAction(allSleeping ? 'wake the tabs' : 'put the tabs to sleep', () => (
+        allSleeping ? Promise.all(open().map((candidate) => wakeTab(browser, candidate.id))) : sleepSelectedTabs(browser, open())
+      ))
     },
     groupMenu,
     { type: 'separator' },
