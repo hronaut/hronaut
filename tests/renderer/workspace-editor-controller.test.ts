@@ -109,7 +109,7 @@ describe('workspace editor controller', () => {
     controller.sourceWorkspaceId.value = 'agent'
     await vi.waitFor(() => expect(controller.originOptions.value).toEqual(['https://agent.example']))
     controller.agentAccess.value = false
-    await controller.save()
+    await controller.create()
     expect(browser.createWorkspace).toHaveBeenCalledWith(expect.objectContaining({
       storage: 'fork-workspace',
       sourceWorkspaceId: 'agent', agentAccess: false, origins: undefined
@@ -122,7 +122,7 @@ describe('workspace editor controller', () => {
     await controller.openExisting('agent')
     expect(controller.agentAccess.value).toBe(true)
     controller.agentAccess.value = false
-    await controller.save()
+    await controller.commit()
     expect(browser.updateTabGroup).toHaveBeenCalledWith('agent', expect.objectContaining({ agentAccess: false }))
     state.value.mcpTabGroups[1].agentAccess = false
     await controller.openExisting('agent')
@@ -136,7 +136,7 @@ describe('workspace editor controller', () => {
     await controller.openExisting('agent')
     expect(controller.description.value).toBe('Investigate agent checkout flow')
     controller.description.value = 'Reproduce checkout failures and keep the test account signed in'
-    await controller.save()
+    await controller.commit()
     expect(browser.updateTabGroup).toHaveBeenCalledWith('agent', expect.objectContaining({
       description: 'Reproduce checkout failures and keep the test account signed in'
     }))
@@ -239,7 +239,7 @@ describe('workspace editor controller', () => {
   it('shows a standalone transfer initialization error without allowing stale data operations', async () => {
     const { controller, browser, open } = createController()
     await controller.openExisting('agent')
-    controller.close()
+    void controller.close()
     browser.getState.mockRejectedValueOnce(new Error('Workspace state unavailable'))
     await controller.openTransfer()
     expect(open.value).toBe(true)
@@ -254,7 +254,7 @@ describe('workspace editor controller', () => {
     const { controller, browser } = createController()
     await controller.openExisting('default')
     controller.name.value = 'Personal browsing'
-    await controller.save()
+    await controller.commit()
     expect(browser.updateTabGroup).toHaveBeenCalledWith('default', expect.objectContaining({ name: 'Personal browsing' }))
     await controller.openExisting('default')
     await controller.closeWorkspace()
@@ -288,7 +288,7 @@ describe('workspace editor controller', () => {
     await opening
     await nextTick()
     expect(controller.name.value).toBe('My release checks')
-    await controller.save()
+    await controller.create()
     expect(browser.createWorkspace).toHaveBeenCalledWith(expect.objectContaining({ name: 'My release checks' }))
     await controller.openNew()
     expect(controller.name.value).not.toBe(suggestion)
@@ -310,7 +310,7 @@ describe('workspace editor controller', () => {
       })
       await controller.openNew()
       expect(controller.name.value).toBe('Curious Otter 3')
-      controller.close()
+      void controller.close()
       await controller.openNew()
       expect(controller.name.value).toBe('Curious Otter 4')
     } finally {
@@ -325,7 +325,7 @@ describe('workspace editor controller', () => {
     browser.getState.mockReturnValueOnce(pending.promise)
     const opening = controller.openExisting('agent')
     if (action === 'create') await controller.openNew()
-    else if (action === 'close') controller.close()
+    else if (action === 'close') void controller.close()
     else if (action === 'dispose') controller.dispose()
     else canPresent.value = false
     pending.reject(new Error('Obsolete workspace lookup failed'))
@@ -389,7 +389,7 @@ describe('workspace editor controller', () => {
     browser.getState.mockReturnValueOnce(pending.promise)
 
     const opening = controller.openExisting('agent')
-    controller.close()
+    void controller.close()
     pending.resolve(state.value)
     await opening
 
@@ -433,10 +433,11 @@ describe('workspace editor controller', () => {
   it('does not close a newer editor when an older save finishes', async () => {
     const { state, open, browser, controller } = createController()
     await controller.openExisting('agent')
+    controller.name.value = 'Renamed'
     const pending = deferred<BrowserState>()
     browser.updateTabGroup.mockReturnValueOnce(pending.promise)
 
-    const saving = controller.save()
+    const saving = controller.commit()
     await controller.openNew()
     pending.resolve(state.value)
     await saving
@@ -448,42 +449,6 @@ describe('workspace editor controller', () => {
     controller.dispose()
   })
 
-  it('serializes repeated save requests from the same editor presentation', async () => {
-    const { state, browser, controller } = createController()
-    await controller.openExisting('agent')
-    const pending = deferred<BrowserState>()
-    browser.updateTabGroup.mockReturnValueOnce(pending.promise)
-
-    const firstSave = controller.save()
-    const repeatedSave = controller.save()
-
-    expect(controller.actionPending.value).toBe(true)
-    expect(browser.updateTabGroup).toHaveBeenCalledOnce()
-    pending.resolve(state.value)
-    await Promise.all([firstSave, repeatedSave])
-    expect(browser.updateTabGroup).toHaveBeenCalledOnce()
-    controller.dispose()
-  })
-
-  it('keeps the editor visible while an authoritative workspace save is in flight', async () => {
-    const { state, open, browser, controller } = createController()
-    await controller.openExisting('agent')
-    const pending = deferred<BrowserState>()
-    browser.updateTabGroup.mockReturnValueOnce(pending.promise)
-
-    const saving = controller.save()
-    controller.close()
-
-    expect(controller.actionPending.value).toBe(true)
-    expect(open.value).toBe(true)
-    expect(controller.workspaceId.value).toBe('agent')
-
-    pending.resolve(state.value)
-    await saving
-    expect(open.value).toBe(false)
-    controller.dispose()
-  })
-
   it('does not fork all Default data while the origin inventory is unresolved', async () => {
     const { browser, controller } = createController()
     const pendingOrigins = deferred<string[]>()
@@ -491,7 +456,7 @@ describe('workspace editor controller', () => {
 
     const opening = controller.openNew()
     controller.storageMode.value = 'fork-workspace'
-    await controller.save()
+    await controller.create()
 
     expect(controller.storageState.value).toBe('loading')
     expect(controller.saveDisabled.value).toBe(true)
@@ -509,7 +474,7 @@ describe('workspace editor controller', () => {
     controller.storageMode.value = 'fork-workspace'
     controller.selectedOrigins.value = ['https://shared.example']
 
-    await controller.save()
+    await controller.create()
 
     expect(browser.createWorkspace).toHaveBeenCalledWith({
       hiddenFromSidebar: false,
@@ -589,7 +554,7 @@ describe('workspace editor controller', () => {
     browser.transferWorkspaceStorage.mockReturnValueOnce(pending.promise)
 
     const transferring = controller.transferStorage()
-    controller.close()
+    void controller.close()
 
     expect(controller.storageState.value).toBe('saving')
     expect(open.value).toBe(true)
@@ -612,7 +577,7 @@ describe('workspace editor controller', () => {
     browser.transferWorkspaceStorage.mockReturnValueOnce(pending.promise)
 
     const transferring = controller.transferStorage()
-    await controller.save()
+    await controller.commit()
 
     expect(controller.saveDisabled.value).toBe(true)
     expect(browser.updateTabGroup).not.toHaveBeenCalled()
@@ -630,7 +595,7 @@ describe('workspace editor controller', () => {
     ['protected', (context: ReturnType<typeof createController>) => {
       context.state.value = { ...context.state.value, mcpTabGroups: context.state.value.mcpTabGroups.map(group => group.id === 'agent' ? { ...group, deletionProtected: true } : group) }
     }],
-    ['closed in the editor', (context: ReturnType<typeof createController>) => { context.controller.close() }]
+    ['closed in the editor', (context: ReturnType<typeof createController>) => { void context.controller.close() }]
   ])('closes nothing after a yes when the workspace was %s while the question waited', async (_case, change) => {
     // With the archive full, closing asks first and closes for good.
     const full = browserState()
@@ -646,7 +611,7 @@ describe('workspace editor controller', () => {
     const closing = controller.closeWorkspace()
     expect(confirm).toHaveBeenCalledOnce()
     change(context)
-    await nextTick()
+    await new Promise(resolve => { setTimeout(resolve) })
     answer(true)
     await closing
     expect(browser.closeWorkspace).not.toHaveBeenCalled()
@@ -670,9 +635,9 @@ describe('workspace editor controller', () => {
     await controller.openNew()
     controller.name.value = 'Production QA'
     controller.navigationMode.value = 'restricted'
-    controller.navigationRulesText.value = 'https://app.example\n*.trusted.example\n\nhttps://app.example'
+    controller.addWebsites('https://app.example *.trusted.example\n\nhttps://app.example')
 
-    await controller.save()
+    await controller.create()
 
     expect(browser.createWorkspace).toHaveBeenCalledWith(expect.objectContaining({
       navigationPolicy: {
@@ -689,7 +654,7 @@ describe('workspace editor controller', () => {
     await controller.openExisting('agent')
 
     expect(controller.navigationMode.value).toBe('restricted')
-    expect(controller.navigationRulesText.value).toBe('https://agent.example')
+    expect(controller.websites.value).toEqual(['https://agent.example'])
     expect(browser.listWorkspaceNavigationAudit).toHaveBeenCalledWith('agent')
     expect(controller.navigationAudit.value).toEqual([
       expect.objectContaining({ targetOrigin: 'https://blocked.example', reason: 'no-match' })
@@ -700,9 +665,9 @@ describe('workspace editor controller', () => {
   it('persists a changed site-access policy through the trusted shell API', async () => {
     const { browser, controller } = createController()
     await controller.openExisting('agent')
-    controller.navigationRulesText.value = 'https://agent.example\nhttp://localhost:*'
+    controller.addWebsites('http://localhost:*')
 
-    await controller.save()
+    await controller.commit()
 
     expect(browser.updateWorkspaceNavigationPolicy).toHaveBeenCalledWith('agent', {
       mode: 'restricted',
@@ -711,88 +676,112 @@ describe('workspace editor controller', () => {
     controller.dispose()
   })
 
-  it('turns agent access on only after the rules chosen with it are saved', async () => {
-    const { browser, controller, state } = createController()
-    state.value.mcpTabGroups[0].agentAccess = false
-    await controller.openExisting('default')
-    controller.name.value = 'Checkout'
-    controller.agentAccess.value = true
-    controller.navigationMode.value = 'restricted'
-    controller.navigationRulesText.value = 'https://agent.example'
-
-    await controller.save()
-
-    expect(browser.updateTabGroup.mock.calls).toEqual([
-      ['default', expect.objectContaining({ name: 'Checkout', agentAccess: false })],
-      ['default', { agentAccess: true }]
-    ])
-    expect(browser.updateWorkspaceNavigationPolicy).toHaveBeenCalledWith('default', { mode: 'restricted', rules: ['https://agent.example'] })
-    const [detailsSaved, accessSaved] = browser.updateTabGroup.mock.invocationCallOrder
-    const rulesSaved = browser.updateWorkspaceNavigationPolicy.mock.invocationCallOrder[0]
-    expect(detailsSaved).toBeLessThan(rulesSaved)
-    expect(rulesSaved).toBeLessThan(accessSaved)
-    controller.dispose()
-  })
-
-  it('leaves agent access off when the rules chosen with it are refused', async () => {
-    const { browser, controller, state } = createController()
-    state.value.mcpTabGroups[0].agentAccess = false
-    await controller.openExisting('default')
-    controller.agentAccess.value = true
-    controller.navigationMode.value = 'restricted'
-    controller.navigationRulesText.value = 'https://agent.example/checkout'
-    browser.updateWorkspaceNavigationPolicy.mockRejectedValueOnce(new Error('Navigation rules must be origins without paths, queries, or fragments.'))
-
-    await controller.save()
-
-    // Agent access was saved first, so agents could open every site while the refused rules were shown as an error.
-    expect(browser.updateTabGroup.mock.calls).toEqual([['default', expect.objectContaining({ agentAccess: false })]])
-    expect(controller.error.value).toBe('Navigation rules must be origins without paths, queries, or fragments.')
-    expect(controller.actionState.value).toBe('idle')
-    controller.dispose()
-  })
-
-  it('saves neither rules nor agent access when the name is refused first', async () => {
-    const { browser, controller, state } = createController()
-    state.value.mcpTabGroups[0].agentAccess = false
-    await controller.openExisting('default')
-    controller.agentAccess.value = true
-    controller.navigationMode.value = 'restricted'
-    controller.navigationRulesText.value = 'https://agent.example'
-    browser.updateTabGroup.mockRejectedValueOnce(new Error('A workspace named "Agent workspace" already exists.'))
-
-    await controller.save()
-
-    expect(browser.updateWorkspaceNavigationPolicy).not.toHaveBeenCalled()
-    expect(browser.updateTabGroup).toHaveBeenCalledOnce()
-    expect(controller.error.value).toBe('A workspace named "Agent workspace" already exists.')
-    controller.dispose()
-  })
-
-  it('turns agent access off before looser rules apply', async () => {
-    const { browser, controller } = createController()
-    await controller.openExisting('agent')
-    controller.agentAccess.value = false
-    controller.navigationMode.value = 'unrestricted'
-
-    await controller.save()
-
-    expect(browser.updateTabGroup).toHaveBeenCalledWith('agent', expect.objectContaining({ agentAccess: false }))
-    expect(browser.updateTabGroup.mock.invocationCallOrder[0])
-      .toBeLessThan(browser.updateWorkspaceNavigationPolicy.mock.invocationCallOrder[0])
-    controller.dispose()
-  })
-
   it('does not submit a restricted policy without any site rules', async () => {
     const { browser, controller } = createController()
     await controller.openNew()
     controller.navigationMode.value = 'restricted'
-    controller.navigationRulesText.value = ' \n '
+    controller.addWebsites(' \n ')
 
-    await controller.save()
+    await controller.create()
 
     expect(controller.saveDisabled.value).toBe(true)
     expect(browser.createWorkspace).not.toHaveBeenCalled()
+    controller.dispose()
+  })
+
+  it('saves only what changed, and keeps showing the open workspace', async () => {
+    const { open, browser, controller } = createController()
+    await controller.openExisting('agent')
+    await controller.commit()
+    expect(browser.updateTabGroup).not.toHaveBeenCalled()
+    controller.color.value = 'green'
+    await controller.commit()
+    expect(browser.updateTabGroup.mock.calls).toEqual([['agent', { color: 'green' }]])
+    expect(browser.updateWorkspaceNavigationPolicy).not.toHaveBeenCalled()
+    expect(controller.changesSaved.value).toBe(true)
+    expect(open.value).toBe(true)
+    controller.dispose()
+  })
+
+  it('saves quick changes in order, one at a time', async () => {
+    const { state, browser, controller } = createController()
+    await controller.openExisting('agent')
+    const first = deferred<BrowserState>()
+    browser.updateTabGroup.mockReturnValueOnce(first.promise)
+    controller.agentAccess.value = false
+    const saving = controller.commit()
+    await nextTick()
+    controller.agentAccess.value = true
+    const again = controller.commit()
+    await nextTick()
+    expect(browser.updateTabGroup).toHaveBeenCalledOnce()
+    first.resolve(state.value)
+    await Promise.all([saving, again])
+    expect(browser.updateTabGroup.mock.calls).toEqual([['agent', { agentAccess: false }], ['agent', { agentAccess: true }]])
+    expect(controller.agentAccess.value).toBe(true)
+    controller.dispose()
+  })
+
+  it('takes a refused switch back, and keeps refused text to correct', async () => {
+    const { open, browser, controller } = createController()
+    await controller.openExisting('agent')
+    browser.updateTabGroup.mockRejectedValueOnce(new Error('Archive is busy'))
+    controller.agentAccess.value = false
+    expect(await controller.commit()).toBe(false)
+    expect(controller.agentAccess.value).toBe(true)
+    expect(controller.error.value).toBe('Archive is busy')
+
+    browser.updateTabGroup.mockRejectedValueOnce(new Error('A workspace named "Default" already exists.'))
+    controller.name.value = 'Default'
+    // Closing saves the name still being typed. Refused, the editor stays once to say so.
+    expect(await controller.close()).toBe(false)
+    expect(open.value).toBe(true)
+    expect(controller.name.value).toBe('Default')
+    expect(controller.error.value).toBe('A workspace named "Default" already exists.')
+    // The refused name is not sent again with another change, nor does it hold the editor open.
+    browser.updateTabGroup.mockClear()
+    controller.color.value = 'green'
+    await controller.commit()
+    expect(browser.updateTabGroup.mock.calls).toEqual([['agent', { color: 'green' }]])
+    expect(await controller.close()).toBe(true)
+    expect(open.value).toBe(false)
+    controller.dispose()
+  })
+
+  it('goes back to the kept name when it is left empty', async () => {
+    const { browser, controller } = createController()
+    await controller.openExisting('agent')
+    controller.name.value = '  '
+    await controller.commit()
+    expect(controller.name.value).toBe('Agent workspace')
+    expect(browser.updateTabGroup).not.toHaveBeenCalled()
+    controller.dispose()
+  })
+
+  it('starts a list of websites with those its tabs show, and saves none without a website', async () => {
+    const { state, browser, controller } = createController()
+    await controller.openExisting('default')
+    controller.limitWebsites()
+    await controller.commit()
+    expect(controller.websitesMissing.value).toBe(true)
+    expect(browser.updateWorkspaceNavigationPolicy).not.toHaveBeenCalled()
+
+    controller.navigationMode.value = 'unrestricted'
+    state.value.tabs = ['https://shop.example/cart?id=1', 'https://shop.example/', 'about:blank'].map((url, index) => ({ id: String(index), url, mcpGroupId: 'default' })) as BrowserState['tabs']
+    controller.limitWebsites()
+    await controller.commit()
+    expect(browser.updateWorkspaceNavigationPolicy).toHaveBeenCalledExactlyOnceWith('default', { mode: 'restricted', rules: ['https://shop.example'] })
+    controller.dispose()
+  })
+
+  it('goes back to the kept list when main refuses a website', async () => {
+    const { browser, controller } = createController()
+    await controller.openExisting('agent')
+    browser.updateWorkspaceNavigationPolicy.mockRejectedValueOnce(new Error('Only HTTP and HTTPS websites can be listed.'))
+    controller.addWebsites('ftp://files.example')
+    expect(await controller.commit()).toBe(false)
+    expect(controller.websites.value).toEqual(['https://agent.example'])
+    expect(controller.error.value).toBe('Only HTTP and HTTPS websites can be listed.')
     controller.dispose()
   })
 
@@ -816,7 +805,7 @@ describe('workspace editor controller', () => {
     await controller.transferStorage()
     expect(controller.storageMessage.value).toBe('The destination workspace is no longer available.')
 
-    controller.close()
+    void controller.close()
     browser.getState.mockRejectedValueOnce(wrapped('browser:get-state', 'Workspace state unavailable'))
     await controller.openTransfer()
     expect(controller.error.value).toBe('Workspace state unavailable')

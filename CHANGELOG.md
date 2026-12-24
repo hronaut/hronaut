@@ -4,6 +4,16 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Delete workspace, last in a workspace's right-click menu in the sidebar. Undo brings it back.
+
+### Changed
+
+- The workspace editor is redone as one screen. Its name, color and note are edited in the header, allowed websites are a list you add to, and an agent's waiting decision shows at the top.
+- Changes to a workspace are saved as you make them, without Save. Creating one asks only for a name, and dropping a new one you started to fill in asks first.
+- Copying sign-ins and importing them from a browser open in the workspace editor with a way back.
+
 ### Removed
 
 - Portable workspace templates are gone from Home, the workspace dialog and the docs. To set up a new workspace from one you have, create it with a copy of that workspace's data.

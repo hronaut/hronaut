@@ -373,9 +373,8 @@ test('answers a decision from its agent\'s card: Review the decision shows it, a
     await expect.poll(async () => (await cardView(electronApp))?.answers).toEqual(['review-decision'])
     await clickInCard(electronApp, '[data-action="review-decision"]')
     await expect.poll(() => cardView(electronApp)).toBeNull()
-    const editor = appWindow.getByRole('dialog', { name: 'Edit workspace', exact: true })
-    await expect(editor.locator('.workspace-activity-disclosure')).toHaveAttribute('open', '')
-    await expect(editor.locator('.workspace-activity-disclosure > summary')).toBeFocused()
+    const editor = appWindow.getByRole('dialog', { name: 'Decisions and checkpoints', exact: true })
+    await expect(editor).toBeFocused()
     const panel = editor.getByRole('region', { name: 'Human decisions', exact: true })
     await expect(panel.getByText('Release owner', { exact: true })).toBeVisible()
     // Acknowledging keeps the decision open, and with it needs you.

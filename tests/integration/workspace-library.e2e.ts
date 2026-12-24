@@ -97,7 +97,7 @@ test('Home manages workspaces across themes and narrow windows', async ({ appWin
   const editor = appWindow.getByRole('dialog', { name: 'Edit workspace', exact: true })
   await expect(editor.getByLabel('Workspace name', { exact: true })).toHaveValue('Personal accounts')
   await editor.getByLabel('Workspace name', { exact: true }).fill('Personal browsing')
-  await editor.getByRole('button', { name: 'Save changes' }).click()
+  await editor.getByRole('button', { name: 'Close workspace editor', exact: true }).click()
   await expect(editor).toBeHidden()
   // The editor leaves the accessibility tree as its exit starts, while Home's view stays hidden under the still image
   // the exit plays over, and a hidden view drops clicks. Home takes clicks once the exit ends and its view shows again.
@@ -119,8 +119,9 @@ test('creates a hidden protected workspace from Home at enlarged scale and keeps
   await home.getByRole('button', { name: 'Create workspace', exact: true }).click()
   const editor = appWindow.getByRole('dialog', { name: 'Create workspace', exact: true })
   await editor.getByRole('textbox', { name: 'Workspace name', exact: true }).fill('Private research')
-  await editor.getByRole('checkbox', { name: 'Hide from left sidebar', exact: false }).check()
-  await editor.getByRole('checkbox', { name: 'Protect from deletion', exact: false }).check()
+  await editor.getByText('More options', { exact: true }).click()
+  await editor.locator('.ui-switch', { hasText: 'Show in sidebar' }).click()
+  await editor.locator('.ui-switch', { hasText: 'Protect from deletion' }).click()
   await editor.getByRole('button', { name: 'Create workspace', exact: true }).click()
   await expect(editor).toBeHidden()
   await expect(appWindow.locator('.tab-group-label', { hasText: 'Private research' })).toHaveCount(0)
