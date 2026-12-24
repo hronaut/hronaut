@@ -31,7 +31,7 @@ it('adds a file\'s new addresses in collections named after their folders and ke
     { url: 'place:sort=8', title: 'Most visited' },
     { url: 'https://user:secret@new.test/c', title: 'C', addedAt: '2999-01-01T00:00:00.000Z' }
   ])
-  expect(result).toEqual({ added: 3, alreadySaved: 2, notWebPages: 2, overLimit: 0, limit: 500 })
+  expect(result).toEqual({ added: 3, alreadySaved: 2, notWebPages: 2, overLimit: 0, limit: 5_000 })
   const bookmarks = store.list()
   const byUrl = (url: string) => bookmarks.find(bookmark => bookmark.url === url)!
   expect(byUrl('https://saved.test/')).toEqual(saved)
@@ -54,17 +54,17 @@ it('adds a file\'s new addresses in collections named after their folders and ke
 
 it('stops at the bookmark limit and makes no more than 50 collections', async () => {
   const { store } = await createStore()
-  const items = Array.from({ length: 510 }, (_, index) => ({ url: `https://many.test/${index}`, title: `Page ${index}`, folder: `Folder ${index % 60}` }))
+  const items = Array.from({ length: 5_010 }, (_, index) => ({ url: `https://many.test/${index}`, title: `Page ${index}`, folder: `Folder ${index % 60}` }))
   items.push({ url: 'https://many.test/long', title: 'Long', folder: 'x'.repeat(200) }, { url: 'https://many.test/blank', title: 'Blank', folder: ' \t ' })
   const result = await store.importBookmarks(items)
-  expect(result).toEqual({ added: 500, alreadySaved: 0, notWebPages: 0, overLimit: 12, limit: 500 })
+  expect(result).toEqual({ added: 5_000, alreadySaved: 0, notWebPages: 0, overLimit: 12, limit: 5_000 })
   const collections = store.collectionSnapshot().collections
   expect(collections).toHaveLength(50)
   expect(collections.map(collection => collection.name)).toEqual(Array.from({ length: 50 }, (_, index) => `Folder ${index}`))
   // Folders past the 50th leave their bookmarks unfiled.
   const filed = new Set(collections.flatMap(collection => collection.bookmarkIds))
   const unfiled = store.list().filter(bookmark => !filed.has(bookmark.id)).map(bookmark => bookmark.url)
-  expect(unfiled).toHaveLength(500 - collections.reduce((total, collection) => total + collection.bookmarkIds.length, 0))
+  expect(unfiled).toHaveLength(5_000 - collections.reduce((total, collection) => total + collection.bookmarkIds.length, 0))
   expect(unfiled).toContain('https://many.test/55')
 })
 
@@ -87,7 +87,7 @@ it('saves nothing when a file adds nothing, and adds none when the import cannot
   const saved = await store.add({ url: 'https://saved.test/', title: 'Mine' })
   const before = await readFile(path, 'utf8')
   const revision = store.collectionSnapshot().revision
-  expect(await store.importBookmarks([{ url: 'https://saved.test/', title: 'Again', folder: 'New' }])).toEqual({ added: 0, alreadySaved: 1, notWebPages: 0, overLimit: 0, limit: 500 })
+  expect(await store.importBookmarks([{ url: 'https://saved.test/', title: 'Again', folder: 'New' }])).toEqual({ added: 0, alreadySaved: 1, notWebPages: 0, overLimit: 0, limit: 5_000 })
   expect(await readFile(path, 'utf8')).toBe(before)
   expect(store.collectionSnapshot()).toEqual({ revision, collections: [] })
 

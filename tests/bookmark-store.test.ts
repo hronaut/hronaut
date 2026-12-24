@@ -326,7 +326,7 @@ describe('BookmarkStore', () => {
     const { path, store } = await createStore()
     await mkdir(dirname(path), { recursive: true })
     const firstVisit = Date.UTC(2026, 7, 13)
-    const bookmarks = Array.from({ length: 501 }, (_, index) => ({
+    const bookmarks = Array.from({ length: 5_001 }, (_, index) => ({
       id: `saved-${index}`,
       url: `https://example.com/page-${index}`,
       title: `Page ${index}`,
@@ -336,10 +336,10 @@ describe('BookmarkStore', () => {
     await writeFile(path, JSON.stringify({ version: 1, bookmarks }), 'utf8')
 
     const restored = await store.load()
-    expect(restored).toHaveLength(500)
-    expect(restored[0]?.id).toBe('saved-500')
+    expect(restored).toHaveLength(5_000)
+    expect(restored[0]?.id).toBe('saved-5000')
     expect(restored.some((entry) => entry.id === 'saved-0')).toBe(false)
-    expect(JSON.parse(await readFile(path, 'utf8')).bookmarks).toHaveLength(500)
+    expect(JSON.parse(await readFile(path, 'utf8')).bookmarks).toHaveLength(5_000)
   })
 
   it('repairs duplicate persisted IDs without dropping distinct bookmarks', async () => {

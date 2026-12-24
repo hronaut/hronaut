@@ -342,11 +342,11 @@ describe('HistoryStore', () => {
     try {
       await mkdir(path)
       await store.record({ url: 'https://kept.example/', title: 'Kept' })
-      await vi.advanceTimersByTimeAsync(1_000)
+      await vi.advanceTimersByTimeAsync(5_000)
       await errorReported
       expect(reportError).toHaveBeenCalledWith('[history] Failed to save visits:', expect.anything())
       await rm(path, { recursive: true })
-      await vi.advanceTimersByTimeAsync(1_999)
+      await vi.advanceTimersByTimeAsync(9_999)
       // The retry still waits: a write it started early could still be on its way to disk when the file is read.
       expect(vi.getTimerCount()).toBe(1)
       await expect(readFile(path, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
@@ -396,7 +396,7 @@ describe('HistoryStore', () => {
   it('lets the oldest page go when a visit puts the history over its limit, and tells the windows', async () => {
     let now = Date.UTC(2026, 7, 13)
     const { path } = await storeAt()
-    await writeFile(path, JSON.stringify({ version: 1, entries: Array.from({ length: 2_000 }, (_, index) => ({
+    await writeFile(path, JSON.stringify({ version: 1, entries: Array.from({ length: 10_000 }, (_, index) => ({
       id: `page-${index}`, url: `https://page-${index}.example/`, title: `Page ${index}`,
       visitedAt: new Date(now - index * 1_000).toISOString(), visitCount: 1
     })) }), 'utf8')
@@ -404,10 +404,10 @@ describe('HistoryStore', () => {
     await store.load()
     now += 1_000
     const added = await store.record({ url: 'https://new.example/', title: 'New' })
-    expect(store.list()).toHaveLength(2_000)
+    expect(store.list()).toHaveLength(10_000)
     expect(store.list()[0]).toEqual(added)
-    expect(store.list().some((entry) => entry.id === 'page-1999')).toBe(false)
-    expect(store.takeChanges()).toEqual({ entries: [added], removedIds: ['page-1999'] })
+    expect(store.list().some((entry) => entry.id === 'page-9999')).toBe(false)
+    expect(store.takeChanges()).toEqual({ entries: [added], removedIds: ['page-9999'] })
     await store.flush()
   })
 

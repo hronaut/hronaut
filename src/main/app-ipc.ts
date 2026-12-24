@@ -176,7 +176,7 @@ export function registerAppIpc(services: AppIpcServices): void {
     sidebarOverlay, statusBubbleView, statusBubble
   } = services.shellOverlays
   const { showWindow, sendToPanelWindow } = services.shellWindows
-  const { currentBrowsingDataSiteSummary, clearWebsiteData } = services.siteData
+  const { currentBrowsingDataSiteSummary, clearWebsiteData, clearAllWebsiteData } = services.siteData
   const { shellUserAttentions, quietUserAttention, endUserAttention } = services.trayAttention
   const { assertWalletPageSender, currentWalletServiceStatus, generateWallet } = services.wallets
   const { applyTheme, applyInterfaceScale } = services.windowAppearance
@@ -422,7 +422,7 @@ export function registerAppIpc(services: AppIpcServices): void {
     sitePermissionStore: () => browserSessionState.sitePermissionStore,
     mcpServer: () => mcpRuntime.server,
     publishVisitHistory,
-    currentBrowsingDataSiteSummary, clearWebsiteData
+    currentBrowsingDataSiteSummary, clearWebsiteData, clearAllWebsiteData
   })
   registerIncidentPackageIpc(ipc, {
     assertTrustedSender: assertInitializedTrustedShellSender,

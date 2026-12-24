@@ -35,7 +35,7 @@ export function createBrowserOptions(host: BrowserOptionsHost): BrowserOptions {
   } = services
   const { text, browserDownloadOptions } = services.settingsRuntime
   const { shellTooltips, statusBubble, sidebarOverlay, toastOverlay, agentCards } = services.shellOverlays
-  const { sendToPanelWindow, reportBrowserActionFailure } = services.shellWindows
+  const { sendToPanelWindow, reportBrowserActionFailure, showWindow } = services.shellWindows
   const { acknowledgeUserAttention, endUserAttention, reconcileUserAttention } = services.trayAttention
   const { configureBrowserSession, publishSitePermissions, forgetWorkspaceSitePermissions } = services.browserSessions
   const { copyTextToClipboard, copyPageImageToClipboard, copyVideoFrameToClipboard, reportClipboardFailure } = services.clipboard
@@ -70,6 +70,7 @@ export function createBrowserOptions(host: BrowserOptionsHost): BrowserOptions {
     // Hronaut's own pages, the main window and its overlays among them, all load from the shell's folder.
     isInterfacePage: (url) => url.startsWith(new URL('.', trustedShellUrl()).href),
     configureSession: configureBrowserSession,
+    showWindow,
     onUserInteraction: (touched) => {
       // A key press in a page hides a shell tooltip, as it hides a native one.
       shellTooltips.hide()

@@ -645,6 +645,14 @@ export const plPL: MessageSchema = {
       signOut: 'Może Cię wylogować',
       cache: 'Pliki w pamięci podręcznej',
       slower: 'Ponowne ładowanie może być wolniejsze',
+      websiteData: {
+        heading: 'Pliki cookie i pamięć podręczna',
+        description: 'Dla wszystkich witryn, w każdym obszarze roboczym, także zarchiwizowanym.',
+        cookiesCleared: 'Pliki cookie i dane witryn wyczyszczono we wszystkich obszarach roboczych. Odśwież otwarte strony, gdy zechcesz.',
+        cacheCleared: 'Pliki w pamięci podręcznej wyczyszczono we wszystkich obszarach roboczych.',
+        confirmCookies: 'Wyczyścić pliki cookie i dane wszystkich witryn?\n\nWitryny mogą wymagać ponownego logowania we wszystkich obszarach roboczych, także zarchiwizowanych. Historia, zakładki i zapisane hasła pozostaną.',
+        confirmCache: 'Wyczyścić pliki wszystkich witryn w pamięci podręcznej?\n\nPrzy następnym otwarciu strona może ładować się wolniej.'
+      },
       clearingAll: 'Czyszczenie wszystkiego…',
       clearAll: 'Wyczyść historię…',
       totals: '{history} strona historii | {history} strony historii | {history} stron historii',

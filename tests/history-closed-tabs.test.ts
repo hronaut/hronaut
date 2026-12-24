@@ -194,7 +194,8 @@ describe('recently closed tabs and the history', () => {
       mcpServer: () => null,
       publishVisitHistory: () => undefined,
       currentBrowsingDataSiteSummary: async () => { throw new Error('Not used') },
-      clearWebsiteData: async () => { throw new Error('Not used') }
+      clearWebsiteData: async () => { throw new Error('Not used') },
+      clearAllWebsiteData: async () => undefined
     })
     forgetTrustedCertificates.mockClear()
     await handlers.get('browsing-data:clear')!({}, { history: true, origin: 'https://shop.example' })
@@ -238,7 +239,8 @@ describe('recently closed tabs and the history', () => {
       mcpServer: () => ({ forgetAgentStepsSince }),
       publishVisitHistory: () => undefined,
       currentBrowsingDataSiteSummary: async () => { throw new Error('Not used') },
-      clearWebsiteData: async () => { throw new Error('Not used') }
+      clearWebsiteData: async () => { throw new Error('Not used') },
+      clearAllWebsiteData: async () => undefined
     })
     const clear = async (options: unknown) => handlers.get('browsing-data:clear')!({}, options)
     const before = Date.now()

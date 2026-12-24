@@ -645,6 +645,14 @@ export const trTR: MessageSchema = {
       signOut: 'Oturumlarınız kapanabilir',
       cache: 'Önbelleğe alınan dosyalar',
       slower: 'Yeniden yüklemeler daha yavaş olabilir',
+      websiteData: {
+        heading: 'Çerezler ve önbellek',
+        description: 'Tüm web siteleri için, arşivlenmiş olanlar dahil her çalışma alanında.',
+        cookiesCleared: 'Çerezler ve site verileri tüm çalışma alanlarında temizlendi. Hazır olduğunuzda açık sayfaları yeniden yükleyin.',
+        cacheCleared: 'Önbelleğe alınan dosyalar tüm çalışma alanlarında temizlendi.',
+        confirmCookies: 'Tüm web sitelerinin çerezleri ve site verileri temizlensin mi?\n\nArşivlenmiş olanlar dahil tüm çalışma alanlarında web sitelerindeki oturumlarınız kapanabilir. Geçmiş, yer işaretleri ve kayıtlı şifreler kalır.',
+        confirmCache: 'Tüm web sitelerinin önbelleğe alınan dosyaları temizlensin mi?\n\nBir sayfayı bir sonraki açışınızda sayfa daha yavaş yüklenebilir.'
+      },
       clearingAll: 'Tümü temizleniyor…',
       clearAll: 'Geçmişi temizle…',
       totals: '{history} geçmiş sayfası | {history} geçmiş sayfası',

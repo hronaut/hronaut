@@ -35,7 +35,7 @@ it('puts the tabs\' pages in a new collection in the tabs\' order, once each, an
   ])
   const snapshot = store.collectionSnapshot()
   const created = snapshot.collections.find(collection => collection.id === result.collectionId)!
-  expect(result).toEqual({ collectionId: created.id, saved: 4, inOtherCollections: 1, notWebPages: 2, overLimit: 0, limit: 500 })
+  expect(result).toEqual({ collectionId: created.id, saved: 4, inOtherCollections: 1, notWebPages: 2, overLimit: 0, limit: 5_000 })
   expect(created.name).toBe('Client A')
   const byUrl = (url: string) => store.list().find(bookmark => bookmark.url === url)!
   const added = ['https://one.test/', 'https://two.test/page', 'https://three.test/'].map(byUrl)
@@ -97,19 +97,19 @@ it('creates nothing when no tab can go in a new collection', async () => {
 
 it('stops at the bookmark limit, and says so when no page fits', async () => {
   const { store } = await createStore()
-  await store.importBookmarks(Array.from({ length: 499 }, (_, index) => ({ url: `https://many.test/${index}`, title: `Page ${index}` })))
+  await store.importBookmarks(Array.from({ length: 4_999 }, (_, index) => ({ url: `https://many.test/${index}`, title: `Page ${index}` })))
   const result = await store.bookmarkTabs('Last', [
     { url: 'https://new.test/a', title: 'A' },
     { url: 'https://many.test/3', title: 'Saved' },
     { url: 'https://new.test/b', title: 'B' }
   ])
-  expect(result).toMatchObject({ saved: 2, inOtherCollections: 0, overLimit: 1, limit: 500 })
-  expect(store.list()).toHaveLength(500)
+  expect(result).toMatchObject({ saved: 2, inOtherCollections: 0, overLimit: 1, limit: 5_000 })
+  expect(store.list()).toHaveLength(5_000)
   expect(store.collectionSnapshot().collections.find(collection => collection.id === result.collectionId)!.bookmarkIds)
     .toEqual([store.findByUrl('https://new.test/a')!.id, store.findByUrl('https://many.test/3')!.id])
   const revision = store.collectionSnapshot().revision
   await expect(store.bookmarkTabs('Over', [{ url: 'https://new.test/c', title: 'C' }]))
-    .rejects.toMatchObject({ key: 'appErrors.bookmarks.limit', parameters: { max: 500 } })
+    .rejects.toMatchObject({ key: 'appErrors.bookmarks.limit', parameters: { max: 5_000 } })
   expect(store.collectionSnapshot().revision).toBe(revision)
 })
 

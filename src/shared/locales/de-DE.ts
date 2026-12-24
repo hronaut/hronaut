@@ -645,6 +645,14 @@ export const deDE: MessageSchema = {
       signOut: 'Kann Sie abmelden',
       cache: 'Zwischengespeicherte Dateien',
       slower: 'Neuladen kann langsamer sein',
+      websiteData: {
+        heading: 'Cookies und Cache',
+        description: 'Für alle Websites, in jedem Arbeitsbereich, auch in archivierten.',
+        cookiesCleared: 'Cookies und Websitedaten wurden in allen Arbeitsbereichen gelöscht. Laden Sie geöffnete Seiten neu, wenn Sie so weit sind.',
+        cacheCleared: 'Zwischengespeicherte Dateien wurden in allen Arbeitsbereichen gelöscht.',
+        confirmCookies: 'Cookies und Websitedaten aller Websites löschen?\n\nSie werden möglicherweise in allen Arbeitsbereichen, auch in archivierten, von Websites abgemeldet. Verlauf, Lesezeichen und gespeicherte Passwörter bleiben erhalten.',
+        confirmCache: 'Zwischengespeicherte Dateien aller Websites löschen?\n\nBeim nächsten Öffnen kann eine Seite langsamer laden.'
+      },
       clearingAll: 'Alles wird gelöscht…',
       clearAll: 'Verlauf löschen…',
       totals: '{history} Verlaufsseite | {history} Verlaufsseiten',

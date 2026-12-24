@@ -294,7 +294,7 @@ describe('the icons the history and bookmarks keep', () => {
     await vi.waitFor(() => expect(pageIcons(sent())).toEqual(kept()))
   })
 
-  it('lets go of the icons of pages the history left out since the last run, or past its 2,000 pages', async () => {
+  it('lets go of the icons of pages the history left out since the last run, or past its 10,000 pages', async () => {
     const folder = await directory()
     const first = await openRuntime(folder)
     for (const page of ['https://old.example/', 'https://kept.example/']) {
@@ -314,7 +314,7 @@ describe('the icons the history and bookmarks keep', () => {
       entries: [
         visit('old', 'https://old.example/', now - 91 * day),
         visit('kept', 'https://kept.example/', now - day),
-        ...Array.from({ length: 1_999 }, (_, index) => visit(`page-${index}`, `https://pages.example/${index}`, now - 60_000))
+        ...Array.from({ length: 9_999 }, (_, index) => visit(`page-${index}`, `https://pages.example/${index}`, now - 60_000))
       ]
     }))
 

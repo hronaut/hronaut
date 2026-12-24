@@ -13,6 +13,7 @@ import IconSwapHoriz from '~icons/material-symbols/swap-horiz-rounded'
 import IconWorkspaces from '~icons/material-symbols/workspaces-rounded'
 import type { PrivacySettingsController } from './usePrivacySettingsController'
 import SecureDnsSettings from './SecureDnsSettings.vue'
+import WebsiteDataSettings from './WebsiteDataSettings.vue'
 import { vTooltip } from '../../ui/tooltip.js'
 import { HISTORY_TIME_RANGES } from '../../../../shared/types.js'
 
@@ -113,6 +114,7 @@ watch(() => filteredWebsites.value.map(site => site.origin).join('\n'), async (_
       </div>
       <p v-else class="workspace-data-empty"><strong>{{ t('workspaceLibrary.empty') }}</strong>{{ t('workspaceLibrary.emptyHelp') }}</p>
     </section>
+    <WebsiteDataSettings />
     <section class="history-data-section" aria-labelledby="history-data-heading">
       <div class="setting-copy">
         <h4 id="history-data-heading" tabindex="-1">{{ t('settings.privacy.historyHeading') }}</h4>

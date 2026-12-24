@@ -255,6 +255,8 @@ export interface BrowserOptions {
    * back to the window they left with the keyboard in that page.
    */
   onCoveredPageKeyboard?: (page: WebContents) => void
+  /** Shows and focuses the main window, as when the person goes back to a tab from its video's own window. */
+  showWindow?: () => void
   /**
    * Prepares a browser session before a page uses it. A tab's session also names the workspace the tab belongs to,
    * whose site permission decisions its pages get; Home's names none.

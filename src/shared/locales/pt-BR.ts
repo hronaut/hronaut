@@ -645,6 +645,14 @@ export const ptBR: MessageSchema = {
       signOut: 'Pode desconectar você',
       cache: 'Arquivos em cache',
       slower: 'Os recarregamentos podem ficar mais lentos',
+      websiteData: {
+        heading: 'Cookies e cache',
+        description: 'De todos os sites, em todos os espaços de trabalho, inclusive os arquivados.',
+        cookiesCleared: 'Os cookies e dados de sites foram limpos em todos os espaços de trabalho. Recarregue as páginas abertas quando quiser.',
+        cacheCleared: 'Os arquivos em cache foram limpos em todos os espaços de trabalho.',
+        confirmCookies: 'Limpar os cookies e dados de todos os sites?\n\nOs sites podem desconectar você em todos os espaços de trabalho, inclusive os arquivados. O histórico, os favoritos e as senhas salvas permanecem.',
+        confirmCache: 'Limpar os arquivos em cache de todos os sites?\n\nNa próxima vez que você abrir uma página, ela pode carregar mais devagar.'
+      },
       clearingAll: 'Limpando tudo…',
       clearAll: 'Limpar histórico…',
       totals: '{history} página no histórico | {history} páginas no histórico',

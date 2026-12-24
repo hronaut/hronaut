@@ -8,7 +8,7 @@ import { writeTextFileAtomically } from '../atomic-file.js'
 import { LocalizedError } from '../localized-error.js'
 import { fileQueue } from '../file-saves.js'
 
-const MAX_BOOKMARKS = 500
+const MAX_BOOKMARKS = 5_000
 const MAX_BOOKMARK_TITLE = 200
 const MAX_BOOKMARK_URL = 4_096
 const MAX_BOOKMARK_INPUT_URL = 32_768
@@ -54,7 +54,7 @@ function validBookmark(value: unknown): value is BrowserBookmark {
 
 function sortedBookmarks(entries: Iterable<BrowserBookmark>): BrowserBookmark[] {
   return [...entries]
-    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt) || left.title.localeCompare(right.title))
+    .sort((left, right) => (left.updatedAt === right.updatedAt ? 0 : left.updatedAt < right.updatedAt ? 1 : -1) || left.title.localeCompare(right.title))
     .map((entry) => ({ ...entry }))
 }
 
@@ -547,7 +547,7 @@ export class BookmarkStore {
     // The file counts as kept only once the new one replaces it, so a save that fails before then tries to keep it aside
     // again, and one that fails after (flushing the folder) does not move the new file aside as well.
     if (this.unreadableFile) await keepUnreadableBookmarks(this.path)
-    await writeTextFileAtomically(this.path, `${JSON.stringify(value, null, 2)}\n`, 0o600, undefined, () => {
+    await writeTextFileAtomically(this.path, `${JSON.stringify(value)}\n`, 0o600, undefined, () => {
       this.unreadableFile = false
     })
   }

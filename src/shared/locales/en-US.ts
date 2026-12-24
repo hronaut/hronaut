@@ -643,6 +643,14 @@ export const enUS = {
       signOut: 'May sign you out',
       cache: 'Cached files',
       slower: 'Reloads may be slower',
+      websiteData: {
+        heading: 'Cookies and cache',
+        description: 'For all websites, in every workspace, archived ones too.',
+        cookiesCleared: 'Cookies and site data were cleared in every workspace. Reload open pages when you are ready.',
+        cacheCleared: 'Cached files were cleared in every workspace.',
+        confirmCookies: 'Clear cookies and site data of all websites?\n\nYou may be signed out of websites in every workspace, archived ones too. History, bookmarks and saved passwords stay.',
+        confirmCache: 'Clear cached files of all websites?\n\nThe next time you open a page, it may load slower.'
+      },
       clearingAll: 'Clearing all…',
       clearAll: 'Clear history…',
       totals: '{history} history page | {history} history pages',

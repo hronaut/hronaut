@@ -645,6 +645,14 @@ export const idID: MessageSchema = {
       signOut: 'Mungkin membuat Anda logout',
       cache: 'File dalam cache',
       slower: 'Pemuatan ulang mungkin lebih lambat',
+      websiteData: {
+        heading: 'Cookie dan cache',
+        description: 'Untuk semua situs web, di setiap ruang kerja, termasuk yang diarsipkan.',
+        cookiesCleared: 'Cookie dan data situs telah dihapus di semua ruang kerja. Muat ulang halaman yang terbuka saat Anda siap.',
+        cacheCleared: 'File dalam cache telah dihapus di semua ruang kerja.',
+        confirmCookies: 'Hapus cookie dan data situs dari semua situs web?\n\nAnda mungkin akan logout dari situs web di semua ruang kerja, termasuk yang diarsipkan. Riwayat, bookmark, dan sandi tersimpan tetap ada.',
+        confirmCache: 'Hapus file dalam cache dari semua situs web?\n\nSaat berikutnya Anda membuka halaman, pemuatannya mungkin lebih lambat.'
+      },
       clearingAll: 'Menghapus semua…',
       clearAll: 'Hapus riwayat…',
       totals: '{history} halaman riwayat',

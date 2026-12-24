@@ -98,11 +98,11 @@ describe('BookmarkStore restore after Undo', () => {
     expect(collections[0]?.bookmarkIds).toEqual([b.id, c.id])
   })
 
-  it('refuses to restore past the 500 bookmark limit and leaves the bookmarks as they are', async () => {
+  it('refuses to restore past the 5,000 bookmark limit and leaves the bookmarks as they are', async () => {
     const { path, store } = await createStore()
     await mkdir(dirname(path), { recursive: true })
     const firstVisit = Date.UTC(2026, 7, 13)
-    const bookmarks = Array.from({ length: 500 }, (_, index) => ({
+    const bookmarks = Array.from({ length: 5_000 }, (_, index) => ({
       id: `saved-${index}`,
       url: `https://example.com/page-${index}`,
       title: `Page ${index}`,
@@ -110,14 +110,14 @@ describe('BookmarkStore restore after Undo', () => {
       updatedAt: new Date(firstVisit + index * 1_000).toISOString()
     }))
     await writeFile(path, JSON.stringify({ version: 1, bookmarks }), 'utf8')
-    expect(await store.load()).toHaveLength(500)
+    expect(await store.load()).toHaveLength(5_000)
 
     const removed = await store.removeRestorably('saved-7')
     await store.add({ url: 'https://example.com/new', title: 'New' })
-    expect(store.list()).toHaveLength(500)
+    expect(store.list()).toHaveLength(5_000)
 
-    await expect(store.restore(removed!)).rejects.toThrow('Bookmark limit reached (500)')
-    expect(store.list()).toHaveLength(500)
+    await expect(store.restore(removed!)).rejects.toThrow('Bookmark limit reached (5000)')
+    expect(store.list()).toHaveLength(5_000)
     expect(store.get('saved-7')).toBeUndefined()
     expect((await new BookmarkStore(path).load()).some((bookmark) => bookmark.id === 'saved-7')).toBe(false)
   })

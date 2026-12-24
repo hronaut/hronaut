@@ -645,6 +645,14 @@ export const zhTW: MessageSchema = {
       signOut: '可能會讓你登出',
       cache: '快取檔案',
       slower: '重新載入的速度可能會變慢',
+      websiteData: {
+        heading: 'Cookie 和快取',
+        description: '適用於所有網站，涵蓋每個工作區，包括已封存的工作區。',
+        cookiesCleared: '已清除所有工作區中的 Cookie 和網站資料。準備好後，請重新載入開啟中的網頁。',
+        cacheCleared: '已清除所有工作區中的快取檔案。',
+        confirmCookies: '要清除所有網站的 Cookie 和網站資料嗎？\n\n你可能會在所有工作區（包括已封存的工作區）中登出網站。瀏覽記錄、書籤和已儲存的密碼會保留。',
+        confirmCache: '要清除所有網站的快取檔案嗎？\n\n下次開啟網頁時，載入速度可能會變慢。'
+      },
       clearingAll: '正在全部清除…',
       clearAll: '清除記錄…',
       totals: '{history} 個記錄網頁',

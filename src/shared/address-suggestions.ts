@@ -25,6 +25,8 @@ interface SuggestionHistoryEntry {
   title: string
   url: string
   visitCount: number
+  /** When the page was last visited (ISO); without it the visit counts as one from now. */
+  visitedAt?: string
 }
 
 interface SuggestionTab {
@@ -40,6 +42,8 @@ export interface AddressSuggestionInput {
   /** The open tabs other than the one shown, in the tab strip's order. */
   tabs?: SuggestionTab[]
   limit?: number
+  /** The time the visits are ranked at (ms). */
+  now?: number
 }
 
 export interface AddressSuggestionOverlayBounds {
@@ -91,11 +95,11 @@ export const ADDRESS_SUGGESTION_TITLE_MAX_LENGTH = 4_096
 function parseQuery(rawQuery: string): { scope: AddressSuggestionScope; terms: string[] } {
   const query = rawQuery.trim()
   const match = query.match(/^@(bookmarks|history|tabs)(?:\s+|$)/i)
-  const scope = (match?.[1]?.toLocaleLowerCase() ?? 'all') as AddressSuggestionScope
+  const scope = (match?.[1]?.toLowerCase() ?? 'all') as AddressSuggestionScope
   const content = match ? query.slice(match[0].length) : query
   return {
     scope,
-    terms: content.toLocaleLowerCase().split(/\s+/).filter(Boolean)
+    terms: content.toLowerCase().split(/\s+/).filter(Boolean)
   }
 }
 
@@ -112,17 +116,16 @@ function canonicalUrl(url: string, kind: AddressSuggestionKind): string {
 
 function matches(title: string, url: string, terms: string[]): boolean {
   if (!terms.length) return true
-  const searchable = `${title} ${url}`.toLocaleLowerCase()
+  const searchable = `${title} ${url}`.toLowerCase()
   return terms.every((term) => searchable.includes(term))
 }
 
-function matchesHostnamePrefix(url: string, term: string): boolean {
-  try {
-    const hostname = new URL(url).hostname.toLocaleLowerCase().replace(/^www\./, '')
-    return hostname.startsWith(term.replace(/^www\./, ''))
-  } catch {
-    return false
-  }
+/** Whether the address's website starts with the text, with or without `www.`; read as text, as thousands are for a key. */
+function startsWithHost(url: string, term: string): boolean {
+  const scheme = url.indexOf('://')
+  if (scheme < 0) return false
+  const host = url.startsWith('www.', scheme + 3) ? scheme + 7 : scheme + 3
+  return !term.includes('/') && url.toLowerCase().startsWith(term.replace(/^www\./, ''), host)
 }
 
 /** The source a query limits the suggestions to, such as @tabs for the open tabs. */
@@ -138,6 +141,24 @@ export function historySuggestionEntryId(suggestion: AddressSuggestion): string 
 /** Whether a bookmark or visit row has a Switch to this tab button; an open tab's own row switches to it. */
 export function hasSwitchToTabButton(suggestion: AddressSuggestion | undefined): suggestion is AddressSuggestion & { openTabId: string } {
   return suggestion !== undefined && suggestion.kind !== 'tab' && suggestion.openTabId !== undefined
+}
+
+/** How long it takes a page's visits to count for half as much. */
+const VISIT_HALF_LIFE_MS = 14 * 24 * 60 * 60 * 1_000
+
+/**
+ * The visits in the order the person is likely to want them: the pages visited often come first, and each two weeks
+ * since the last visit halves what the visits count, so a page used daily last month gives way to this week's. Pages
+ * that count the same stay as they were, the last visited first.
+ */
+function mostUsedFirst(history: readonly SuggestionHistoryEntry[], now: number): SuggestionHistoryEntry[] {
+  return history
+    .map((entry) => {
+      const age = entry.visitedAt === undefined ? 0 : Math.max(0, now - Date.parse(entry.visitedAt))
+      return { entry, use: entry.visitCount * 0.5 ** (age / VISIT_HALF_LIFE_MS) }
+    })
+    .sort((left, right) => right.use - left.use)
+    .map(({ entry }) => entry)
 }
 
 export function buildLocalAddressSuggestions(input: AddressSuggestionInput): AddressSuggestion[] {
@@ -158,60 +179,43 @@ export function buildLocalAddressSuggestions(input: AddressSuggestionInput): Add
   }
   const openTabsByUrl = { bookmark: openTabs('bookmark'), history: openTabs('history') }
 
-  const add = (suggestion: AddressSuggestion): void => {
-    if (!matches(suggestion.title, suggestion.url, terms)) return
-    // Each open tab is a row of its own; a bookmark or a visit is one row for each page.
-    const key = suggestion.kind === 'tab' ? suggestion.id : canonicalUrl(suggestion.url, suggestion.kind)
-    if (seen.has(key)) return
-    seen.add(key)
-    const openTabId = suggestion.kind === 'tab' ? undefined : openTabsByUrl[suggestion.kind].get(key)
-    suggestions.push(openTabId ? { ...suggestion, openTabId } : suggestion)
+  // Open tabs, found only with @tabs, are ranked as visits are.
+  const hostFirst = <Page extends { url: string }>(pages: Page[]): Page[] => {
+    const term = terms.length === 1 ? terms[0]! : undefined
+    if (term === undefined) return pages
+    const matching = pages.map((page) => startsWithHost(page.url, term))
+    return [...pages.filter((_page, index) => matching[index]), ...pages.filter((_page, index) => !matching[index])]
   }
-
-  const addBookmarks = (): void => {
-    for (const bookmark of input.bookmarks) {
-      add({ id: `bookmark:${bookmark.id}`, kind: 'bookmark', title: bookmark.title, url: bookmark.url })
+  // Ranks every match before the limit, and reads the addresses of only those that are listed.
+  const addPages = <Page extends { title: string; url: string }>(
+    pages: readonly Page[],
+    suggestion: (page: Page) => AddressSuggestion,
+    rank?: (found: Page[]) => Page[]
+  ): void => {
+    const found = pages.filter((page) => matches(page.title, page.url, terms))
+    for (const page of hostFirst(rank ? rank(found) : found)) {
+      if (suggestions.length >= limit) return
+      const row = suggestion(page)
+      // Each open tab is a row of its own; a bookmark or a visit is one row for each page.
+      const key = row.kind === 'tab' ? row.id : canonicalUrl(row.url, row.kind)
+      if (seen.has(key)) continue
+      seen.add(key)
+      const openTabId = row.kind === 'tab' ? undefined : openTabsByUrl[row.kind].get(key)
+      suggestions.push(openTabId ? { ...row, openTabId } : row)
     }
   }
-  const addHistory = (): void => {
-    for (const entry of input.history) {
-      add({
-        id: `history:${entry.id}`,
-        kind: 'history',
-        title: entry.title,
-        url: entry.url,
-        visitCount: entry.visitCount
-      })
-    }
-  }
 
+  // Visited pages are the primary address-bar suggestions, including while typing, and saved bookmarks fill the
+  // remaining slots without repeating a page. Within each, the websites whose address starts with the typed text lead.
+  if (scope === 'all' || scope === 'history') {
+    // @history alone lists the visits as the history does, the last first.
+    const rank = scope === 'history' && !terms.length ? undefined : (found: SuggestionHistoryEntry[]) => mostUsedFirst(found, input.now ?? Date.now())
+    addPages(input.history, ({ id, title, url, visitCount }) => ({ id: `history:${id}`, kind: 'history', title, url, visitCount }), rank)
+  }
+  if (scope === 'all' || scope === 'bookmarks') {
+    addPages(input.bookmarks, ({ id, title, url }) => ({ id: `bookmark:${id}`, kind: 'bookmark', title, url }))
+  }
   // As Chrome's @tabs, the open tabs, each of which the row switches to.
-  const addTabs = (): void => {
-    for (const tab of tabs) add({ id: `tab:${tab.id}`, kind: 'tab', title: tab.title, url: tab.url, openTabId: tab.id })
-  }
-
-  // Recent visits are the primary address-bar suggestions, including while
-  // typing. Saved bookmarks fill the remaining slots without duplicating URLs.
-  if (scope === 'all' || scope === 'history') addHistory()
-  if (scope === 'all' || scope === 'bookmarks') addBookmarks()
-  if (scope === 'tabs') addTabs()
-  // Rank before applying the display limit. Keep visited pages ahead of
-  // bookmarks while preferring hostname matches within each source.
-  const term = terms[0]
-  if (terms.length === 1 && term) {
-    const visitedHostnameMatches: AddressSuggestion[] = []
-    const otherVisits: AddressSuggestion[] = []
-    const bookmarkedHostnameMatches: AddressSuggestion[] = []
-    const otherBookmarks: AddressSuggestion[] = []
-    for (const suggestion of suggestions) {
-      const hostnameMatches = matchesHostnamePrefix(suggestion.url, term)
-      // Open tabs, found only with @tabs, are ranked as visits are.
-      const target = suggestion.kind === 'bookmark'
-        ? hostnameMatches ? bookmarkedHostnameMatches : otherBookmarks
-        : hostnameMatches ? visitedHostnameMatches : otherVisits
-      target.push(suggestion)
-    }
-    return [...visitedHostnameMatches, ...otherVisits, ...bookmarkedHostnameMatches, ...otherBookmarks].slice(0, limit)
-  }
-  return suggestions.slice(0, limit)
+  if (scope === 'tabs') addPages(tabs, ({ id, title, url }) => ({ id: `tab:${id}`, kind: 'tab', title, url, openTabId: id }))
+  return suggestions
 }

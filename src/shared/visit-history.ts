@@ -24,7 +24,9 @@ export function normalizeHistoryUrl(value: string): string | null {
 
 /** The order the history lists its pages in: the last visited first, and pages visited at the same time by title. */
 export function compareHistoryEntries(left: BrowserHistoryEntry, right: BrowserHistoryEntry): number {
-  return right.visitedAt.localeCompare(left.visitedAt) || left.title.localeCompare(right.title)
+  // Times written the same way sort as plain text, several times faster than by a language's rules.
+  if (left.visitedAt !== right.visitedAt) return left.visitedAt < right.visitedAt ? 1 : -1
+  return left.title.localeCompare(right.title)
 }
 
 /** The history with the changes made to it: the pages visited or retitled take their new place, the others leave. */

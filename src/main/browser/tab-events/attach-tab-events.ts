@@ -10,6 +10,7 @@ import { keepPageScriptErrorsFromPage } from '../page-script-errors.js'
 import { runPageScriptsOnceDocumentReady } from '../page-script-readiness.js'
 import { attachPageWheelZoom } from '../page-zoom/page-wheel-zoom.js'
 import { allowPinchZoom } from '../page-zoom/pinch-zoom.js'
+import { attachPictureInPictureReturn } from '../picture-in-picture/picture-in-picture-return.js'
 import { guardPageCallsDuringPrintDialog } from '../print-dialog-guard.js'
 import { guardPageCallsAcrossRendererExit } from '../renderer-exit-guard.js'
 import { refusePageScriptsInSourceView } from '../source-view-guard.js'
@@ -53,6 +54,7 @@ export function attachTabEvents(browser: Browser, tab: BrowserTab, openedBy?: We
   attachFullScreenEdgeEvents(browser, tab, webContents)
   attachPageWheelZoom(browser, tab, webContents)
   allowPinchZoom(webContents, tab.url, () => tab.emulation.viewport?.mobile === true)
+  attachPictureInPictureReturn(browser, tab, webContents)
   attachPageContextMenuEvents(browser, tab, webContents)
   attachDevToolsEvents(browser, tab, webContents)
   browser.frameObservation.track(webContents)

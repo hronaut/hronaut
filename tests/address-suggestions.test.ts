@@ -171,4 +171,35 @@ describe('buildLocalAddressSuggestions', () => {
     expect(buildLocalAddressSuggestions({ ...input, limit: 1 }).map((suggestion) => suggestion.id))
       .toEqual(['history:visited'])
   })
+
+  describe('ranks visited pages by how often and how lately they were visited', () => {
+    const now = Date.UTC(2026, 11, 24)
+    const visited = (id: string, visitCount: number, daysAgo: number, url = `https://${id}.test/docs`) => (
+      { id, title: `${id} docs`, url, visitCount, visitedAt: new Date(now - daysAgo * 86_400_000).toISOString() }
+    )
+    const ids = (query: string, history: ReturnType<typeof visited>[], limit?: number) => (
+      buildLocalAddressSuggestions({ query, bookmarks: [], history, now, limit }).map((suggestion) => suggestion.id.replace('history:', ''))
+    )
+
+    it('raises a page visited often above one visited once a moment ago', () => {
+      expect(ids('docs', [visited('once', 1, 0), visited('often', 12, 1)])).toEqual(['often', 'once'])
+      // Before the ranking, an often visited page past the last eight visits was not suggested at all.
+      expect(ids('docs', [...Array.from({ length: 30 }, (_, index) => visited(`new${index}`, 1, 0)), visited('often', 12, 3)], 1)).toEqual(['often'])
+    })
+
+    it('lets a page used much a long time ago give way to one used lately', () => {
+      expect(ids('docs', [visited('now', 3, 0), visited('old', 40, 80)])).toEqual(['now', 'old'])
+    })
+
+    it('keeps the last visited first among pages that count the same, and in @history alone', () => {
+      expect(ids('docs', [visited('b', 2, 1), visited('a', 2, 1)])).toEqual(['b', 'a'])
+      const history = [visited('once', 1, 0), visited('often', 12, 1)]
+      expect(ids('@history', history)).toEqual(['once', 'often'])
+      expect(ids('@history docs', history)).toEqual(['often', 'once'])
+    })
+
+    it('still puts a website whose address starts with the typed text first', () => {
+      expect(ids('git', [visited('often', 50, 0, 'https://often.test/git'), visited('host', 1, 0, 'https://git.test/')])).toEqual(['host', 'often'])
+    })
+  })
 })
