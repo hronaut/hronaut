@@ -7,6 +7,7 @@ import IconScreenRotation from '~icons/material-symbols/screen-rotation-alt-roun
 import UiIconButton from '../../ui/UiIconButton.vue'
 import {
   useEmulationFrameController,
+  viewportDevice,
   type EmulationFrameControllerOptions
 } from './useEmulationFrameController.js'
 import { EMULATION_FRAME_CAPTION_SPACE, type EmulationFrameGeometry } from '../../../../shared/emulation-frame.js'
@@ -43,9 +44,19 @@ function size(frame: EmulationFrameGeometry): string {
 
 /** One line in the bar above or below the page; one line per part in the narrower card beside it. */
 function caption(frame: EmulationFrameGeometry, side: boolean): string {
-  const parts = [size(frame), t(frame.viewport.mobile ? 'emulationFrame.mobile' : 'emulationFrame.desktop')]
+  const parts = [size(frame), t(`emulationFrame.${viewportDevice(frame.viewport)}`)]
   if (frame.viewport.deviceScaleFactor !== 1) parts.push(t('emulationFrame.pixelRatio', { ratio: number(frame.viewport.deviceScaleFactor) }))
   return parts.join(side ? '\n' : ' · ')
+}
+
+/** How the page is laid out and pointed at, which its size does not tell. */
+function conditions({ viewport }: EmulationFrameGeometry): string {
+  return t('runtime.responsive.summary', {
+    size: `${number(viewport.width)}×${number(viewport.height)}`,
+    scale: number(viewport.deviceScaleFactor),
+    rendering: t(viewport.mobile ? 'runtime.responsive.mobile' : 'runtime.responsive.desktop'),
+    input: t(viewport.touch ? 'runtime.responsive.touch' : 'runtime.responsive.pointer')
+  })
 }
 
 function px(value: number): string {
@@ -91,7 +102,7 @@ const placements = computed(() => Object.fromEntries(frames.value.map((frame) =>
       v-if="placements[frame.tabId]" class="emulation-frame-bar" :class="{ 'emulation-frame-bar-side': placements[frame.tabId]!.side }"
       :style="placements[frame.tabId]!.style" role="group" :aria-label="t('emulationFrame.label', { size: size(frame) })"
     >
-      <span class="emulation-frame-caption">{{ caption(frame, placements[frame.tabId]!.side) }}</span>
+      <span class="emulation-frame-caption" :title="conditions(frame)">{{ caption(frame, placements[frame.tabId]!.side) }}</span>
       <span v-if="failed[frame.tabId]" class="emulation-frame-error" role="alert">{{ t('emulationFrame.failed') }}</span>
       <span class="emulation-frame-actions">
         <UiIconButton :label="t('emulationFrame.rotate')" :disabled="!!pending[frame.tabId]" :busy="pending[frame.tabId] === 'rotate'" @click="run(frame, 'rotate')">

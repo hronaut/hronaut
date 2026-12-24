@@ -19,6 +19,20 @@ export interface EmulationFrameControllerOptions {
   onApplied: (tabId: string) => void
 }
 
+/**
+ * The device a viewport of this size stands for, the same after a rotation. The size decides, as in Chrome's device
+ * toolbar, because browser_resize lays out even a phone's size as a desktop page. Mobile layout tells a large tablet
+ * from a desktop.
+ */
+export function viewportDevice({ width, height, mobile }: BrowserViewportEmulation): 'phone' | 'tablet' | 'desktop' {
+  const short = Math.min(width, height)
+  const long = Math.max(width, height)
+  if (short <= 480 && (mobile || long <= 1000)) return 'phone'
+  // Up to an 11-inch tablet; a 1280 × 720 or larger page without mobile layout is a desktop's.
+  if (mobile || (short <= 834 && long <= 1194)) return 'tablet'
+  return 'desktop'
+}
+
 export function rotatedViewport(viewport: BrowserViewportEmulation): BrowserViewportEmulation {
   return {
     ...viewport,
