@@ -1,4 +1,4 @@
-import { dragPointsScript, targetPointScript, type AgentPointerIdentity } from '../page-scripts.js'
+import { dragPointsScript, type AgentPointerIdentity } from '../page-scripts.js'
 import { dispatchNativeDrag } from '../native-pointer.js'
 import type { Browser } from '../browser.js'
 import { agentInputDebugger } from '../agent-input-authorization/agent-input-authorization.js'
@@ -8,6 +8,7 @@ import {
   assertPageAtNormalScale, assertPageAtNormalScaleBeforeInput, assertPointInsideVisibleViewport, refusesPinchedPage
 } from '../input-targets/target-checks.js'
 import { getTab } from '../browser-core.js'
+import { targetPoint } from '../page-frames/target-point.js'
 import { withDebugger } from '../debugger-lease/debugger-lease.js'
 import { withAgentInput } from '../agent-input-scope/agent-input-scope.js'
 import { nativeInputAuthority } from '../native-input-authority/native-input-authority.js'
@@ -28,11 +29,7 @@ export async function hover(browser: Browser, target: {
   if (refusePinch && !coordinatePoint) await assertPageAtNormalScale(webContents, 'hover')
   const authority = nativeInputAuthority(browser, tab, validateInput)
   try {
-    const point = coordinatePoint ?? await webContents.executeJavaScript(targetPointScript(target), false) as {
-      x: number
-      y: number
-      tag: string
-    }
+    const point = coordinatePoint ?? await targetPoint(webContents, target)
     if (coordinatePoint) await assertPointInsideVisibleViewport(webContents, coordinatePoint, 'hover', refusePinch)
     await showAgentPointer(browser, webContents, point, 'move', { agent })
     await withAgentInput(browser, webContents, () => withDebugger(browser, webContents, async () => {

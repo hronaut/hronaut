@@ -342,7 +342,10 @@ export function createBrowserMcpServer(options: BrowserMcpServerOptions): { serv
         requireAgentControl(name, input)
         const result = await actionTracker.run(() => agentControlContext.run(
           () => { if (!singleTabControlTools.has(name)) requireAgentControl(name, input) },
-          () => runAgentCall(() => (handler as (...input: unknown[]) => Promise<CallToolResult>)(...args))
+          () => runAgentCall(
+            () => (handler as (...input: unknown[]) => Promise<CallToolResult>)(...args),
+            url => !capability || capabilityAllowsUrl(capability.store.authorizeActiveDispatch(capability.grant, capabilityRequest(name, input)), url)
+          )
         ))
         try {
           await authorizeCapability(name, settlement?.capabilityInput?.(input) ?? input, 'active-dispatch')

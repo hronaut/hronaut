@@ -18,6 +18,8 @@ import { isHronautHomeUrl } from '../url.js'
 import type { Browser } from '../browser.js'
 import { findTab, getTab } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
+import { forgetPageFrames } from '../page-frames/page-frames.js'
+import { frameSections, type FrameSections } from './frame-sections.js'
 import { perBrowser } from '../per-browser.js'
 
 interface SnapshotState {
@@ -38,6 +40,9 @@ export interface BrowserSnapshotBaselineRecord {
 }
 
 const MAX_SNAPSHOT_BASELINES = 64
+
+/** The part of a snapshot's budget its frames can take. */
+const FRAME_TEXT_SHARE = 0.4
 
 const OBSERVATION_QUALITY_WORLD_ID = ISOLATED_WORLDS.observationQuality
 
@@ -66,13 +71,15 @@ export async function snapshotDetails(
   }
   const context = browser.snapshotDeltaContext(tab)
   const omitUrlDetail = browser.options.getOmitAgentUrlDetail?.() === true
+  const maxText = find ? MAX_SEARCH_SOURCE_CHARS : Math.min(Math.max(maxChars, 1_000), 100_000)
+  forgetPageFrames(tab.webContents)
   // The isolated world retains control identity across captures of one
   // document without exposing it to, or accepting it from, page JavaScript.
   const snapshot = await tab.webContents.executeJavaScriptInIsolatedWorld(
     SNAPSHOT_WORLD_ID,
-    [{ code: snapshotScript(find ? MAX_SEARCH_SOURCE_CHARS : Math.min(Math.max(maxChars, 1_000), 100_000), rootSelector, omitUrlDetail, find) }],
+    [{ code: snapshotScript(maxText, rootSelector, omitUrlDetail, find) }],
     false
-  ) as BrowserSnapshot & { scopeError?: string; targetNames?: unknown }
+  ) as BrowserSnapshot & { scopeError?: string; targetNames?: unknown; textAt?: number; frames?: unknown[] }
   if (snapshot.scopeError) {
     const messages: Record<string, string> = {
       'invalid-selector': 'Snapshot root selector is not valid CSS',
@@ -88,6 +95,10 @@ export async function snapshotDetails(
   if (snapshot.formatVersion !== BROWSER_SNAPSHOT_FORMAT_VERSION) {
     throw new LocalizedError('appErrors.pageTools.snapshotFormatChanged')
   }
+  // The frames take at most a part of the budget, and only what they show of it.
+  const frames = snapshot.frames?.length ? await frameSections(tab.webContents, snapshot.frames, {
+    maxChars: Math.floor(maxText * FRAME_TEXT_SHARE), omitUrlDetail, script: limit => snapshotScript(limit, undefined, omitUrlDetail, find)
+  }) : undefined
   const current = findTab(browser, tab.id)
   if (!current || current !== tab || current.webContents.isDestroyed()) {
     throw new LocalizedError('appErrors.pageTools.snapshotTabChanged')
@@ -99,10 +110,21 @@ export async function snapshotDetails(
       message: `The snapshot context changed during observation (${invalidation}). Capture a fresh snapshot.`
     })
   }
-  const { targetNames, ...captured } = snapshot
-  rememberAgentStepNames(current, targetNames)
+  const { targetNames, textAt, frames: _frames, ...page } = snapshot
+  const captured = frames ? withFrames(page, frames, textAt ?? -1) : page
+  rememberAgentStepNames(current, [...Array.isArray(targetNames) ? targetNames : [], ...frames?.targetNames ?? []])
   const published = omitUrlDetail ? { ...captured, urlDetail: 'omitted' as const } : captured
   return rootSelector === undefined ? published : { ...published, captureId: randomUUID() }
+}
+
+/** The snapshot with its frames' sections before the page's text, which gives way when both do not fit. */
+function withFrames(page: BrowserSnapshot, frames: FrameSections, textAt: number): BrowserSnapshot {
+  const at = textAt < 0 ? page.text.length : textAt
+  const before = page.text.slice(0, at)
+  const joined = `${before}${before && !before.endsWith('\n') ? '\n' : ''}${frames.text}${page.text.slice(at)}`.replace(/\n$/, '')
+  const text = joined.slice(0, page.maxChars)
+  const omitted = { ...page.omitted, frames: frames.omitted, bodyText: page.omitted.bodyText || text.length < joined.length }
+  return { ...page, text, returnedChars: text.length, truncated: Object.values(omitted).some(Boolean), omitted }
 }
 
 /**
@@ -114,7 +136,7 @@ function rememberAgentStepNames(tab: BrowserTab, targetNames: unknown): void {
   const names = new Map<string, string>()
   if (Array.isArray(targetNames)) {
     for (const entry of targetNames.slice(0, AGENT_STEP_NAMES_LIMIT)) {
-      if (!Array.isArray(entry) || typeof entry[0] !== 'string' || typeof entry[1] !== 'string' || !/^e\d{1,7}$/.test(entry[0])) continue
+      if (!Array.isArray(entry) || typeof entry[0] !== 'string' || typeof entry[1] !== 'string' || !/^e\d{1,7}(?:\.e\d{1,7}){0,6}$/.test(entry[0])) continue
       names.set(entry[0], entry[1].slice(0, 120))
     }
   }

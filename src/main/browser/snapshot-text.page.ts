@@ -3,6 +3,8 @@ export interface SnapshotTextOptions {
   excludeFormControls?: boolean
   textContentFallback?: boolean
   collapseWhitespace?: boolean
+  /** Whether text read node by node, around an editor, has its blocks and table cells apart, as rendered text has. */
+  keepLines?: boolean
   /** How many elements one capture reads, 10,000 unless given. */
   maxVisits?: number
 }
@@ -56,13 +58,18 @@ export function snapshotTextInPage(options: SnapshotTextOptions, maxChars: numbe
     for (const child of element.childNodes) {
       if (--visits < 0) { limited = true; break }
       let text = ''
-      if (child.nodeType === 3 && visibleText) text = child.textContent || ''
+      if (child.nodeType === 3 && visibleText) {
+        text = child.textContent || ''
+        if (options.keepLines && !/^(?:pre|break-spaces)/.test(style.whiteSpace)) text = text.replace(/\s+/g, ' ')
+      }
       else if (child.nodeType === 1) {
         const childElement = child as Element
         const childStyle = getComputedStyle(childElement)
         if (childStyle.display === 'none') continue
         text = editingContext(childElement) ? ' ' : safeText(childElement, depth + 1, true)
-        if (childElement.localName === 'br' || /^(block|flow-root|flex|grid|list-item|table)/.test(childStyle.display)) text = ' ' + text + ' '
+        if (childElement.localName === 'br' || /^(block|flow-root|flex|grid|list-item|table)/.test(childStyle.display)) {
+          text = !options.keepLines ? ' ' + text + ' ' : childStyle.display === 'table-cell' ? text + '\t' : '\n' + text + '\n'
+        }
       }
       if (options.collapseWhitespace) text = text.replace(/\s+/g, ' ')
       const remaining = maxChars + 1 - length

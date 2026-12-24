@@ -86,6 +86,8 @@ export function pressElementInPage(element: HTMLElement): boolean {
   element.dispatchEvent(new PointerEvent('pointerup', { ...at(0), ...pointer }))
   if (mouse) element.dispatchEvent(new MouseEvent('mouseup', { ...at(0), detail: 1 }))
   if (element.matches(':disabled')) return false
-  element.click()
+  // An SVG icon has no click() of its own.
+  if (typeof element.click === 'function') element.click()
+  else (element as Element).dispatchEvent(new MouseEvent('click', { ...at(0), detail: 1 }))
   return true
 }

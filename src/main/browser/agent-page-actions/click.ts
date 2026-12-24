@@ -13,7 +13,9 @@ import type { OpenedTabObservation } from '../click-opened-tabs.js'
 import type { Browser } from '../browser.js'
 import { showAgentPointer } from '../agent-pointer/agent-pointer.js'
 import { evaluateWithAttachedDebugger, mainWorldContextId } from '../debugger-evaluation/debugger-evaluation.js'
-import { coordinatePointOrValidateTarget } from '../input-targets/input-targets.js'
+import { coordinatePointOrValidateTarget, frameRefParts } from '../input-targets/input-targets.js'
+import { targetDocument } from '../page-frames/page-frames.js'
+import { pressableFramePoint } from '../page-frames/target-point.js'
 import {
   assertClickTargetEnabled, assertClickTargetUncovered, assertPageAtNormalScale, assertPageAtNormalScaleBeforeInput, assertPointInsideVisibleViewport,
   assertRightClickViewport, clickTargetCovered, pagePinchedBeforeInput, refusesPinchedPage
@@ -151,6 +153,20 @@ async function dispatchClick(browser: Browser, target: BrowserClickTarget, valid
       }
       return { ok: true, ...coordinatePoint, ...(target.doubleClick ? { doubleClick: true } : {}) }
     }
+    if ((target.doubleClick || target.native) && frameRefParts(target.ref)) {
+      assertClickCurrent()
+      return await withAgentInput(browser, webContents, async () => {
+        const point = await pressableFramePoint(webContents, target)
+        await showAgentPointer(browser, webContents, point, 'click', { agent })
+        await withDebugger(browser, webContents, async () => {
+          if (refusePinch) await assertPageAtNormalScaleBeforeInput(webContents, 'click')
+          await dispatchNativeClick(browser, webContents, point, target.doubleClick === true, assertClickCurrent,
+            undefined, undefined, rightClick, modifierBits)
+        })
+        return { ok: true, tag: point.tag, ...(target.doubleClick ? { doubleClick: true } : {}), ...(target.native ? { native: true } : {}),
+          ...(target.modifiers ? { modifiers: [...target.modifiers] } : {}) }
+      })
+    }
     if (target.doubleClick || target.native) {
       const progress = nativeClickProgress()
       const publish = (): void => {
@@ -211,17 +227,28 @@ async function dispatchClick(browser: Browser, target: BrowserClickTarget, valid
           : error instanceof NativeInputCleanupError ? 'NATIVE_INPUT_CLEANUP_FAILED' : 'CONTEXT_OR_INPUT_UNCERTAIN', { ...progress }, error)
       }
     }
-    const pointerPoint = await webContents.executeJavaScript(targetPointScript(target), false)
-      .catch(() => undefined) as { x: number; y: number } | undefined
+    const page = targetDocument(webContents, target)
+    const pointerPoint = await page.run(targetPointScript(page.target), false)
+      .then(point => page.place(point as { x: number; y: number }))
+      .catch(() => undefined)
     if (pointerPoint) await showAgentPointer(browser, webContents, pointerPoint, 'click', { agent })
-    const press = (): Promise<unknown> => withAgentInput(browser, webContents, () => {
+    const press = (): Promise<unknown> => withAgentInput(browser, webContents, async () => {
+      if (page.framed) {
+        const point = await page.look(targetPointScript(page.target)) as { x: number; y: number }
+        const placed = await page.place(point)
+        if (clickTargetCovered(placed)) return placed
+      }
       if (dialogAction === undefined) {
         // Pointer rendering and input preparation await page work. Recheck
         // authority immediately before the semantic action, just as for native input.
         assertClickCurrent()
-        return webContents.executeJavaScript(targetActionScript('click', target), true)
+        return page.run(targetActionScript('click', page.target), true)
       }
       return withOptionalDialogHandling(browser, webContents, target, async () => {
+        if (page.framed) {
+          assertClickCurrent()
+          return page.run(dialogAwareClickScript(page.target, dialogAction, target.promptText), true)
+        }
         const contextId = await mainWorldContextId(browser, webContents)
         assertClickCurrent()
         return evaluateWithAttachedDebugger(

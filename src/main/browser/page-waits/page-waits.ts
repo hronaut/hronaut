@@ -6,7 +6,8 @@ import { LocalizedError } from '../../localized-error.js'
 import { pageLoadTimedOut } from '../http-auth/http-auth.js'
 import type { Browser } from '../browser.js'
 import { getTab } from '../browser-core.js'
-import { validateTarget } from '../input-targets/input-targets.js'
+import { frameRefParts, validateTarget } from '../input-targets/input-targets.js'
+import { pageFrameIsHere, targetDocument } from '../page-frames/page-frames.js'
 import { targetStateScript } from '../page-scripts.js'
 import { ISOLATED_WORLDS } from '../isolated-worlds.js'
 import { nextPageChangeInPage, pageTextMatchInPage } from './page-waits.page.js'
@@ -200,6 +201,15 @@ export async function waitForText(
   return null
 }
 
+/** Whether the target is in the state now. A frame that is gone took what was in it along. */
+async function targetState(
+  webContents: WebContents, target: { ref?: string; selector?: string }, state: 'attached' | 'detached' | 'visible' | 'hidden'
+): Promise<{ matches?: boolean }> {
+  if (frameRefParts(target.ref) && !pageFrameIsHere(webContents, target.ref)) return { matches: state === 'detached' || state === 'hidden' }
+  const page = targetDocument(webContents, target)
+  return await page.look(targetStateScript(page.target, state)) as { matches?: boolean }
+}
+
 /** Looks at a ref or selector each time the page changes until it reaches the requested state, returning false on timeout. */
 export async function waitForElement(
   browser: Browser,
@@ -208,12 +218,11 @@ export async function waitForElement(
   timeoutMs = 30_000,
   state: 'attached' | 'detached' | 'visible' | 'hidden' = 'visible'
 ): Promise<boolean> {
-  validateTarget(target)
+  validateTarget(target, 'frames')
   const tab = getTab(browser, tabId)
   const webContents = tab.webContents
   const deadline = performance.now() + Math.min(Math.max(timeoutMs, 1), 60_000)
   const evaluationDeadline = Symbol('element-wait-deadline')
-  const expression = targetStateScript(target, state)
   while (performance.now() < deadline) {
     if (!browser.tabs.has(tab.id) || webContents.isDestroyed()) {
       throw new Error('The tab closed while waiting for the page element.')
@@ -223,7 +232,7 @@ export async function waitForElement(
     const lookedAt = performance.now()
     try {
       // Without a user gesture, so that waiting never gives the page a person's activation.
-      const evaluation = webContents.executeJavaScript(expression, false) as Promise<{ matches?: boolean }>
+      const evaluation = targetState(webContents, target, state)
       const closed = new Promise<never>((_resolve, reject) => {
         onDestroyed = () => reject(new Error('The tab closed while waiting for the page element.'))
         webContents.once('destroyed', onDestroyed)

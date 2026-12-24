@@ -32,9 +32,26 @@ describe('bounded semantic snapshot deltas', () => {
       { kind: 'updated', key: 'title', before: 'TITLE: Before', after: 'TITLE: After' },
       { kind: 'added', key: 'h3:1', after: 'h3: Added' },
       { kind: 'updated', key: 'control:e1', before: '[e1] button "Save"', after: '[e1] button "Saved"' },
-      { kind: 'updated', key: 'text', before: 'TEXT: alpha old omega', after: 'TEXT: alpha new omega' },
+      { kind: 'updated', key: 'text', before: 'alpha old omega', after: 'alpha new omega' },
       { kind: 'removed', key: 'h2:1', before: 'h2: Removed' }
     ])
+  })
+
+  it('compares text line by line, and what frames show under their own keys', () => {
+    const page = (rows: string[], pay: string, note: string) => [
+      'URL: https://example.test/', 'TITLE: Orders', 'FRAME [e7] "Card" https://pay.test/', `  [e7.e1] button "${pay}"`, `  TEXT: ${note}`,
+      `TEXT: ${rows.join('\n  ')}`
+    ].join('\n')
+    expect(snapshotDeltaChanges(page(['One', 'Three'], 'Pay', 'Ready'), page(['One', 'Two', 'Three'], 'Paid', 'Done'))).toEqual([
+      { kind: 'updated', key: 'control:e7.e1', before: '  [e7.e1] button "Pay"', after: '  [e7.e1] button "Paid"' },
+      { kind: 'updated', key: 'frame-text:e7', before: 'Ready', after: 'Done' },
+      { kind: 'added', key: 'text', after: 'Two' }
+    ])
+    // Text that looks like a control stays text.
+    expect(snapshotDeltaChanges('TEXT: a\n  [e1] button "x"', 'TEXT: a\n  [e1] button "y"')).toEqual([
+      { kind: 'updated', key: 'text', before: '[e1] button "x"', after: '[e1] button "y"' }
+    ])
+    expect(snapshotDeltaChanges('TEXT: a\n  b', 'TEXT: b\n  a')).toHaveLength(1)
   })
 
   it('bounds large changes and reports the complete counts honestly', () => {
@@ -63,6 +80,6 @@ describe('bounded semantic snapshot deltas', () => {
     expect(snapshotDeltaInvalidationReason(baseline, { ...baseline, navigationGeneration: 3 })).toBe('navigation')
     expect(snapshotDeltaInvalidationReason(baseline, { ...baseline, observationGeneration: 4 })).toBe('workspace-control')
     expect(snapshotDeltaInvalidationReason(baseline, { ...baseline, humanInteractionGeneration: 5 })).toBe('human-input')
-    expect(snapshotDeltaInvalidationReason(baseline, { ...baseline, snapshotFormatVersion: 2 })).toBe('snapshot-format')
+    expect(snapshotDeltaInvalidationReason(baseline, { ...baseline, snapshotFormatVersion: BROWSER_SNAPSHOT_FORMAT_VERSION + 1 })).toBe('snapshot-format')
   })
 })
