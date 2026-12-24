@@ -4,6 +4,8 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+## [3.14.53] - 2026-12-24
+
 ### Added
 
 - Copy from Workspace… in a workspace's right-click menu brings sign-ins from another workspace.
@@ -27,6 +29,16 @@ All notable changes to Hronaut are documented in this file.
 - History and Bookmarks open at once with thousands of entries, and their search keeps up with typing.
 - `browser_find` searches the whole page instead of the part a snapshot holds, and returns refs for matching controls beyond the first 500.
 - A full-page `browser_screenshot` taller than 8000 pixels comes in parts, which `part` picks, as models refuse a larger image.
+- A tab behind another one, or recorded while Hronaut is in the tray or minimized, is recorded at up to 30 frames a second like the tab in front. Hiding Hronaut no longer pauses a recording.
+- Video recordings keep the page's own size up to 1920 × 1080, instead of 1280 × 720, with sharper text. Recording takes about a third of the main process time it took and a fifth of the memory.
+- A page an agent works in runs at full speed when nobody sees it: behind another tab, and while Hronaut is in the tray, minimized or started hidden. Its animations, transitions, timers and lazy loading go on during the agent's calls and for 5 seconds after them, where they used to stop or slow to once a second. A page no agent uses still rests.
+- Agents can hold keys, play key sequences, turn the wheel, use touch and watch a page's frames while Hronaut is in the tray or minimized.
+- Several agents can wait for you at the same time. A new request no longer replaces another agent's: each keeps its mark and is answered on its own.
+- An agent's request no longer changes the tab you are on or takes the keyboard from what you are typing. The Needs you button, the notification and the tray take you there when you choose.
+- The Needs you button goes to the agent that waits, and pressed again to the next one, instead of opening the connection details.
+- After Take over, the strip below the toolbar says You have control with a Hand back button, also in a narrow window.
+- Agents show two letters and a color of their own, such as CC for Claude Code, Cx for Codex and Cu for Cursor.
+- Thumbnails in Home's Tabs view are sharp on high-density displays.
 
 ### Removed
 
@@ -43,24 +55,6 @@ All notable changes to Hronaut are documented in this file.
 - An agent typing into a rich text editor keeps the editor's paragraphs, and editors that keep their own copy of the text take the new one.
 - A full-page screenshot of a page over 65,535 pixels no longer returns an empty image.
 - Reading a same-origin iframe works in a tab just opened, after navigations and beside iframes of other sites.
-
-## [3.14.52] - 2026-12-24
-
-### Changed
-
-- A tab behind another one, or recorded while Hronaut is in the tray or minimized, is recorded at up to 30 frames a second like the tab in front. Hiding Hronaut no longer pauses a recording.
-- Video recordings keep the page's own size up to 1920 × 1080, instead of 1280 × 720, with sharper text. Recording takes about a third of the main process time it took and a fifth of the memory.
-- A page an agent works in runs at full speed when nobody sees it: behind another tab, and while Hronaut is in the tray, minimized or started hidden. Its animations, transitions, timers and lazy loading go on during the agent's calls and for 5 seconds after them, where they used to stop or slow to once a second. A page no agent uses still rests.
-- Agents can hold keys, play key sequences, turn the wheel, use touch and watch a page's frames while Hronaut is in the tray or minimized.
-- Several agents can wait for you at the same time. A new request no longer replaces another agent's: each keeps its mark and is answered on its own.
-- An agent's request no longer changes the tab you are on or takes the keyboard from what you are typing. The Needs you button, the notification and the tray take you there when you choose.
-- The Needs you button goes to the agent that waits, and pressed again to the next one, instead of opening the connection details.
-- After Take over, the strip below the toolbar says You have control with a Hand back button, also in a narrow window.
-- Agents show two letters and a color of their own, such as CC for Claude Code, Cx for Codex and Cu for Cursor.
-- Thumbnails in Home's Tabs view are sharp on high-density displays.
-
-### Fixed
-
 - The first screenshot of a page nobody sees no longer takes a second, hovering in it no longer 5 seconds, and waiting for its next frame no longer times out.
 - Capturing a page while Hronaut is in the tray opens no window off screen, which on Wayland could take the keyboard from the app in front.
 - Quality audit and Page performance give their result the first time you run them, instead of saying that the page's environment changed when their panel opens beside the page.
