@@ -9,7 +9,7 @@ import SplitViewDivider from '../features/split-view/SplitViewDivider.vue'
 /** What the main window draws under and around the page views: their cards, frames, still pictures and divider. */
 defineProps<{
   railWidth: number
-  userAttention?: UserAttentionRequest | null
+  attentionRequests: readonly UserAttentionRequest[]
   readTabs: () => readonly BrowserTabState[]
   syncState: (next: Promise<BrowserState> | BrowserState) => Promise<void>
   emulation: AppEmulationFeatureController
@@ -19,7 +19,7 @@ defineProps<{
 <template>
   <!-- With a material behind the rail, the window is clear: this paints the shell's surface beside the rail. -->
   <div class="window-material-surface" :style="{ left: `${railWidth}px` }" aria-hidden="true" />
-  <PageCard :user-attention="userAttention" :read-tabs="readTabs" />
+  <PageCard :attention-requests="attentionRequests" :read-tabs="readTabs" />
   <SplitViewDivider />
   <EmulationFrame
     :set-tab-viewport="emulation.setResponsiveTabViewport"

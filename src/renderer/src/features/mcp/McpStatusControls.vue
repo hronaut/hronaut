@@ -16,6 +16,11 @@ const props = defineProps<{
   controller: McpStatusControlsController
 }>()
 
+const emit = defineEmits<{
+  /** Go to the agent that needs you. */
+  showWaitingAgent: []
+}>()
+
 const { t } = useI18n({ useScope: 'global' })
 const {
   endpoint,
@@ -91,7 +96,18 @@ onBeforeUnmount(() => { summaryGeneration++; clearTimeout(summaryTimer) })
 
 <template>
   <div class="mcp-controls" :class="[state.status, { 'needs-you': agents.kind === 'needs-you' }]">
-    <UiPopover v-model="summaryOpen" class="mcp-summary" trigger-class="mcp-pill" :label="statusLabel" :title="statusTitle" :description="statusDescription" placement="bottom-end" holds-page>
+    <!-- While an agent needs you, the pill goes to it; an open summary stays until you close it. -->
+    <span v-if="agents.kind === 'needs-you' && !summaryOpen" class="ui-popover mcp-summary">
+      <UiButton
+        class="ui-popover__trigger mcp-pill"
+        variant="ghost"
+        :aria-label="statusLabel"
+        :aria-description="t('runtime.mcp.showWaitingAgent')"
+        v-tooltip="`${statusLabel}. ${t('runtime.mcp.showWaitingAgent')}`"
+        @click="emit('showWaitingAgent')"
+      ><span class="status-dot" /><span class="mcp-pill-label">{{ statusLabel }}</span></UiButton>
+    </span>
+    <UiPopover v-else v-model="summaryOpen" class="mcp-summary" trigger-class="mcp-pill" :label="statusLabel" :title="statusTitle" :description="statusDescription" placement="bottom-end" holds-page>
       <template #trigger><span class="status-dot" /><span class="mcp-pill-label">{{ statusLabel }}</span></template>
       <section ref="summary" class="mcp-readiness-summary" :aria-label="t('home.readiness.heading')">
         <strong>{{ t('home.readiness.heading') }}</strong>

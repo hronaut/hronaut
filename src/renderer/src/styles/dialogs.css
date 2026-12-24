@@ -106,7 +106,7 @@
 /* An agent's last steps, newest first, in runs per tab with a picture of the page after each step. */
 .agent-steps-dialog { @apply [outline:0] [width:min(760px,_calc(100vw_-_56px))] [max-height:min(720px,_calc(100vh_-_112px))]; }
 .agent-steps-avatar {
-  @apply grid [width:32px] [height:32px] [justify-self:center] place-items-center rounded-full text-copy [background:color-mix(in_srgb,_var(--agent-color,_var(--accent))_30%,_var(--surface))] [font-size:var(--type-small-size)] [font-weight:var(--weight-strong)] [line-height:1];
+  @apply grid [width:32px] [height:32px] [justify-self:center] place-items-center rounded-full text-copy [background:color-mix(in_srgb,_var(--agent-color,_var(--accent))_55%,_var(--surface))] [font-size:var(--type-small-size)] [font-weight:var(--weight-strong)] [line-height:1];
 }
 .agent-steps-avatar > svg { @apply [width:17px] [height:17px]; }
 .agent-steps-summary { @apply [margin:10px_16px_0] text-muted [font-size:var(--type-small-size)]; }

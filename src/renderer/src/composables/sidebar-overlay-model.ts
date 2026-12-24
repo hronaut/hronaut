@@ -3,6 +3,7 @@ import type { SupportedLocale } from '../../../shared/locale.js'
 import type { AgentPresence } from '../../../shared/agent-presence.js'
 import {
   SIDEBAR_OVERLAY_FAVICON_LIMIT,
+  SIDEBAR_OVERLAY_MAX_ATTENTIONS,
   SIDEBAR_OVERLAY_MAX_TABS,
   SIDEBAR_OVERLAY_MAX_WORKSPACES,
   SIDEBAR_OVERLAY_TEXT_LIMIT,
@@ -35,7 +36,7 @@ export interface SidebarOverlayModelInputs {
   state: BrowserState
   settingsActive: boolean
   workspaceSwitcherOpen: boolean
-  userAttention: UserAttentionRequest | null | undefined
+  attentionRequests: readonly UserAttentionRequest[]
   collapsedWorkspaceIds: Iterable<string>
   agents: Readonly<Record<string, readonly AgentPresence[]>>
   scrollTop: number
@@ -115,7 +116,6 @@ export function sidebarOverlayModel(inputs: SidebarOverlayModelInputs): SidebarO
   const { state, footer } = inputs
   if (state.tabs.length > SIDEBAR_OVERLAY_MAX_TABS || state.mcpTabGroups.length > SIDEBAR_OVERLAY_MAX_WORKSPACES) return null
   const tint = inputs.tint.trim().toLowerCase()
-  const attention = inputs.userAttention
   const workspaceIds = new Set(state.mcpTabGroups.map((group) => group.id))
   const agents: Record<string, SidebarOverlayAgent[]> = {}
   for (const [workspaceId, present] of Object.entries(inputs.agents)) {
@@ -152,16 +152,12 @@ export function sidebarOverlayModel(inputs: SidebarOverlayModelInputs): SidebarO
       ...(state.agentFollow ? { agentFollow: { tabId: state.agentFollow.tabId, agentName: clip(state.agentFollow.agentName, 200) } } : {}),
       settingsActive: inputs.settingsActive,
       workspaceSwitcherOpen: inputs.workspaceSwitcherOpen,
-      ...(attention
-        ? {
-            attention: {
-              ...(attention.tabId !== undefined ? { tabId: attention.tabId } : {}),
-              ...(attention.workspaceId !== undefined ? { workspaceId: attention.workspaceId } : {}),
-              reason: clip(attention.reason),
-              decision: attention.humanWaitingDecisionId !== undefined
-            }
-          }
-        : {}),
+      attentions: inputs.attentionRequests.slice(-SIDEBAR_OVERLAY_MAX_ATTENTIONS).map((request) => ({
+        ...(request.tabId !== undefined ? { tabId: request.tabId } : {}),
+        ...(request.workspaceId !== undefined ? { workspaceId: request.workspaceId } : {}),
+        reason: clip(request.reason),
+        decision: request.humanWaitingDecisionId !== undefined
+      })),
       collapsedWorkspaceIds: [...inputs.collapsedWorkspaceIds].filter((id) => workspaceIds.has(id)),
       agents,
       scrollTop: Math.max(0, inputs.scrollTop)

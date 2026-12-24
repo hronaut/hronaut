@@ -1,7 +1,7 @@
 /* Agents on the toolbar: avatars, the take-over prompt and the pinned live strip. */
 /* Agents active in the workspace in view: overlapping round avatars, at most
    three, then +N. A ring in the shell color separates the overlap; state is the
-   fill (idle is pale), a breathing accent ring (working) or an amber ring and
+   fill (idle is pale, with a thin ring of the agent's color), a breathing accent ring (working) or an amber ring and
    badge (needs you), never only color: the name and state are in the label. */
 .agent-presence { @apply flex flex-none items-center [margin-left:2px]; }
 .agent-avatar {
@@ -15,12 +15,13 @@
   @apply grid [width:28px] [height:28px] place-items-center rounded-full [border:2px_solid_var(--shell-bar,_var(--toolbar))] [font-size:var(--type-small-size)] [font-weight:var(--weight-strong)] [line-height:1];
 }
 .agent-avatar-face {
-  @apply text-copy [background:color-mix(in_srgb,_var(--agent-color)_30%,_var(--surface))] [transition:background-color_160ms,_box-shadow_160ms];
+  @apply text-copy [background:color-mix(in_srgb,_var(--agent-color)_55%,_var(--surface))] [transition:background-color_160ms,_box-shadow_160ms];
 }
 .agent-avatar-face svg { @apply [width:15px] [height:15px]; }
-.agent-avatar:hover .agent-avatar-face { @apply [background:color-mix(in_srgb,_var(--agent-color)_42%,_var(--surface))]; }
-.agent-avatar:is([data-state="idle"], [data-state="gone"]) .agent-avatar-face { @apply text-muted [background:color-mix(in_srgb,_var(--agent-color)_10%,_var(--surface))]; }
-.agent-avatar:is([data-state="idle"], [data-state="gone"]):hover .agent-avatar-face { @apply text-copy [background:color-mix(in_srgb,_var(--agent-color)_22%,_var(--surface))]; }
+.agent-avatar:hover .agent-avatar-face { @apply [background:color-mix(in_srgb,_var(--agent-color)_60%,_var(--surface))]; }
+.agent-avatar:is([data-state="idle"], [data-state="gone"]) .agent-avatar-face { @apply text-muted [background:color-mix(in_srgb,_var(--agent-color)_20%,_var(--surface))]; }
+.agent-avatar[data-state="idle"] .agent-avatar-face { @apply [box-shadow:inset_0_0_0_1.5px_var(--agent-color)]; }
+.agent-avatar:is([data-state="idle"], [data-state="gone"]):hover .agent-avatar-face { @apply text-copy [background:color-mix(in_srgb,_var(--agent-color)_32%,_var(--surface))]; }
 .agent-avatar[data-state="working"] .agent-avatar-face { @apply relative; }
 /* The ring breathes on a layer of its own by its opacity, which the compositor animates. As the face's own shadow it
    had the window's renderer style and paint on every frame for as long as an agent worked. */
@@ -46,7 +47,7 @@
   .agent-avatar[data-state="needs-you"] .agent-avatar-face { @apply [outline:3px_solid_Highlight] [outline-offset:0]; }
 }
 /* After you click or type in a page an agent is working on: "Take over from <agent>?", at the start of the
-   commands and never over the page; once you have, "You have control" with Hand back. It takes only room the
+   commands and never over the page; once you have, the strip below the toolbar hands the tab back. It takes only room the
    toolbar leaves free (AgentTakeOverPrompt measures the unseen copies), keeps only its buttons when its words
    do not fit, and otherwise leaves a hand badge on the agent's avatar. The buttons keep 32 px targets. */
 .agent-take-over-slot { display: contents; }
@@ -75,7 +76,7 @@
   .agent-take-over { @apply [border:2px_solid_Highlight]; }
   .agent-take-over-button { @apply [border-color:ButtonText]; }
 }
-/* The pinned live status: a 38 px strip in the gap below the toolbar, lined up with the page card,
+/* The live status, pinned, or here while an agent waits for you or you have its tab: a 38 px strip in the gap below the toolbar, lined up with the page card,
    which moves down to make room and is never covered. */
 .agent-live-strip {
   @apply relative [z-index:1] [padding:0_10px_8px] [background:var(--shell-bar)] [container-type:inline-size];
@@ -89,8 +90,12 @@
 .agent-live-strip-pill[data-state="needs-you"] {
   @apply [border-color:var(--needs-you)] [background:color-mix(in_srgb,_var(--needs-you)_12%,_var(--surface))];
 }
+.agent-live-strip-pill[data-state="control"] {
+  @apply [border-color:var(--accent)] [background:color-mix(in_srgb,_var(--accent)_12%,_var(--surface))];
+}
+.agent-live-strip-pill[data-state="control"] .agent-live-strip-control { @apply [padding-left:6px] [font-weight:var(--weight-strong)]; }
 .agent-live-strip-avatar {
-  @apply grid flex-none [width:26px] [height:26px] place-items-center rounded-full text-copy [background:color-mix(in_srgb,_var(--agent-color)_30%,_var(--surface))] [font-weight:var(--weight-strong)] [line-height:1];
+  @apply grid flex-none [width:26px] [height:26px] place-items-center rounded-full text-copy [background:color-mix(in_srgb,_var(--agent-color)_55%,_var(--surface))] [font-weight:var(--weight-strong)] [line-height:1];
 }
 .agent-live-strip-avatar svg { @apply [width:15px] [height:15px]; }
 .agent-live-strip-pill[data-state="working"] .agent-live-strip-avatar { @apply [box-shadow:0_0_0_2px_var(--accent)]; }
@@ -112,8 +117,10 @@
   @apply [min-height:32px] [padding:0_12px] [border:1px_solid_var(--border-soft)] [border-radius:var(--corner-pill)] text-copy [background:transparent] [font-size:var(--type-small-size)] [font-weight:var(--weight-medium)];
 }
 .agent-live-strip-button.primary { @apply [border-color:transparent] [background:color-mix(in_srgb,_var(--agent-color)_24%,_var(--surface))]; }
+.agent-live-strip-pill[data-state="control"] .agent-live-strip-button.primary { @apply bg-accent text-button-copy; }
 .agent-live-strip-button:hover:not(:disabled) { @apply [background:var(--hover)]; }
 .agent-live-strip-button.primary:hover:not(:disabled) { @apply [background:color-mix(in_srgb,_var(--agent-color)_34%,_var(--surface))]; }
+.agent-live-strip-pill[data-state="control"] .agent-live-strip-button.primary:hover:not(:disabled) { @apply bg-accent brightness-108; }
 .agent-live-strip-unpin { @apply grid flex-none [width:32px] [height:32px] place-items-center p-0 [border:1px_solid_transparent] [border-radius:var(--corner-pill)] text-muted [background:transparent]; }
 .agent-live-strip-unpin:hover { @apply text-copy [background:var(--hover)]; }
 .agent-live-strip-unpin svg { @apply [width:20px] [height:20px]; }
@@ -127,6 +134,6 @@
 }
 @media (forced-colors: active) {
   .agent-live-strip-pill[data-state="working"] .agent-live-strip-detail { @apply [background-image:none] [color:CanvasText]; }
-  .agent-live-strip-pill[data-state="needs-you"] { @apply [border:2px_solid_Highlight]; }
+  .agent-live-strip-pill:is([data-state="needs-you"], [data-state="control"]) { @apply [border:2px_solid_Highlight]; }
   .agent-live-strip-button { @apply [border-color:ButtonText]; }
 }

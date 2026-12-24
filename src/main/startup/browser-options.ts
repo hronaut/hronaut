@@ -30,7 +30,7 @@ interface BrowserOptionsHost {
 export function createBrowserOptions(host: BrowserOptionsHost): BrowserOptions {
   const { partition, profile, services, receipts, shortcuts, requestHelp, downloadsUnderWayIcons } = host
   const {
-    tabs, mcpRuntime, walletRuntime, credentialRuntime, settingsState, userAttentionState, userAttentionLifecycle,
+    tabs, mcpRuntime, walletRuntime, credentialRuntime, settingsState, userAttentionLifecycle,
     mainWindowRefs, trustedDialogs, takeOvers, undoOffers, mcpActionTracker, spellCheck
   } = services
   const { text, browserDownloadOptions } = services.settingsRuntime
@@ -73,14 +73,14 @@ export function createBrowserOptions(host: BrowserOptionsHost): BrowserOptions {
     onUserInteraction: (touched) => {
       // A key press in a page hides a shell tooltip, as it hides a native one.
       shellTooltips.hide()
-      acknowledgeUserAttention()
+      acknowledgeUserAttention(touched)
       if (touched) takeOvers.touched(touched.tabId, touched.workspaceId)
     },
     getTabAttention: (tabId, workspaceId) => userAttentionLifecycle.forTab(tabId, workspaceId),
     resolveTabAttention: (id, tabId, workspaceId) => {
       if (!userAttentionLifecycle.resolve(id, tabId, workspaceId)) return
       mcpRuntime.server?.recordAgentAnswer(id, 'handedBack')
-      if (userAttentionState.request?.id === id) endUserAttention({ keepPending: true })
+      endUserAttention(id)
       takeOvers.resolvedOn(tabId)
     },
     onWorkspaceNavigationDecision: receipts.recordSiteAccess,

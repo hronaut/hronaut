@@ -17,15 +17,20 @@ export class UserAttentionLifecycle {
       if (pending(record.status.state) && this.now() >= record.deadline) record.status.state = 'expired'
     }
   }
-  supersede(): void {
+  /** A newer request took this one's place; the others go on waiting. */
+  supersede(id: string): void {
     this.expire()
-    for (const record of this.records.values()) if (pending(record.status.state)) record.status.state = 'superseded'
-    this.changed()
+    const record = this.records.get(id)
+    if (record && pending(record.status.state)) { record.status.state = 'superseded'; this.changed() }
   }
   request(request: UserAttentionRequest): void {
     if (this.records.has(request.id)) throw new Error('Attention request identity was reused')
-    this.supersede()
-    while (this.records.size >= 100) this.records.delete(this.records.keys().next().value!)
+    this.expire()
+    // The oldest answered or ended requests are forgotten first, so one still waiting keeps its record.
+    while (this.records.size >= 100) {
+      const settled = [...this.records].find(([, record]) => !pending(record.status.state))
+      this.records.delete(settled?.[0] ?? this.records.keys().next().value!)
+    }
     this.records.set(request.id, { status: { ...request, state: 'pending' }, deadline: this.now() + 86_400_000 })
     this.changed()
   }
@@ -48,14 +53,15 @@ export class UserAttentionLifecycle {
   }
   forTab(tabId: string, workspaceId: string | undefined): UserAttentionStatus | undefined {
     this.expire()
-    const record = [...this.records.values()].find(({ status }) => status.tabId === tabId
+    const record = [...this.records.values()].findLast(({ status }) => status.tabId === tabId
       && status.workspaceId === workspaceId && pending(status.state))
     return record ? { ...record.status } : undefined
   }
   resolve(id: string, tabId: string, workspaceId: string | undefined): boolean {
-    const current = this.forTab(tabId, workspaceId)
-    if (current?.id !== id) return false
-    this.records.get(id)!.status.state = 'resolved'
+    this.expire()
+    const status = this.records.get(id)?.status
+    if (!status || status.tabId !== tabId || status.workspaceId !== workspaceId || !pending(status.state)) return false
+    status.state = 'resolved'
     this.changed()
     return true
   }

@@ -87,7 +87,7 @@ async function openTab(meanwhile: (string | [string, string])[], moved = false) 
   const activities: Array<{ tabId: string; phase: string; workspaceId: string }> = []
   server = new McpHttpServer(manager as never, {
     host: '127.0.0.1', port: 0, version: 'test',
-    showWindowInactive: () => undefined, getUserAttention: () => null,
+    showWindowInactive: () => undefined, getUserAttentions: () => [],
     requestUserAttention: async request => ({ ...request, id: 'request', requestedAt: new Date().toISOString() }),
     bookmarks: {} as never, history: {} as never, siteData: {} as never,
     onTabActivity: activity => { activities.push({ tabId: activity.tabId, phase: activity.phase, workspaceId: tabs.find(candidate => candidate.id === activity.tabId)!.mcpGroupId }) }

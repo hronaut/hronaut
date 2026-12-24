@@ -76,7 +76,7 @@ it.each([
   const makeServer = () => new McpHttpServer(manager as never, {
     actionTracker,
     host: '127.0.0.1', port: 0, version: 'test',
-    showWindowInactive: () => undefined, getUserAttention: () => null,
+    showWindowInactive: () => undefined, getUserAttentions: () => [],
     requestUserAttention: vi.fn(), bookmarks: {} as never, history: {} as never, siteData: {} as never
   })
   const server = makeServer()

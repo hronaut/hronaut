@@ -1271,6 +1271,7 @@ export const zhTW: MessageSchema = {
     },
     mcp: {
       settling: '代理程式已暫停 · {count} 個正在收尾',
+      showWaitingAgent: '前往需要您的代理程式',
       pauseGuidance: '新的指令會被封鎖，工作區寫入租約也會被撤銷。暫停不會復原已分派的動作。請檢查顯示中的網頁、恢復代理程式，然後重新取得寫入擁有權再繼續。',
       copied: '已複製 MCP 網址',
       starting: 'MCP 啟動中',

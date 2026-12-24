@@ -88,7 +88,7 @@ test('pins the agent\'s live status below the toolbar, moving the page down, and
     await expect(strip.getByText('Check the total.', { exact: true })).toBeVisible()
     await expect(strip.getByRole('button', { name: 'Pause', exact: true })).toHaveCount(0)
     await strip.getByRole('button', { name: 'Hand back', exact: true }).click()
-    await expect.poll(() => appWindow.evaluate('window.hronaut.getUserAttention()')).toBeNull()
+    await expect.poll(() => appWindow.evaluate('window.hronaut.getUserAttentions()')).toEqual([])
     await expect(strip).not.toHaveAttribute('data-state', 'needs-you')
 
     // With the tabs in a rail, the strip starts after the rail, like the page.

@@ -4,8 +4,8 @@ import type { PageCardGeometry } from '../../../../shared/page-card.js'
 import type { BrowserTabState, UserAttentionRequest } from '../../../../shared/types.js'
 
 const props = defineProps<{
-  /** The open request for you: its page gets the handoff edge light until the request ends. */
-  userAttention?: Pick<UserAttentionRequest, 'id' | 'tabId' | 'workspaceId'> | null
+  /** The open requests for you: their pages get the handoff edge light until the request ends. */
+  attentionRequests: readonly Pick<UserAttentionRequest, 'id' | 'tabId' | 'workspaceId'>[]
   /** The open tabs, read only while a request for a whole workspace is open. */
   readTabs?: () => readonly Pick<BrowserTabState, 'id' | 'mcpGroupId'>[]
 }>()
@@ -28,13 +28,13 @@ onBeforeUnmount(() => {
 })
 
 // A request that names a tab lights that page; one for a whole workspace lights its pages, as the rail marks that workspace.
-const lit = computed(() => {
-  const request = props.userAttention
-  if (!request) return []
-  return cards.value.filter((card) => card.tabId !== undefined && (request.tabId
-    ? card.tabId === request.tabId
-    : Boolean(request.workspaceId) && props.readTabs?.().some((tab) => tab.id === card.tabId && tab.mcpGroupId === request.workspaceId) === true))
-})
+// A new request on a lit page draws its light again, so each card's light is the newest one's.
+const lit = computed(() => cards.value.flatMap((card) => {
+  const request = card.tabId === undefined ? undefined : [...props.attentionRequests].reverse().find((candidate) => candidate.tabId
+    ? card.tabId === candidate.tabId
+    : Boolean(candidate.workspaceId) && props.readTabs?.().some((tab) => tab.id === card.tabId && tab.mcpGroupId === candidate.workspaceId) === true)
+  return request ? [{ card, requestId: request.id }] : []
+}))
 
 function px(value: number): string {
   return `${value}px`
@@ -53,8 +53,8 @@ function px(value: number): string {
   <!-- The toolbar and the rail sit above the cards and hold the top and left gutters, so the light joins them in the shell's layer. -->
   <Teleport defer to=".shell">
     <div
-      v-for="card in lit"
-      :key="`${card.tabId}:${props.userAttention?.id}`"
+      v-for="{ card, requestId } in lit"
+      :key="`${card.tabId}:${requestId}`"
       class="page-card-light"
       data-testid="page-card-light"
       aria-hidden="true"

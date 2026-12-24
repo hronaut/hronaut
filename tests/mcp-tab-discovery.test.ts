@@ -65,7 +65,7 @@ describe('compact MCP tab discovery', () => {
       wakeTab: vi.fn(), requireTabInMcpGroup: vi.fn(), selectTabAndWait: vi.fn()
     }
     server = new McpHttpServer(manager as never, { host: '127.0.0.1', port: 0, version: 'test',
-      showWindowInactive: () => {}, getUserAttention: () => null, requestUserAttention: async request => ({ ...request, id: 'request', requestedAt: new Date().toISOString() }),
+      showWindowInactive: () => {}, getUserAttentions: () => [], requestUserAttention: async request => ({ ...request, id: 'request', requestedAt: new Date().toISOString() }),
       bookmarks: {} as never, history: {} as never, siteData: {} as never,
       assertAutomationAccess: () => { if (!entitled) throw Error('Automation unavailable') },
       auditReceipts: { execute: async (_id: string, action: { toolName: string; operation(): Promise<CallToolResult> }) => {

@@ -5,10 +5,15 @@ import { nextTick } from 'vue'
 import AgentLiveStrip from '../../src/renderer/src/features/agents/AgentLiveStrip.vue'
 import { createHronautI18n } from '../../src/renderer/src/i18n.js'
 import type { AgentPresence, AgentPresenceSnapshot, HronautAgentPresenceApi } from '../../src/shared/agent-presence.js'
+import type { UserAttentionRequest } from '../../src/shared/types.js'
 import { SUPPORTED_LOCALES } from '../../src/shared/locale.js'
 
 function agent(name: string, overrides: Partial<AgentPresence> = {}): AgentPresence {
   return { clientKey: `key-${name}`, name, initial: name.slice(0, 1).toUpperCase(), colorIndex: 1, state: 'working', step: 'navigate', recentSteps: [], lastTabId: 'tab-2', ...overrides }
+}
+
+function request(id: string, reason: string, overrides: Partial<UserAttentionRequest> = {}): UserAttentionRequest {
+  return { id, reason, requestedAt: '2026-10-16T00:00:00.000Z', workspaceId: 'workspace-a', ...overrides }
 }
 
 function fakeApi(agents: AgentPresence[], first?: Promise<AgentPresenceSnapshot>) {
@@ -75,8 +80,8 @@ describe('pinned live strip', () => {
 
   it('has no chevron or empty line when it is here only for a request', async () => {
     const { change } = renderStrip(
-      [agent('Windsurf', { state: 'needs-you', step: 'askYou', attentionTabId: 'tab-3' })],
-      { pinned: false, attentionReason: 'Log in to the bank.', attentionId: 'attention-1', attentionWorkspaceId: 'workspace-a', attentionTabId: 'tab-3' }
+      [agent('Windsurf', { state: 'needs-you', step: 'askYou', attentionId: 'attention-1', attentionTabId: 'tab-3' })],
+      { pinned: false, attentionRequests: [request('attention-1', 'Log in to the bank.', { tabId: 'tab-3' })] }
     )
     const group = await strip()
     expect(await within(group).findByText('Log in to the bank.')).toBeInTheDocument()
@@ -89,8 +94,8 @@ describe('pinned live strip', () => {
 
   it('shows the reason when the agent needs you and hands back from the strip', async () => {
     const { view } = renderStrip(
-      [agent('Windsurf', { state: 'needs-you', step: 'askYou', attentionTabId: 'tab-3' })],
-      { attentionReason: 'Log in to the bank.', attentionId: 'attention-1', attentionWorkspaceId: 'workspace-a', attentionTabId: 'tab-3' }
+      [agent('Windsurf', { state: 'needs-you', step: 'askYou', attentionId: 'attention-1', attentionTabId: 'tab-3' })],
+      { attentionRequests: [request('attention-1', 'Log in to the bank.', { tabId: 'tab-3' })] }
     )
     const group = await strip()
     await within(group).findByText('Log in to the bank.')
@@ -107,8 +112,8 @@ describe('pinned live strip', () => {
 
   it('opens the agent card to answer a decision instead of handing it back', async () => {
     const { view } = renderStrip(
-      [agent('Windsurf', { state: 'needs-you', step: 'askYou', attentionTabId: 'tab-3' })],
-      { attentionReason: 'Human decision required: approve-action', attentionId: 'decision-1', attentionDecision: true, attentionWorkspaceId: 'workspace-a' }
+      [agent('Windsurf', { state: 'needs-you', step: 'askYou', attentionId: 'attention-1', attentionTabId: 'tab-3' })],
+      { attentionRequests: [request('attention-1', 'Human decision required: approve-action', { humanWaitingDecisionId: 'decision-1' })] }
     )
     const group = await strip()
     // The request's fixed English line stays out of the strip; it says so in your language.
@@ -121,25 +126,57 @@ describe('pinned live strip', () => {
     expect(view.emitted('handBack')).toBeUndefined()
   })
 
-  it('answers only a request about this workspace and the tab the agent asked about', async () => {
-    const asking = agent('Windsurf', { state: 'needs-you', step: 'askYou', attentionTabId: 'tab-3' })
-    const { view } = renderStrip([asking], { attentionReason: 'Approve the payout.', attentionId: 'attention-2', attentionWorkspaceId: 'workspace-b' })
+  it('answers only the request of the agent it shows, while others wait too', async () => {
+    const asking = agent('Windsurf', { state: 'needs-you', step: 'askYou', attentionId: 'attention-1', attentionTabId: 'tab-3' })
+    const payout = request('attention-2', 'Approve the payout.', { workspaceId: 'workspace-b' })
+    const { view } = renderStrip([asking], { attentionRequests: [payout] })
     const group = await strip()
     await within(group).findByText('Asking for your help')
     expect(within(group).queryByText('Approve the payout.')).toBeNull()
     expect(within(group).queryByRole('button', { name: 'Hand back' })).toBeNull()
-    // Same workspace, but about another tab: still not this agent's request.
-    await view.rerender({ attentionWorkspaceId: 'workspace-a', attentionTabId: 'tab-1' })
-    expect(within(group).queryByRole('button', { name: 'Hand back' })).toBeNull()
-    await view.rerender({ attentionTabId: 'tab-3' })
-    await within(group).findByText('Approve the payout.')
-    expect(within(group).getByRole('button', { name: 'Hand back' })).toBeInTheDocument()
+    await view.rerender({ attentionRequests: [request('attention-1', 'Log in.', { tabId: 'tab-3' }), payout] })
+    await within(group).findByText('Log in.')
+    await userEvent.setup().click(within(group).getByRole('button', { name: 'Hand back' }))
+    expect(view.emitted('handBack')).toEqual([['attention-1']])
+  })
+
+  it('says you have control of a tab you took over and hands it back to its agent', async () => {
+    const tabs = [{ id: 'tab-1' }, { id: 'tab-2', agentPaused: true, takenOverAt: 1 }]
+    const { view, change } = renderStrip([agent('Codex', { lastTabId: 'tab-1' }), agent('Claude Code', { state: 'idle' })], { pinned: false, activeTabId: 'tab-2', tabs })
+    const group = await strip()
+    const handBack = await within(group).findByRole('button', { name: 'Hand back to Claude Code' })
+    expect(group.dataset.state).toBe('control')
+    expect(within(group).getByText('You have control')).toBeInTheDocument()
+    expect(within(group).queryByRole('button', { name: 'Take over' })).toBeNull()
+    const user = userEvent.setup()
+    await user.click(handBack)
+    expect(view.emitted('handBackTab')).toEqual([['tab-2']])
+    // Without its agent, the tab can still be handed back.
+    change({ revision: 2, workspaces: {} })
+    await user.click(await within(group).findByRole('button', { name: 'Hand back' }))
+    expect(view.emitted('handBackTab')).toHaveLength(2)
+    await view.rerender({ agentControlLocked: true })
+    expect(within(group).getByRole('button', { name: 'Hand back' })).toBeDisabled()
+    // Another tab in view has no such state.
+    await view.rerender({ activeTabId: 'tab-1' })
+    expect(group.dataset.state).not.toBe('control')
+  })
+
+  it('has one Hand back when the agent asked for the tab you took over, and the tab first when it asked about another', async () => {
+    const asking = agent('Windsurf', { state: 'needs-you', step: 'askYou', attentionId: 'attention-1', attentionTabId: 'tab-3' })
+    const tabs = [{ id: 'tab-2', agentPaused: true, takenOverAt: 1 }, { id: 'tab-3', agentPaused: true, takenOverAt: 1 }]
+    const { view } = renderStrip([asking], { activeTabId: 'tab-3', tabs, attentionRequests: [request('attention-1', 'Log in.', { tabId: 'tab-3' })] })
+    const group = await strip()
+    await within(group).findByText('Log in.')
+    expect(within(group).getAllByRole('button').map((button) => button.textContent?.trim())).toEqual(['Hand back', ''])
+    await view.rerender({ activeTabId: 'tab-2' })
+    expect(group.dataset.state).toBe('control')
   })
 
   it('moves focus to the next control when Hand back leaves with focus on it', async () => {
     const { change } = renderStrip(
-      [agent('Windsurf', { state: 'needs-you', step: 'askYou', attentionTabId: 'tab-3' })],
-      { attentionReason: 'Log in.', attentionId: 'attention-1', attentionWorkspaceId: 'workspace-a' }
+      [agent('Windsurf', { state: 'needs-you', step: 'askYou', attentionId: 'attention-1', attentionTabId: 'tab-3' })],
+      { attentionRequests: [request('attention-1', 'Log in.')] }
     )
     const group = await strip()
     const handBack = await within(group).findByRole('button', { name: 'Hand back' })
@@ -155,8 +192,8 @@ describe('pinned live strip', () => {
 
   it('keeps a held Enter from pressing a control again', async () => {
     const { change } = renderStrip(
-      [agent('Windsurf', { state: 'needs-you', step: 'askYou', attentionTabId: 'tab-3' })],
-      { attentionReason: 'Log in.', attentionId: 'attention-1', attentionWorkspaceId: 'workspace-a' }
+      [agent('Windsurf', { state: 'needs-you', step: 'askYou', attentionId: 'attention-1', attentionTabId: 'tab-3' })],
+      { attentionRequests: [request('attention-1', 'Log in.')] }
     )
     const group = await strip()
     await within(group).findByRole('button', { name: 'Hand back' })

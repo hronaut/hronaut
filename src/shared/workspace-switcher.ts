@@ -1,3 +1,4 @@
+import { attentionWorkspaceId } from './attention-requests.js'
 import type { AgentPresence } from './agent-presence.js'
 import type {
   BrowserSavedTabGroupState,
@@ -77,19 +78,16 @@ const STATUS_RANK: Record<WorkspaceSwitcherStatus, number> = { 'needs-you': 0, w
 export function workspaceSwitcherEntries(
   source: WorkspaceSwitcherSource,
   presence: Readonly<Record<string, readonly AgentPresence[]>>,
-  attention: Pick<UserAttentionRequest, 'tabId' | 'workspaceId'> | null | undefined,
+  requests: readonly Pick<UserAttentionRequest, 'tabId' | 'workspaceId'>[],
   unnamedAgent: string
 ): WorkspaceSwitcherEntry[] {
   const currentWorkspaceId = source.tabs.find((tab) => tab.id === source.activeTabId)?.mcpGroupId
-  // A request names its tab when it has one; that tab's workspace is the one waiting.
-  const attentionWorkspaceId = attention
-    ? attention.tabId ? source.tabs.find((tab) => tab.id === attention.tabId)?.mcpGroupId : attention.workspaceId
-    : undefined
+  const waiting = new Set(requests.map((request) => attentionWorkspaceId(request, source.tabs)))
   const open = source.mcpTabGroups.map((group): WorkspaceSwitcherEntry => {
     const agents = presence[group.id] ?? []
     const names = (filter: (agent: AgentPresence) => boolean) => agents.filter(filter).map((agent) => agent.name || unnamedAgent)
     const workingAgents = names((agent) => agent.state === 'working')
-    const status: WorkspaceSwitcherStatus = attentionWorkspaceId === group.id || agents.some((agent) => agent.state === 'needs-you')
+    const status: WorkspaceSwitcherStatus = waiting.has(group.id) || agents.some((agent) => agent.state === 'needs-you')
       ? 'needs-you'
       : workingAgents.length ? 'working' : 'idle'
     const sites = distinctHosts(source.tabs.filter((tab) => tab.mcpGroupId === group.id).map((tab) => tab.url))

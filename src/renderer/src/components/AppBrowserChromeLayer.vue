@@ -38,6 +38,7 @@ import BrowserNavigationControls from './BrowserNavigationControls.vue'
 import BrowserPageActions from './BrowserPageActions.vue'
 import BrowserTabsBar from '../features/tabs/BrowserTabsBar.vue'
 import PanelResizeHandle from '../features/panels/PanelResizeHandle.vue'
+import { nextAttentionRequest } from '../../../shared/attention-requests.js'
 import { resolveDetachedPanelId } from '../detached-panel-window.js'
 import ShellTitleBarSurface from './ShellTitleBarSurface.vue'
 
@@ -70,7 +71,7 @@ type AgentTab = Pick<BrowserTabState, 'id' | 'agentPaused' | 'takenOverAt'>
 const props = defineProps<{
   /** The latest browser state. This layer and what it holds read only their parts of it, so each draws again only when its part changed. */
   readState: () => BrowserState
-  userAttention?: UserAttentionRequest | null
+  attentionRequests: readonly UserAttentionRequest[]
   /** The palette is open on its workspace list. */
   workspaceSwitcherOpen?: boolean
   /** Hides this chrome so a website fills the window, and shows it again at the window's edge. */
@@ -344,8 +345,23 @@ function answerInAgentCard(): void {
   agentPresenceAvatars.value?.openCard({ reopen: true })
 }
 
+/** Goes to the agent that has waited for you longest, then to the next one; with the only one in view, opens its card. */
+function showWaitingAgent(): void {
+  const state = props.readState()
+  const next = nextAttentionRequest(props.attentionRequests, state)
+  if (!next || (next.inView && !settingsOpen.value)) {
+    answerInAgentCard()
+    return
+  }
+  const { tabId, workspaceId } = next.request
+  const target = tabId ?? state.mcpTabGroups.find((group) => group.id === workspaceId)?.activeTabId
+  if (target) selectTab(target)
+  else if (workspaceId) props.actions.reviewDecisions(workspaceId)
+}
+
 const liveStripShown = computed(() => !activeIsHome.value && !settingsOpen.value && Boolean(activeTab.value?.mcpGroupId)
-  && (settings.value.pinAgentLiveStatus || props.userAttention?.workspaceId === activeTab.value?.mcpGroupId))
+  && (settings.value.pinAgentLiveStatus || activeTab.value?.takenOverAt !== undefined
+    || props.attentionRequests.some((request) => request.workspaceId === activeTab.value?.mcpGroupId)))
 // Answering removes a strip that is not pinned, with the Hand back you pressed; the agent's avatar takes the focus.
 watch(liveStripShown, async (shown) => {
   if (shown || !document.activeElement?.closest('.agent-live-strip')) return
@@ -406,7 +422,7 @@ useChromeSidebarOverlay({
     state: props.readState(),
     settingsActive: settingsOpen.value,
     workspaceSwitcherOpen: props.workspaceSwitcherOpen === true,
-    userAttention: props.userAttention,
+    attentionRequests: props.attentionRequests,
     collapsedWorkspaceIds: browserTabsBar.value?.collapsedTabGroupIds ?? [],
     scrollTop: browserTabsBar.value?.tabListScrollTop?.() ?? 0,
     mcpActivityByTab: mcpActivityByTab.value,
@@ -464,6 +480,7 @@ useChromeSidebarOverlay({
       'update-settings': openUpdateSettings,
       'license-settings': () => props.actions.openLicenseSettings(),
       settings: toggleSettings,
+      'waiting-agent': showWaitingAgent,
       'mcp-pause': () => mcpStatusController.togglePaused()
     },
     openMcpSummary: () => { mcpStatusController.summaryOpen.value = true },
@@ -540,7 +557,7 @@ defineExpose({ expandTabGroup, expandTabGroupForTab, openAgentCard, takeOverFrom
         ref="browserTabsBar"
         :read-state="readState"
         :settings-active="settingsOpen"
-        :user-attention="userAttention"
+        :attention-requests="attentionRequests"
         :workspace-switcher-open="workspaceSwitcherOpen"
         :hydrated="hydrated"
         :orientation="tabOrientation"
@@ -599,6 +616,7 @@ defineExpose({ expandTabGroup, expandTabGroupForTab, openAgentCard, takeOverFrom
         @open-update-settings="runAction(openUpdateSettings)"
         @open-license-settings="runAction(actions.openLicenseSettings)"
         @toggle-settings="runAction(toggleSettings)"
+        @show-waiting-agent="showWaitingAgent"
       />
       <PanelResizeHandle
         v-if="tabOrientation === 'vertical' && !verticalTabRailCollapsed && !verticalTabRailCollapsing"
@@ -658,11 +676,7 @@ defineExpose({ expandTabGroup, expandTabGroupForTab, openAgentCard, takeOverFrom
           :workspace-id="activeTab?.mcpGroupId"
           :workspace-name="activeWorkspaceName"
           :active-tab-id="activeTab?.id"
-          :attention-reason="userAttention?.reason"
-          :attention-id="userAttention?.id"
-          :attention-decision="userAttention?.humanWaitingDecisionId !== undefined"
-          :attention-decision-id="userAttention?.humanWaitingDecisionId"
-          :attention-workspace-id="userAttention?.workspaceId"
+          :attention-requests="attentionRequests"
           :browser="browser"
           :tabs="agentTabs"
           :follow="settings.followAgentActivity"
@@ -689,7 +703,6 @@ defineExpose({ expandTabGroup, expandTabGroupForTab, openAgentCard, takeOverFrom
             :tabs="agentTabs"
             :agent-control-locked="agentControlLocked"
             @take-over="takeOverTab"
-            @hand-back="setAgentPaused($event, false)"
           />
         </template>
         <template #commands>
@@ -736,21 +749,19 @@ defineExpose({ expandTabGroup, expandTabGroupForTab, openAgentCard, takeOverFrom
       </BrowserNavigationControls>
     </div>
     <!-- Pinned, it holds its place on every page of a workspace, so pages do not move as agents come and go.
-         Not pinned, it comes only while an agent of the workspace in view waits for you. -->
+         Not pinned, it comes only while an agent of the workspace in view waits for you or you have its tab. -->
     <AgentLiveStrip
       v-if="liveStripShown && activeTab?.mcpGroupId"
       :pinned="settings.pinAgentLiveStatus"
       :workspace-id="activeTab.mcpGroupId"
-      :attention-reason="userAttention?.reason"
-      :attention-id="userAttention?.id"
-      :attention-decision="userAttention?.humanWaitingDecisionId !== undefined"
-      :attention-workspace-id="userAttention?.workspaceId"
-      :attention-tab-id="userAttention?.tabId"
+      :active-tab-id="activeTab.id"
+      :attention-requests="attentionRequests"
       :tabs="agentTabs"
       :agent-control-locked="agentControlLocked"
       @set-paused="setAgentPaused"
       @take-over="takeOverTab"
       @hand-back="answerAttention($event, 'resolved')"
+      @hand-back-tab="setAgentPaused($event, false)"
       @open-card="answerInAgentCard"
       @unpin="unpinLiveStrip"
     />

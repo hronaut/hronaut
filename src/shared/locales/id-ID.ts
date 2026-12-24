@@ -1271,6 +1271,7 @@ export const idID: MessageSchema = {
     },
     mcp: {
       settling: 'Agen dijeda · {count} sedang diselesaikan',
+      showWaitingAgent: 'Buka agen yang membutuhkan Anda',
       pauseGuidance: 'Perintah baru diblokir dan lease tulis ruang kerja dicabut. Jeda tidak membatalkan tindakan yang sudah dikirim. Periksa halaman yang terlihat, lanjutkan agen, lalu klaim kepemilikan tulis yang baru sebelum melanjutkan.',
       copied: 'URL MCP disalin',
       starting: 'MCP sedang dimulai',

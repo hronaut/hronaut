@@ -34,7 +34,7 @@ const props = defineProps<{
   /** The latest browser state, which the dialogs here read only while they show it. */
   readState: () => BrowserState
   activeTab?: BrowserTabState
-  userAttention?: UserAttentionRequest | null
+  attentionRequests: readonly UserAttentionRequest[]
   credentials: CredentialSummary[]
   collectionsController: AppBrowserCollectionsFeatureController
   activeUrl: string | null
@@ -98,7 +98,7 @@ const paletteSearchPresence = presenceApi ? useAgentPresence(presenceApi) : unde
 const paletteSearch = useCommandPaletteSearch({
   state: computed(() => props.readState()),
   history: props.collectionsController.visitHistory,
-  userAttention: toRef(props, 'userAttention'),
+  attentionRequests: toRef(props, 'attentionRequests'),
   ...(paletteSearchPresence ? { presence: paletteSearchPresence.snapshot } : {}),
   browser: props.browser,
   syncState: props.syncState,
@@ -317,7 +317,7 @@ defineExpose({
     ref="workspaceSwitcher"
     v-model:open="workspaceSwitcherOpen"
     :read-state="readState"
-    :user-attention="userAttention"
+    :attention-requests="attentionRequests"
     :browser="browser"
     :sync-state="syncState"
     :select-tab="selectTab"

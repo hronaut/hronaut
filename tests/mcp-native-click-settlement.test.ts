@@ -104,7 +104,7 @@ it.each(['late-review', 'late-audit', 'late-access', 'late-navigation', 'late-po
   const activityEvents = vi.fn()
   const server = new McpHttpServer(manager as never, {
     host: '127.0.0.1', port: 0, version: 'test', toolSet: 'complete', humanWaiting: waiting as never, auditReceipts: auditReceipts as never,
-    onTabActivity: activityEvents, showWindowInactive: () => undefined, getUserAttention: () => null, requestUserAttention: vi.fn(),
+    onTabActivity: activityEvents, showWindowInactive: () => undefined, getUserAttentions: () => [], requestUserAttention: vi.fn(),
     bookmarks: {} as never, history: {} as never, siteData: {} as never
   })
   const client = new Client({ name: 'click-settlement', version: '1' })

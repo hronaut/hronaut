@@ -26,7 +26,7 @@ function newServer(token?: string): McpHttpServer {
     history: {} as never,
     siteData: {} as never,
     showWindowInactive: () => undefined,
-    getUserAttention: () => null,
+    getUserAttentions: () => [],
     requestUserAttention: async (request) => ({ ...request, id: 'request', requestedAt: new Date().toISOString() })
   })
 }
