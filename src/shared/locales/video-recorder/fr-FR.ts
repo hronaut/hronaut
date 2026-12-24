@@ -52,7 +52,7 @@ export const frFRVideoRecorder = {
   title: 'Enregistreur vidéo',
   description: 'Composez des clips avec son, légendes et mouvements de caméra',
   privacy: 'Le démarrage enregistre le contenu de la page de l’onglet cible, y compris les données personnelles. Utilisez un compte de démonstration et vérifiez avant de partager.',
-  limits: 'WebM / VP9 + audio Opus facultatif · jusqu’à 2 minutes · 1920 × 1080 · jusqu’à 30 fps. Jusqu’à trois onglets peuvent enregistrer indépendamment. Gardez Hronaut visible et ne modifiez pas la taille de chaque source. Les fenêtres masquées, les superpositions de confiance et la mise en veille suspendent la capture. Les enregistrements bruts disparaissent à la fermeture de l’onglet.',
+  limits: 'WebM / VP9 + audio Opus facultatif · jusqu’à 2 minutes · 1920 × 1080 · jusqu’à 30 fps. Jusqu’à trois onglets peuvent enregistrer indépendamment, y compris en arrière-plan et lorsque Hronaut est dans la zone de notification. Ne modifiez pas la taille de chaque source. Les superpositions de confiance sur un onglet affiché et la mise en veille suspendent la capture. Les enregistrements bruts disparaissent à la fermeture de l’onglet.',
   status: {
     idle: 'Prêt à enregistrer',
     recording: 'Enregistrement vidéo en cours',
@@ -62,7 +62,7 @@ export const frFRVideoRecorder = {
   },
   notices: {
     gap: 'Enregistrement en pause après une interruption du flux d’images. Reprenez la vidéo pour continuer.',
-    conditions: 'Enregistrement en pause. Gardez Hronaut visible et l’onglet source éveillé, sur l’origine et à la taille de départ, avec l’accès à l’enregistrement disponible.',
+    conditions: 'Enregistrement en pause. Gardez l’onglet source éveillé et non recouvert, sur l’origine et à la taille de départ, avec l’accès à l’enregistrement disponible.',
     sleep: 'Enregistrement en pause pendant la mise en veille de l’ordinateur. Reprenez la vidéo pour continuer.',
     durationLimit: 'L’enregistrement a atteint sa limite de deux minutes.',
     sizeLimit: 'L’enregistrement a atteint sa limite de 256 Mio.'

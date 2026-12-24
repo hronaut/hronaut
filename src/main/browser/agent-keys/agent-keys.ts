@@ -10,6 +10,7 @@ import {
 } from '../native-key-hold.js'
 import { dispatchNativeKeyPress, nativeKeyDescription } from '../native-keyboard.js'
 import type { Browser } from '../browser.js'
+import { pageTakesNativeInput } from '../page-drawing/page-drawing.js'
 import { agentInputDebugger, sendAuthorizedAgentInputCommand } from '../agent-input-authorization/agent-input-authorization.js'
 import { getTab } from '../browser-core.js'
 import { withDebugger } from '../debugger-lease/debugger-lease.js'
@@ -59,9 +60,7 @@ export async function holdKey(browser: Browser, input: NativeKeyHoldInput, valid
     if (environmentChanged || generation !== tab.nativeInputEnvironmentGeneration
       || selectionGeneration !== browser.tabSelectionGeneration || splitGeneration !== browser.splitViewGeneration
       || inputLockChanging(browser, tab)) throw new Error('Key hold environment changed; inspect fresh state')
-    if (browser.activeTabId !== tab.id || browser.splitView || browser.browserContentOccluded
-      || !browser.window.isVisible() || browser.window.isMinimized() || !tab.view.getVisible()
-      || !browser.window.contentView.children.includes(tab.view) || tab.sleeping || tab.pageLifecycleState !== 'active') {
+    if (!pageTakesNativeInput(browser, tab) || tab.sleeping || tab.pageLifecycleState !== 'active') {
       throw new Error('Key hold requires the active visible, already awake page outside split view')
     }
     if (browser.screenshotAreaSessions.has(webContents.id) || browser.elementPickerSessions.has(webContents.id)

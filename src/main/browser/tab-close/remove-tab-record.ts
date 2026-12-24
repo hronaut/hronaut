@@ -3,6 +3,7 @@ import { orderedTabs } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
 import { handOverTabsOpenedFrom, tabAfterClosingLinkTab } from '../link-tab-placement/link-tab-openers.js'
 import { deleteSnapshotBaselineForTab } from '../page-snapshots/page-snapshots.js'
+import { forgetPageDrawing } from '../page-drawing/page-drawing.js'
 import { invalidateTabOverviewPreview } from '../tab-overview-previews/tab-overview-previews.js'
 import { runWalletLifecycleAction } from '../background-action.js'
 import { forgetRestingSplitViews } from '../split-view/resting-split-views.js'
@@ -16,6 +17,7 @@ import { sessionCookiesOf } from '../session-hooks/session-hooks.js'
  */
 export function removeTabRecord(browser: Browser, tab: BrowserTab): void {
   const browserSession = tab.browserSession
+  forgetPageDrawing(browser, tab)
   browser.cssStatePreview.forget(tab)
   browser.virtualPasskeys.forget(tab)
   browser.ariaNotify.forget(tab)

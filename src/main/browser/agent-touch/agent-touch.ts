@@ -1,4 +1,5 @@
 import type { Browser } from '../browser.js'
+import { pageTakesNativeInput } from '../page-drawing/page-drawing.js'
 import { getTab } from '../browser-core.js'
 import { withDebugger } from '../debugger-lease/debugger-lease.js'
 import { withAgentInput } from '../agent-input-scope/agent-input-scope.js'
@@ -78,9 +79,7 @@ export async function touch(browser: Browser, input: NativeTouchInput, validateI
       || JSON.stringify(tab.view.getBounds()) !== JSON.stringify(bounds)) {
       throw new Error('Touch environment changed; inspect fresh state before a new gesture')
     }
-    if (browser.activeTabId !== tab.id || browser.splitView || browser.browserContentOccluded
-      || !browser.window.isVisible() || browser.window.isMinimized() || !tab.view.getVisible()
-      || !browser.window.contentView.children.includes(tab.view)) {
+    if (!pageTakesNativeInput(browser, tab)) {
       throw new Error('Touch requires the active visible page outside split view; select it first')
     }
     if (tab.sleeping || tab.pageLifecycleState !== 'active') throw new Error('Touch requires an already awake, active page')

@@ -9,6 +9,8 @@ const encoder = vi.hoisted(() => ({
   ended: false,
   requests: [] as { from: 'tab' | 'copy'; since?: number; still?: boolean; key: boolean }[]
 }))
+/** Whether the main window shows the tab, and how many recordings keep it drawn when it does not. */
+const drawing = vi.hoisted(() => ({ shown: true, held: 0 }))
 
 vi.mock('../src/main/browser/video-recording/video-encoder-window.js', () => ({
   openVideoEncoderWindow: () => {
@@ -38,6 +40,14 @@ vi.mock('../src/main/browser/video-recording/video-encoder-window.js', () => ({
 vi.mock('../src/main/browser/renderable-tab/renderable-tab.js', () => ({
   withRenderableTab: (_browser: unknown, _tab: unknown, operation: () => Promise<unknown>) => operation()
 }))
+vi.mock('../src/main/browser/page-drawing/page-drawing.js', () => ({
+  keepPageDrawn: () => {
+    drawing.held += 1
+    return () => { drawing.held -= 1 }
+  },
+  pageDrawnOutOfSight: () => drawing.held > 0 && !drawing.shown,
+  pageShownInWindow: () => drawing.shown
+}))
 vi.mock('../src/main/browser/browser-core.js', () => ({
   findTab: (browser: { tabs: Map<string, unknown> }, id: string) => browser.tabs.get(id)
 }))
@@ -47,12 +57,12 @@ const { videoCaptureSource } = await import('../src/main/browser/video-recording
 /** A shown, awake tab at https://a.test whose copies the test answers. */
 function page() {
   const state = {
-    loading: false, active: true, copies: 0,
+    loading: false, copies: 0,
     copySize: { width: 2400, height: 1200 }, bounds: { x: 0, y: 0, width: 1200, height: 600 }
   }
   const tab = {
     id: 'tab', url: 'https://a.test/', mcpGroupId: undefined, sleeping: false, pageLifecycleState: 'active', navigationGeneration: 1,
-    view: { getVisible: () => state.active, getBounds: () => state.bounds },
+    view: { getVisible: () => true, getBounds: () => state.bounds },
     webContents: {
       isDestroyed: () => false,
       isCrashed: () => false,
@@ -66,10 +76,7 @@ function page() {
   }
   const browser = {
     destroyed: false, browserContentOccluded: false,
-    tabs: new Map([['tab', tab]]),
-    get activeTabId() { return state.active ? 'tab' : 'other' },
-    splitViewContains: () => false,
-    window: { isVisible: () => true, isMinimized: () => false }
+    tabs: new Map([['tab', tab]])
   }
   return { state, tab, browser }
 }
@@ -80,6 +87,7 @@ describe('video capture source', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['performance', 'Date'] })
     Object.assign(encoder, { opened: 0, closed: 0, listens: 0, refuseListen: false, begun: undefined, drew: undefined, ended: false, requests: [] })
+    Object.assign(drawing, { shown: true, held: 0 })
   })
   afterEach(() => { vi.useRealTimers() })
 
@@ -145,16 +153,29 @@ describe('video capture source', () => {
     expect(encoder.requests.at(-1)).toMatchObject({ from: 'tab', key: true })
   })
 
-  it('copies a background tab, and takes only frames drawn after it is shown again', async () => {
+  it('keeps a tab nobody sees drawn while it is recorded, and takes only frames drawn since it moved', async () => {
     const fake = page()
     const capture = await started(fake)
-    fake.state.active = false
-    vi.advanceTimersByTime(100)
-    expect(shows(await capture())).toBe('copy')
-    encoder.drew = Date.now() - 50
-    vi.advanceTimersByTime(100)
-    fake.state.active = true
-    expect(await capture()).toBe('unchanged')
+    for (const shown of [false, true]) {
+      encoder.drew = Date.now()
+      vi.advanceTimersByTime(100)
+      drawing.shown = shown
+      expect(await capture()).toBe('unchanged')
+      encoder.drew = Date.now()
+      expect(shows(await capture())).toBe('tab')
+    }
+    expect(fake.state.copies).toBe(1)
+    expect(drawing.held).toBe(1)
+    capture.release?.()
+    expect(drawing.held).toBe(0)
+  })
+
+  it('refuses a tab covered in the window, and goes on with one drawn out of sight', async () => {
+    const fake = page()
+    const capture = await started(fake)
+    fake.browser.browserContentOccluded = true
+    await expect(capture()).rejects.toThrow('uncovered')
+    drawing.shown = false
     encoder.drew = Date.now()
     expect(shows(await capture())).toBe('tab')
   })
@@ -180,7 +201,7 @@ describe('video capture source', () => {
 
   it('gives no frame between copies once a copy found the page loading', async () => {
     const fake = page()
-    fake.state.active = false
+    drawing.shown = false
     const capture = source(fake)
     expect(shows(await capture())).toBe('copy')
     vi.advanceTimersByTime(10)

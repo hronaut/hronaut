@@ -104,14 +104,12 @@ test('two agents export distinct progressing background tabs while the human kee
 })
 
 
-test('background capture pauses for hidden chrome, hidden window and suspend without silently resuming', async ({ capabilities, appWindow, electronApp }, testInfo) => {
+test('background capture goes on behind overlays and a hidden window, and pauses for suspend without silently resuming', async ({ capabilities, appWindow, electronApp }, testInfo) => {
   const { tabId, fixtureOrigin, fixtureUrl } = capabilities
   const humanId = (await appWindow.evaluate(url => (window as unknown as TestWindow).hronaut.newTab({ url, active: true }), `${fixtureOrigin}/?human`)).activeTabId
   const video = (action: 'start' | 'get' | 'resume' | 'clear') => appWindow.evaluate(({ id, action }) => (window as unknown as TestWindow).hronaut.manageVideo({ tabId: id, action }), { id: tabId, action })
   const windowHandle = await electronApp.browserWindow(appWindow)
   try {
-    await video('start')
-    await expect.poll(async () => (await video('get')).frameCount).toBeGreaterThan(1)
     await electronApp.evaluate(({ webContents }, url) => {
       const page = webContents.getAllWebContents().find(candidate => candidate.getURL() === url)!
       const original = page.capturePage.bind(page)
@@ -128,19 +126,29 @@ test('background capture pauses for hidden chrome, hidden window and suspend wit
         return image
       }
     }, fixtureUrl)
+    // The first frame is a copy of the page.
+    const starting = video('start')
     await expect.poll(() => electronApp.evaluate(() => (globalThis as SleepCaptureGlobal).__sleepCapture?.held)).toBe(true)
     await expect(appWindow.evaluate(id => (window as unknown as TestWindow).hronaut.setTabSleeping(id, true), tabId)).rejects.toThrow('recording video')
     await electronApp.evaluate(() => (globalThis as SleepCaptureGlobal).__sleepCapture?.restore())
+    await starting
+    /** The recording goes on. */
+    const goesOn = async () => {
+      const before = await video('get')
+      await expect.poll(async () => (await video('get')).durationMs).toBeGreaterThan(before.durationMs + 1_000)
+      const after = await video('get')
+      expect(after.status).toBe('recording')
+      expect(after.frameCount).toBeGreaterThan(before.frameCount)
+    }
+    await goesOn()
+    // Hronaut's own overlays cover the tab in front, not the one behind it.
     await appWindow.evaluate(() => (window as unknown as TestWindow).hronautShell.setBrowserContentOccluded(true, 0))
-    await expect.poll(async () => (await video('get')).status).toBe('paused')
+    await goesOn()
     await appWindow.evaluate(() => (window as unknown as TestWindow).hronautShell.setBrowserContentOccluded(false, 0))
-    expect((await video('get')).status).toBe('paused')
-    await video('resume')
     await windowHandle.evaluate(window => window.hide())
-    await expect.poll(async () => (await video('get')).status).toBe('paused')
+    await goesOn()
     await windowHandle.evaluate(window => window.showInactive())
-    expect((await video('get')).status).toBe('paused')
-    await video('resume')
+    await goesOn()
     const nativeMinimized = await windowHandle.evaluate(async window => {
       window.minimize()
       const deadline = Date.now() + 1500
@@ -156,9 +164,10 @@ test('background capture pauses for hidden chrome, hidden window and suspend wit
           Object.defineProperty(window, 'isMinimized', { configurable: true, value: original })
         } })
         Object.defineProperty(window, 'isMinimized', { configurable: true, value: () => true })
+        window.emit('minimize')
       })
     }
-    await expect.poll(async () => (await video('get')).status).toBe('paused')
+    await goesOn()
     await windowHandle.evaluate(window => {
       const probe = window as typeof window & { __restoreVideoMinimize?: () => void }
       probe.__restoreVideoMinimize?.(); delete probe.__restoreVideoMinimize
@@ -166,8 +175,7 @@ test('background capture pauses for hidden chrome, hidden window and suspend wit
     })
     console.info('Background video window QA', JSON.stringify({ nativeMinimized, minimizedStateGuard: true, realHiddenWindow: true, physicalSystemSleep: false }))
     await testInfo.attach('window-power-scope', { body: JSON.stringify({ nativeMinimized, minimizedStateGuard: true, realHiddenWindow: true, physicalSystemSleep: false }), contentType: 'application/json' })
-    expect((await video('get')).status).toBe('paused')
-    await video('resume')
+    await goesOn()
     // Exercise the real main-process suspend listener without sleeping the CI host.
     await electronApp.evaluate(({ powerMonitor }) => powerMonitor.emit('suspend'))
     await expect.poll(async () => (await video('get')).status).toBe('paused')

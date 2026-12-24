@@ -159,12 +159,13 @@ test('revokes an actual capability while an inspection is pending',async({capabi
   }finally{await release(electronApp);await pending?.catch(()=>undefined);await client.close()}
 })
 
-test('rejects an inspection sheet over its size limit without returning pixels',async({capabilities,electronApp,appWindow})=>{
-  const {client,tabId,fixtureUrl,fixtureOrigin}=capabilities
-  // A tab Hronaut draws is recorded as Chromium draws it; a background tab is copied, whose copies this test replaces.
-  await appWindow.evaluate(async url=>(window as unknown as {hronaut:HronautApi}).hronaut.newTab({url,active:true}),`${fixtureOrigin}/?human`)
+test('rejects an inspection sheet over its size limit without returning pixels',async({capabilities,electronApp})=>{
+  const {client,tabId,fixtureUrl}=capabilities
   // Replace only recorder capture responses with generated pixels; thumbnail/page data stays untouched.
-  await electronApp.evaluate(({webContents,nativeImage},{url})=>{
+  await electronApp.evaluate(({session,webContents,nativeImage},{url})=>{
+    // Without the frames Chromium draws, the recording copies the page, and these copies hold the generated pixels.
+    const recorder=session.fromPartition('video-recorder')
+    recorder.setDisplayMediaRequestHandler=()=>undefined
     const page=webContents.getAllWebContents().find(contents=>contents.getURL()===url)!
     const original=page.capturePage.bind(page)
     const width=512,height=288
@@ -174,7 +175,7 @@ test('rejects an inspection sheet over its size limit without returning pixels',
     for(let offset=0;offset<pixels.length;offset+=4){for(let channel=0;channel<3;channel++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;pixels[offset+channel]=seed>>>24}pixels[offset+3]=255}
       return nativeImage.createFromBitmap(pixels,{width,height})
     }
-    ;(globalThis as typeof globalThis & {__restoreVideoFixture?:()=>void}).__restoreVideoFixture=()=>{page.capturePage=original}
+    ;(globalThis as typeof globalThis & {__restoreVideoFixture?:()=>void}).__restoreVideoFixture=()=>{page.capturePage=original;Reflect.deleteProperty(recorder,'setDisplayMediaRequestHandler')}
   },{url:fixtureUrl})
   try{
     expect((await video(client,tabId,'start')).isError).not.toBe(true)

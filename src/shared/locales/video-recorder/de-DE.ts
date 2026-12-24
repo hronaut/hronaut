@@ -52,7 +52,7 @@ export const deDEVideoRecorder = {
   title: 'Videorekorder',
   description: 'Clips mit Ton, Beschriftungen und Kamerafahrten gestalten',
   privacy: 'Beim Start wird der Seiteninhalt des Ziel-Tabs aufgenommen, einschließlich personenbezogener Daten. Verwenden Sie ein Demokonto und prüfen Sie die Aufnahme vor dem Teilen.',
-  limits: 'WebM / VP9 + optionales Opus-Audio · bis zu 2 Minuten · 1920 × 1080 · bis zu 30 fps. Bis zu drei Tabs können unabhängig voneinander aufnehmen. Lassen Sie Hronaut sichtbar und die Größe jeder Quelle unverändert. Ausgeblendete Fenster, vertrauenswürdige Overlays und der Ruhezustand pausieren die Aufnahme. Rohaufnahmen verschwinden, wenn der Tab geschlossen wird.',
+  limits: 'WebM / VP9 + optionales Opus-Audio · bis zu 2 Minuten · 1920 × 1080 · bis zu 30 fps. Bis zu drei Tabs können unabhängig voneinander aufnehmen, auch im Hintergrund und wenn Hronaut im Infobereich ist. Lassen Sie die Größe jeder Quelle unverändert. Vertrauenswürdige Overlays über einem angezeigten Tab und der Ruhezustand pausieren die Aufnahme. Rohaufnahmen verschwinden, wenn der Tab geschlossen wird.',
   status: {
     idle: 'Bereit zur Aufnahme',
     recording: 'Video wird aufgenommen',
@@ -62,7 +62,7 @@ export const deDEVideoRecorder = {
   },
   notices: {
     gap: 'Aufnahme pausiert, weil eine Weile keine Bilder ankamen. Setzen Sie das Video fort, um weiterzumachen.',
-    conditions: 'Aufnahme pausiert. Lassen Sie Hronaut sichtbar und den Quell-Tab aktiv, auf dem Website-Ursprung und in der Größe, mit denen er begonnen hat, mit verfügbarem Aufnahmezugriff.',
+    conditions: 'Aufnahme pausiert. Lassen Sie den Quell-Tab aktiv und unverdeckt, auf dem Website-Ursprung und in der Größe, mit denen er begonnen hat, mit verfügbarem Aufnahmezugriff.',
     sleep: 'Aufnahme pausiert, während der Computer im Ruhezustand war. Setzen Sie das Video fort, um weiterzumachen.',
     durationLimit: 'Die Aufnahme hat ihr Limit von zwei Minuten erreicht.',
     sizeLimit: 'Die Aufnahme hat ihr Limit von 256 MiB erreicht.'

@@ -71,12 +71,12 @@ test('keeps a tab visible when it is selected during an offscreen capture', asyn
       child instanceof WebContentsView && child.webContents.id === target.id
     ))
   }, { shellWindowId, targetUrl })).toBe(true)
-  await expect.poll(() => electronApp.evaluate(({ BrowserWindow }) => (
-    BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed()).length
+  await expect.poll(() => electronApp.evaluate(({ BaseWindow }) => (
+    BaseWindow.getAllWindows().filter((window) => !window.isDestroyed()).length
   ))).toBe(1)
 })
 
-test('routes a minimized full-page capture through a temporary rendering host', async ({
+test('draws the page of a minimized window in a window of its own for a full-page capture', async ({
   electronApp,
   mcpToken,
   mcpPort
@@ -108,7 +108,7 @@ test('routes a minimized full-page capture through a temporary rendering host', 
         document.body.innerHTML = '<main style="min-height:1800px;background:linear-gradient(#1357a6,#f4b942)"><h1>Minimized capture</h1></main>';
       })()`)
     })
-    await electronApp.evaluate(({ BrowserWindow, webContents }) => {
+    await electronApp.evaluate(({ BaseWindow, BrowserWindow, webContents }) => {
       const shellWindow = BrowserWindow.getAllWindows()[0]
       const contents = webContents.getAllWebContents().find((candidate) => candidate.getURL() === 'about:blank')
       if (!shellWindow || !contents) throw new Error('Minimized screenshot host was not found')
@@ -124,7 +124,7 @@ test('routes a minimized full-page capture through a temporary rendering host', 
       shellWindow.isMinimized = () => true
       contents.debugger.sendCommand = async function (...args) {
         if (args[0] === 'Page.captureScreenshot') {
-          globals.__minimizedCaptureWindowCount = BrowserWindow.getAllWindows()
+          globals.__minimizedCaptureWindowCount = BaseWindow.getAllWindows()
             .filter((window) => !window.isDestroyed()).length
           globals.__minimizedCaptureClipHeight = (args[1] as { clip?: { height?: number } } | undefined)?.clip?.height
         }
@@ -214,9 +214,9 @@ test('captures the shown tab again after layout hid it in a minimized window', a
       })()`)
     })
     // A minimized window on Windows reports no content area, so layout hides the page it shows. Windows never
-    // presents a hidden view, so each capture records whether the page was shown in its capture host, after a
+    // presents a hidden view, so each capture records whether the page was shown in the window it is drawn in, after a
     // layout during the capture, as closing another tab or locking input runs.
-    await electronApp.evaluate(({ BrowserWindow, WebContentsView, webContents }) => {
+    await electronApp.evaluate(({ BaseWindow, BrowserWindow, WebContentsView, webContents }) => {
       const shellWindow = BrowserWindow.getAllWindows()[0]!
       const contents = webContents.getAllWebContents().find((candidate) => candidate.getURL() === 'about:blank')
       if (!contents) throw new Error('Minimized screenshot tab was not found')
@@ -225,7 +225,7 @@ test('captures the shown tab again after layout hid it in a minimized window', a
       const originalGetContentBounds = shellWindow.getContentBounds
       const originalSendCommand = contents.debugger.sendCommand
       const originalCapturePage = contents.capturePage
-      const viewVisible = (): boolean => BrowserWindow.getAllWindows().some((window) => window.contentView.children.some((child) => (
+      const viewVisible = (): boolean => BaseWindow.getAllWindows().some((window) => window.contentView.children.some((child) => (
         child instanceof WebContentsView && child.webContents.id === contents.id && child.getVisible()
       )))
       globals.__captureViewVisible = []
@@ -265,11 +265,11 @@ test('captures the shown tab again after layout hid it in a minimized window', a
         if (fullPage) expect(png.readUInt32BE(20)).toBeGreaterThanOrEqual(1_800)
         else expect(png.readUInt32BE(20)).toBeGreaterThan(0)
       }
-      // Each capture hands the page back to layout, which keeps it hidden while the window has no room for it.
-      expect(await shownViewVisible()).toBe(false)
     }
-    expect(await electronApp.evaluate(({ BrowserWindow }) => (
-      BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed()).length
+    // Once the agent leaves it, the page goes back to layout, which keeps it hidden while the window has no room for it.
+    await expect.poll(shownViewVisible, { timeout: 15_000 }).toBe(false)
+    expect(await electronApp.evaluate(({ BaseWindow }) => (
+      BaseWindow.getAllWindows().filter((window) => !window.isDestroyed()).length
     ))).toBe(1)
     const captureViewVisible = await electronApp.evaluate(() => (
       (globalThis as typeof globalThis & { __captureViewVisible?: boolean[] }).__captureViewVisible
@@ -453,20 +453,35 @@ test('captures hidden pages and survives tab teardown during offscreen rendering
     expect((await readFile(join(profileDirectory, 'tray-hidden.pdf'))).subarray(0, 5).toString()).toBe('%PDF-')
     await expect.poll(() => electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isVisible())).toBe(false)
 
+    // The page is still drawn from the calls before, so the comparison is under way once it waits for the page to settle.
+    await electronApp.evaluate(() => {
+      const globals = globalThis as typeof globalThis & { __settling?: boolean }
+      const originalSetTimeout = globals.setTimeout
+      globals.setTimeout = ((callback: () => void, delay?: number, ...args: []) => {
+        if (delay === 2_000) {
+          globals.setTimeout = originalSetTimeout
+          globals.__settling = true
+        }
+        return originalSetTimeout(callback, delay, ...args)
+      }) as typeof setTimeout
+    })
     const comparison = client.callTool({
       name: 'browser_visual_compare',
       arguments: { tabId, action: 'set-baseline', settleMs: 2_000 }
     }) as Promise<CallToolResult>
-    await expect.poll(() => electronApp.evaluate(({ BrowserWindow }) => (
-      BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed()).length
+    await expect.poll(() => electronApp.evaluate(() => (
+      (globalThis as typeof globalThis & { __settling?: boolean }).__settling
+    ))).toBe(true)
+    expect(await electronApp.evaluate(({ BaseWindow }) => (
+      BaseWindow.getAllWindows().filter((window) => !window.isDestroyed()).length
     ))).toBe(2)
     const shellWindow = await electronApp.firstWindow()
     await shellWindow.evaluate(`window.hronaut.closeTab(${JSON.stringify(tabId)})`)
     const closedDuringCapture = await comparison
     expect(closedDuringCapture.isError).toBe(true)
     expect(closedDuringCapture.structuredContent).toMatchObject({ status: 'OUTCOME_UNKNOWN', retrySafe: false })
-    await expect.poll(() => electronApp.evaluate(({ BrowserWindow }) => (
-      BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed()).length
+    await expect.poll(() => electronApp.evaluate(({ BaseWindow }) => (
+      BaseWindow.getAllWindows().filter((window) => !window.isDestroyed()).length
     ))).toBe(1)
 
     const recoveryTabId = await shellWindow.evaluate(`window.hronaut.newTab({ url: 'about:blank', active: true }).then((state) => state.activeTabId)`)

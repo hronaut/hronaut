@@ -30,7 +30,7 @@ it('speaks to the person in English, without "resume explicitly"', async () => {
   expect(screen.getByText('Capture paused after a gap without frames. Resume the video to continue.')).toBeInTheDocument()
   cleanup()
   await showNotice(VIDEO_RECORDING_NOTICES.conditions, 'en-US')
-  expect(screen.getByText('Capture paused. Keep Hronaut visible and the source tab awake, on the website origin and at the size it started with, with recording access available.')).toBeInTheDocument()
+  expect(screen.getByText('Capture paused. Keep the source tab awake and uncovered, on the website origin and at the size it started with, with recording access available.')).toBeInTheDocument()
 })
 
 it('shows a notice it does not know as it came', async () => {

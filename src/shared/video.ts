@@ -10,7 +10,7 @@ export const VIDEO_ENCODING = { codecs: ['avc1.640028', 'avc1.42E028', 'vp09.00.
 /** Why capture paused or stopped by itself; browser_video keeps this English, the recorder panel names it in the interface language. */
 export const VIDEO_RECORDING_NOTICES = {
   gap: 'Capture paused after a gap without frames; resume explicitly',
-  conditions: 'Capture paused: keep Hronaut visible and the source tab awake, at its original origin and size, with recording access available',
+  conditions: 'Capture paused: keep the source tab awake and uncovered, at its original origin and size, with recording access available',
   sleep: 'Capture paused for system sleep; resume explicitly',
   durationLimit: 'Recording reached its two-minute limit',
   sizeLimit: 'Recording reached its 256 MiB limit'

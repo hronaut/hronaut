@@ -19,6 +19,8 @@ Audit receipts retain operation and target classes, an opaque target ID, and the
 reason; they exclude selectors, refs, page text, entered values, credentials,
 paths, and raw origins.
 
+A page an agent works in is drawn as if it were in front, also behind another tab and while Hronaut is in the tray, minimized or started hidden: its animations, transitions, timers and lazy loading go on during each call and for 5 seconds after it, without a window opening or the keyboard moving. The page then sees itself as visible. After that Chromium lets it rest again, as any page nobody sees, so it costs nothing while no agent uses it.
+
 ## The tools
 
 - `browser_workspaces`, `browser_saved_workspaces`

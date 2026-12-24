@@ -8,6 +8,7 @@ import { agentInputFocusOf } from '../agent-input-scope/agent-input-scope.js'
 import { authorizedInputOf } from '../agent-input-authorization/agent-input-authorization.js'
 import { heldResponsesOf } from '../network-conditions/held-responses.js'
 import { routeChangesOf } from '../network-conditions/network-conditions.js'
+import { disposePageDrawing } from '../page-drawing/page-drawing.js'
 import { previewTimersOf } from '../tab-overview-previews/tab-overview-previews.js'
 import { faviconDecoderOf } from '../tab-favicon/tab-favicon.js'
 import { stopBackgroundWork } from './initialize-browser.js'
@@ -55,6 +56,7 @@ export function destroyBrowser(browser: Browser): void {
       // The parent BrowserWindow may already have destroyed its child views during shutdown.
     }
   }
+  disposePageDrawing(browser)
   browser.tabs.clear()
   browser.workspaceRegistry.dispose()
   browser.mcpActivitiesByTab.clear()

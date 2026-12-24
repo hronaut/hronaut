@@ -1,0 +1,209 @@
+import { BaseWindow } from 'electron'
+import type { Browser } from '../browser.js'
+import { findTab } from '../browser-core.js'
+import type { BrowserTab } from '../browser-tab.js'
+import { perBrowser } from '../per-browser.js'
+
+/**
+ * How long a page goes on drawing after an agent's last call on it, so that what the call started, such as a
+ * transition or a picture loading as it scrolls into view, finishes while the agent decides what to do next.
+ */
+export const AGENT_DRAWING_LINGER_MS = 5_000
+
+/** A page drawn out of sight: whether it is, the frames it presented, and who waits for the first. */
+interface DrawnPage {
+  /** How many calls and captures need the page drawn now. */
+  users: number
+  linger?: NodeJS.Timeout
+  /**
+   * Holds the page while it is drawn out of sight. It is never shown, so it takes no focus and no place on the screen
+   * or the taskbar. Each page has its own: on macOS only the first page of such a window keeps its frame rate.
+   */
+  window?: BaseWindow
+  presented: boolean
+  waiting: Set<() => void>
+}
+
+interface PageDrawingState {
+  pages: Map<BrowserTab, DrawnPage>
+  /** Whether the pages follow the main window as it shows and hides, which they do from the first page on. */
+  following: boolean
+}
+
+const pageDrawingOf = perBrowser((): PageDrawingState => ({ pages: new Map(), following: false }))
+
+/** Has a page go back to the main window as that window shows, and be drawn out of sight again once it is gone. */
+function followMainWindow(browser: Browser): void {
+  const drawing = pageDrawingOf(browser)
+  if (drawing.following) return
+  drawing.following = true
+  const follow = (): void => reconcilePageDrawing(browser)
+  browser.window.on('show', follow)
+  browser.window.on('restore', follow)
+  browser.window.on('hide', follow)
+  browser.window.on('minimize', follow)
+}
+
+/** Whether the main window is on screen, neither hidden in the tray nor minimized. */
+export function mainWindowShown(browser: Browser): boolean {
+  return browser.window.isVisible() && !browser.window.isMinimized()
+}
+
+/** Whether the main window shows the tab's page: the active tab's, or a split view pane's. */
+export function pageShownInWindow(browser: Browser, tab: BrowserTab): boolean {
+  return mainWindowShown(browser) && (tab.id === browser.activeTabId || browser.splitViewContains(tab.id))
+}
+
+/** Whether the tab's page is drawn out of sight now, in a window of its own; `whenPagePresents` tells of its first frame. */
+export function pageDrawnOutOfSight(browser: Browser, tab: BrowserTab): boolean {
+  return pageDrawingOf(browser).pages.get(tab)?.window !== undefined
+}
+
+/**
+ * Whether native input that needs a drawn page, such as a held key or the wheel, may go to the tab: with the main
+ * window on screen, only to the one page it shows, uncovered, and with that window in the tray or minimized, to a page
+ * drawn for its agent.
+ */
+export function pageTakesNativeInput(browser: Browser, tab: BrowserTab): boolean {
+  if (!mainWindowShown(browser)) return pageDrawnOutOfSight(browser, tab)
+  return browser.activeTabId === tab.id && !browser.splitView && !browser.browserContentOccluded
+    && tab.view.getVisible() && browser.window.contentView.children.includes(tab.view)
+}
+
+/**
+ * Keeps the tab's page drawn until the returned release is called, and `lingerMs` longer. Chromium draws no page
+ * outside a window on screen: its animation frames, transitions and intersection observers stop and its timers slow
+ * down, so a page an agent works in behind another tab, or while Hronaut is in the tray, would never get on.
+ */
+export function keepPageDrawn(browser: Browser, tab: BrowserTab, lingerMs = 0): () => void {
+  followMainWindow(browser)
+  const { pages } = pageDrawingOf(browser)
+  const page = pages.get(tab) ?? { users: 0, presented: false, waiting: new Set() }
+  pages.set(tab, page)
+  page.users += 1
+  clearTimeout(page.linger)
+  page.linger = undefined
+  reconcilePage(browser, tab, page)
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    page.users -= 1
+    if (page.users > 0 || pages.get(tab) !== page) return
+    if (lingerMs <= 0) {
+      letPageRest(browser, tab, page)
+      return
+    }
+    page.linger = setTimeout(() => letPageRest(browser, tab, page), lingerMs)
+    page.linger.unref()
+  }
+}
+
+/** Calls back once the page has presented a frame since it was last drawn out of sight; returns how to stop waiting. */
+export function whenPagePresents(browser: Browser, tab: BrowserTab, presented: () => void): () => void {
+  const page = pageDrawingOf(browser).pages.get(tab)
+  if (!page || page.presented) {
+    presented()
+    return () => undefined
+  }
+  page.waiting.add(presented)
+  return () => { page.waiting.delete(presented) }
+}
+
+/** Moves each page that is to be drawn to where it is drawn now, after what the main window shows changed. */
+export function reconcilePageDrawing(browser: Browser): void {
+  for (const [tab, page] of pageDrawingOf(browser).pages) reconcilePage(browser, tab, page)
+}
+
+/** Stops drawing a tab's page, as when the tab closes. */
+export function forgetPageDrawing(browser: Browser, tab: BrowserTab): void {
+  const page = pageDrawingOf(browser).pages.get(tab)
+  if (page) letPageRest(browser, tab, page)
+}
+
+/** Stops drawing every page and closes the windows that held them, as the browser stops. */
+export function disposePageDrawing(browser: Browser): void {
+  const { pages } = pageDrawingOf(browser)
+  for (const page of pages.values()) {
+    clearTimeout(page.linger)
+    page.window?.destroy()
+    page.window = undefined
+  }
+  pages.clear()
+}
+
+function letPageRest(browser: Browser, tab: BrowserTab, page: DrawnPage): void {
+  clearTimeout(page.linger)
+  const { pages } = pageDrawingOf(browser)
+  if (pages.get(tab) === page) pages.delete(tab)
+  stopDrawing(browser, tab, page)
+}
+
+function tabIsLive(browser: Browser, tab: BrowserTab): boolean {
+  return !browser.destroyed && !browser.window.isDestroyed() && findTab(browser, tab.id) === tab && !tab.webContents.isDestroyed()
+}
+
+function reconcilePage(browser: Browser, tab: BrowserTab, page: DrawnPage): void {
+  // A page frozen on request stays as it is, and a sleeping tab shows no page of its own.
+  const wanted = tabIsLive(browser, tab) && !pageShownInWindow(browser, tab)
+    && !tab.sleeping && tab.pageLifecycleState === 'active' && tab.pageLifecycleOperation?.requestedState !== 'frozen'
+  if (!wanted) stopDrawing(browser, tab, page)
+  else if (!page.window) startDrawing(browser, tab, page)
+  // Selecting the tab puts its page in the main window, which draws nothing while it is in the tray.
+  else if (!page.window.contentView.children.includes(tab.view)) drawInWindow(tab, page, page.window)
+}
+
+function startDrawing(browser: Browser, tab: BrowserTab, page: DrawnPage): void {
+  // As large as the main window, whose places the views keep: a page wholly outside its window never learns that its
+  // view was resized. A minimized window on Windows reports no content area, so this goes by its restored size.
+  const { width, height } = browser.window.getNormalBounds()
+  page.window = new BaseWindow({ show: false, width, height, frame: false, focusable: false, skipTaskbar: true })
+  drawInWindow(tab, page, page.window)
+}
+
+function drawInWindow({ id, view, webContents }: BrowserTab, page: DrawnPage, window: BaseWindow): void {
+  page.presented = false
+  try {
+    // The view keeps its place and size, so the page's viewport stays the one it has in front.
+    window.contentView.addChildView(view)
+    view.setVisible(true)
+    // Without throttling Chromium counts the page as shown though its window is not. Only a change of the setting
+    // makes it look again, and a page that was just moved may already have throttling off.
+    webContents.setBackgroundThrottling(true)
+    webContents.setBackgroundThrottling(false)
+    // A page nobody takes frames from is slowed to one a second. Only the first frame is of use here.
+    webContents.beginFrameSubscription(false, () => {
+      if (page.presented) return
+      page.presented = true
+      for (const presented of [...page.waiting]) presented()
+      page.waiting.clear()
+    })
+    webContents.invalidate()
+  } catch (error) {
+    // Electron can tear a view down as its page closes or its renderer exits.
+    console.warn(`[browser] Could not draw tab ${id} out of sight:`, error)
+  }
+}
+
+function stopDrawing(browser: Browser, tab: BrowserTab, page: DrawnPage): void {
+  const { window } = page
+  if (!window) return
+  page.window = undefined
+  try {
+    if (!tab.webContents.isDestroyed()) {
+      tab.webContents.endFrameSubscription()
+      tab.webContents.setBackgroundThrottling(true)
+    }
+    const held = window.contentView.children.includes(tab.view)
+    if (held) window.contentView.removeChildView(tab.view)
+    if (tabIsLive(browser, tab) && (tab.id === browser.activeTabId || browser.splitViewContains(tab.id))) {
+      // Below what Hronaut draws over the pages, such as its toasts.
+      if (held) browser.window.contentView.addChildView(tab.view, 0)
+      browser.layout()
+    }
+  } catch (error) {
+    console.warn(`[browser] Could not stop drawing tab ${tab.id} out of sight:`, error)
+  } finally {
+    window.destroy()
+  }
+}

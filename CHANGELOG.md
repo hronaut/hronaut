@@ -6,11 +6,16 @@ All notable changes to Hronaut are documented in this file.
 
 ### Changed
 
+- A tab behind another one, or recorded while Hronaut is in the tray or minimized, is recorded at up to 30 frames a second like the tab in front. Hiding Hronaut no longer pauses a recording.
 - Video recordings keep the page's own size up to 1920 × 1080, instead of 1280 × 720, with sharper text. Recording takes about a third of the main process time it took and a fifth of the memory.
+- A page an agent works in runs at full speed when nobody sees it: behind another tab, and while Hronaut is in the tray, minimized or started hidden. Its animations, transitions, timers and lazy loading go on during the agent's calls and for 5 seconds after them, where they used to stop or slow to once a second. A page no agent uses still rests.
+- Agents can hold keys, play key sequences, turn the wheel, use touch and watch a page's frames while Hronaut is in the tray or minimized.
 - Thumbnails in Home's Tabs view are sharp on high-density displays.
 
 ### Fixed
 
+- The first screenshot of a page nobody sees no longer takes a second, hovering in it no longer 5 seconds, and waiting for its next frame no longer times out.
+- Capturing a page while Hronaut is in the tray opens no window off screen, which on Wayland could take the keyboard from the app in front.
 - Home's Tabs view shows a thumbnail for tabs an agent opened in the background, and brings old ones up to date while it is open.
 - A tab keeps its thumbnail when an agent opens another page in it while you work in another application.
 

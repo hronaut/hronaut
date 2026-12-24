@@ -38,12 +38,13 @@ Hronaut's own controls into a download directory Hronaut cannot write to asks wh
 and `browser_video` then reports its filename without the folder the person chose. An export may take
 five minutes, or 300 ms a frame for a longer video, and ends at once if its encoder's renderer stops.
 
-Keep Hronaut visible and each recording viewport at a fixed size. The source tab
-need not be selected. Background frames reuse the existing per-tab rendering
-surface and queue; this remains bounded sampled video, not a guaranteed frame rate.
+Keep each recording viewport at a fixed size. The source tab need not be selected
+and Hronaut need not be visible: a tab behind another one, or recorded while Hronaut
+is in the tray or minimized, is drawn out of sight for as long as it is recorded.
+This remains bounded sampled video, not a guaranteed frame rate.
 Same-origin navigation is supported; a frame spanning a navigation is discarded.
-Resizing, loss of access, a hidden/minimized Hronaut window, trusted UI occlusion,
-a held/sleeping page, or an unavailable renderer pauses capture. Active recordings
+Resizing, loss of access, trusted UI covering a tab the window shows,
+a frozen or sleeping page, or an unavailable renderer pauses capture. Active recordings
 are protected from Memory Saver. System suspend pauses them without automatic
 resume; recording during OS sleep is unsupported. A gap of more than three seconds
 without usable frames pauses and trims the unsampled tail, rather than claiming

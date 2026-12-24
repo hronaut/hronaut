@@ -5,11 +5,12 @@ import type { VideoCapture, VideoCaptureResult, VideoCaptureSizes } from '../vid
 import type { Browser } from '../browser.js'
 import type { BrowserTab } from '../browser-tab.js'
 import { findTab } from '../browser-core.js'
+import { keepPageDrawn, pageDrawnOutOfSight, pageShownInWindow } from '../page-drawing/page-drawing.js'
 import { withRenderableTab } from '../renderable-tab/renderable-tab.js'
 import { openVideoEncoderWindow, type VideoEncoderWindow } from './video-encoder-window.js'
 
-/** A page Hronaut does not draw is captured by copying it, which costs the main process ~30 ms, so not more often. */
-const HIDDEN_CAPTURE_INTERVAL_MS = 1000 / 12
+/** Until a page's frames arrive it is copied, which costs the main process ~30 ms, so not more often. */
+const COPY_INTERVAL_MS = 1000 / 12
 
 /** Frames that could not start or that ended are asked for again after this. */
 const LISTEN_RETRY_MS = 1000
@@ -28,11 +29,11 @@ function frameSize(width: number, height: number): PageSize {
 
 /**
  * The frames of one recording. A hidden page of Hronaut's receives the tab's frames from Chromium as they are drawn and
- * encodes them, so the main process only collects encoded bytes. A tab in the background, which Chromium does not draw,
- * is copied instead, and so is a drawn tab for its first frame and until its frames arrive. A sample with nothing newly
+ * encodes them, so the main process only collects encoded bytes. A tab behind another one or in the tray is kept drawn
+ * out of sight meanwhile. The page is copied for its first frame and while no frames arrive. A sample with nothing newly
  * drawn repeats the last frame; one whose frame was drawn for a page still loading or replaced has none, so a long
- * load pauses the recording as a gap. Frames come only while Hronaut is visible and the tab stays awake and running,
- * at its origin, in its workspace and at its first viewport size.
+ * load pauses the recording as a gap. Frames come only while the tab stays awake, running and not covered by
+ * Hronaut's own overlays, at its origin, in its workspace and at its first viewport size.
  */
 export function videoCaptureSource(browser: Browser, tab: BrowserTab, origin: string, workspaceId: string | undefined): VideoCapture {
   // The size of the page's view while it is drawn, the copied image's size, and the size of the recording's frames, each
@@ -40,12 +41,13 @@ export function videoCaptureSource(browser: Browser, tab: BrowserTab, origin: st
   const sizes: VideoCaptureSizes = {}
   let encoder: VideoEncoderWindow | undefined
   let released = false
+  let letPageRest: (() => void) | undefined
   let begun = false
   let frames: 'off' | 'starting' | 'on' = 'off'
   let framesFailedAt = -Infinity
   // The document generation shown to the encoder, and since when its page is loaded and drawn: older frames may show
   // the page before it.
-  let settled: { generation: number; drawn: boolean; at: number } | undefined
+  let settled: { generation: number; drawn: ReturnType<typeof drawnIn>; at: number } | undefined
   // The document generation the last frame showed, so a repeat never stands in for another document's page.
   let shownGeneration: number | undefined
   // A frame the recording did not get leaves the next ones undecodable, so the next one starts anew.
@@ -59,7 +61,7 @@ export function videoCaptureSource(browser: Browser, tab: BrowserTab, origin: st
       throw new LocalizedError('video.errors.tabUnavailable')
     }
     if (!/^https?:/.test(tab.url) || new URL(tab.url).origin !== origin || tab.sleeping || tab.pageLifecycleState !== 'active'
-      || tab.webContents.isCrashed() || !browser.window.isVisible() || browser.window.isMinimized() || browser.browserContentOccluded) {
+      || tab.webContents.isCrashed() || (browser.browserContentOccluded && pageShownInWindow(browser, tab))) {
       throw new Error(message)
     }
   }
@@ -67,7 +69,11 @@ export function videoCaptureSource(browser: Browser, tab: BrowserTab, origin: st
     if (fixed && (width !== fixed.width || height !== fixed.height)) throw new Error('Restore the original viewport size before resuming')
     return fixed ?? { width, height }
   }
-  const drawn = (): boolean => tab.view.getVisible() && (browser.activeTabId === tab.id || browser.splitViewContains(tab.id))
+  /** Where the page is drawn now; undefined while it moves between the two windows or a tab just opened has no view yet. */
+  const drawnIn = (): 'window' | 'out-of-sight' | undefined => {
+    if (pageDrawnOutOfSight(browser, tab)) return 'out-of-sight'
+    return pageShownInWindow(browser, tab) && tab.view.getVisible() ? 'window' : undefined
+  }
   const current = (generation: number): boolean => generation === tab.navigationGeneration && !tab.webContents.isLoadingMainFrame()
   // The last frame again, while it still shows the page: not before the first frame, or once another document replaced it.
   const repeat = (): VideoCaptureResult => shownGeneration === tab.navigationGeneration ? 'unchanged' : null
@@ -95,7 +101,7 @@ export function videoCaptureSource(browser: Browser, tab: BrowserTab, origin: st
 
   const byCopy = async (window: VideoEncoderWindow): Promise<VideoCaptureResult> => {
     // Between copies the last frame repeats, unless the last copy found the page loading or replaced.
-    if (performance.now() - lastCopyAt < HIDDEN_CAPTURE_INTERVAL_MS) return lastCopyEmpty ? null : repeat()
+    if (performance.now() - lastCopyAt < COPY_INTERVAL_MS) return lastCopyEmpty ? null : repeat()
     lastCopyAt = performance.now()
     const startedAt = Date.now()
     const generation = tab.navigationGeneration
@@ -123,18 +129,18 @@ export function videoCaptureSource(browser: Browser, tab: BrowserTab, origin: st
   }
 
   const capture: VideoCapture = async () => {
-    checkTab('Keep Hronaut visible and the recording tab awake at its original origin')
+    checkTab('Keep the recording tab awake and uncovered at its original origin')
     const generation = tab.navigationGeneration
     if (tab.webContents.isLoadingMainFrame()) {
       settled = undefined
       return null
     }
-    const isDrawn = drawn()
-    if (settled?.generation !== generation || settled.drawn !== isDrawn) settled = { generation, drawn: isDrawn, at: Date.now() }
-    if (isDrawn) sizes.view = sameSize(sizes.view, tab.view.getBounds())
+    const drawn = drawnIn()
+    if (settled?.generation !== generation || settled.drawn !== drawn) settled = { generation, drawn, at: Date.now() }
+    if (drawn) sizes.view = sameSize(sizes.view, tab.view.getBounds())
     const window = open()
-    if (isDrawn && begun) listen(window)
-    if (!isDrawn || !begun || frames !== 'on') return byCopy(window)
+    if (drawn && begun) listen(window)
+    if (!drawn || !begun || frames !== 'on') return byCopy(window)
     const key = needsKey
     needsKey = true
     const frame = await window.take(Math.max(settled.at, copiedAt), shownGeneration === generation, key)
@@ -148,9 +154,15 @@ export function videoCaptureSource(browser: Browser, tab: BrowserTab, origin: st
     // A document that drew no frame of its own since it loaded is copied, so the page it replaced is not repeated.
     return shownGeneration === generation && current(generation) ? repeat() : byCopy(window)
   }
-  capture.prepare = async () => { await open().ready }
+  capture.prepare = async () => {
+    const window = open()
+    // Drawn for as long as it is recorded, also behind another tab and while Hronaut is in the tray.
+    letPageRest ??= keepPageDrawn(browser, tab)
+    await window.ready
+  }
   capture.release = () => {
     released = true
+    letPageRest?.()
     encoder?.close()
     encoder = undefined
   }

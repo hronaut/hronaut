@@ -52,7 +52,7 @@ export const enUSVideoRecorder = {
   title: 'Video recorder',
   description: 'Compose clips with sound, captions and camera moves',
   privacy: 'Starting records the target tab’s page content, including personal data. Use a demo account and review before sharing.',
-  limits: 'WebM / VP9 + optional Opus audio · up to 2 minutes · 1920 × 1080 · up to 30 fps. Up to three tabs can record independently. Keep Hronaut visible and each source size unchanged. Hidden windows, trusted overlays and sleep pause capture. Raw recordings disappear when the tab closes.',
+  limits: 'WebM / VP9 + optional Opus audio · up to 2 minutes · 1920 × 1080 · up to 30 fps. Up to three tabs can record independently, also in the background and with Hronaut in the tray. Keep each source size unchanged. Trusted overlays over a shown tab and sleep pause capture. Raw recordings disappear when the tab closes.',
   status: {
     idle: 'Ready to record',
     recording: 'Recording video',
@@ -62,7 +62,7 @@ export const enUSVideoRecorder = {
   },
   notices: {
     gap: 'Capture paused after a gap without frames. Resume the video to continue.',
-    conditions: 'Capture paused. Keep Hronaut visible and the source tab awake, on the website origin and at the size it started with, with recording access available.',
+    conditions: 'Capture paused. Keep the source tab awake and uncovered, on the website origin and at the size it started with, with recording access available.',
     sleep: 'Capture paused while the computer slept. Resume the video to continue.',
     durationLimit: 'Recording reached its two-minute limit.',
     sizeLimit: 'Recording reached its 256 MiB limit.'
