@@ -20,6 +20,8 @@ export const HOME_IPC = {
   tabs: 'hronaut-home:tabs' as InvokeChannel<[], HomeTabsState>,
   /** Home → main: the last frames kept of the given tabs, a sleeping tab's from before it slept; never captured anew. */
   tabPreviews: 'hronaut-home:tab-previews' as InvokeChannel<[tabIds: string[]], BrowserTabOverviewPreview[]>,
+  /** Home → main: the cards in view now, whose background tabs get a new picture where theirs is missing or old. */
+  refreshTabPreviews: 'hronaut-home:refresh-tab-previews' as InvokeChannel<[tabIds: string[]], void>,
   /** Home → main: a bounded full-page picture of an awake, loaded tab. */
   tabPagePreview: 'hronaut-home:tab-page-preview' as InvokeChannel<[tabId: string], BrowserTabOverviewPreview>,
   /** Home → main: opens, closes, pins, labels or reopens a tab, restores or deletes an archived workspace. */

@@ -75,3 +75,24 @@ test('keeps every tab picture within the resource budget, a noisy page included'
   await expect(results.locator('.tab-card-preview > img')).toHaveCount(2)
   await home.screenshot({ path: testInfo.outputPath('thumbnails-noise.png') })
 })
+
+test('pictures tabs opened in the background once the Tabs view shows them, with the window unfocused, and tells their pages nothing', async ({ appWindow, electronApp }) => {
+  await electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(1900, 1100))
+  const html = '<!doctype html><title>Background</title><style>body{margin:0;background:#26d65b}</style>'
+    + '<script>window.seen=[];document.addEventListener("visibilitychange",()=>seen.push(document.visibilityState))</script>'
+  const ids: string[] = []
+  for (const n of [1, 2, 3]) {
+    const url = `data:text/html,${encodeURIComponent(`${html}<p>${n}</p>`)}`
+    await appWindow.evaluate(`window.hronaut.newTab({ url: ${JSON.stringify(url)}, active: false }).then(() => undefined)`)
+    const tabId = () => appWindow.evaluate<string | undefined>(`window.hronaut.getState().then(state => state.tabs.find(tab => tab.url === ${JSON.stringify(url)} && !tab.loading)?.id)`)
+    await expect.poll(tabId).toBeTruthy()
+    ids.push((await tabId())!)
+  }
+  const { results } = await openTabsView(appWindow, electronApp)
+  await electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.blur())
+  await expect(results.locator('.tab-card-preview > img')).toHaveCount(3)
+  for (const id of ids) expectBounded((await preview(appWindow, id))!, 480, 300)
+  const seen = await electronApp.evaluate(({ webContents }) => Promise.all(webContents.getAllWebContents()
+    .filter(contents => contents.getTitle() === 'Background').map(contents => contents.executeJavaScript('window.seen') as Promise<string[]>)))
+  expect(seen).toEqual([[], [], []])
+})

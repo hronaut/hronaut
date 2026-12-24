@@ -12,7 +12,7 @@ import type { Browser } from '../browser.js'
 import { findTab, getTab } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
 import {
-  keepBackgroundTabOverviewPreview, TAB_OVERVIEW_PREVIEW_SIZE, type BackgroundTabFrame
+  keepBackgroundTabOverviewPreview, tabOverviewPreviewSize, type BackgroundTabFrame
 } from '../tab-overview-previews/tab-overview-previews.js'
 import { visualCompareContext } from '../visual-compare/visual-capture.js'
 import { withDebugger } from '../debugger-lease/debugger-lease.js'
@@ -20,7 +20,7 @@ import { captureTabPage } from '../element-comments/comment-marks.js'
 import { dismissAgentPointer } from '../agent-pointer/agent-pointer.js'
 import { validateTarget } from '../input-targets/input-targets.js'
 import { screenshotPixelRatio } from './screenshot-scale.js'
-import { encodePng, encodePngAndPreview, encodePreview, type EncodedPng } from './image-encoder.js'
+import { encodePng, encodePngAndPreview, encodePreview, type EncodedPng, type PreviewSize } from './image-encoder.js'
 import { screenshotClipInPage, screenshotTargetClipInPage } from './screenshots.page.js'
 
 const SCREENSHOT_ANNOTATION_WORLD_ID = ISOLATED_WORLDS.screenshotAnnotation
@@ -138,15 +138,17 @@ export async function screenshot(browser: Browser, options: BrowserScreenshotOpt
   }, options.fullPage ? 'surface' : 'presented-frame')
   // Encoded once the tab is let go, so that its next capture need not wait for the encoder.
   const { background } = shot
+  const cardSize = background && tabOverviewPreviewSize(browser)
   if (!('image' in result)) {
-    if (background) keepBackgroundTabOverviewPreview(browser, tab, encodePreview(background.captured, TAB_OVERVIEW_PREVIEW_SIZE), background)
+    if (background && cardSize) keepBackgroundTabOverviewPreview(browser, tab, encodePreview(background.captured, cardSize), background)
     return result
   }
   // The tab's preview comes from the PNG's own pixels, read once for both, unless the screenshot is smaller than it.
-  const previewFromPng = background !== undefined && sameSize(previewSize(result.image), previewSize(background.captured))
-  const encoded = encodePngAndPreview(result.image, previewFromPng ? TAB_OVERVIEW_PREVIEW_SIZE : undefined)
-  if (background) {
-    const preview = previewFromPng ? encoded.preview : encodePreview(background.captured, TAB_OVERVIEW_PREVIEW_SIZE)
+  const previewFromPng = background !== undefined && cardSize !== undefined
+    && sameSize(previewSize(result.image, cardSize), previewSize(background.captured, cardSize))
+  const encoded = encodePngAndPreview(result.image, previewFromPng ? cardSize : undefined)
+  if (background && cardSize) {
+    const preview = previewFromPng ? encoded.preview : encodePreview(background.captured, cardSize)
     keepBackgroundTabOverviewPreview(browser, tab, preview, background)
   }
   const png = await encoded.png
@@ -182,9 +184,9 @@ async function captureClip(
 }
 
 /** The size of a tab's preview made from the image. */
-function previewSize(image: NativeImage): { width: number; height: number } {
+function previewSize(image: NativeImage, cardSize: PreviewSize): { width: number; height: number } {
   const { width, height } = image.getSize()
-  return boundedScreenshotSize(width, height, TAB_OVERVIEW_PREVIEW_SIZE.maxWidth, TAB_OVERVIEW_PREVIEW_SIZE.maxHeight)
+  return boundedScreenshotSize(width, height, cardSize.maxWidth, cardSize.maxHeight)
 }
 
 function sameSize(first: { width: number; height: number }, second: { width: number; height: number }): boolean {

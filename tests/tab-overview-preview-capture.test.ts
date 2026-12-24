@@ -1,14 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Browser } from '../src/main/browser/browser.js'
 
-vi.mock('electron', () => ({ nativeImage: {} }))
+const display = vi.hoisted(() => ({ scaleFactor: 1 }))
+vi.mock('electron', () => ({ nativeImage: {}, screen: { getDisplayMatching: () => display } }))
 /** The worker's encoding of a frame, which each test answers when it likes. */
 const encoder = vi.hoisted(() => ({ encodePreview: (() => Promise.resolve(undefined)) as (...args: unknown[]) => Promise<unknown> }))
 vi.mock('../src/main/browser/screenshots/image-encoder.js', () => ({ encodePreview: (...args: unknown[]) => encoder.encodePreview(...args) }))
 
 const { NativePreviewCapture } = await import('../src/main/browser/native-preview-capture.js')
-const { keepBackgroundTabOverviewPreview, performTabOverviewPreviewCapture, previewTimersOf, scheduleTabOverviewPreview, storeTabOverviewPreview } =
-  await import('../src/main/browser/tab-overview-previews/tab-overview-previews.js')
+const {
+  keepBackgroundTabOverviewPreview, performTabOverviewPreviewCapture, previewTimersOf, scheduleTabOverviewPreview, storeTabOverviewPreview,
+  tabOverviewPreviewSize
+} = await import('../src/main/browser/tab-overview-previews/tab-overview-previews.js')
 type Tab = Parameters<typeof performTabOverviewPreviewCapture>[1]
 
 function deferred() {
@@ -27,7 +30,7 @@ function busyTab() {
   const nativePreviewCapture = new NativePreviewCapture(2_000)
   const browser = {
     destroyed: false,
-    window: { isDestroyed: () => false, isVisible: () => true, isFocused: () => true, isMinimized: () => false },
+    window: { isDestroyed: () => false, isVisible: () => true, isMinimized: () => false, getBounds: () => ({}) },
     tabs: new Map([[tab.id, tab]]),
     browserContentOccluded: false,
     activeTabId: tab.id,
@@ -53,6 +56,13 @@ describe('tab overview preview capture', () => {
     finishOther()
     await vi.waitFor(() => expect(scheduled()).toBe(true))
     clearTimeout(previewTimersOf(browser).get(tab.id))
+  })
+
+  it('is as large as its card on the display of the window, up to twice, so that it stays sharp there', () => {
+    const { browser } = busyTab()
+    const sizes = [1, 1.5, 2, 3].map(scaleFactor => { display.scaleFactor = scaleFactor; return tabOverviewPreviewSize(browser) })
+    display.scaleFactor = 1
+    expect(sizes.map(({ maxWidth, maxHeight }) => [maxWidth, maxHeight])).toEqual([[480, 300], [720, 450], [960, 600], [960, 600]])
   })
 
   it('leaves it to a newer capture that took over meanwhile', async () => {
@@ -176,7 +186,6 @@ describe('tab overview preview capture', () => {
       const capture = performTabOverviewPreviewCapture(browser, tab, 1)
       await encoding()
       Object.assign(browser, { activeTabId: 'home' })
-      Object.assign(browser.window, { isFocused: () => false })
       encode()
       await capture
       expect(previews.get(tab.id)).toMatchObject({ dataUrl: `data:image/jpeg;base64,${Buffer.from('jpeg').toString('base64')}` })

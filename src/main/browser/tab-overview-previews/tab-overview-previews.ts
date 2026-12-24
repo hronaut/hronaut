@@ -1,4 +1,4 @@
-import { nativeImage } from 'electron'
+import { nativeImage, screen } from 'electron'
 import { boundedScreenshotSize, fullPageScreenshotBounds } from '../../../shared/screenshot.js'
 import type { BrowserTabOverviewPreview } from '../../../shared/types.js'
 import { LocalizedError } from '../../localized-error.js'
@@ -27,8 +27,8 @@ export interface TabOverviewPreviewCaptureRequest<Tab> {
   sequence: number
 }
 
-/** A tab's picture in Home's Tabs view: its frame in view, made to fit 480x300, as a JPEG of quality 65. */
-export const TAB_OVERVIEW_PREVIEW_SIZE: PreviewSize = { maxWidth: 480, maxHeight: 300, quality: 65 }
+/** The most a card's picture is enlarged for a high-density display; past twice, a card shows no more detail. */
+const MAX_TAB_OVERVIEW_PREVIEW_SCALE = 2
 const MAX_TAB_OVERVIEW_PREVIEW_BYTES = 256 * 1024
 const MAX_TAB_OVERVIEW_PAGE_WIDTH = 1_440
 const MAX_TAB_OVERVIEW_PAGE_HEIGHT = 12_000
@@ -40,6 +40,20 @@ const MAX_TAB_OVERVIEW_PAGE_CAPTURES = 2
 const TAB_OVERVIEW_PREVIEW_SETTLE_MS = 250
 /** The revision of the latest stored frame, of any tab; each new frame takes the next one. */
 let lastPreviewRevision = 0
+
+function tabOverviewPreviewScale(browser: Browser): number {
+  const { scaleFactor } = screen.getDisplayMatching(browser.window.getBounds())
+  return Math.min(MAX_TAB_OVERVIEW_PREVIEW_SCALE, Math.max(1, scaleFactor))
+}
+
+/**
+ * A tab's picture in Home's Tabs view: its frame in view, made to fit 480x300 at the scale of the window's display, so
+ * that cards stay sharp there, as a JPEG of quality 65.
+ */
+export function tabOverviewPreviewSize(browser: Browser): PreviewSize {
+  const scale = tabOverviewPreviewScale(browser)
+  return { maxWidth: Math.round(480 * scale), maxHeight: Math.round(300 * scale), quality: 65 }
+}
 
 /**
  * The last-good frames of the given tabs for Home's Tabs view, each from when its tab was last in view, a sleeping
@@ -233,8 +247,8 @@ export async function performTabOverviewPreviewCapture(browser: Browser, tab: Br
     && !browser.window.isDestroyed()
     && findTab(browser, tab.id) === tab
     && !tab.webContents.isDestroyed()
+    // Not only while it is focused: an agent works in the page while the person is in another application.
     && browser.window.isVisible()
-    && browser.window.isFocused()
     // A minimized window shows its page only while another capture holds it in view, as an agent's screenshot does.
     && !browser.window.isMinimized()
     && !tab.sleeping
@@ -263,7 +277,7 @@ export async function performTabOverviewPreviewCapture(browser: Browser, tab: Br
   if (!captured || !isEligible() || tab.navigationGeneration !== navigationGeneration || captured.isEmpty()) return
   // The frame was the tab's in view when captured. Leaving the tab while it is encoded, such as for Home's Tabs view,
   // keeps it: only a newer capture of the tab replaces it.
-  const preview = await encodePreview(captured, TAB_OVERVIEW_PREVIEW_SIZE)
+  const preview = await encodePreview(captured, tabOverviewPreviewSize(browser))
   storeTabOverviewPreview(browser, tab, preview, navigationGeneration, () => tab.overviewPreviewSequence === sequence)
 }
 
@@ -308,7 +322,7 @@ export function storeTabOverviewPreview(
     || browser.destroyed
     || findTab(browser, tab.id) !== tab
     || tab.navigationGeneration !== navigationGeneration
-    || preview.jpeg.length > MAX_TAB_OVERVIEW_PREVIEW_BYTES
+    || preview.jpeg.length > MAX_TAB_OVERVIEW_PREVIEW_BYTES * tabOverviewPreviewScale(browser) ** 2
   ) return
   const frame = {
     tabId: tab.id,

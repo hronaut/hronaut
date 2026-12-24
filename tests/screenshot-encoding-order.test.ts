@@ -7,7 +7,8 @@ import { describe, expect, it, vi } from 'vitest'
 const order = vi.hoisted(() => [] as string[])
 vi.mock('electron', () => ({
   session: {}, WebContentsView: class {}, shell: {}, app: { getPath: () => '/tmp' },
-  nativeImage: { createFromBitmap: () => ({ name: 'annotated' }) }
+  nativeImage: { createFromBitmap: () => ({ name: 'annotated' }) },
+  screen: { getDisplayMatching: () => ({ scaleFactor: 1 }) }
 }))
 vi.mock('../src/main/browser/renderable-tab/renderable-tab.js', () => ({
   withRenderableTab: async (_browser: unknown, _tab: unknown, run: () => Promise<unknown>) => {
@@ -79,6 +80,7 @@ function fixture({ background = false, width = 2, height = 1 } = {}) {
   const tab = { id: 'tab-1', loading: false, navigationGeneration: 1, overviewPreviewSequence: 1, webContents }
   return Object.assign(Object.create(Browser.prototype), {
     tabs: new Map([[tab.id, tab]]),
+    window: { getBounds: () => ({}) },
     activeTabId: background ? 'tab-2' : tab.id,
     splitViewContains: () => false,
     cssStatePreview: { active: () => false },
