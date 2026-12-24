@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { BrowserImportExistingChoice, BrowserImportPreview, BrowserImportProfile, BrowserImportResult } from '../../shared/browser-import.js'
+import type { BrowserImportPreview, BrowserImportProfile, BrowserImportResult } from '../../shared/browser-import.js'
 import { BrowserImportError, type CookieSnapshot, type DestinationSites, type ImportProfile, type ImportSite } from './contracts.js'
 import { groupImportSites, hostsOverlap } from './sites.js'
 import { isTrackerSite } from './trackers.js'
@@ -11,7 +11,7 @@ interface ImportPorts {
   consent(profile: BrowserImportProfile, destination: ImportDestination): Promise<boolean>
   read(profile: ImportProfile, signal: AbortSignal): Promise<CookieSnapshot>
   inspect(destination: ImportDestination): Promise<DestinationSites>
-  write(destination: ImportDestination, sites: ImportSite[], existing: BrowserImportExistingChoice): Promise<BrowserImportResult>
+  write(destination: ImportDestination, sites: ImportSite[]): Promise<BrowserImportResult>
 }
 /** A preview's expiry shows on the wall clock; it ends on the monotonic clock, which a clock set back or forward does not move. */
 interface PreviewState {
@@ -83,17 +83,19 @@ export class BrowserImportService {
     const expiresAt = Date.now() + LIFETIME
     this.previewState = { id, destination, sites, expiresAt, deadlineMonotonic: performance.now() + LIFETIME }
     clearTimeout(this.timer); this.timer = setTimeout(() => this.cancel(), LIFETIME); this.timer.unref()
-    const listed = sites.map(({ domain, hosts, cookies }) => {
+    const listed = sites.map(site => {
+      const { domain, hosts, cookies } = site
       const used = hosts.flatMap(host => snapshot.lastUsed.get(host) ?? [])
       const status = !cookies.some(held.allowed) ? 'blocked' as const
         : hosts.some(host => held.hosts.some(known => hostsOverlap(host, known))) ? 'existing' as const : 'new' as const
+      site.replace = status === 'existing'
       return { domain, hosts, lastUsed: used.length ? Math.max(...used) : null, tracker: isTrackerSite(domain), status }
     })
     // The websites the person uses come first; the rest of the list is in no order a person would look for.
     listed.sort((a, b) => (b.lastUsed ?? 0) - (a.lastUsed ?? 0) || a.domain.localeCompare(b.domain))
     return { id, expiresAt, skipped: snapshot.skipped, sites: listed }
   }
-  async commit(id: string, domains: string[], existing: BrowserImportExistingChoice): Promise<BrowserImportResult> {
+  async commit(id: string, domains: string[]): Promise<BrowserImportResult> {
     if (this.committing) throw new BrowserImportError('busy')
     const preview = this.previewState
     if (!preview || preview.id !== id) throw new BrowserImportError('expired')
@@ -105,7 +107,7 @@ export class BrowserImportService {
     const sites = preview.sites.filter(site => selected.has(site.domain))
     // Consume before dispatch. Cancellation cannot authorize a second write.
     this.previewState = null; clearTimeout(this.timer); this.committing = true
-    try { return await this.ports.write(preview.destination, sites, existing) }
+    try { return await this.ports.write(preview.destination, sites) }
     finally { clearSecrets(preview.sites); this.committing = false; this.cancel() }
   }
 }

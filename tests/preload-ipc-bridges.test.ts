@@ -162,7 +162,7 @@ const invokes: Array<[api: string, method: string, args: unknown[], channel: str
   ['hronaut', 'showWorkspaceContextMenu', ['workspace-1'], 'browser:show-workspace-context-menu', ['workspace-1']],
   ['hronaut', 'browserImport.list', ['workspace-1'], 'browser-import:list', ['workspace-1']],
   ['hronaut', 'browserImport.preview', ['workspace-1', 'c0ffee00-0000-4000-8000-000000000002'], 'browser-import:preview', ['workspace-1', 'c0ffee00-0000-4000-8000-000000000002']],
-  ['hronaut', 'browserImport.commit', ['c0ffee00-0000-4000-8000-000000000003', ['example.com'], 'replace'], 'browser-import:commit', ['c0ffee00-0000-4000-8000-000000000003', ['example.com'], 'replace']],
+  ['hronaut', 'browserImport.commit', ['c0ffee00-0000-4000-8000-000000000003', ['example.com']], 'browser-import:commit', ['c0ffee00-0000-4000-8000-000000000003', ['example.com']]],
   ['hronaut', 'browserImport.cancel', [], 'browser-import:cancel', []],
   ['hronaut', 'getState', [], 'browser:get-state', []],
   ['hronaut', 'openHome', [], 'browser:open-home', []],

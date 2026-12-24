@@ -1,5 +1,5 @@
 import { session, type Cookie } from 'electron'
-import type { BrowserImportExistingChoice, BrowserImportResult } from '../../../shared/browser-import.js'
+import type { BrowserImportResult } from '../../../shared/browser-import.js'
 import { BrowserImportError, type DestinationSites, type ImportSite } from '../../browser-import/contracts.js'
 import type { ImportDestination } from '../../browser-import/service.js'
 import { cookieHost } from '../../browser-import/sites.js'
@@ -54,7 +54,7 @@ export async function inspectImportDestination(browser: Browser, destination: Im
  * destination must still match its fingerprint when the write starts.
  */
 export async function importBrowserCookies(
-  browser: Browser, destination: ImportDestination, sites: ImportSite[], existing: BrowserImportExistingChoice
+  browser: Browser, destination: ImportDestination, sites: ImportSite[]
 ): Promise<BrowserImportResult> {
   const id = destination.id
   if (!browser.mcpTabGroups.has(id) && !browser.savedTabGroups.has(id)) throw new BrowserImportError('expired')
@@ -71,7 +71,7 @@ export async function importBrowserCookies(
       sessionCookiesOf(browser).importing.add(target)
       try {
         const { origins, ...result } = await writeImportedCookies(target, sites, {
-          origins: group.origins, allowed: cookie => cookieAllowed(group.navigationPolicy, cookie), existing
+          origins: group.origins, allowed: cookie => cookieAllowed(group.navigationPolicy, cookie)
         })
         if (origins.length) {
           group.origins = normalizeWorkspaceStorageOrigins([...group.origins, ...origins])

@@ -29,7 +29,7 @@ As in Chrome, a password field's context menu offers **Suggest Strong Password**
 On Linux, choose **Import from browser…** from a workspace's context menu, or
 open **Manage workspace → Browser data** and choose the destination. Archived
 workspaces are available through Home's Browser data transfer controls; select
-that workspace as the import destination. Choose a profile of Chrome, Chromium,
+that workspace as the import destination. Pick a profile of Chrome, Chromium,
 Brave, Edge, Vivaldi, Opera, Firefox, Zen or LibreWolf, approve the native
 permission to read cookies, then select sites using search, individual checkboxes,
 or Select all. Nothing is imported by the read permission alone. Site selections
@@ -49,10 +49,10 @@ are found in `~/.mozilla/firefox` and in `mozilla/firefox` under
 `XDG_CONFIG_HOME` (else `~/.config`). Chromium and Firefox profiles are also found
 in their Snap and Flatpak folders.
 
-Choose **Import into “Workspace name”**. Active and archived workspaces are
+Choose **Import**. Active and archived workspaces are
 supported, including workspaces with service workers. Open tabs stay open and
 unsaved forms are retained until you reload a site to use its imported sign-in.
-An archived workspace can be restored from the result screen. Workspaces can
+An archived workspace can be restored from the result. Workspaces can
 also be archived when they have no tabs; their browser data remains available.
 Imports are one-time local copies and
 never change the source browser. Source profiles and import operations have no
@@ -63,10 +63,11 @@ The importer copies supported cookies, preserving their scope and attributes.
 A cookie that would expire more than 400 days after the import, longer than
 Chromium keeps one, imports to expire after 400 days.
 A site the workspace already has cookies or known storage for is marked **Already
-has data here**. When one is selected, choose **Replace it**, which removes the
-site's other cookies from the workspace once the imported ones are saved, or
-**Keep it and skip these sites**. Site storage such as local storage is kept
-either way. Hosts outside the destination's site rules are never imported.
+has data here**. Selecting it changes the mark to **Replaces its cookies here**:
+the import removes the site's other cookies from the workspace once the imported
+ones are saved. Leave it unselected to keep what is there. Site storage such as
+local storage is kept either way, and a site that got its data only after the list
+was read is kept and reported. Hosts outside the destination's site rules are never imported.
 Existing cookies are rechecked before each site's import, and a cookie a page
 changed meanwhile is not removed. Live pages and workers can still change cookies
 while an import runs, so this is a best-effort copy, not an atomic snapshot. Passwords, local storage, IndexedDB,

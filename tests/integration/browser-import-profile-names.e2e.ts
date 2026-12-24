@@ -44,20 +44,17 @@ test('shows browser display names and preserves the selected duplicate-name prof
     })
     await electronApp.evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows()[0]!.webContents.send('browser:home-workspace-editor', { view: 'import', workspaceId: id }), target)
     const panel = appWindow.getByTestId('browser-import-panel')
-    const picker = panel.locator('.browser-import-profiles label')
+    const picker = panel.locator('.browser-import-sources button')
     await expect(picker).toHaveCount(4)
     expect(await picker.evaluateAll(rows => rows.map(row => [...row.querySelectorAll('strong, small')].map(part => part.textContent).join(' · ')))).toEqual([
       'Google Chrome · Avery · Default', 'Google Chrome · Avery · Profile 10',
       'Google Chrome · Personal · Profile 2', 'Firefox · 個人 🚀 · fixture'
     ])
-    const ids = await picker.evaluateAll(options => options.map(option => option.querySelector('input')!.value))
-    expect(new Set(ids).size).toBe(4)
-    await panel.getByRole('radio', { name: 'Google Chrome Avery · Profile 10' }).check()
     await appWindow.screenshot({ path: testInfo.outputPath('profile-display-names.png') })
-    await panel.getByRole('button', { name: 'Continue', exact: true }).click()
+    await panel.getByRole('button', { name: 'Google Chrome Avery · Profile 10' }).click()
     await expect.poll(() => trustedDialogHeadline(appWindow)).toContain('Avery · Profile 10')
     await answerTrustedDialog(appWindow, 'Cancel')
-    await expect(panel.getByRole('button', { name: 'Continue', exact: true })).toBeEnabled()
+    await expect(panel.getByRole('heading', { name: 'Choose a browser' })).toBeVisible()
     expect(await panel.textContent()).not.toContain('private-account@example.test')
     expect(await panel.textContent()).not.toContain(fixtureHome)
   } finally {
@@ -96,7 +93,7 @@ test('lists Chrome profiles from the configuration folder XDG_CONFIG_HOME names'
     })
     await electronApp.evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows()[0]!.webContents.send('browser:home-workspace-editor', { view: 'import', workspaceId: id }), target)
     const panel = appWindow.getByTestId('browser-import-panel')
-    await expect(panel.getByRole('radio', { name: 'Google Chrome Configured · Default' })).toBeChecked()
+    await expect(panel.getByRole('button', { name: 'Google Chrome Configured · Default' })).toBeVisible()
   } finally {
     if (changed) await electronApp.evaluate(() => {
       const saved = (globalThis as typeof globalThis & { configHomeEnvironment?: Record<string, string | undefined> }).configHomeEnvironment ?? {}

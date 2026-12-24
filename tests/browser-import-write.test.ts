@@ -5,7 +5,7 @@ import { groupImportSites } from '../src/main/browser-import/sites.js'
 import { writeImportedCookies as writeSites } from '../src/main/browser-import/write.js'
 /** Keeps what the workspace has, as the older cases expect; the replacing cases pass their choice. */
 function writeImportedCookies(target: Session, cookies: Cookie[], origins: string[], allowed: (cookie: Cookie) => boolean, existing: 'keep' | 'replace' = 'keep') {
-  return writeSites(target, groupImportSites(cookies), { origins, allowed, existing })
+  return writeSites(target, groupImportSites(cookies).map(site => ({ ...site, replace: existing === 'replace' })), { origins, allowed })
 }
 const outcomes = (result: Awaited<ReturnType<typeof writeSites>>) => Object.fromEntries(result.sites.map(site => [site.domain, site.outcome]))
 function cookie(domain: string, value = 'new'): Cookie { return { domain, value, name: 'session', path: '/', secure: true, httpOnly: true, hostOnly: !domain.startsWith('.'), session: true, sameSite: 'lax' } }

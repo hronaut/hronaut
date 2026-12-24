@@ -24,6 +24,8 @@ export interface ImportSite {
   domain: string
   hosts: string[]
   cookies: Cookie[]
+  /** The person saw that the workspace has data for the site, so choosing it replaces the site's cookies there. */
+  replace: boolean
 }
 
 /** What the destination workspace holds and allows, read when the sites are listed. */

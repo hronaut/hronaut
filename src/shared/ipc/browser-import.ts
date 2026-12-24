@@ -1,5 +1,4 @@
 import type {
-  BrowserImportExistingChoice,
   BrowserImportPreview,
   BrowserImportProfile,
   BrowserImportResponse,
@@ -15,7 +14,7 @@ export const BROWSER_IMPORT_IPC = {
   preview: 'browser-import:preview' as InvokeChannel<[workspaceId: string, profileId: string], BrowserImportResponse<BrowserImportPreview | null>>,
   /** Main window → main: imports the previewed sign-ins of these sites. */
   commit: 'browser-import:commit' as InvokeChannel<
-    [previewId: string, domains: string[], existing: BrowserImportExistingChoice],
+    [previewId: string, domains: string[]],
     BrowserImportResponse<BrowserImportResult>
   >,
   /** Main window → main: stops the import under way and forgets its preview. */

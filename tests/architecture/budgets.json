@@ -235,7 +235,6 @@
     "src/renderer/src/agent-card.ts": 2,
     "src/renderer/src/components/AppToastRegion.vue": 2,
     "src/renderer/src/components/AppTopbarActions.vue": 1,
-    "src/renderer/src/components/BrowserImportPanel.vue": 4,
     "src/renderer/src/components/BrowserNavigationControls.vue": 1,
     "src/renderer/src/components/BrowserPageActions.vue": 6,
     "src/renderer/src/components/LicenseAskCard.vue": 2,

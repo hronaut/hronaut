@@ -338,11 +338,11 @@ export function registerAppIpc(services: AppIpcServices): void {
       return response === 1
     },
     inspect: destination => inspectImportDestination(tabs(), destination),
-    write: (destination, sites, existing) => fillCredentialWhileMcpPaused({
+    write: (destination, sites) => fillCredentialWhileMcpPaused({
       pausePersistently: () => { setMcpPaused(true) },
       acquireTemporaryPause: acquireTemporaryMcpPause,
       getActiveRequestCount: () => mcpRuntime.server?.getActiveRequestCount() ?? mcpActionTracker.activeCount,
-      fill: () => importBrowserCookies(tabs(), destination, sites, existing)
+      fill: () => importBrowserCookies(tabs(), destination, sites)
     })
   })
   mainWindowRefs.window?.webContents.on('did-start-navigation', (_event, _url, _inPlace, isMainFrame) => { if (isMainFrame) cancelBrowserImport() })

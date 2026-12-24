@@ -31,7 +31,7 @@ export function groupImportSites(cookies: Cookie[]): ImportSite[] {
   for (const cookie of cookies) {
     const host = cookieHost(cookie)
     const domain = siteOf(host)
-    const site = sites.get(domain) ?? { domain, hosts: [], cookies: [] }
+    const site = sites.get(domain) ?? { domain, hosts: [], cookies: [], replace: false }
     if (!site.hosts.includes(host)) site.hosts.push(host)
     site.cookies.push(cookie)
     sites.set(domain, site)

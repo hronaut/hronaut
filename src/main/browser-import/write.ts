@@ -1,5 +1,5 @@
 import type { Cookie, Session } from 'electron'
-import type { BrowserImportExistingChoice, BrowserImportOutcome, BrowserImportResult } from '../../shared/browser-import.js'
+import type { BrowserImportOutcome, BrowserImportResult } from '../../shared/browser-import.js'
 import { cookieDetails, cookieIdentity, isPartitionedCookie, sameCookie } from '../browser/workspace-storage.js'
 import type { ImportSite } from './contracts.js'
 import { cookieHost, hostsOverlap } from './sites.js'
@@ -8,8 +8,6 @@ interface WriteOptions {
   /** The websites known to keep storage in the workspace. */
   origins: string[]
   allowed(cookie: Cookie): boolean
-  /** What happens to a site the workspace already has cookies or storage for. */
-  existing: BrowserImportExistingChoice
 }
 
 /**
@@ -45,7 +43,8 @@ export async function writeImportedCookies(
     })
     const present = foreign.some(cookie => hosts.some(host => hostsOverlap(host, cookieHost(cookie))))
       || storedHosts.some(stored => hosts.some(host => hostsOverlap(host, stored)))
-    if (present && options.existing === 'keep') { outcomes.set(site.domain, 'kept'); continue }
+    // A site that got its data after the person chose it is kept, since the list did not say it would be replaced.
+    if (present && !site.replace) { outcomes.set(site.domain, 'kept'); continue }
 
     for (const cookie of cookies) {
       attempted.set(cookieIdentity(cookie), cookie)

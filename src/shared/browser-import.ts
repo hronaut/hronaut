@@ -18,8 +18,6 @@ export interface BrowserImportPreview {
   skipped: number
   expiresAt: number
 }
-/** What happens to a chosen site the workspace already has data for. */
-export type BrowserImportExistingChoice = 'replace' | 'keep'
 export type BrowserImportOutcome = 'imported' | 'replaced' | 'kept' | 'blocked' | 'failed'
 export interface BrowserImportSiteResult { domain: string; outcome: BrowserImportOutcome }
 export interface BrowserImportResult {
@@ -33,5 +31,6 @@ export interface BrowserImportApi {
   list(workspaceId: string): Promise<BrowserImportResponse<BrowserImportProfile[]>>
   preview(workspaceId: string, profileId: string): Promise<BrowserImportResponse<BrowserImportPreview | null>>
   cancel(): Promise<void>
-  commit(previewId: string, domains: string[], existing: BrowserImportExistingChoice): Promise<BrowserImportResponse<BrowserImportResult>>
+  /** Replaces the cookies of a chosen site the preview marked `existing`; one that got its data since is kept. */
+  commit(previewId: string, domains: string[]): Promise<BrowserImportResponse<BrowserImportResult>>
 }
