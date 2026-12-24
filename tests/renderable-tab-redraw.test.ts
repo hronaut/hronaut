@@ -16,6 +16,13 @@ const electron = vi.hoisted(() => {
   return { PageWindow }
 })
 vi.mock('electron', () => ({ BaseWindow: electron.PageWindow }))
+// The screencast that keeps a page drawn: whether it brings the page's first frame is up to the test.
+vi.mock('../src/main/browser/page-screencast/page-screencast.js', () => ({
+  subscribePageScreencast: async (_browser: unknown, page: { presentsFrame: boolean }, _settings: unknown, listener: { frame(): void }) => {
+    if (page.presentsFrame) listener.frame()
+    return () => undefined
+  }
+}))
 // The page's debugger lease, as the tab in use answers it.
 const lease = vi.hoisted(() => ({ withDebugger: undefined as unknown as Lease }))
 vi.mock('../src/main/browser/debugger-lease/debugger-lease.js', () => ({
@@ -57,8 +64,7 @@ function minimizedTab(options: {
     id: 7,
     isDestroyed: () => false,
     isCrashed: () => false,
-    beginFrameSubscription: vi.fn((_onlyDirty: boolean, callback: () => void) => { if (options.presentsFrame) queueMicrotask(callback) }),
-    endFrameSubscription: vi.fn(),
+    presentsFrame: options.presentsFrame === true,
     invalidate: vi.fn(),
     setBackgroundThrottling: vi.fn(),
     capturePage: vi.fn(() => {

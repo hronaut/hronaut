@@ -22,13 +22,13 @@ a native window any more:
 
 Chromium draws no page outside a window on screen, and merely attaching one to
 a hidden window gives no surface to capture. Measured with Electron 45.8.2 on a
-page that animates all the time, two public settings together change that:
+page that animates all the time, two things together change that:
 
 | Page in a never-shown window | Animation frames a second |
 | --- | --- |
 | As it is | 0 |
 | `setBackgroundThrottling(false)`, changed after the page was attached | 1 |
-| The same, with `beginFrameSubscription` held | 60 |
+| The same, while something takes the page's frames | 60 |
 
 Only a change of the throttling setting makes Chromium look again at whether
 the page shows, so it is turned on and off again after each move. Each page has
@@ -37,9 +37,16 @@ rate. The window is as large as the main one, because a page that lies wholly
 outside its window never learns that its view was resized. Selecting a tab moves its page to the main window, so the page is moved
 back while that window is not on screen.
 
-A page that draws all the time costs about 7% of a core more this way than at
-rest, because its frames are copied to the main process; a still page costs
-nothing. Pages are therefore drawn only during an agent's call or a capture and
+The frames are taken by a reader of the page's DevTools screencast, 16 pixels
+wide, which it shares with `browser_frame_stream`. Electron's own
+`beginFrameSubscription` works too, but copies every frame whole to the main
+process and, in the Electron version above, often ended Hronaut when the page's
+renderer crashed meanwhile (`renderer-exit-guard.e2e.ts`). While the page's
+Developer Tools are open there is no screencast, and the page draws once a
+second.
+
+A page that draws all the time takes the same work it would on screen, and a
+still page costs nothing. Pages are therefore drawn only during an agent's call or a capture and
 for 5 seconds after a call. Playwright turns on focus emulation, which makes hidden pages
 report themselves visible: measure without it.
 
