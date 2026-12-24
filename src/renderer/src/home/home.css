@@ -281,6 +281,8 @@ pre { min-height: 88px; margin: 0; padding: 16px 74px 16px 16px; overflow: auto;
 .card-footer { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 8px; }
 .home-workspace-card:not(.archived) .card-footer { padding: 0; }
 .card-menu { position: relative; z-index: 2; flex: 0 0 auto; }
+/* An open menu covers its own card's badges, which sit above the card's open button too and come after the menu. */
+.card-menu[open] { z-index: 3; }
 .card-menu > summary { display: grid; width: 32px; height: 32px; place-items: center; border-radius: var(--corner-1); color: var(--muted); cursor: pointer; list-style: none; font-size: var(--type-title-size); line-height: 1; }
 .card-menu > summary::-webkit-details-marker { display: none; }
 .card-menu > summary:hover, .card-menu[open] > summary { color: var(--text); background: var(--soft); }

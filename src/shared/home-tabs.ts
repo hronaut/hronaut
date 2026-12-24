@@ -63,8 +63,6 @@ export interface HomeTabsState {
   previousTabId: string | null
   closedTabs: HomeClosedTab[]
   archivedWorkspaces: HomeArchivedWorkspace[]
-  /** Whether the person's input to the whole browser is locked, which keeps archived workspaces from deletion. */
-  locked: boolean
 }
 
 /** What Home's Tabs view asks main to do; main answers with the tabs as they are after it. */

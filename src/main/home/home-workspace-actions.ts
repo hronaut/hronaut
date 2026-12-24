@@ -27,7 +27,6 @@ export function homeWorkspaceState(manager: Browser): HomeWorkspaceState {
   }
   return {
     activeTabId: manager.activeTabId,
-    allHumanInteractionLocked: manager.allHumanInteractionLocked,
     mcpTabGroups: manager.listMcpTabGroups(),
     savedTabGroups: manager.listSavedTabGroups(),
     // Home needs page labels for search, without diagnostics or page contents.
@@ -77,7 +76,6 @@ export async function runHomeWorkspaceAction(
       if (request.view === 'restore') await openHome(manager)
       break
     case 'archive':
-      if (state.allHumanInteractionLocked && state.tabs.some(tab => tab.mcpGroupId === request.workspaceId)) throw new Error('Unlock the browser before archiving a workspace.')
       // The shell offers Undo, as for archiving from the workspace's own menu.
       await archiveWorkspaceForPerson(manager, request.workspaceId)
       break
@@ -89,7 +87,6 @@ export async function runHomeWorkspaceAction(
       else await closeWorkspace(manager, request.workspaceId)
       break
     case 'delete':
-      if (state.allHumanInteractionLocked) throw new Error('Unlock the browser before deleting a workspace.')
       await deleteSavedTabGroup(manager, request.workspaceId)
       break
     case 'preferences': {

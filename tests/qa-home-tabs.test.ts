@@ -27,7 +27,6 @@ function tabsState(overrides: Partial<HomeTabsState> = {}): HomeTabsState {
     previousTabId: 'docs',
     closedTabs: [{ id: 'closed-1', title: 'Pricing', url: 'https://pricing.example.com/', pinned: false, closedAt: isoMinutesAgo(5) }],
     archivedWorkspaces: [{ id: 'old', name: 'Old project', color: 'green', deletionProtected: false, tabs: [{ title: 'Board', url: 'https://board.example.com/' }, { title: 'Wiki', url: 'https://wiki.example.com/' }] }],
-    locked: false,
     ...overrides
   }
 }
@@ -370,7 +369,7 @@ describe('Home Tabs view', () => {
     expect(byId('tabs-error').hidden).toBe(true)
   })
 
-  it('asks before deleting an archived workspace, and keeps a protected one or a locked browser from deletion', async () => {
+  it('asks before deleting an archived workspace, and keeps a protected one from deletion', async () => {
     const confirm = vi.fn(async () => false)
     const tabs = mountTabs(tabsState(), { confirm })
     await tabs.showTabs()
@@ -384,9 +383,6 @@ describe('Home Tabs view', () => {
     await flush()
     expect(tabs.tabAction).toHaveBeenLastCalledWith({ kind: 'delete', workspaceId: 'old' })
     tabs.set(tabsState({ archivedWorkspaces: [{ ...tabsState().archivedWorkspaces[0]!, deletionProtected: true }] }))
-    await tabs.showTabs()
-    expect(remove().disabled).toBe(true)
-    tabs.set(tabsState({ locked: true }))
     await tabs.showTabs()
     expect(remove().disabled).toBe(true)
   })

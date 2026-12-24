@@ -153,7 +153,7 @@ describe('Home action recovery', () => {
     expect(create.disabled).toBe(true)
     const search = document.querySelector<HTMLInputElement>('#workspace-search')!
     search.value = 'new workspace'; search.dispatchEvent(new Event('input'))
-    finish({ mcpTabGroups: [], savedTabGroups: [], tabs: [], activeTabId: null, allHumanInteractionLocked: false })
+    finish({ mcpTabGroups: [], savedTabGroups: [], tabs: [], activeTabId: null })
     await settle()
     expect(create.disabled).toBe(false)
   })
@@ -565,38 +565,28 @@ describe('Home workspace hub', () => {
     expect(action).toHaveBeenCalledTimes(2)
   })
 
-  it('keeps Archive enabled for a workspace without tabs while page input is locked', async () => {
-    const action = vi.fn().mockResolvedValue(inventory)
-    mount({ getWorkspaces: vi.fn().mockResolvedValue({ ...inventory, allHumanInteractionLocked: true }), workspaceAction: action })
-    await settle()
-    expect(button('[data-workspace-action="archive"]').disabled).toBe(false)
-    button('[data-workspace-action="archive"]').click()
-    await settle()
-    expect(action).toHaveBeenCalledWith({ view: 'archive', workspaceId: 'project' })
-  })
-
-  it.each([false, true])('clears an open workspace from its menu even while website input is locked, asking first only with a full archive (full=%s)', async full => {
+  it.each([false, true])('deletes an open workspace from its menu, asking first only with a full archive (full=%s)', async full => {
     const archive = full ? Array.from({ length: 50 }, (_, index) => ({ ...workspace, id: `archived-${index}`, savedAt: workspace.lastUsedAt, tabs: [] })) : []
-    const locked = { ...inventory, allHumanInteractionLocked: true, savedTabGroups: archive }
-    const cleared = { ...locked, mcpTabGroups: [], savedTabGroups: full ? archive : [{ ...workspace, savedAt: workspace.lastUsedAt, tabs: [] }] }
+    const open = { ...inventory, savedTabGroups: archive }
+    const cleared = { ...open, mcpTabGroups: [], savedTabGroups: full ? archive : [{ ...workspace, savedAt: workspace.lastUsedAt, tabs: [] }] }
     const action = vi.fn().mockResolvedValue(cleared)
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-    mount({ getWorkspaces: vi.fn().mockResolvedValue(locked), workspaceAction: action })
+    mount({ getWorkspaces: vi.fn().mockResolvedValue(open), workspaceAction: action })
     await settle()
 
     const actions = [...document.querySelectorAll<HTMLButtonElement>('.home-workspace-card .card-menu-list button')]
     // Copy or move data also counts the websites with kept data after its label, and Copy key for an agent says what
     // the key is for after its own.
-    expect(actions.map(item => item.firstChild?.textContent)).toEqual(['Manage', 'Copy or move data', 'Copy key for an agent', 'Archive', 'Clear…'])
+    expect(actions.map(item => item.firstChild?.textContent)).toEqual(['Edit…', 'Copy or move data', 'Copy key for an agent', 'Archive', 'Delete'])
     expect(button('[data-workspace-action="clear"]').disabled).toBe(false)
     button('[data-workspace-action="clear"]').click()
     await settle()
     await settle()
 
-    if (full) expect(confirm).toHaveBeenCalledWith('Permanently clear “Research <safe>”, close its pages, and delete its website data?\n\nThis cannot be undone.')
+    if (full) expect(confirm).toHaveBeenCalledWith('Permanently delete “Research <safe>” and its website data?\n\nThis cannot be undone.')
     else expect(confirm).not.toHaveBeenCalled()
     expect(action).toHaveBeenCalledWith({ view: 'clear', workspaceId: 'project', undoable: !full })
-    expect(document.querySelector('#workspace-notice')?.textContent).toBe('“Research <safe>” cleared.')
+    expect(document.querySelector('#workspace-notice')?.textContent).toBe('“Research <safe>” deleted.')
     // With Undo, Home offers it too and keeps keyboard focus on it.
     expect(button('#workspace-undo').hidden).toBe(full)
     if (!full) expect(document.activeElement).toBe(button('#workspace-undo'))
@@ -639,7 +629,7 @@ describe('Home workspace hub', () => {
     await settle()
     await settle()
 
-    expect(nativeConfirm).toHaveBeenCalledExactlyOnceWith({ message: 'Permanently clear “Research <safe>”, close its pages, and delete its website data?', detail: 'This cannot be undone.' })
+    expect(nativeConfirm).toHaveBeenCalledExactlyOnceWith({ message: 'Permanently delete “Research <safe>” and its website data?', detail: 'This cannot be undone.' })
     expect(windowConfirm).not.toHaveBeenCalled()
     if (confirmed) expect(action).toHaveBeenCalledWith({ view: 'clear', workspaceId: 'project', undoable: false })
     else expect(action).not.toHaveBeenCalled()

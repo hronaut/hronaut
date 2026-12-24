@@ -132,7 +132,7 @@
     "src/main/home/home-dashboard.ts": 1,
     "src/main/home/home-ipc.ts": 1,
     "src/main/home/home-page.ts": 31,
-    "src/main/home/home-workspace-actions.ts": 3,
+    "src/main/home/home-workspace-actions.ts": 2,
     "src/main/incident/incident-package.ts": 5,
     "src/main/ipc-guards.ts": 2,
     "src/main/license/commercial-license-runtime.ts": 1,

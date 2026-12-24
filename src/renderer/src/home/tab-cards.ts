@@ -239,7 +239,7 @@ export function renderClosedTabRow(row: HTMLElement, tab: HomeClosedTab, words: 
 }
 
 /** An archived workspace with a few of its tabs, restored by a click, or deleted after a question. */
-export function renderArchivedRow(row: HTMLElement, group: HomeArchivedWorkspace, words: TabWords, locked: boolean): void {
+export function renderArchivedRow(row: HTMLElement, group: HomeArchivedWorkspace, words: TabWords): void {
   const open = button('tab-row-open', 'restore', 'open')
   open.id = tabResultId('saved', group.id)
   open.title = group.tabs.map(tab => tab.url).join('\n')
@@ -256,7 +256,7 @@ export function renderArchivedRow(row: HTMLElement, group: HomeArchivedWorkspace
   open.append(symbol, copy)
   const remove = iconButton('tab-row-action danger', 'delete', 'delete', words.t('tabSearch.deleteWorkspaceAria', { name: group.name }),
     words.t('tabSearch.deleteWorkspace'))
-  remove.disabled = group.deletionProtected || locked
+  remove.disabled = group.deletionProtected
   const restore = iconButton('tab-row-action', 'restore', 'restore', words.t('tabSearch.restoreWorkspaceAria', { name: group.name }),
     words.t('tabSearch.restoreWorkspace'))
   row.replaceChildren(open, restore, remove)

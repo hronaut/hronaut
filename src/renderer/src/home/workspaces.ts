@@ -151,7 +151,7 @@ export function mountWorkspaces(data: HomeBootstrap, api: HronautHomeApi, signal
     grid.querySelector('.workspace-empty')?.remove()
     visible.forEach((group, index) => {
       const status = cardStatus(group)
-      const signatures = cardSignatures(group, state.allHumanInteractionLocked)
+      const signatures = cardSignatures(group)
       let card = cards.get(group.id)
       if (!card) { card = { node: document.createElement('article'), frame: '', tabs: '' }; cards.set(group.id, card) }
       const focused = card.node.contains(document.activeElement) ? document.activeElement as HTMLElement : null
@@ -159,8 +159,7 @@ export function mountWorkspaces(data: HomeBootstrap, api: HronautHomeApi, signal
       let focusTarget = focused
       const untitledTab = data.messages.tabSearch.newTabTitle
       if (card.frame !== signatures.frame) {
-        const allHumanInteractionLocked = state.allHumanInteractionLocked
-        renderWorkspaceCard(card.node, group, { messages, labels, mission, untitledTab, count, allHumanInteractionLocked, status })
+        renderWorkspaceCard(card.node, group, { messages, labels, mission, untitledTab, count, status })
         focusTarget = focusKey
           ? card.node.querySelector<HTMLElement>(`[data-workspace-action="${focusKey}"],[data-workspace-preference="${focusKey}"]`)
           : focused?.tagName === 'SUMMARY' ? card.node.querySelector('summary') : null
@@ -212,7 +211,7 @@ export function mountWorkspaces(data: HomeBootstrap, api: HronautHomeApi, signal
     // the archive has no room for that.
     if (input.view === 'clear') {
       const undoable = state.savedTabGroups.length < MAX_ARCHIVED_WORKSPACES
-      if (!group || group.deletionProtected || (!undoable && !await confirmWorkspaceChange(messages.clearConfirm, group))) return
+      if (!group || group.deletionProtected || (!undoable && !await confirmWorkspaceChange(messages.deleteConfirm, group))) return
       request = { ...input, undoable }
     }
     if (input.view === 'delete' && (!group || group.deletionProtected || !await confirmWorkspaceChange(messages.deleteConfirm, group))) return
@@ -232,7 +231,7 @@ export function mountWorkspaces(data: HomeBootstrap, api: HronautHomeApi, signal
       if (request.view === 'archive' || request.view === 'clear' || request.view === 'restore' || request.view === 'delete') {
         // Home's own Undo restores the archive, so it can be reached from the keyboard here too.
         undoId = request.view === 'archive' || (request.view === 'clear' && request.undoable) ? request.workspaceId : null
-        notice.textContent = interpolate(messages[request.view === 'archive' ? 'archiveNotice' : request.view === 'restore' ? 'restoreNotice' : request.view === 'clear' ? 'clearNotice' : 'deleteNotice'], { name: group?.name ?? '' })
+        notice.textContent = interpolate(messages[request.view === 'archive' ? 'archiveNotice' : request.view === 'restore' ? 'restoreNotice' : 'deleteNotice'], { name: group?.name ?? '' })
       }
     } catch (cause) {
       if (generation === revision && !signal.aborted) { error.textContent = errorText(cause, messages.actionError); error.hidden = false }

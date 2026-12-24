@@ -91,8 +91,7 @@ export function homeTabsState(browser: Browser): HomeTabsState {
       color: group.color,
       deletionProtected: group.deletionProtected === true,
       tabs: group.tabs.map(tab => ({ title: tab.title, ...(tab.label ? { label: tab.label } : {}), url: shownUrl(tab.url) }))
-    })),
-    locked: state.allHumanInteractionLocked
+    }))
   }
 }
 
@@ -112,8 +111,7 @@ export async function runHomeTabAction(browser: Browser, input: unknown): Promis
     case 'reopen': await reopenClosedTab(browser, action.closedTabId); break
     case 'restore': await restoreSavedTabGroup(browser, action.workspaceId); break
     case 'delete':
-      // Deleting checks that the workspace is still archived and unprotected; a locked browser keeps it as well.
-      if (buildBrowserState(browser).allHumanInteractionLocked) throw new LocalizedError('appErrors.workspace.deleteLocked')
+      // Deleting checks that the workspace is still archived and unprotected.
       await deleteSavedTabGroup(browser, action.workspaceId)
       break
     case 'back': {

@@ -70,7 +70,7 @@ test('shows browser display names and preserves the selected duplicate-name prof
 })
 
 test('lists Chrome profiles from the configuration folder XDG_CONFIG_HOME names', async ({ appWindow, electronApp }) => {
-  // Chrome keeps its profiles there, but Import from browser only looked in ~/.config and listed none.
+  // Chrome keeps its profiles there, but Import from Browser only looked in ~/.config and listed none.
   const fixtureHome = await mkdtemp(join(tmpdir(), 'hronaut-chrome-config-home-'))
   let changed = false
   try {

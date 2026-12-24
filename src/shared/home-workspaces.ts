@@ -5,7 +5,7 @@ export const HOME_CARD_TAB_LIMIT = 4
 /** The longest icon, as a data URL, Home is sent; larger ones show the site's initial instead. */
 export const HOME_CARD_ICON_MAX_LENGTH = 16 * 1024
 
-export type HomeWorkspaceState = Pick<BrowserState, 'mcpTabGroups' | 'savedTabGroups' | 'activeTabId' | 'allHumanInteractionLocked'> & { tabs: Array<Pick<BrowserState['tabs'][number], 'id' | 'mcpGroupId' | 'title' | 'url' | 'faviconDataUrl'>> }
+export type HomeWorkspaceState = Pick<BrowserState, 'mcpTabGroups' | 'savedTabGroups' | 'activeTabId'> & { tabs: Array<Pick<BrowserState['tabs'][number], 'id' | 'mcpGroupId' | 'title' | 'url' | 'faviconDataUrl'>> }
 export type HomeWorkspaceEditorRequest = { view: 'import' | 'copy'; workspaceId: string } | { view: 'create' } | { view: 'edit'; workspaceId: string } | { view: 'transfer'; workspaceId: string }
 export type HomeWorkspaceAction = Exclude<HomeWorkspaceEditorRequest, { view: 'import' | 'copy' }>
   | { view: 'open' | 'archive' | 'restore' | 'delete'; workspaceId: string }

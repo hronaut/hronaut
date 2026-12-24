@@ -4,14 +4,19 @@ vi.mock('../src/main/browser/workspace-archive/workspace-archive.js', async (ori
   ...await original<typeof import('../src/main/browser/workspace-archive/workspace-archive.js')>(),
   closeWorkspaceForPerson: vi.fn(async () => undefined)
 }))
+vi.mock('../src/main/browser/mcp-tab-groups/mcp-tab-groups.js', async (original) => ({
+  ...await original<typeof import('../src/main/browser/mcp-tab-groups/mcp-tab-groups.js')>(),
+  updateMcpTabGroup: vi.fn()
+}))
 import { Browser } from '../src/main/browser/browser.js'
 import { closeWorkspaceForPerson } from '../src/main/browser/workspace-archive/workspace-archive.js'
+import { updateMcpTabGroup } from '../src/main/browser/mcp-tab-groups/mcp-tab-groups.js'
 import { workspaceContextMenuItems } from '../src/main/browser/context-menus/workspace-context-menu.js'
 
 function menu(deletionProtected: boolean, onActionFailed = vi.fn()) {
   const group = { id: 'shop', name: 'Shop', storageId: 'storage', lastUsedAt: '', deletionProtected }
   const browser = Object.assign(Object.create(Browser.prototype), {
-    mcpTabGroups: new Map([[group.id, group]]), savedTabGroups: new Map(), tabs: new Map(), allHumanInteractionLocked: false,
+    mcpTabGroups: new Map([[group.id, group]]), savedTabGroups: new Map(), workspaceOperations: new Map(), savedWorkspaceOperations: new Map(), tabs: new Map(), allHumanInteractionLocked: false,
     options: { getLocale: () => 'en-US', onActionFailed }, window: { webContents: { send: vi.fn() } }
   }) as Browser
   return { browser, items: workspaceContextMenuItems(browser, group as never), onActionFailed }
@@ -31,15 +36,25 @@ describe('deleting a workspace from its menu', () => {
     expect(menu(true).items.at(-1)).toMatchObject({ id: 'delete-workspace', enabled: false })
   })
 
-  it('is disabled, as archiving, while the browser is locked and the workspace has tabs', () => {
+  it('stays on, as archiving and sleeping tabs, while website input is locked', () => {
     const { browser } = menu(false)
     const group = browser.mcpTabGroups.get('shop')!
+    const enabled = () => workspaceContextMenuItems(browser, group).map(({ id, enabled }) => [id, enabled])
+    browser.tabs.set('tab', { id: 'tab', mcpGroupId: 'shop', url: 'https://shop.example/', webContents: { isDestroyed: () => true } } as never)
+    const unlocked = enabled()
     browser.allHumanInteractionLocked = true
-    const enabled = (id: string) => workspaceContextMenuItems(browser, group).find((item) => item.id === id)?.enabled
-    expect(enabled('delete-workspace')).toBe(true)
-    browser.tabs.set('tab', { mcpGroupId: 'shop' } as never)
-    expect(enabled('archive-workspace')).toBe(false)
-    expect(enabled('delete-workspace')).toBe(false)
+    expect(enabled()).toEqual(unlocked)
+    expect(Object.fromEntries(unlocked)).toMatchObject({ 'archive-workspace': undefined, 'delete-workspace': true })
+  })
+
+  it('is allowed or refused by the checkbox above it', async () => {
+    for (const before of [false, true]) {
+      const { browser, items } = menu(before)
+      const protect = items.find((item) => item.id === 'protect-workspace')!
+      expect(protect).toMatchObject({ label: 'Protect from Deletion', type: 'checkbox', checked: before })
+      protect.click!({} as never, undefined, {} as never)
+      await vi.waitFor(() => expect(updateMcpTabGroup).toHaveBeenLastCalledWith(browser, 'shop', { deletionProtected: !before }))
+    }
   })
 
   it('reports a refused deletion, as with a full archive', async () => {
