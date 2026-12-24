@@ -4,6 +4,8 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+## [3.14.52] - 2026-12-24
+
 ### Changed
 
 - A tab behind another one, or recorded while Hronaut is in the tray or minimized, is recorded at up to 30 frames a second like the tab in front. Hiding Hronaut no longer pauses a recording.
