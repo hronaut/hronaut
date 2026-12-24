@@ -16,25 +16,26 @@ workspace and origin restrictions.
 
 ## Provenance and unsupported contexts
 
-Parent and child must have observed, correlated Document requests, final responses
-and commits in the existing application-owned CDP session. Their committed URLs
-must have equal canonical scheme, host and effective port. Exact DOM owner/frame
+Parent and child must be committed HTTP(S) documents in the page's current frame
+tree with equal canonical scheme, host and effective port. Exact DOM owner/frame
 mapping is checked separately. Native `contentDocument` access from a private
 parent isolated world enforces SOP; universal access is disabled. Privileged CDP
 node access is not itself a same-origin check. Sandbox (including CSP sandbox),
 srcdoc, blank, opaque and foreign-origin documents are unsupported. Legacy
 `document.domain` relaxation does not widen the accepted origin.
 
-Unknown prior history is unavailable. The operation never reloads a page, attaches
-a debugger or takes ownership from Developer Tools to acquire history. A later
-normal navigation can supply fresh history when the session remains supported.
-Session loss, process swaps, BFCache restores, missing identity and history-cap
-exhaustion fail closed. `document.open` permanently invalidates that loader;
-replayed or late events cannot restore it. A new correlated document is required.
-HTTP 404/500 may still be readable documents. A redirect requires its final
-response. Cache and service-worker responses do not imply fresh origin-server
-content. Canceled, failed and no-content navigations do not qualify as new
-observed documents.
+What Hronaut's own CDP session saw of a document must agree with the frame tree:
+its Document request, final response, commit and parent. A document that loaded
+before the session joined the page, as in a tab just opened, or during a gap in
+the session has no such evidence and can be read; the checks above still apply.
+The operation never reloads a page or takes ownership from Developer Tools. It
+waits up to 5 seconds for a page that is still loading. A gap in the session, a
+frame moving to another process and a Back or Forward restore end an observation
+that is running; the next one reads the page again. `document.open` permanently
+refuses that loader; replayed or late events cannot restore it. HTTP 404/500 may
+still be readable documents. A redirect requires its final response. Cache and
+service-worker responses do not imply fresh origin-server content. Canceled,
+failed and no-content navigations do not qualify as new observed documents.
 
 ## Observation limits
 

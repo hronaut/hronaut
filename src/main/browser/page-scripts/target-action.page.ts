@@ -1,3 +1,6 @@
+import type { CoveringElement, CoveringElementOf, PressElement } from '../press-target.page.js'
+import type { ReplaceEditableText } from '../editable-region.page.js'
+
 /** An element as an action names it: a snapshot ref or a CSS selector. */
 export interface ActionTarget { ref?: string; selector?: string }
 
@@ -94,17 +97,24 @@ export function heldTextInPage(element: Element, value: string): HeldText {
 }
 
 /**
- * Runs in the page: clicks the element the target names after scrolling it into view and focusing it. A natively
- * disabled element returns a bounded marker instead, as executeJavaScript does not preserve thrown messages; Chromium
- * implements fieldset inheritance and the first-legend exception, and aria-disabled alone does not suppress activation.
+ * Runs in the page: presses the element the target names after scrolling it into view. A natively disabled element, or
+ * one another element covers, returns a bounded marker instead, as executeJavaScript does not preserve thrown messages;
+ * nothing was pressed then. Chromium implements fieldset inheritance and the first-legend exception, and aria-disabled
+ * alone does not suppress activation.
  */
-export function clickTargetInPage(target: ActionTarget, elementOf: ElementOf): { ok: true; tag: string } | { nativeDisabled: true } {
+export function clickTargetInPage(
+  target: ActionTarget,
+  elementOf: ElementOf,
+  coveringElement: CoveringElementOf,
+  pressElement: PressElement
+): { ok: true; tag: string } | { nativeDisabled: true } | CoveringElement {
   const element = elementOf(target) as HTMLElement | null
   if (!element) throw new Error('Element not found. Take a fresh browser_snapshot and use its ref, or provide a CSS selector.')
   element.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
-  element.focus()
   if (element.matches(':disabled')) return { nativeDisabled: true }
-  element.click()
+  const covered = coveringElement(element)
+  if (covered) return covered
+  if (!pressElement(element)) return { nativeDisabled: true }
   return { ok: true, tag: element.tagName.toLowerCase() }
 }
 
@@ -120,7 +130,8 @@ export function typeTargetInPage(
   elementOf: ElementOf,
   editabilityFailure: EditabilityFailure,
   writeTypedText: WriteTypedText,
-  heldText: HeldTextOf
+  heldText: HeldTextOf,
+  replaceEditableText: ReplaceEditableText
 ): ({ ok: true; tag: string } & HeldText) | NativeEditabilityFailure | TypedTextRefusal {
   const element = elementOf(target) as HTMLElement | null
   if (!element) throw new Error('Element not found. Take a fresh browser_snapshot and use its ref, or provide a CSS selector.')
@@ -138,11 +149,11 @@ export function typeTargetInPage(
     { const refused = writeTypedText(element, value, setter); if (refused) return refused }
   } else if (element.isContentEditable) {
     { const failure = editabilityFailure(element); if (failure) return failure }
-    element.textContent = value
+    replaceEditableText(element, value)
   } else {
     throw new Error('Target is not an editable element.')
   }
-  element.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: value }))
+  if (!element.isContentEditable) element.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: value }))
   element.dispatchEvent(new Event('change', { bubbles: true }))
   // What the field holds once the page's own input and change handlers that run at once have formatted it.
   const held = heldText(element, value)
@@ -229,16 +240,19 @@ export function dialogAwareClickInPage(
   hasPromptText: boolean,
   promptResponse: string,
   elementOf: ElementOf,
-  overrideDialogs: (accept: boolean, hasPromptText: boolean, promptResponse: string) => () => void
-): { ok: true; tag: string } | { nativeDisabled: true } {
+  overrideDialogs: (accept: boolean, hasPromptText: boolean, promptResponse: string) => () => void,
+  coveringElement: CoveringElementOf,
+  pressElement: PressElement
+): { ok: true; tag: string } | { nativeDisabled: true } | CoveringElement {
   const element = elementOf(target) as HTMLElement | null
   if (!element) throw new Error('Element not found. Take a fresh browser_snapshot and use its ref, or provide a CSS selector.')
   element.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
-  element.focus()
+  if (element.matches(':disabled')) return { nativeDisabled: true }
+  const covered = coveringElement(element)
+  if (covered) return covered
   const restoreDialogs = overrideDialogs(accept, hasPromptText, promptResponse)
   try {
-    if (element.matches(':disabled')) return { nativeDisabled: true }
-    element.click()
+    if (!pressElement(element)) return { nativeDisabled: true }
     return { ok: true, tag: element.tagName.toLowerCase() }
   } finally {
     restoreDialogs()
@@ -366,7 +380,8 @@ export function fillFormInPage(
   elementOf: ElementOf,
   editabilityFailure: EditabilityFailure,
   writeTypedText: WriteTypedText,
-  heldText: HeldTextOf
+  heldText: HeldTextOf,
+  replaceEditableText: ReplaceEditableText
 ): Record<string, unknown>[] | Record<string, unknown> {
   const results: Record<string, unknown>[] = []
   for (const [index, field] of fields.entries()) {
@@ -405,11 +420,11 @@ export function fillFormInPage(
         { const refused = writeTypedText(element, value, setter); if (refused) return refused }
       } else if (element.isContentEditable) {
         { const failure = editabilityFailure(element); if (failure) return failure }
-        element.textContent = value
+        replaceEditableText(element, value)
       } else {
         return { formField: 'not-editable' }
       }
-      element.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: value }))
+      if (!element.isContentEditable) element.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: value }))
       element.dispatchEvent(new Event('change', { bubbles: true }))
       return { index, tag: element.tagName.toLowerCase(), ...heldText(element, value) }
     })()

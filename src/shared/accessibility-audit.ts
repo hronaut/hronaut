@@ -1,4 +1,4 @@
-import { accessibilityAuditInPage } from './accessibility-audit.page.js'
+import { accessibilityAuditInPage, runAxeInTurnsInPage } from './accessibility-audit.page.js'
 import { pageScript } from './page-script.js'
 import type {
   BrowserAccessibilityAuditOptions,
@@ -10,6 +10,11 @@ export const ACCESSIBILITY_AUDIT_LIMITS = {
   maxViolations: 50,
   maxNodesPerViolation: 10
 } as const
+
+/** How long an audit keeps the page's thread at a time: short enough for the page to answer a click without a visible wait. */
+const AUDIT_SLICE_MS = 40
+/** How long an audit may take, within the minute after which MCP clients give a call up. */
+const AUDIT_LIMIT_MS = 45_000
 
 export interface NormalizedAccessibilityAuditOptions {
   action: 'measure' | 'set-baseline' | 'clear-baseline'
@@ -72,5 +77,6 @@ export function accessibilityAuditPageScript(
   const runOnly = options.standard === 'all'
     ? undefined
     : { type: 'tag' as const, values: STANDARD_TAGS[options.standard] }
-  return `(() => {\n${axeSource}\n})();\n` + pageScript(accessibilityAuditInPage, { ...options, runOnly })
+  return `(() => {\n${axeSource}\n})();\n` + pageScript(accessibilityAuditInPage,
+    { ...options, runOnly, sliceMs: AUDIT_SLICE_MS, limitMs: AUDIT_LIMIT_MS }, runAxeInTurnsInPage)
 }

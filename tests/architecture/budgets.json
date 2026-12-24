@@ -63,7 +63,6 @@
     "src/main/browser/page-lifecycle/page-lifecycle.ts": 3,
     "src/main/browser/page-navigation/page-navigation.ts": 1,
     "src/main/browser/page-scripts/element-inspection.page.ts": 6,
-    "src/main/browser/page-scripts/snapshot-script.ts": 1,
     "src/main/browser/page-scripts/snapshot.page.ts": 2,
     "src/main/browser/page-scripts/target-action.page.ts": 1,
     "src/main/browser/page-snapshots/page-snapshots.ts": 3,
