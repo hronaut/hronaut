@@ -95,7 +95,7 @@ it.each([['verified', 'storage'], ['failed', 'storage'], ['cleanup', 'storage'],
     })
   }
   const server = new McpHttpServer(manager as never, {
-    host: '127.0.0.1', port: 0, version: 'test', toolSet: 'essentials', humanWaiting: waiting as never, auditReceipts: auditReceipts as never,
+    host: '127.0.0.1', port: 0, version: 'test', toolSet: 'qa', humanWaiting: waiting as never, auditReceipts: auditReceipts as never,
     showWindowInactive: () => undefined, getUserAttentions: () => [], requestUserAttention: vi.fn(),
     bookmarks: {} as never, history: {} as never, siteData: {} as never
   })

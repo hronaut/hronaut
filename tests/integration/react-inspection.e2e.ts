@@ -228,3 +228,14 @@ test('root unmount and close invalidate IDs without retargeting', async ({ react
   await react.success(react.call('browser_close_tab', {workspaceId:react.workspace.id,tabId:react.tabId}))
   expect(rejected(await react.react('tree', before.nodes[0]!.id))).toBe(true)
 })
+
+test('a development build with hot reload shows its components, memo and forwardRef ones by name', async ({ react }) => {
+  const tree = await react.enable('/development')
+  expect(tree.status).toBe('ready')
+  expect(tree.nodes.map(node => node.name)).toEqual(['App', 'Named', 'Nested', 'anonymous'])
+  expect(await react.page.evaluate('refreshCommits')).toBeGreaterThan(0)
+  await react.page.evaluate('fixtureRender("wrapped");void 0')
+  await expect(react.page.locator('b')).toHaveCount(1)
+  const wrapped = await react.success<ReactInspectionResult>(react.react('tree'))
+  expect(wrapped.nodes.map(node => node.name)).toEqual(['App', 'Compared', 'Compared', 'Forwarding'])
+})

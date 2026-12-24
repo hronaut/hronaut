@@ -84,13 +84,13 @@ function sampleReport(values: {
 
 describe('performance audit', () => {
   it('defaults to a short bounded local collection window', () => {
-    expect(normalizePerformanceOptions()).toEqual({ settleMs: 800, action: 'measure' })
+    expect(normalizePerformanceOptions()).toEqual({ settleMs: undefined, action: 'measure' })
     expect(normalizePerformanceOptions({ settleMs: 0 })).toEqual({ settleMs: 0, action: 'measure' })
     expect(normalizePerformanceOptions({ settleMs: PERFORMANCE_AUDIT_LIMITS.maxSettleMs })).toEqual({
       settleMs: PERFORMANCE_AUDIT_LIMITS.maxSettleMs,
       action: 'measure'
     })
-    expect(normalizePerformanceOptions({ action: 'set-baseline' })).toEqual({ settleMs: 800, action: 'set-baseline' })
+    expect(normalizePerformanceOptions({ action: 'set-baseline' })).toEqual({ settleMs: undefined, action: 'set-baseline' })
   })
 
   it('rejects invalid collection windows', () => {
@@ -261,6 +261,32 @@ describe('performance audit', () => {
     expect(report.layoutShifts.entries.map(entry => entry.value)).toEqual(
       scores.map(value => Number.isFinite(value) ? Math.max(0, value) : 0).sort((left, right) => right - left)
     )
+  })
+
+  it.each([
+    ['a page that was quiet before', { ready: true, resourceEnd: 700, waits: [250] }],
+    ['a page whose last request just ended', { ready: true, resourceEnd: 900, waits: [250, 100] }],
+    ['a page that is still loading', { ready: false, resourceEnd: 0, waits: [250, 250, 250, 50] }]
+  ])('waits no longer than it must for %s', async (_page, { ready, resourceEnd, waits }) => {
+    let now = 800
+    const waited: number[] = []
+    await runInNewContext(
+      performanceAuditPageScript(
+        'globalThis.webVitals = { onLCP() {}, onINP() {}, onCLS() {}, onFCP() {}, onTTFB() {} };',
+        normalizePerformanceOptions(),
+        '6.1.0'
+      ),
+      {
+        performance: {
+          now: () => now,
+          getEntriesByType: (type: string) => type === 'resource' && resourceEnd ? [{ initiatorType: 'img', responseEnd: resourceEnd }] : []
+        },
+        location: { href: 'https://example.test/quiet' },
+        document: { title: 'Quiet', readyState: ready ? 'complete' : 'loading' },
+        setTimeout: (done: () => void, ms: number) => { waited.push(ms); now += ms; queueMicrotask(done) }
+      }
+    )
+    expect(waited).toEqual(waits)
   })
 
   it('retains the highest-scoring layout shifts when the collector reaches its bound', async () => {

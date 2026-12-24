@@ -12,6 +12,7 @@ import type { BrowserPostcondition } from '../../shared/post-write-postcondition
 import type { BrowserReconciliationCondition } from '../../shared/browser-reconciliation.js'
 import type { HumanWaitingReviewBinding } from './human-waiting-service.js'
 import {
+  browserActionAuthorityAfterEffects,
   browserActionAuthorityReason,
   browserActionOperationClass,
   browserActionPayloadFingerprint,
@@ -62,6 +63,8 @@ export type WorkspaceToolScope = Pick<McpToolContext, 'actionTracker' | 'auditAu
   requireAgentControl: (name: string, input: Record<string, unknown>, tabId?: string) => void
   reviewBinding: (name: string, input: Record<string, unknown>) => HumanWaitingReviewBinding | undefined
   singleTabControlTools: Set<string>
+  /** Whether the session has browser_human_waiting, without which no call can carry a review. */
+  takesReviews: boolean
 }
 
 /**
@@ -91,6 +94,7 @@ export function createWorkspaceToolRegistrar(scope: WorkspaceToolScope): McpTool
     reviewBinding,
     reviewedActionArguments,
     singleTabControlTools,
+    takesReviews,
     tool,
     workspaceAuthorizationError,
     workspaceLeases,
@@ -102,7 +106,7 @@ export function createWorkspaceToolRegistrar(scope: WorkspaceToolScope): McpTool
     inputSchema?: Record<string, z.ZodType>
   }, handler: WorkspaceToolHandler<T, S>, options: WorkspaceToolOptions<S> = {}): void => {
     if (options.tabTarget !== 'none') singleTabControlTools.add(name)
-    const schema = workspaceToolSchema(config.inputSchema, options.inputSchema)
+    const schema = workspaceToolSchema(config.inputSchema, options.inputSchema, takesReviews)
     workspaceToolInputSchemas.set(name, schema)
     if (options.normalizeArguments) argumentNormalizers.set(name, options.normalizeArguments)
     registerToolWithSettlement(
@@ -181,7 +185,7 @@ export function createWorkspaceToolRegistrar(scope: WorkspaceToolScope): McpTool
         const definition = toolDefinition(name)
         const actionTarget = browserActionTarget(actionInput)
         const actionPayloadFingerprint = browserActionPayloadFingerprint(actionInput)
-        const actionAuthority = definition.annotations.destructiveHint && resolvedTabId
+        let actionAuthority = definition.annotations.destructiveHint && resolvedTabId
           ? captureBrowserActionAuthority({
               state: getMcpGroupState(manager, workspaceId), workspaceId, tabId: resolvedTabId,
               operationClass: browserActionOperationClass(name), target: actionTarget, targetId: randomUUID(),
@@ -297,6 +301,11 @@ export function createWorkspaceToolRegistrar(scope: WorkspaceToolScope): McpTool
           }
           return { ...textResult(outcome), structuredContent: outcome, isError: true }
         }
+        const acceptOwnEffects = (effects: 'cookies' | 'page'): void => {
+          const page = resolvedTabId ? getMcpGroupState(manager, workspaceId).tabs.find(tab => tab.id === resolvedTabId) : undefined
+          if (!actionAuthority || !page) return
+          actionAuthority = browserActionAuthorityAfterEffects(actionAuthority, page, effects)
+        }
         let reviewAttempt: { id: string; revision: string } | undefined
         let preWriteReconciliation: PublicBrowserReconciliation | undefined
         const finishReviewedAttempt = async (outcome: 'verified' | 'unknown'): Promise<import('../../shared/human-waiting.js').HumanWaitingRecord | undefined> => {
@@ -347,6 +356,7 @@ export function createWorkspaceToolRegistrar(scope: WorkspaceToolScope): McpTool
           requireCurrentControl,
           requireCurrentHumanInput,
           authorityRejection,
+          acceptOwnEffects,
           rememberInputPolicy,
           setInvalidatedOutcome: outcome => { invalidatedOutcome = outcome },
           validateLifecycle,

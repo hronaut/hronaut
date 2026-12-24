@@ -27,7 +27,7 @@ export function usePerformanceReport(
     performanceState.value = 'running'
     performanceError.value = ''
     try {
-      const report = await options.browser.measurePerformance({ tabId: request.tab.id, settleMs: 800, action })
+      const report = await options.browser.measurePerformance({ tabId: request.tab.id, action })
       if (!current('performance', request)) return
       performanceReport.value = report
       performanceState.value = 'complete'

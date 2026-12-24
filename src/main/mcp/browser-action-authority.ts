@@ -114,6 +114,22 @@ export function browserActionAuthorityReason(options: {
   return undefined
 }
 
+/**
+ * The same authority after effects the action itself may have had: on the cookies of the tab's workspace, or on them and
+ * on the document the tab shows. Everything else is still compared with the start.
+ */
+export function browserActionAuthorityAfterEffects(
+  authority: BrowserActionAuthority,
+  tab: { navigationGeneration: number; observationGeneration?: number; browserSessionGeneration?: number },
+  effects: 'cookies' | 'page'
+): BrowserActionAuthority {
+  return {
+    ...authority,
+    browserSessionGeneration: tab.browserSessionGeneration ?? 0,
+    ...(effects === 'page' ? { navigationGeneration: tab.navigationGeneration, observationGeneration: tab.observationGeneration ?? 0 } : {})
+  }
+}
+
 /** Returns only a digest. Callers must not retain or log the source payload. */
 export function browserActionPayloadFingerprint(input: Record<string, unknown>): string {
   return digest(input)

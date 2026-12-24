@@ -65,7 +65,7 @@ provenance, privacy, omissions and timeout contract](../frame-observation.md).
 ## Explicit React topology inspection
 
 `browser_react` and **React inspection** in a tab's context menu provide explicit,
-per-tab opt-in for bounded ReactDOM 19.2.4 production topology. Enabling requires
+per-tab opt-in for the bounded component topology of React 16.8 to 19, in production and development builds. Enabling requires
 a subsequent normal reload/navigation and never reloads automatically. Activation
 is not persisted across restart. Disabled hook residue remains until reload.
 Names/version claims are untrusted; unsupported or partial results do not establish

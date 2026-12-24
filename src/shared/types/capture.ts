@@ -150,6 +150,61 @@ export interface BrowserVisualCompareOptions {
   clip?: BrowserScreenshotClip
 }
 
+/** A named visual baseline kept in the profile for its workspace. */
+export interface BrowserSavedVisualBaseline {
+  name: string
+  capturedAt: string
+  url: string
+  width: number
+  height: number
+  /** The whole page's height, which is more than the captured one past the limit. */
+  pageHeight?: number
+  /** The height of each part, from the top of the page. */
+  parts: number[]
+  /** How many image pixels one unit of a whole page's layout takes. */
+  scale?: number
+  scope: BrowserVisualCompareScope | { kind: 'full-page' }
+  context?: BrowserVisualCompareContext
+}
+
+export interface BrowserSavedVisualCompareOptions {
+  tabId?: string
+  action: BrowserVisualCompareAction | 'list'
+  name?: string
+  fullPage?: boolean
+  threshold?: number
+  settleMs?: number
+  clip?: BrowserScreenshotClip
+}
+
+export interface BrowserVisualChangedPart {
+  changedPixels: number
+  /** Where the changed pixels are, in image pixels from the top of the capture. */
+  bounds: BrowserScreenshotClip
+  /** Which of the returned diff images shows it, counted from 1, and where that image begins. */
+  diffImage?: number
+  top?: number
+}
+
+export interface BrowserSavedVisualCompareReport {
+  action: BrowserSavedVisualCompareOptions['action']
+  name?: string
+  baselines?: BrowserSavedVisualBaseline[]
+  baseline?: BrowserSavedVisualBaseline
+  current?: BrowserSavedVisualBaseline
+  threshold?: number
+  identical?: boolean
+  changedPixels?: number
+  totalPixels?: number
+  changedPercent?: number
+  pageHeightChange?: { baseline: number; current: number }
+  /** How far down the page the comparison went, when it left some of it out. */
+  comparedHeight?: number
+  changedParts?: BrowserVisualChangedPart[]
+  cleared?: boolean
+  caveats?: string[]
+}
+
 export interface BrowserVisualCompareView extends BrowserVisualCompareReport {
   diffPngDataUrl?: string
 }

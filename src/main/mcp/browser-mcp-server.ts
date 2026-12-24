@@ -6,7 +6,8 @@ import { NativeInputCleanupError } from '../browser/native-input-cleanup.js'
 import type { UserAttentionLifecycle } from '../attention/user-attention-lifecycle.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { requireTabAgentControl } from './tab-agent-control.js'
-import { BROWSER_SERVER_INSTRUCTIONS, BROWSER_TOOL_CATALOG, mcpToolCatalogForSet } from './tool-catalog.js'
+import { BROWSER_SERVER_INSTRUCTIONS } from './tool-instructions.js'
+import { BROWSER_TOOL_CATALOG, mcpToolCatalogForSet, REVIEW_TOOL_NAME } from './tool-catalog.js'
 import { assertMcpToolRegistrationContract } from './tool-registration-contract.js'
 import { createHash, randomBytes } from 'node:crypto'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -498,6 +499,7 @@ export function createBrowserMcpServer(options: BrowserMcpServerOptions): { serv
     reviewBinding,
     reviewedActionArguments,
     singleTabControlTools,
+    takesReviews: toolSetToolNames.has(REVIEW_TOOL_NAME),
     tool,
     workspaceAuthorizationError,
     workspaceLeases,

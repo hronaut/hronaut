@@ -17,7 +17,7 @@ export function installReactInspection(installationId: string): void {
   let revision = 0;
   let enabled = true;
   let state: 'renderer-not-observed' | 'hook-conflict' | 'unsupported-renderer' | 'root-limit' | 'disabled-reload-required' = 'renderer-not-observed';
-  const fields = new Set(['current', 'child', 'sibling', 'tag', 'type', 'displayName', 'name', 'version', 'rendererPackageName']);
+  const fields = new Set(['current', 'child', 'sibling', 'tag', 'type', 'render', 'displayName', 'name', 'version', 'rendererPackageName']);
   const hasField = Set.prototype.has.bind(fields);
   const hookName = '__REACT_DEVTOOLS_GLOBAL_HOOK__';
   // Checking the descriptor does not invoke an existing hook getter.
@@ -30,6 +30,8 @@ export function installReactInspection(installationId: string): void {
       // Primitive rejection avoids the page's mutable Error constructor or stack hooks.
       if (!hasField(field)) throw 'field outside topology scope';
       const value = descriptor(object, field);
+      // Development builds give memo and forwardRef types a displayName accessor, which is no name yet.
+      if (value && !hasOwn(value, 'value') && field === 'displayName') return undefined;
       if (value && !hasOwn(value, 'value')) throw 'accessor excluded';
       return value?.value;
     },
@@ -45,8 +47,11 @@ export function installReactInspection(installationId: string): void {
   // retains the original closure rather than looking up a writable global name.
   (globalThis as unknown as { addEventListener(name: string, listener: () => void, capture: boolean): void }).addEventListener('hronaut:react-inspection:disable', () => api.disable(), true);
   if (state === 'hook-conflict') return;
-  Object.defineProperty(globalThis, hookName, { value: freeze({
+  // The hook stays open to change: hot reload of development servers wraps its functions and reads its renderers, and
+  // would throw before the application starts if it could not. What this file keeps is not reachable through it.
+  Object.defineProperty(globalThis, hookName, { value: {
     supportsFiber: true,
+    renderers: new Map(),
     inject: (renderer: unknown) => {
       if (!enabled) return 0;
       if (rendererCount >= 1) { if(state !== 'unsupported-renderer') revision++; state='unsupported-renderer'; return 0; }
@@ -67,6 +72,6 @@ export function installReactInspection(installationId: string): void {
     },
     onCommitFiberUnmount: () => {},
     onPostCommitFiberRoot: () => {}
-  }) });
+  } });
 
 }

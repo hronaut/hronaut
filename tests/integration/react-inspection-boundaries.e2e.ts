@@ -75,7 +75,7 @@ test('actual observer bounds all returned bytes and counts internal fibers', asy
     await react.enable('/bare-bounds-' + scenario)
     await react.page.evaluate(`const h=__REACT_DEVTOOLS_GLOBAL_HOOK__;h.inject({version:'19.2.4',rendererPackageName:'react-dom'});
       const mode=${JSON.stringify(scenario)};
-      const fibers=Array.from({length:300},()=>({tag:mode==='visits'?5:0,type:{displayName:mode==='bytes'?'界'.repeat(80):'N'},child:null,sibling:null}));
+      const fibers=Array.from({length:300},()=>({tag:mode==='visits'||mode==='depth'?5:0,type:{displayName:mode==='bytes'?'界'.repeat(80):'N'},child:null,sibling:null}));
       for(let i=0;i<299;i++)fibers[i][mode==='depth'?'child':'sibling']=fibers[i+1];if(mode==='cycle')fibers[0].sibling=fibers[0];
       h.onCommitFiberRoot(1,{current:fibers[0]});void 0`)
     const raw = await react.react('tree')

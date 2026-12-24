@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import type { BrowserState } from '../src/shared/types.js'
 import {
+  browserActionAuthorityAfterEffects,
   browserActionAuthorityReason,
   browserActionPayloadFingerprint,
   captureBrowserActionAuthority,
@@ -49,6 +50,20 @@ function fixture() {
 }
 
 describe('consequential browser action authority', () => {
+  it('goes on after the cookies and the document its own steps changed, and stops for everything else', () => {
+    const { expected, reason } = fixture()
+    const cookies = { browserSessionGeneration: 7 }
+    const page = { ...cookies, navigationGeneration: 5, observationGeneration: 9 }
+    expect(reason(state(cookies))).toBeDefined()
+    const afterCookies = browserActionAuthorityAfterEffects(expected, state(cookies).tabs[0]!, 'cookies')
+    expect(reason(state(cookies), { expected: afterCookies })).toBeUndefined()
+    expect(reason(state(page), { expected: afterCookies })).toBeDefined()
+    const afterPage = browserActionAuthorityAfterEffects(expected, state(page).tabs[0]!, 'page')
+    expect(reason(state(page), { expected: afterPage })).toBeUndefined()
+    expect(reason(state({ ...page, url: 'https://other.example/' }), { expected: afterPage })).toBeDefined()
+    expect(reason(state({ ...page, humanInteractionGeneration: 3 }), { expected: afterPage })).toBeDefined()
+  })
+
   it('binds trusted runtime state while ignoring page-authored text', () => {
     const { expected, reason } = fixture()
     expect(reason(state({ title: 'Different visible prompt injection text' }))).toBeUndefined()
