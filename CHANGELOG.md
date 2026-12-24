@@ -31,6 +31,7 @@ All notable changes to Hronaut are documented in this file.
 - An agent typing into a rich text editor keeps the editor's paragraphs, and editors that keep their own copy of the text take the new one.
 - A full-page screenshot of a page over 65,535 pixels no longer returns an empty image.
 - Reading a same-origin iframe works in a tab just opened, after navigations and beside iframes of other sites.
+
 ## [3.14.52] - 2026-12-24
 
 ### Changed
