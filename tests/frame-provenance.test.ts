@@ -8,10 +8,19 @@ function commit(p: FrameProvenance, frame: ObservedFrame, status = 200) {
   p.observe('Page.frameNavigated', {frame})
 }
 describe('frame provenance', () => {
-  it('requires observed parent and child history with exact owner and canonical origin', () => {
+  it('reads documents that loaded before the session joined, and holds seen ones to what was seen', () => {
     const p = new FrameProvenance('session')
-    commit(p,child); expect(p.pair(parent,child)).toBe(false)
-    commit(p,parent); expect(p.pair(parent,child)).toBe(true)
+    expect(p.pair(parent,child)).toBe(true)
+    // A request that was on its way when the session joined shows only its response.
+    p.observe('Network.responseReceived', {type:'Document',frameId:child.id,loaderId:child.loaderId,requestId:'early',response:{url:child.url,status:200}})
+    expect(p.pair(parent,child)).toBe(true)
+    p.observe('Network.requestWillBeSent', { type:'Document',frameId:child.id,loaderId:'next',requestId:'next',request:{url:child.url} })
+    expect(p.pair(parent,child)).toBe(false)
+    expect(p.pair(parent,{...child,loaderId:'next'})).toBe(false)
+  })
+  it('requires the exact owner and canonical origin', () => {
+    const p = new FrameProvenance('session')
+    commit(p,child); commit(p,parent); expect(p.pair(parent,child)).toBe(true)
     const foreign = {...child,loaderId:'foreign',url:'http://example.test:8080/child'}
     commit(p,foreign); expect(p.pair(parent,foreign)).toBe(false)
     expect(committedHttpOrigin('HTTP://EXAMPLE.TEST:80/a')).toBe('http://example.test')
@@ -32,28 +41,32 @@ describe('frame provenance', () => {
   it.each([204,205,302])('rejects non-final/non-document HTTP %i',status=>{
     const p=new FrameProvenance('s');commit(p,parent);commit(p,child,status);expect(p.pair(parent,child)).toBe(false)
   })
-  it.each(['swap','bfcache','missing','session','overflow','failure'])('fails closed for %s',reason=>{
+  it.each(['missing','failure'])('keeps a document refused after %s',reason=>{
     const p=new FrameProvenance('s');commit(p,parent);commit(p,child)
-    if(reason==='swap')p.observe('Page.frameDetached',{frameId:child.id,reason:'swap'})
-    if(reason==='bfcache')p.observe('Page.frameNavigated',{frame:child,type:'BackForwardCacheRestore'})
     if(reason==='missing')p.observe('Page.documentOpened',{frame:{id:child.id}})
-    if(reason==='session')p.observe('Page.frameNavigated',{frame:child},'foreign')
-    if(reason==='overflow')for(let n=0;n<128;n++)commit(p,{...child,loaderId:'overflow'+n})
     if(reason==='failure')p.observe('Network.loadingFailed',{requestId:child.loaderId})
     commit(p,child);expect(p.pair(parent,child)).toBe(false)
+    p.invalidate();expect(p.pair(parent,child)).toBe(false)
   })
-  it('keeps history through dedicated worker sessions, and still fails closed for any other child session', () => {
+  it.each(['swap','bfcache','session','overflow'])('ends the running observation and reads the page again after %s',reason=>{
     const p=new FrameProvenance('s');commit(p,parent);commit(p,child)
-    p.observe('Target.attachedToTarget',{sessionId:'worker',targetInfo:{type:'worker',targetId:'w1'}})
-    p.observe('Inspector.workerScriptLoaded',{},'worker')
+    const before=p.revision
+    // A frame of another site moves to its own process, as an ad or a video does.
+    if(reason==='swap')p.observe('Page.frameDetached',{frameId:'ad',reason:'swap'})
+    if(reason==='bfcache')p.observe('Page.frameNavigated',{frame:parent,type:'BackForwardCacheRestore'})
+    if(reason==='session')p.observe('Page.frameNavigated',{frame:child},'foreign')
+    if(reason==='overflow')for(let n=0;n<200;n++)commit(p,{...child,id:'ad',loaderId:'overflow'+n})
+    expect(p.revision).toBeGreaterThan(before)
     expect(p.pair(parent,child)).toBe(true)
-    // A detached worker session is forgotten, so a later event under that id is a gap again.
-    p.observe('Target.detachedFromTarget',{sessionId:'worker'})
-    p.observe('Inspector.workerScriptLoaded',{},'worker')
-    expect(p.pair(parent,child)).toBe(false)
-    const frames=new FrameProvenance('s');commit(frames,parent);commit(frames,child)
-    frames.observe('Target.attachedToTarget',{sessionId:'frame',targetInfo:{type:'iframe',targetId:'f1'}})
-    frames.observe('Page.frameNavigated',{frame:child},'frame')
-    expect(frames.pair(parent,child)).toBe(false)
+  })
+  it('keeps its history through the sessions of workers and out-of-process frames', () => {
+    const p=new FrameProvenance('s');commit(p,parent);commit(p,child)
+    const before=p.revision
+    for(const type of ['worker','iframe']){
+      p.observe('Target.attachedToTarget',{sessionId:type,targetInfo:{type,targetId:type}})
+      p.observe('Page.frameNavigated',{frame:{...child,url:'http://other.test/'}},type)
+    }
+    expect(p.revision).toBe(before)
+    expect(p.pair(parent,child)).toBe(true)
   })
 })

@@ -1,6 +1,11 @@
 import { getTab } from '../browser-core.js'
 import type { Browser } from '../browser.js'
+import { ensureDialogMonitoring } from '../website-dialogs/website-dialogs.js'
+import { waitForPage } from '../page-waits/page-waits.js'
 import { FrameObservationController } from './frame-observation.js'
+
+/** How long a capture waits for a page that is still loading, as a tab just opened is. */
+const PAGE_READY_WAIT_MS = 5_000
 
 /**
  * Observes an embedded frame in the browser's active tabs through Hronaut's own DevTools session, only while no
@@ -8,6 +13,13 @@ import { FrameObservationController } from './frame-observation.js'
  */
 export function createFrameObservation(browser: Browser): FrameObservationController {
   return new FrameObservationController({
+    ready: async tabId => {
+      const tab = getTab(browser, tabId)
+      if (tab.sleeping || tab.pageLifecycleState !== 'active') return
+      // A page that is still loading after this wait is refused where the capture checks its context.
+      await waitForPage(browser, tabId, PAGE_READY_WAIT_MS).catch(() => undefined)
+      if (!tab.webContents.isDestroyed()) await ensureDialogMonitoring(browser, tab)
+    },
     resolve: tabId => {
       const tab = getTab(browser, tabId)
       if (tab.sleeping || tab.pageLifecycleState !== 'active') throw new Error('Frame observation requires an already active tab')

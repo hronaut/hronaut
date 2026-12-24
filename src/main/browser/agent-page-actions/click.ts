@@ -15,8 +15,8 @@ import { showAgentPointer } from '../agent-pointer/agent-pointer.js'
 import { evaluateWithAttachedDebugger, mainWorldContextId } from '../debugger-evaluation/debugger-evaluation.js'
 import { coordinatePointOrValidateTarget } from '../input-targets/input-targets.js'
 import {
-  assertClickTargetEnabled, assertPageAtNormalScale, assertPageAtNormalScaleBeforeInput, assertPointInsideVisibleViewport,
-  assertRightClickViewport, pagePinchedBeforeInput, refusesPinchedPage
+  assertClickTargetEnabled, assertClickTargetUncovered, assertPageAtNormalScale, assertPageAtNormalScaleBeforeInput, assertPointInsideVisibleViewport,
+  assertRightClickViewport, clickTargetCovered, pagePinchedBeforeInput, refusesPinchedPage
 } from '../input-targets/target-checks.js'
 import { dispatchNativeClick } from '../native-click/native-click.js'
 import { rightClickEnvironment } from '../native-click/right-click-environment.js'
@@ -34,6 +34,10 @@ import { perBrowser } from '../per-browser.js'
 
 /** Pages where a click may still hold the pointer or its target: its cleanup was not confirmed. */
 const unconfirmedClicks = perBrowser(() => new WeakSet<BrowserTab['view']['webContents']>())
+
+/** How long a click waits for what covers its target to go away, as a dialog that is closing does, and how often it looks. */
+const COVERED_TARGET_WAIT_MS = 1_000
+const COVERED_TARGET_RETRY_MS = 100
 
 /** A key held for one native click; ControlOrMeta is Meta on macOS and Control elsewhere. */
 export type BrowserClickModifier = 'Shift' | 'Control' | 'Meta' | 'ControlOrMeta'
@@ -86,8 +90,8 @@ export async function click(browser: Browser, target: BrowserClickTarget, valida
 }
 
 /**
- * Clicks at a point, or on a control by ref or selector: semantically in the
- * page, through native input for a double, native or right click, or with a
+ * Clicks at a point, or on a control by ref or selector: with the page's own
+ * pointer and mouse events when nothing covers the control, through native input for a double, native or right click, or with a
  * website dialog answered as asked. Every await rechecks the agent's input
  * authority, and a native click whose release or target cleanup was not
  * confirmed blocks further semantic clicks on that page.
@@ -210,7 +214,7 @@ async function dispatchClick(browser: Browser, target: BrowserClickTarget, valid
     const pointerPoint = await webContents.executeJavaScript(targetPointScript(target), false)
       .catch(() => undefined) as { x: number; y: number } | undefined
     if (pointerPoint) await showAgentPointer(browser, webContents, pointerPoint, 'click', { agent })
-    const result = await withAgentInput(browser, webContents, () => {
+    const press = (): Promise<unknown> => withAgentInput(browser, webContents, () => {
       if (dialogAction === undefined) {
         // Pointer rendering and input preparation await page work. Recheck
         // authority immediately before the semantic action, just as for native input.
@@ -227,6 +231,13 @@ async function dispatchClick(browser: Browser, target: BrowserClickTarget, valid
         )
       })
     })
+    let result = await press()
+    // A dialog that fades out or a loading veil covers the target for a moment, and nothing was pressed yet.
+    for (const deadline = Date.now() + COVERED_TARGET_WAIT_MS; clickTargetCovered(result) && Date.now() < deadline;) {
+      await new Promise(resolve => setTimeout(resolve, COVERED_TARGET_RETRY_MS))
+      result = await press()
+    }
+    assertClickTargetUncovered(result)
     assertClickTargetEnabled(result)
     return result
   } finally {

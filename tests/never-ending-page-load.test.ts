@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { navigate, reload } from '../src/main/browser/page-navigation/page-navigation.js'
+import { DOCUMENT_READY_GRACE_MS } from '../src/main/browser/page-waits/document-ready.js'
 import { PAGE_LOAD_WAIT_MS } from '../src/main/browser/page-waits/page-load-limit.js'
 import { putTabToSleep, wakeTab } from '../src/main/browser/tab-sleep/tab-sleep.js'
 
@@ -64,6 +65,18 @@ describe('opening an address whose page never finishes loading', () => {
     expect(webContents.listenerCount('did-navigate')).toBe(0)
   })
 
+  it('returns a moment after the document is ready, while an image never comes', async () => {
+    const { go, webContents } = tabLoadingForever(true)
+    const navigation = go(false)
+    await vi.advanceTimersByTimeAsync(200)
+    webContents.emit('dom-ready')
+    await vi.advanceTimersByTimeAsync(DOCUMENT_READY_GRACE_MS - 1)
+    expect(await stateOf(navigation)).toBe('pending')
+    await vi.advanceTimersByTimeAsync(1)
+    await expect(navigation).resolves.toEqual({ ok: true })
+    expect(webContents.eventNames()).toEqual([])
+  })
+
   it('tells an agent when the page has not shown by then, so it does not read the page it left', async () => {
     const navigation = tabLoadingForever(false).go(false)
     const outcome = expect(navigation).rejects.toMatchObject({ message: 'Timed out waiting for the page to finish loading.' })
@@ -80,7 +93,7 @@ describe('opening an address whose page never finishes loading', () => {
 
 describe('retrying a failed page whose load never ends', () => {
   it('tells the caller once the wait has passed, leaving the page loading', async () => {
-    const webContents = { isDestroyed: () => false, loadURL: vi.fn(() => new Promise<void>(() => {})) }
+    const webContents = Object.assign(new EventEmitter(), { isDestroyed: () => false, loadURL: vi.fn(() => new Promise<void>(() => {})) })
     const tab = { id: 'tab', sleeping: false, pageProblem: { kind: 'load-error', url: ADDRESS }, webContents }
     const browser = {
       tabs: new Map([[tab.id, tab]]),

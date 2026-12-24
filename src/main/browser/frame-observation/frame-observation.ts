@@ -13,6 +13,8 @@ import {
 import { RendererExitedError } from '../renderer-exit-guard.js'
 interface Target { page: WebContents; identity: object; workspace: object | undefined; generation: number; observationGeneration: number; permissionGeneration: number }
 interface Host {
+  /** Waits, briefly, until Hronaut's DevTools session watches the page and the page has loaded. */
+  ready(tabId: string): Promise<void>
   resolve(tabId: string): Target
   requireOwner(tabId: string, page: WebContents): void
   run<T>(id: number, operation: () => Promise<T>): Promise<T>
@@ -54,6 +56,8 @@ export class FrameObservationController {
     page.once('destroyed', () => { history.invalidate(); this.slots.get(page.id)?.(); this.slots.delete(page.id) })
   }
   async capture(tabId: string, selector: string, maxChars: number, authority: () => void): Promise<PendingFrameObservation> {
+    await this.host.ready(tabId)
+    authority()
     const target = this.host.resolve(tabId), page = target.page, history = this.histories.get(page)
     if (!history || this.slots.has(page.id) || this.slots.size >= 16) throw unavailable()
     const revision = history.revision, deadline = performance.now() + FRAME_OBSERVATION_LIMITS.deadlineMs

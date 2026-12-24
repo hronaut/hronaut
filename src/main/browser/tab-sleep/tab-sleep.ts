@@ -8,6 +8,7 @@ import { ISOLATED_WORLDS } from '../isolated-worlds.js'
 import { liveRegionRecordingKeepsTabAwake } from '../live-region-recorder/live-region-recorder.js'
 import { localizedLoadFailure } from '../load-failure-error.js'
 import type { NavigationHistorySnapshot } from '../navigation-history.js'
+import { watchDocumentReady } from '../page-waits/document-ready.js'
 import { settledWithin } from '../page-waits/page-load-limit.js'
 import { firstLoadStarts, RendererExitedError } from '../renderer-exit-guard.js'
 import { holdTabHistory } from '../tab-history-pages/forget-tab-history-pages.js'
@@ -200,6 +201,7 @@ export async function wakeTab(browser: Browser, tabId: string): Promise<void> {
   if (!tab.sleeping) return
   // Its callers went on with the page it showed, which an agent may already use.
   const handedOver = (): boolean => shownWakes.has(wake)
+  const documentReady = watchDocumentReady(tab.webContents)
   const wake = (async () => {
     // A page Electron destroyed cannot load again, and its tab already says it is gone, so no wake starts or goes on.
     if (tab.webContents.isDestroyed()) return
@@ -277,21 +279,32 @@ export async function wakeTab(browser: Browser, tabId: string): Promise<void> {
     if (findTab(browser, tab.id) === tab && !tab.webContents.isDestroyed()) forgetSleepingPage(tab.webContents)
   })()
   tab.wakePromise = wake
-  const settled = (): void => { if (tab.wakePromise === wake) tab.wakePromise = undefined }
+  readyWakes.set(wake, documentReady.ready)
+  const settled = (): void => {
+    documentReady.stop()
+    if (tab.wakePromise === wake) tab.wakePromise = undefined
+  }
   wake.then(settled, settled)
   await awaitWake(tab, wake)
 }
 
 /** Wakes whose callers went on once their page showed, while its load went on. */
 const shownWakes = new WeakSet<Promise<void>>()
+/** For each wake, when the document of the page it opens is ready. */
+const readyWakes = new WeakMap<Promise<void>, Promise<void>>()
 
 /**
  * Waits for a wake. A page whose load never ends, such as one with an image its server never answers, holds the
- * caller only for PAGE_LOAD_WAIT_MS: once the page shows, the tab is awake and keeps loading, as in Chrome, and the
- * sleeping page leaves its history; while it still shows no page of its own, the wait fails.
+ * caller only until its document is ready and had a moment to finish: the tab is then awake and keeps loading, as in
+ * Chrome, and the sleeping page leaves its history. A tab that shows no page of its own after PAGE_LOAD_WAIT_MS fails
+ * the wait.
  */
 async function awaitWake(tab: BrowserTab, wake: Promise<void>): Promise<void> {
-  if (await settledWithin(wake)) return
+  const documentReady = readyWakes.get(wake)?.then(() => 'ready' as const)
+  const loaded = wake.then(() => 'loaded' as const)
+  let outcome: 'loaded' | 'ready' | undefined
+  await settledWithin((documentReady ? Promise.race([loaded, documentReady]) : loaded).then((reached) => { outcome = reached }))
+  if (outcome === 'loaded') return
   if (!tab.webContents.isDestroyed() && showsPage(tab.webContents)) {
     shownWakes.add(wake)
     forgetSleepingPage(tab.webContents)

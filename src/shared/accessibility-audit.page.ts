@@ -3,7 +3,12 @@ import type { NormalizedAccessibilityAuditOptions } from './accessibility-audit.
 import type { BrowserAccessibilityAudit, BrowserAccessibilityImpact } from './types.js'
 
 /** The audit's options as the page gets them: the normalized options with the axe rule tags of the chosen standard. */
-export type AccessibilityAuditPageConfig = NormalizedAccessibilityAuditOptions & { runOnly?: { type: 'tag'; values: string[] } }
+export type AccessibilityAuditPageConfig = NormalizedAccessibilityAuditOptions & {
+  runOnly?: { type: 'tag'; values: string[] }
+  /** How long the audit keeps the page's thread at a time, and how long it may take. */
+  sliceMs: number
+  limitMs: number
+}
 
 /** The audit as the page reports it; main adds the tab, the options it ran with, and the baseline. */
 export type AccessibilityAuditPageResult = Omit<
@@ -12,14 +17,71 @@ export type AccessibilityAuditPageResult = Omit<
 >
 
 type AxePage = typeof globalThis & {
-  axe: { run(context: Document | Element, options: RunOptions): Promise<AxeResults>; version: string }
+  axe: {
+    run(context: Document | Element, options: RunOptions): Promise<AxeResults>
+    version: string
+    /** axe-core's own rules, whose shared prototype runs each rule and each check of one element. */
+    _audit: { rules: object[] }
+  }
+}
+
+type RunAxeInTurns = (axe: AxePage['axe'], context: Document | Element, options: RunOptions, sliceMs: number, limitMs: number) => Promise<AxeResults>
+
+/**
+ * Runs in the page: runs axe-core so that the page goes on working meanwhile. axe-core checks every element with every
+ * rule in one go, which froze a page with thousands of rows for many seconds. Its rules and checks already answer
+ * through callbacks, so here they wait in a queue that runs for `sliceMs` at a time, in the same order and with the
+ * same results. A page too large to finish within `limitMs` is refused.
+ */
+export function runAxeInTurnsInPage(
+  axe: AxePage['axe'], context: Document | Element, options: RunOptions, sliceMs: number, limitMs: number
+): Promise<AxeResults> {
+  const waiting: Array<(() => void) | undefined> = []
+  let next = 0
+  let scheduled = false
+  let stopped = false
+  // Messages, unlike timers, are not slowed down in a page nobody sees.
+  const turns = new MessageChannel()
+  turns.port1.onmessage = () => {
+    const turnEndsAt = performance.now() + sliceMs
+    while (!stopped && next < waiting.length && performance.now() < turnEndsAt) {
+      const step = waiting[next]
+      waiting[next++] = undefined
+      step?.()
+    }
+    if (!stopped && next < waiting.length) {
+      turns.port2.postMessage(null)
+      return
+    }
+    waiting.length = next = 0
+    scheduled = false
+  }
+  const rule = Object.getPrototypeOf(axe._audit.rules[0]) as Record<'run' | 'runChecks', (...args: unknown[]) => void>
+  for (const name of ['run', 'runChecks'] as const) {
+    const original = rule[name]
+    rule[name] = function (this: unknown, ...args: unknown[]) {
+      waiting.push(() => original.apply(this, args))
+      if (scheduled) return
+      scheduled = true
+      turns.port2.postMessage(null)
+    }
+  }
+  return new Promise<AxeResults>((resolve, reject) => {
+    const limit = setTimeout(() => reject(new Error(
+      `The page is too large to audit within ${Math.round(limitMs / 1_000)} seconds. Audit one part of it with selector.`
+    )), limitMs)
+    axe.run(context, options).then(resolve, reject).finally(() => clearTimeout(limit))
+  }).finally(() => {
+    stopped = true
+    turns.port1.close()
+  })
 }
 
 /**
  * Runs in the accessibility audit's isolated world after axe-core's own source: audits the document or the selected
  * element and reports a bounded summary of the violations, ordered by impact, with no page markup.
  */
-export function accessibilityAuditInPage(config: AccessibilityAuditPageConfig): Promise<AccessibilityAuditPageResult> {
+export function accessibilityAuditInPage(config: AccessibilityAuditPageConfig, runAxeInTurns: RunAxeInTurns): Promise<AccessibilityAuditPageResult> {
   const page = globalThis as AxePage
   const boundedText = (value: unknown, max: number): string => String(value ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').slice(0, max)
   const flattenTargets = (target: unknown): string[] => Array.isArray(target)
@@ -34,7 +96,7 @@ export function accessibilityAuditInPage(config: AccessibilityAuditPageConfig): 
     xpath: false,
     ...(config.runOnly ? { runOnly: config.runOnly } : {})
   }
-  return page.axe.run(context, runOptions).then((results) => {
+  return runAxeInTurns(page.axe, context, runOptions, config.sliceMs, config.limitMs).then((results) => {
     const impactRank: Record<BrowserAccessibilityImpact, number> = { critical: 0, serious: 1, moderate: 2, minor: 3, unknown: 4 }
     const violations = [...results.violations].sort((left, right) => {
       const leftImpact = left.impact && left.impact in impactRank ? left.impact : 'unknown'

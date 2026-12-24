@@ -9,11 +9,15 @@ import { snapshotInPage } from './snapshot.page.js'
 // with fresh identities; the next delta then reports renumbered controls.
 export const SNAPSHOT_REF_LIMIT = 1_000_000
 
+/** What browser_find looks for in a page. */
+export interface SnapshotFind { query: string; caseSensitive: boolean }
+
 /** With `omitUrlDetail`, the person's setting, the URL line shows the page's origin and path only. */
-export function snapshotScript(maxChars: number, rootSelector?: string, omitUrlDetail = false): string {
+export function snapshotScript(maxChars: number, rootSelector?: string, omitUrlDetail = false, find?: SnapshotFind): string {
   return pageScript(
     snapshotInPage,
-    { maxChars, rootSelector: rootSelector ?? null, omitUrlDetail, urlDetailNote: URL_DETAIL_OMITTED_NOTE, refLimit: SNAPSHOT_REF_LIMIT, formatVersion: BROWSER_SNAPSHOT_FORMAT_VERSION },
+    { maxChars, rootSelector: rootSelector ?? null, find: find ?? null, omitUrlDetail, urlDetailNote: URL_DETAIL_OMITTED_NOTE, refLimit: SNAPSHOT_REF_LIMIT,
+      formatVersion: BROWSER_SNAPSHOT_FORMAT_VERSION },
     snapshotTextInPage,
     renderedVisibilityInPage,
     urlWithoutDetail

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import UiButton from "../../ui/UiButton.vue"
-import { nextTick, onBeforeUnmount, onUpdated, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onUpdated, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ignoreHeldEnter } from '../../held-enter.js'
 import IconBookmark from '~icons/material-symbols/bookmark-add-outline-rounded'
@@ -14,6 +14,7 @@ import IconLanguage from '~icons/material-symbols/language-rounded'
 import IconPrivacy from '~icons/material-symbols/privacy-tip-rounded'
 import IconSearch from '~icons/material-symbols/search-rounded'
 import type { BrowserBookmark, BrowserHistoryEntry } from '../../../../shared/types.js'
+import { useGrowingList } from '../../composables/useGrowingList.js'
 import { useHistoryPanelController } from './useHistoryPanelController.js'
 import { asMiddleClick, openClickTab } from '../../open-click.js'
 import { vTooltip } from '../../ui/tooltip.js'
@@ -84,6 +85,8 @@ const {
   copyHistoryAddress: props.copyHistoryAddress,
   confirmClear: () => confirmAction(splitConfirmation(() => t('privacyActions.clearHistory')))
 })
+
+const { shown: shownEntries, more: moreEntries, end: listEnd } = useGrowingList(filteredEntries, [open, query, sortOrder, dateRange, origin])
 
 // History puts the keyboard in its search as it opens, as Chrome's History page does, with the last search selected so
 // that typing replaces it, and in the panel itself until it has visits to search.
@@ -190,8 +193,9 @@ onBeforeUnmount(() => {
   dispose()
 })
 
+const bookmarkedUrls = computed(() => new Set(props.bookmarks.map(bookmark => bookmark.url)))
 function isBookmarked(entry: BrowserHistoryEntry): boolean {
-  return props.bookmarks.some(bookmark => bookmark.url === entry.url)
+  return bookmarkedUrls.value.has(entry.url)
 }
 
 async function saveBookmark(entry: BrowserHistoryEntry): Promise<void> {
@@ -332,7 +336,7 @@ async function clearOrigin(event: Event): Promise<void> {
       <span>{{ t('history.tryAnother') }}</span>
     </div>
     <div v-else class="history-list">
-      <article v-for="entry in filteredEntries" :key="entry.id" class="history-item">
+      <article v-for="entry in shownEntries" :key="entry.id" class="history-item">
         <UiButton appearance="application" class="history-open" type="button" v-tooltip="entry.url" :disabled="pendingAction !== null"
           @keydown="ignoreHeldEnter"
           @click="keepFocusThrough($event, () => openVisit($event, entry))"
@@ -371,6 +375,7 @@ async function clearOrigin(event: Event): Promise<void> {
         </UiButton>
         <UiButton appearance="application" variant="danger" class="history-action danger" type="button" :disabled="pendingAction !== null" @keydown="ignoreHeldEnter" :aria-label="t('history.removeAria', { title: entry.title })" v-tooltip="t('history.remove')" @click="remove(entry.id, $event)"><IconDelete aria-hidden="true" /></UiButton>
       </article>
+      <div v-if="moreEntries" ref="listEnd" aria-hidden="true"></div>
     </div>
     <p class="history-retention"><IconPrivacy aria-hidden="true" /> {{ t('history.retention') }}</p>
     <p v-if="copyFeedback === 'success'" class="history-feedback" role="status">{{ t('history.addressCopied') }}</p>

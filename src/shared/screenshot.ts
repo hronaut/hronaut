@@ -56,3 +56,32 @@ export function fullPageScreenshotBounds(metrics: ScreenshotLayoutMetrics, nativ
   const zoom = metrics.cssContentSize ? metrics.cssVisualViewport?.zoom ?? nativeZoom : 1
   return cssScreenshotBounds(content, zoom)
 }
+
+/**
+ * The most pixels a side of an image a vision model takes: Claude refuses a larger one. A JPEG holds 65,535 at most, and
+ * Chromium answers a taller one with no image at all.
+ */
+export const MAX_MODEL_IMAGE_EDGE = 8_000
+export const MAX_JPEG_EDGE = 65_535
+
+/** One part of a full-page screenshot too tall for one image, counted from the top of the page from 1. */
+export interface FullPagePart {
+  part: number
+  parts: number
+  /** The part of the page it shows, in the units of the given bounds. */
+  y: number
+  height: number
+}
+
+/**
+ * The asked part of a full page whose image would be `pixelHeight` tall, or undefined when it fits one image. Each part
+ * is as tall as an image may be, the last one shorter.
+ */
+export function fullPagePart(bounds: { y: number; height: number }, pixelHeight: number, part = 1): FullPagePart | undefined {
+  const parts = Math.max(1, Math.ceil(pixelHeight / MAX_MODEL_IMAGE_EDGE))
+  if (part > parts) throw new Error(`The page has ${parts} ${parts === 1 ? 'part' : 'parts'} at this size; ask for a part from 1 to ${parts}`)
+  if (parts === 1) return undefined
+  const height = bounds.height * MAX_MODEL_IMAGE_EDGE / pixelHeight
+  const top = height * (part - 1)
+  return { part, parts, y: bounds.y + top, height: Math.min(height, bounds.height - top) }
+}
