@@ -146,6 +146,22 @@ describe('drawing pages out of sight', () => {
     expect(behind.webContents.listenerCount('did-navigate')).toBe(0)
   })
 
+  it('gives the page a new window as it goes somewhere on macOS, where a captured page would draw slowly', () => {
+    vi.stubGlobal('process', Object.create(process, { platform: { value: 'darwin' } }))
+    const { browser, behind } = fixture()
+    const release = keepPageDrawn(browser, behind.tab)
+    behind.webContents.emit('did-navigate')
+    expect(electron.windows.map((window) => window.destroyed)).toEqual([true, false])
+    expect(electron.windows[1]!.contentView.children).toEqual([behind.tab.view])
+
+    // The first window going was closed by the move, not by quitting, so the next page still gets one.
+    release()
+    expect(openWindows()).toHaveLength(0)
+    keepPageDrawn(browser, behind.tab)
+    expect(openWindows()).toHaveLength(1)
+    vi.unstubAllGlobals()
+  })
+
   it('leaves a page alone once quitting closed its window, and opens no other', async () => {
     const { browser, behind } = fixture()
     keepPageDrawn(browser, behind.tab)
