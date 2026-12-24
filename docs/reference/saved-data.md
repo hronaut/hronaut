@@ -27,7 +27,7 @@ As in Chrome, a password field's context menu offers **Suggest Strong Password**
 
 ### Import browser sign-ins into one workspace
 
-On Linux, choose **Import from browser…** from a workspace's context menu, or
+On Linux, choose **Import from Browser…** from a workspace's context menu, or
 **From a browser…** in its editor. An archived workspace is a destination in
 Home's Browser data transfer controls. Pick a profile of Chrome, Chromium,
 Brave, Edge, Vivaldi, Opera, Firefox, Zen or LibreWolf, approve the native

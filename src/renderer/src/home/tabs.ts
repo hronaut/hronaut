@@ -365,7 +365,6 @@ export function mountTabs(data: HomeBootstrap, api: HronautHomeApi, signal: Abor
     if (!selectedKey || !keys.includes(selectedKey)) selectedKey = keys[Math.min(selectedIndex, keys.length - 1)] ?? null
     selectedIndex = selectedKey ? keys.indexOf(selectedKey) : 0
     const now = Date.now()
-    const locked = state?.locked === true
     const children: HTMLElement[] = []
     for (const group of view.groups) {
       // Read from all of the workspace's open tabs, so a search never makes the heading say what only the matches share.
@@ -395,7 +394,7 @@ export function mountTabs(data: HomeBootstrap, api: HronautHomeApi, signal: Abor
     if (view.saved.length) {
       const node = section('saved', t('tabSearch.archived'), view.saved.length, 'rows')
       placeInOrder(node.querySelector('[role="list"]')!, view.saved.map(group => item(
-        keyOf('saved', group.id), 'tab-row saved', JSON.stringify([group, locked]), node => renderArchivedRow(node, group, words, locked))))
+        keyOf('saved', group.id), 'tab-row saved', JSON.stringify(group), node => renderArchivedRow(node, group, words))))
       children.push(node)
     }
     if (view.closed.length) {

@@ -179,11 +179,11 @@ test('sleeps only eligible inactive tabs in the selected workspace', async ({
     await expect.poll(() => electronApp.evaluate(() => {
       const menu = (globalThis as typeof globalThis & { __hronautWorkspaceSleepMenu?: Electron.Menu }).__hronautWorkspaceSleepMenu
       return menu?.getMenuItemById('sleep-workspace-tabs')?.label ?? null
-    })).toBe('Sleep Eligible Tabs')
+    })).toBe('Put Inactive Tabs to Sleep')
     await electronApp.evaluate(() => {
       const menu = (globalThis as typeof globalThis & { __hronautWorkspaceSleepMenu?: Electron.Menu }).__hronautWorkspaceSleepMenu
       const item = menu?.getMenuItemById('sleep-workspace-tabs')
-      if (!item?.click) throw new Error('Sleep Eligible Tabs context action was not found')
+      if (!item?.click) throw new Error('Put Inactive Tabs to Sleep context action was not found')
       ;(item.click as unknown as () => void)()
     })
 

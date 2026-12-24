@@ -82,7 +82,7 @@ describe('PrivacySettingsPanel', () => {
     const { controller, view } = renderPanel()
     const user = userEvent.setup()
 
-    await user.click(screen.getByRole('button', { name: 'Manage' }))
+    await user.click(screen.getByRole('button', { name: 'Edit…' }))
     expect(view.emitted('manageWorkspace')).toEqual([['active']])
 
     await user.click(screen.getAllByRole('button', { name: 'Copy or move data' })[1])

@@ -82,7 +82,7 @@ describe('trusted Home workspace actions', () => {
     const h = harness()
     const result = await h.run({ view: 'open', workspaceId: 'active' })
     expect(h.manager.newTab).toHaveBeenCalledWith({ mcpGroupId: 'active', active: true })
-    expect(Object.keys(result).sort()).toEqual(['activeTabId', 'allHumanInteractionLocked', 'mcpTabGroups', 'savedTabGroups', 'tabs'])
+    expect(Object.keys(result).sort()).toEqual(['activeTabId', 'mcpTabGroups', 'savedTabGroups', 'tabs'])
   })
   it('keeps Undo archive on Home and opens an archive directly when requested', async () => {
     const h = harness()
@@ -153,22 +153,14 @@ describe('trusted Home workspace actions', () => {
     expect(stillHome).toHaveBeenCalledOnce()
     expect(h.manager.updateMcpTabGroup).not.toHaveBeenCalled()
   })
-  it('respects global interaction lock for destructive lifecycle operations', async () => {
+  it('archives and deletes workspaces while website input is locked, which leaves Home usable', async () => {
     const h = harness()
     h.state.allHumanInteractionLocked = true
     h.state.tabs = [{ id: 'page', mcpGroupId: 'active' }] as BrowserState['tabs']
-    await expect(h.run({ view: 'archive', workspaceId: 'active' })).rejects.toThrow('Unlock')
-    await expect(h.run({ view: 'delete', workspaceId: 'archived' })).rejects.toThrow('Unlock')
-    expect(h.manager.archiveWorkspaceForPerson).not.toHaveBeenCalled()
-    expect(h.manager.deleteSavedTabGroup).not.toHaveBeenCalled()
-  })
-
-  it('archives a tabless workspace while other workspace pages are input-locked', async () => {
-    const h = harness()
-    h.state.allHumanInteractionLocked = true
-    h.state.tabs = [{ id: 'other-page', mcpGroupId: 'other' }] as BrowserState['tabs']
     await h.run({ view: 'archive', workspaceId: 'active' })
+    await h.run({ view: 'delete', workspaceId: 'archived' })
     expect(h.manager.archiveWorkspaceForPerson).toHaveBeenCalledWith('active')
+    expect(h.manager.deleteSavedTabGroup).toHaveBeenCalledWith('archived')
   })
 
   it('clears an active workspace from trusted Home even while website input is locked', async () => {

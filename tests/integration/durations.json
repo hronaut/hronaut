@@ -2401,7 +2401,7 @@
   "workspace-last-used-restart.e2e.ts › keeps when each workspace was last used across a restart": 4.5,
   "workspace-library.e2e.ts › Home manages workspaces across themes and narrow windows": 8.6,
   "workspace-library.e2e.ts › agents cannot delete protected active or archived workspaces or remove their protection": 2.1,
-  "workspace-library.e2e.ts › clears an open workspace from Home while website input is locked": 6.3,
+  "workspace-library.e2e.ts › deletes an open workspace from Home while website input is locked": 6.3,
   "workspace-library.e2e.ts › creates a hidden protected workspace from Home at enlarged scale and keeps it accessible": 9.1,
   "workspace-library.e2e.ts › persists deletion protection and browser mute without requiring a website tab": 4.8,
   "workspace-lifecycle.e2e.ts › preserves isolated site data through rename and populated archive, then deletes its workspace": 8.7,

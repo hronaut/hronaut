@@ -26,7 +26,6 @@ interface CardContext {
   /** What a blank tab without a title of its own is called. */
   untitledTab: string
   count: (message: string, value: number) => string
-  allHumanInteractionLocked: boolean
   status: CardStatus
 }
 
@@ -79,14 +78,12 @@ function renderTabs(group: WorkspaceCard, context: Pick<CardContext, 'messages' 
 }
 
 /** What each part of a card is drawn from. Its tab tiles and its counts of tabs and websites change as agents browse;
- * the rest, with its menu, changes only with the workspace's settings, or when it gains its first tab or loses its last
- * (archiving it may then need the person), so a busy agent never rebuilds the menu under the person's pointer. */
-export function cardSignatures(group: WorkspaceCard, allHumanInteractionLocked: boolean): { frame: string; tabs: string } {
+ * the rest, with its menu, changes only with the workspace's settings, so a busy agent never rebuilds the menu under the person's pointer. */
+export function cardSignatures(group: WorkspaceCard): { frame: string; tabs: string } {
   const { id, name, color, description, agentAccess, hiddenFromSidebar, deletionProtected, navigationPolicy, archived, tabs } = group
   return {
     frame: JSON.stringify([
-      id, name, color, description, agentAccess, hiddenFromSidebar, deletionProtected, navigationPolicy, archived, tabs.length > 0,
-      allHumanInteractionLocked
+      id, name, color, description, agentAccess, hiddenFromSidebar, deletionProtected, navigationPolicy, archived
     ]),
     tabs: JSON.stringify([color, tabs.map(tab => [tab.title, tab.url, tab.faviconDataUrl])])
   }
@@ -121,7 +118,7 @@ function badge(name: HomeIcon, label: string): HTMLElement {
 
 // Layout construction is independent of polling, reconciliation and action dispatch.
 export function renderWorkspaceCard(card: HTMLElement, group: WorkspaceCard, context: CardContext): void {
-  const { messages, labels, mission, count, allHumanInteractionLocked, status } = context
+  const { messages, labels, mission, count, status } = context
   const menuOpen = card.querySelector<HTMLDetailsElement>('.card-menu')?.open ?? false
   const button = (action: string, label: string, disabled = false, className?: string): HTMLButtonElement => {
     const control = text('button', label, className)
@@ -131,7 +128,6 @@ export function renderWorkspaceCard(card: HTMLElement, group: WorkspaceCard, con
     control.disabled = disabled
     return control
   }
-  const archiveLocked = allHumanInteractionLocked && (group.archived || group.tabs.length > 0)
   const moreActions = interpolate(mission.moreActions, { name: group.name })
 
   const menu = document.createElement('details')
@@ -183,8 +179,8 @@ export function renderWorkspaceCard(card: HTMLElement, group: WorkspaceCard, con
     list.append(fact)
   }
   list.append(document.createElement('hr'))
-  if (group.archived) list.append(button('delete', messages.delete, archiveLocked || group.deletionProtected, 'danger'))
-  else list.append(button('archive', messages.archive, archiveLocked), button('clear', messages.clear, group.deletionProtected, 'danger'))
+  if (group.archived) list.append(button('delete', messages.delete, group.deletionProtected, 'danger'))
+  else list.append(button('archive', messages.archive), button('clear', messages.clear, group.deletionProtected, 'danger'))
   menu.append(summary, list)
 
   const badges: Array<[HomeIcon, string]> = []

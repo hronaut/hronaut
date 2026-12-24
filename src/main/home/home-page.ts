@@ -6,7 +6,7 @@ export function homeBootstrap(options: HomePageOptions): HomeBootstrap {
   const platform = options.platform ?? process.platform
   return { locale: options.locale, platform, guides: clientConfigurations({ ...options, platform }),
     messages: localeMessages[options.locale], dashboard: options.initialState,
-    workspaces: options.workspaces ?? { mcpTabGroups: [], savedTabGroups: [], tabs: [], activeTabId: null, allHumanInteractionLocked: false } }
+    workspaces: options.workspaces ?? { mcpTabGroups: [], savedTabGroups: [], tabs: [], activeTabId: null } }
 }
 const escapeHtml = (value: string): string => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#039;')
 

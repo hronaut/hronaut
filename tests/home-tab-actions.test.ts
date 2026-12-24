@@ -85,7 +85,6 @@ describe("Home's Tabs view state", () => {
     expect(result.closedTabs).toEqual([{ id: 'closed', title: 'Gone', url: 'https://gone.example.com/', pinned: true, closedAt: '2026-11-05T01:00:00.000Z' }])
     expect(result.archivedWorkspaces).toEqual([{ id: 'old', name: 'Old', color: 'green', deletionProtected: true, tabs: [{ title: 'Board', label: 'B', url: 'https://board.example.com/' }] }])
     expect(result.previousTabId).toBe('docs')
-    expect(result.locked).toBe(false)
   })
 
   it('names emulated conditions without their values, such as the user agent, location or header names', () => {
@@ -105,7 +104,6 @@ describe("Home's Tabs view state", () => {
     const [docs, ...rest] = homeTabsState(locked.browser as never).tabs
     expect(docs!.locked).toBe(true)
     expect(rest[0]!.locked).toBe(false)
-    expect(homeTabsState(locked.browser as never).locked).toBe(true)
   })
 
   it('has no previous page once it closed or when it was Home', () => {
@@ -158,10 +156,10 @@ describe("Home's Tabs view actions", () => {
     expect(Object.values(h.browser).filter(value => vi.isMockFunction(value)).flatMap(mock => (mock as ReturnType<typeof vi.fn>).mock.calls)).toEqual([])
   })
 
-  it('keeps archived workspaces while the browser is locked', async () => {
+  it('deletes an archived workspace while website input is locked', async () => {
     const h = harness({ allHumanInteractionLocked: true })
-    await expect(h.run({ kind: 'delete', workspaceId: 'old' })).rejects.toThrow('Unlock all tabs before deleting a workspace.')
-    expect(h.browser.deleteSavedTabGroup).not.toHaveBeenCalled()
+    await h.run({ kind: 'delete', workspaceId: 'old' })
+    expect(h.browser.deleteSavedTabGroup).toHaveBeenCalledWith('old')
   })
 
   it('goes back only to a page that is still open and is not Home, and only while Home is shown', async () => {

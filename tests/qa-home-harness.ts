@@ -27,7 +27,7 @@ export const baseDashboard: HomeDashboard = {
   })
 }
 
-export const emptyWorkspaces: HomeWorkspaceState = { mcpTabGroups: [], savedTabGroups: [], tabs: [], activeTabId: null, allHumanInteractionLocked: false }
+export const emptyWorkspaces: HomeWorkspaceState = { mcpTabGroups: [], savedTabGroups: [], tabs: [], activeTabId: null }
 
 export function agent(key: string, name: string, state: AgentPresenceState, overrides: Partial<ConnectedAgent> = {}): ConnectedAgent {
   return { key, name, state, initial: name.trim().charAt(0).toLocaleUpperCase(), colorIndex: 0, workspaceIds: [], ...overrides }

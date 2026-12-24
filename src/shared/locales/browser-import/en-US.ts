@@ -1,5 +1,5 @@
 export const enUSBrowserImport = {
-  action: 'Import from browser…',
+  action: 'Import from Browser…',
   title: 'Import sign-ins into “{name}”',
   from: 'Browser and profile',
   destination: 'Import destination workspace',

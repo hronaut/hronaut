@@ -93,7 +93,7 @@ test('Home manages workspaces across themes and narrow windows', async ({ appWin
   await appWindow.evaluate('window.hronaut.openHome()')
   await library.getByRole('tab', { name: 'Open (4)', exact: true }).click()
   await openCardMenu(personal, 'Personal accounts')
-  await personal.getByRole('button', { name: 'Manage', exact: true }).click()
+  await personal.getByRole('button', { name: 'Edit…', exact: true }).click()
   const editor = appWindow.getByRole('dialog', { name: 'Edit workspace', exact: true })
   await expect(editor.getByLabel('Workspace name', { exact: true })).toHaveValue('Personal accounts')
   await editor.getByLabel('Workspace name', { exact: true }).fill('Personal browsing')
@@ -131,16 +131,40 @@ test('creates a hidden protected workspace from Home at enlarged scale and keeps
   await expect(card.getByRole('img', { name: 'Deletion protected', exact: true })).toBeVisible()
   await expect(card.getByRole('img', { name: 'Hidden from sidebar', exact: true })).toBeVisible()
   await openCardMenu(card, 'Private research')
-  await expect(card.getByRole('button', { name: 'Clear…', exact: true })).toBeDisabled()
+  // The open menu covers the card's own badges, which drew over it.
+  const covered = await card.evaluate((node) => {
+    const menu = node.querySelector('.card-menu-list')!
+    const area = menu.getBoundingClientRect()
+    return [...node.querySelectorAll('.card-badge')].flatMap((badge) => {
+      const box = badge.getBoundingClientRect()
+      const x = Math.max(box.left, area.left) + 2
+      const y = Math.max(box.top, area.top) + 2
+      return x < Math.min(box.right, area.right) && y < Math.min(box.bottom, area.bottom) ? [menu.contains(document.elementFromPoint(x, y))] : []
+    })
+  })
+  expect(covered).toContain(true)
+  expect(covered).not.toContain(false)
+  await expect(card.getByRole('button', { name: 'Delete', exact: true })).toBeDisabled()
   // Escape closes the menu and returns focus to its button; the whole card then opens the workspace.
   await home.keyboard.press('Escape')
-  await expect(card.getByRole('button', { name: 'Clear…', exact: true })).toBeHidden()
+  await expect(card.getByRole('button', { name: 'Delete', exact: true })).toBeHidden()
   await expect(cardMenuButton(card, 'Private research')).toBeFocused()
   await card.getByRole('button', { name: 'Open Private research', exact: true }).click()
   await expect.poll(() => appWindow.evaluate('window.hronaut.getState().then(s => s.tabs.find(t => t.active)?.mcpGroupId)')).toBeTruthy()
   await expect(appWindow.locator('.tab-group-label', { hasText: 'Private research' })).toHaveCount(0)
   await appWindow.evaluate('window.hronaut.openHome()')
   await openCardMenu(card, 'Private research')
+  // The open menu covers the card's own badges, which drew over it.
+  expect(await card.evaluate((node) => {
+    const menu = node.querySelector('.card-menu-list')!
+    const area = menu.getBoundingClientRect()
+    return [...node.querySelectorAll('.card-badge')].map((badge) => {
+      const box = badge.getBoundingClientRect()
+      const x = Math.max(box.left, area.left) + 1
+      const y = Math.max(box.top, area.top) + 1
+      return x < Math.min(box.right, area.right) && y < Math.min(box.bottom, area.bottom) ? menu.contains(document.elementFromPoint(x, y)) : null
+    }).filter((covered) => covered !== null)
+  })).not.toContain(false)
   await card.getByLabel('Hide from left sidebar', { exact: true }).uncheck()
   await appWindow.locator('.browser-tabs-bar').hover()
   await expect(appWindow.locator('.tab-group-label', { hasText: 'Private research' })).toBeVisible()
@@ -150,6 +174,17 @@ test('creates a hidden protected workspace from Home at enlarged scale and keeps
   await card.getByRole('button', { name: 'Archive', exact: true }).click()
   await home.getByRole('tab', { name: 'Archived (1)' }).click()
   await openCardMenu(card, 'Private research')
+  // The open menu covers the card's own badges, which drew over it.
+  expect(await card.evaluate((node) => {
+    const menu = node.querySelector('.card-menu-list')!
+    const area = menu.getBoundingClientRect()
+    return [...node.querySelectorAll('.card-badge')].map((badge) => {
+      const box = badge.getBoundingClientRect()
+      const x = Math.max(box.left, area.left) + 1
+      const y = Math.max(box.top, area.top) + 1
+      return x < Math.min(box.right, area.right) && y < Math.min(box.bottom, area.bottom) ? menu.contains(document.elementFromPoint(x, y)) : null
+    }).filter((covered) => covered !== null)
+  })).not.toContain(false)
   await expect(card.getByRole('button', { name: 'Delete…', exact: true })).toBeDisabled()
   const id = await appWindow.evaluate('window.hronaut.getState().then(s => s.savedTabGroups[0].id)') as string
   const rejected = await appWindow.evaluate(async id => {
@@ -170,6 +205,17 @@ test('creates a hidden protected workspace from Home at enlarged scale and keeps
   await expect(card).toBeVisible()
   await expect.poll(() => home.evaluate(() => document.hasFocus())).toBe(true)
   await openCardMenu(card, 'Private research')
+  // The open menu covers the card's own badges, which drew over it.
+  expect(await card.evaluate((node) => {
+    const menu = node.querySelector('.card-menu-list')!
+    const area = menu.getBoundingClientRect()
+    return [...node.querySelectorAll('.card-badge')].map((badge) => {
+      const box = badge.getBoundingClientRect()
+      const x = Math.max(box.left, area.left) + 1
+      const y = Math.max(box.top, area.top) + 1
+      return x < Math.min(box.right, area.right) && y < Math.min(box.bottom, area.bottom) ? menu.contains(document.elementFromPoint(x, y)) : null
+    }).filter((covered) => covered !== null)
+  })).not.toContain(false)
   await card.getByRole('button', { name: 'Delete…', exact: true }).click()
   await answerTrustedDialog(appWindow, 'OK')
   await expect(card).toBeHidden()
@@ -177,7 +223,7 @@ test('creates a hidden protected workspace from Home at enlarged scale and keeps
   await expect.poll(() => home.evaluate(() => document.hasFocus())).toBe(true)
 })
 
-test('clears an open workspace from Home while website input is locked', async ({ appWindow, electronApp }) => {
+test('deletes an open workspace from Home while website input is locked', async ({ appWindow, electronApp }) => {
   const state = await appWindow.evaluate(async () => {
     const browser = (window as unknown as { hronaut: HronautApi }).hronaut
     const created = await browser.createWorkspace({ name: 'Stuck workspace', storage: 'scratch' })
@@ -187,19 +233,20 @@ test('clears an open workspace from Home while website input is locked', async (
   const workspaceId = state.mcpTabGroups.find(group => group.name === 'Stuck workspace')!.id
   const home = await homePage(electronApp)
   const card = home.getByRole('article', { name: 'Stuck workspace', exact: true })
-  // With room in the archive, clearing from Home offers Undo instead of asking first.
+  // With room in the archive, deleting from Home offers Undo instead of asking first.
   await answerEveryTrustedDialog(appWindow, 'Cancel')
 
   await openCardMenu(card, 'Stuck workspace')
   await expect(card.getByRole('button', { name: 'Archive', exact: true })).toBeEnabled()
   await appWindow.evaluate(() => (window as unknown as { hronaut: HronautApi }).hronaut.setAllHumanInteractionLocked(true))
-  // The card is rebuilt for the lock with its menu still open.
-  await expect(card.getByRole('button', { name: 'Archive', exact: true })).toBeDisabled()
-  await expect(card.getByRole('button', { name: 'Clear…', exact: true })).toBeEnabled()
-  await card.getByRole('button', { name: 'Clear…', exact: true }).click()
+  await expect.poll(() => appWindow.evaluate('window.hronaut.getState().then(s => s.allHumanInteractionLocked)')).toBe(true)
+  // The lock keeps input from pages, not from Hronaut's own controls.
+  await expect(card.getByRole('button', { name: 'Archive', exact: true })).toBeEnabled()
+  await expect(card.getByRole('button', { name: 'Delete', exact: true })).toBeEnabled()
+  await card.getByRole('button', { name: 'Delete', exact: true }).click()
 
   await expect(card).toBeHidden()
-  await expect(home.getByRole('status').filter({ hasText: '“Stuck workspace” cleared.' })).toBeVisible()
+  await expect(home.getByRole('status').filter({ hasText: '“Stuck workspace” deleted.' })).toBeVisible()
   await expect(home.getByRole('button', { name: 'Undo', exact: true })).toBeVisible()
   expect(await answeredTrustedDialogs(appWindow)).toEqual([])
   await expect.poll(() => appWindow.evaluate(id => (

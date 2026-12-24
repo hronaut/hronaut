@@ -4,6 +4,19 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Protect from Deletion** in a workspace's right-click menu, which shows why **Delete Workspace** is off and turns it on.
+
+### Changed
+
+- The workspace menus use the same words: **Manage** is now **Edit…** and **Clear…** is **Delete** on Home, as the workspace is deleted. **Sleep Eligible Tabs** is **Put Inactive Tabs to Sleep**. Editing, pinning and copying the key come first in the right-click menu.
+
+### Fixed
+
+- Locking website input no longer turns off archiving, deleting or putting tabs to sleep in a workspace's menus, nor deleting an archived workspace on Home.
+- The icons of a workspace card on Home, such as its deletion lock, no longer show over the card's open menu.
+
 ## [3.14.54] - 2026-12-24
 
 ### Added

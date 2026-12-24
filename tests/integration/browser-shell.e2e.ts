@@ -4438,13 +4438,14 @@ test('pins tabs from the native menu and the Tabs view while preserving closed-t
       .map(({ id, label }) => ({ id, label })) ?? []
   })).toEqual([
     { id: 'new-tab-in-workspace', label: 'New Tab in Workspace' },
-    ...(process.platform === 'linux' ? [{ id: 'import-browser-cookies', label: 'Import from browser…' }] : []),
-    { id: 'copy-from-workspace', label: 'Copy from Workspace…' },
     { id: 'edit-workspace', label: 'Edit Workspace…' },
     { id: 'pin-workspace', label: 'Pin Workspace to Top' },
     { id: 'copy-workspace-agent-key', label: 'Copy Key for an Agent' },
-    { id: 'sleep-workspace-tabs', label: 'Sleep Eligible Tabs' },
+    ...(process.platform === 'linux' ? [{ id: 'import-browser-cookies', label: 'Import from Browser…' }] : []),
+    { id: 'copy-from-workspace', label: 'Copy from Workspace…' },
+    { id: 'sleep-workspace-tabs', label: 'Put Inactive Tabs to Sleep' },
     { id: 'archive-workspace', label: 'Archive Workspace' },
+    { id: 'protect-workspace', label: 'Protect from Deletion' },
     { id: 'delete-workspace', label: 'Delete Workspace' }
   ])
   await electronApp.evaluate(() => {
@@ -6101,7 +6102,7 @@ test('creates, renames, and permanently closes an isolated human workspace', asy
   await expect.poll(() => electronApp.evaluate(() => {
     const menu = (globalThis as typeof globalThis & { __hronautTabMenu?: Electron.Menu }).__hronautTabMenu
     return menu?.items.filter((item) => item.type !== 'separator').map(({ id }) => id) ?? []
-  })).toEqual(['new-tab-in-workspace', ...(process.platform === 'linux' ? ['import-browser-cookies'] : []), 'copy-from-workspace', 'edit-workspace', 'pin-workspace', 'copy-workspace-agent-key', 'sleep-workspace-tabs', 'archive-workspace', 'delete-workspace'])
+  })).toEqual(['new-tab-in-workspace', 'edit-workspace', 'pin-workspace', 'copy-workspace-agent-key', ...(process.platform === 'linux' ? ['import-browser-cookies'] : []), 'copy-from-workspace', 'sleep-workspace-tabs', 'archive-workspace', 'protect-workspace', 'delete-workspace'])
   await electronApp.evaluate(() => {
     const menu = (globalThis as typeof globalThis & { __hronautTabMenu?: Electron.Menu }).__hronautTabMenu
     const item = menu?.getMenuItemById('edit-workspace')
@@ -6121,7 +6122,7 @@ test('creates, renames, and permanently closes an isolated human workspace', asy
   await expect.poll(() => electronApp.evaluate(() => {
     const menu = (globalThis as typeof globalThis & { __hronautTabMenu?: Electron.Menu }).__hronautTabMenu
     return menu?.items.filter((item) => item.type !== 'separator').map(({ id }) => id) ?? []
-  })).toEqual(['new-tab-in-workspace', ...(process.platform === 'linux' ? ['import-browser-cookies'] : []), 'copy-from-workspace', 'edit-workspace', 'pin-workspace', 'copy-workspace-agent-key', 'sleep-workspace-tabs', 'archive-workspace', 'delete-workspace'])
+  })).toEqual(['new-tab-in-workspace', 'edit-workspace', 'pin-workspace', 'copy-workspace-agent-key', ...(process.platform === 'linux' ? ['import-browser-cookies'] : []), 'copy-from-workspace', 'sleep-workspace-tabs', 'archive-workspace', 'protect-workspace', 'delete-workspace'])
   await electronApp.evaluate(() => {
     const menu = (globalThis as typeof globalThis & { __hronautTabMenu?: Electron.Menu }).__hronautTabMenu
     const item = menu?.getMenuItemById('new-tab-in-workspace')
@@ -7889,8 +7890,9 @@ test('locks website input while keeping trusted browser chrome usable', async ({
     ])
     await expect.poll(() => electronApp.evaluate(() => {
       const menu = (globalThis as typeof globalThis & { __hronautLockedTabMenu?: Electron.Menu }).__hronautLockedTabMenu
-      return menu?.getMenuItemById('workspace')?.submenu?.getMenuItemById('new-tab-in-workspace')?.enabled
-    })).toBe(true)
+      return menu?.getMenuItemById('workspace')?.submenu?.items
+        .filter((item) => ['new-tab-in-workspace', 'archive-workspace', 'delete-workspace'].includes(item.id)).map((item) => item.enabled)
+    })).toEqual([true, true, true])
 
     await electronApp.evaluate(({ clipboard }) => clipboard.clear())
     await appWindow.getByRole('button', { name: 'Open Hronaut Home' }).click()
