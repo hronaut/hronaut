@@ -28,22 +28,16 @@ app.whenReady().then(async () => {
   const go = v => v.webContents.loadURL(`http://${++n % 2 ? 'localhost' : '127.0.0.1'}:${port}/`)
   const keep = await mk(); await draw(keep)
   w.hide(); await sleep(300)
-  // What a page of the newest window needs after it went to another site.
-  const once = { nothing() {}, toggle: v => tog(v.webContents), recast: v => cast(v.webContents), invalidate: v => v.webContents.invalidate(), visible: v => { v.setVisible(false); v.setVisible(true) }, readd, resize: v => { const b = v.getBounds(); v.setBounds({ ...b, width: b.width - 1 }); v.setBounds(b) }, capture: v => v.webContents.capturePage() }
-  for (const [name, fix] of Object.entries(once)) {
-    const v = await mk(); await draw(v); await sleep(300); const c = await cap(v); const before = await rate(v); await go(v); await sleep(300); const after = await rate(v); await fix(v); await sleep(200)
-    console.log('R once', name, c.split(' ')[0], before, after, await rate(v), await rate(v), 'other', await rate(keep), await v.webContents.executeJavaScript('document.visibilityState')); await end(v)
-  }
-  for (const [name, options] of Object.entries({ noCapture: null, stayHidden: { stayHidden: true }, cdp: 'cdp' })) {
-    const v = await mk(); await draw(v); await sleep(300)
-    if (options === 'cdp') await v.webContents.debugger.sendCommand('Page.captureScreenshot'); else if (options) await v.webContents.capturePage(undefined, options)
-    await go(v); await sleep(300); console.log('R control', name, await rate(v)); await end(v)
-  }
-  // The same, done as each navigation is reported; three changes of site.
-  const events = { toggleDomReady: ['dom-ready', v => tog(v.webContents)], toggleLoad: ['did-finish-load', v => tog(v.webContents)], recastNavigate: ['did-navigate', v => cast(v.webContents)], recastDomReady: ['dom-ready', v => cast(v.webContents)], readdNavigate: ['did-navigate', readd], readdDomReady: ['dom-ready', readd], toggleNext: ['did-navigate', v => setTimeout(() => tog(v.webContents), 50)] }
+  const fresh = v => { const old = v.host; v.host = new BaseWindow({ show: false, width: 1200, height: 800, frame: false, focusable: false, skipTaskbar: true }); v.host.contentView.addChildView(v); v.setVisible(true); tog(v.webContents); old.destroy() }
+  const pixel = v => v.webContents.capturePage({ x: 0, y: 0, width: 1, height: 1 }, { stayHidden: true, stayAwake: false }).catch(e => console.log('REJ capture', e.message))
+  const crash = async v => { const p = new Promise(r => v.webContents.once('render-process-gone', r)); v.webContents.forcefullyCrashRenderer(); await p }
+  const events = { none: ['did-navigate', () => {}], freshNavigate: ['did-navigate', fresh], freshDomReady: ['dom-ready', fresh], pixelNavigate: ['did-navigate', pixel], pixelDomReady: ['dom-ready', pixel], pixelLoad: ['did-finish-load', pixel] }
   for (const [name, [event, fix]] of Object.entries(events)) {
     const v = await mk(); await draw(v); v.webContents.on(event, () => { void fix(v) }); await sleep(300)
     const r = []; for (let k = 0; k < 3; k++) { await cap(v); await go(v); await sleep(300); r.push(await rate(v)) }
+    r.push('same site'); await cap(v); await v.webContents.loadURL(v.webContents.getURL() + '?x'); await sleep(300); r.push(await rate(v))
+    r.push('crash'); await crash(v); await go(v); await sleep(300); r.push(await rate(v))
+    r.push('later'); await sleep(1500); r.push(await rate(v))
     console.log('R event', name, JSON.stringify(r)); await end(v)
   }
   app.exit()
