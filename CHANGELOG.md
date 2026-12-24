@@ -22,16 +22,16 @@ All notable changes to Hronaut are documented in this file.
 - **Import from browser…** has a new dialog on one screen: pick a browser on the left, and its sites show on the right, with the result in the same place. A site stands for all its hosts, the ones you used last come first, ad networks are listed apart, and the result names each site and offers to reload its open tabs.
 - **Import from browser…** is in the workspace menu on Linux only, where it works.
 
+### Removed
+
+- Portable workspace templates are gone from Home, the workspace dialog and the docs. To set up a new workspace from one you have, create it with a copy of that workspace's data.
+
 ### Fixed
 
 - Copying, moving or forking a workspace keeps partitioned cookies, which a website sets inside another one's page, apart. They were copied as ordinary cookies and could replace the sign-in of the website that set them.
 - Copying with no website selected is off, instead of reporting that 0 cookies were copied.
 - **Import from browser…** can bring a sign-in to a site you already opened or imported in the workspace. It skipped every such site, so you stayed signed out; now choosing a site that has data here replaces its cookies, and its row says so before you import.
 - A key that does not open the other browser's cookies is reported, instead of an empty list of sites.
-
-### Removed
-
-- Portable workspace templates are gone from Home, the workspace dialog and the docs. To set up a new workspace from one you have, create it with a copy of that workspace's data.
 
 ## [3.14.52] - 2026-12-24
 

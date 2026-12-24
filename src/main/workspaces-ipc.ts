@@ -164,7 +164,7 @@ export function registerWorkspacesIpc(host: WorkspacesIpcHost): void {
     if (typeof groupId !== 'string') throw new TypeError('Invalid workspace ID')
     return listWorkspaceNavigationAudit(host.tabs(), groupId)
   })
-  host.handleBrowserIpc(WORKSPACES_IPC.create, host.assertTrustedSender, async (_event, value: unknown) => {
+  host.handleBrowserIpc(WORKSPACES_IPC.create, host.assertTrustedSender, async (event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid workspace creation request')
     const candidate = value as Record<string, unknown>
     if (typeof candidate.name !== 'string') throw new TypeError('Invalid workspace name')
@@ -198,7 +198,7 @@ export function registerWorkspacesIpc(host: WorkspacesIpcHost): void {
     if (typeof workspaceId !== 'string') throw new TypeError('Invalid workspace ID')
     return listWorkspaceSites(host.tabs(), workspaceId)
   })
-  host.handleBrowserIpc(WORKSPACES_IPC.transferStorage, host.assertTrustedSender, (_event, value: unknown) => {
+  host.handleBrowserIpc(WORKSPACES_IPC.transferStorage, host.assertTrustedSender, (event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid workspace storage transfer')
     const candidate = value as Record<string, unknown>
     if (typeof candidate.sourceWorkspaceId !== 'string' || typeof candidate.targetWorkspaceId !== 'string') throw new TypeError('Source and destination workspaces are required')
