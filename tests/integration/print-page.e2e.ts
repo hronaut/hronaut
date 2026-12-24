@@ -119,9 +119,10 @@ test('Ctrl/Cmd+P and View → Print… print the shown page, and a website or an
       return prints()
     }).toEqual(['/page', '/page', '/page'])
 
-    // With the person's input locked on the tab, the menu prints nothing either.
+    // The person's input locked on the tab holds back the page's own input, not Hronaut's menu.
     await appWindow.evaluate(`window.hronaut.setTabHumanInteractionLocked(${JSON.stringify(tabId)}, true)`)
     await chooseMenuPrint()
+    await expect.poll(prints).toEqual(['/page', '/page', '/page', '/page'])
     await appWindow.evaluate(`window.hronaut.setTabHumanInteractionLocked(${JSON.stringify(tabId)}, false)`)
 
     // An agent's Ctrl/Cmd+P stays with the page: it never reaches the menu's key.
@@ -141,7 +142,7 @@ test('Ctrl/Cmd+P and View → Print… print the shown page, and a website or an
     await expect.poll(async () => (await keys()).map(key => key.toLowerCase())).toEqual(['p'])
     await appWindow.waitForTimeout(500)
     expect(await menuPrints()).toBe(choicesBefore)
-    expect(await prints()).toEqual(['/page', '/page', '/page'])
+    expect(await prints()).toEqual(['/page', '/page', '/page', '/page'])
     expect(await failures()).toHaveLength(1)
   } finally {
     await closeFixtureServer(server)

@@ -4226,6 +4226,8 @@ export const ukUA: MessageSchema = {
       unmuteTabs: 'Увімкнути звук вкладок',
       pinTabs: 'Закріпити вкладки',
       unpinTabs: 'Відкріпити вкладки',
+      wakeTabs: 'Пробудити вкладки',
+      sleepTabs: 'Приспати вкладки',
       closeTabs: 'Закрити вкладки',
       openLink: 'Відкрити посилання в новій вкладці',
       openLinkSplit: 'Відкрити посилання в розділеному перегляді',

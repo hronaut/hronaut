@@ -57,9 +57,6 @@
 .shell.all-human-interaction-locked .all-lock-button {
   @apply [box-shadow:0_0_0_3px_color-mix(in_srgb,_#e49a32_14%,_transparent)];
 }
-.shell.all-human-interaction-locked [data-lock-protected-tab-close]:disabled {
-  @apply cursor-not-allowed [opacity:0.38];
-}
 /* The page's connection, which Chrome's site information also names first. */
 .site-connection { @apply grid items-start [gap:10px] [padding:12px_14px] [border-bottom:1px_solid_var(--border-soft)] [grid-template-columns:20px_minmax(0,_1fr)]; }
 .site-connection > svg { @apply [width:19px] [height:19px] [margin-top:1px] text-muted; }

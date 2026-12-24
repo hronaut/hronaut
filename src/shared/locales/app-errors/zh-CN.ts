@@ -243,6 +243,7 @@ export const zhCNAppErrors: AppErrorMessages = {
   },
   devTools: {
     targetChanged: '开发者工具交接目标已更改',
+    inputLocked: '此标签页的输入已锁定。请解锁后再打开开发者工具。',
     conditionsPending: '请求条件正在应用中。请等待其完成后再打开开发者工具。',
     conditionsChanged: '在交接给开发者工具之前，请求条件已更改'
   },

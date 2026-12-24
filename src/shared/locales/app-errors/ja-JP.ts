@@ -243,6 +243,7 @@ export const jaJPAppErrors: AppErrorMessages = {
   },
   devTools: {
     targetChanged: 'デベロッパー ツールへの引き継ぎ対象が変更されました',
+    inputLocked: 'このタブの入力はロックされています。デベロッパー ツールを開くにはロックを解除してください。',
     conditionsPending: 'リクエスト条件の適用が保留中です。デベロッパー ツールを開く前に、適用が完了するまでお待ちください。',
     conditionsChanged: 'デベロッパー ツールへの引き継ぎ前にリクエスト条件が変更されました'
   },

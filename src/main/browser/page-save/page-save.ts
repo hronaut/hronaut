@@ -144,7 +144,7 @@ function savePageFile(webContents: WebContents, filePath: string): Promise<void>
  * downloads an image, a PDF or JSON again (WebContentsImpl::OnSavePage), and so does Hronaut for each, from its
  * address, under the name that address ends in (see savedFileFilename), to the file chosen, which Downloads lists and
  * which says itself whether it saved. Nothing opens behind
- * trusted chrome, on a tab whose human input lock holds the person's input back, for Hronaut Home, a sleeping page or
+ * trusted chrome, for Hronaut Home, a sleeping page or
  * one whose renderer is gone, nor while the page's save dialog is already open. A page that went away, or started or finished loading
  * another page, while the dialog was open is not saved, so the file never holds another page than the one chosen; a
  * page changing its own address, as a web app does, still is. Says whether it saved the page, or started the download
@@ -153,7 +153,7 @@ function savePageFile(webContents: WebContents, filePath: string): Promise<void>
 export async function savePageAs(browser: Browser, tab: BrowserTab): Promise<boolean> {
   const webContents = tab.webContents
   if (webContents.isDestroyed() || webContents.isCrashed() || tab.sleeping || isHronautHomeUrl(tab.url)) return false
-  if (browser.browserContentOccluded || browser.isHumanInteractionLocked(tab)) return false
+  if (browser.browserContentOccluded) return false
   const saving = pageSavesOf(browser)
   const id = webContents.id
   if (saving.has(id)) return false
@@ -172,7 +172,7 @@ export async function savePageAs(browser: Browser, tab: BrowserTab): Promise<boo
     const contentType = await documentContentType(webContents)
     // Nothing opens if the person moved on while the page answered: to a Hronaut dialog, another page or none.
     if (webContents.isDestroyed() || webContents.isCrashed() || tab.sleeping) return false
-    if (browser.browserContentOccluded || browser.isHumanInteractionLocked(tab)) return false
+    if (browser.browserContentOccluded) return false
     if (leftPage) throw new LocalizedError('appErrors.page.saveChanged')
     const webPage = contentType === undefined || WEB_PAGE_TYPES.has(contentType)
     const choice = await showSaveDialog(browser, {

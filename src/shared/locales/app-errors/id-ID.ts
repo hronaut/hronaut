@@ -243,6 +243,7 @@ export const idIDAppErrors: AppErrorMessages = {
   },
   devTools: {
     targetChanged: 'Target pengalihan ke Alat Developer berubah',
+    inputLocked: 'Input tab ini terkunci. Buka kuncinya untuk membuka Alat Developer.',
     conditionsPending: 'Penerapan kondisi permintaan masih tertunda. Tunggu hingga selesai sebelum membuka Alat Developer.',
     conditionsChanged: 'Kondisi permintaan berubah sebelum pengalihan ke Alat Developer'
   },

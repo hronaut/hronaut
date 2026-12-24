@@ -41,7 +41,6 @@ type PageToolsSurfaces = Pick<
 > & { panelOpen: Ref<boolean> }
 
 export interface AppShellKeyboardFeatureControllerOptions {
-  allInteractionLocked: () => boolean
   commandPalette: Ref<boolean>
   modals: {
     walletApproval: AppShellKeyboardSurface
@@ -101,7 +100,6 @@ export function useAppShellKeyboardFeatureController(
     inOwnWindow: options.panelsInOwnWindow
   })
   return useShellKeyboardController({
-    allInteractionLocked: options.allInteractionLocked,
     commandPalette: refSurface(options.commandPalette),
     modalSurfaces: [
       customSurface(modals.trustedDialog),

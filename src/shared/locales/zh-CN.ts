@@ -4226,6 +4226,8 @@ export const zhCN: MessageSchema = {
       unmuteTabs: '取消所选标签页静音',
       pinTabs: '固定所选标签页',
       unpinTabs: '取消固定所选标签页',
+      wakeTabs: '唤醒所选标签页',
+      sleepTabs: '让所选标签页休眠',
       closeTabs: '关闭所选标签页',
       openLink: '在新标签页中打开链接',
       openLinkSplit: '在拆分视图中打开链接',

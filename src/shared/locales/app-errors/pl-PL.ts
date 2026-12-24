@@ -243,6 +243,7 @@ export const plPLAppErrors: AppErrorMessages = {
   },
   devTools: {
     targetChanged: 'Karta zmieniła się przed otwarciem narzędzi deweloperskich.',
+    inputLocked: 'Wprowadzanie na tej karcie jest zablokowane. Odblokuj je, aby otworzyć narzędzia deweloperskie.',
     conditionsPending: 'Warunki żądań są wciąż stosowane. Poczekaj na zakończenie, zanim otworzysz narzędzia deweloperskie.',
     conditionsChanged: 'Warunki żądań zmieniły się przed otwarciem narzędzi deweloperskich.'
   },

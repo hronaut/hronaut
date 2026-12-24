@@ -4226,6 +4226,8 @@ export const esES: MessageSchema = {
       unmuteTabs: 'Activar sonido de pestañas',
       pinTabs: 'Fijar pestañas',
       unpinTabs: 'Desfijar pestañas',
+      wakeTabs: 'Reactivar pestañas',
+      sleepTabs: 'Suspender pestañas',
       closeTabs: 'Cerrar pestañas',
       openLink: 'Abrir enlace en pestaña nueva',
       openLinkSplit: 'Abrir enlace en vista dividida',

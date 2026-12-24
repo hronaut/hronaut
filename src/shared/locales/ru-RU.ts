@@ -4226,6 +4226,8 @@ export const ruRU: MessageSchema = {
       unmuteTabs: 'Включить звук вкладок',
       pinTabs: 'Закрепить вкладки',
       unpinTabs: 'Открепить вкладки',
+      wakeTabs: 'Разбудить вкладки',
+      sleepTabs: 'Приостановить вкладки',
       closeTabs: 'Закрыть вкладки',
       openLink: 'Открыть ссылку в новой вкладке',
       openLinkSplit: 'Открыть ссылку в разделённом представлении',

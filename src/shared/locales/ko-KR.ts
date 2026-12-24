@@ -4226,6 +4226,8 @@ export const koKR: MessageSchema = {
       unmuteTabs: '선택한 탭 음소거 해제',
       pinTabs: '선택한 탭 고정',
       unpinTabs: '선택한 탭 고정 해제',
+      wakeTabs: '선택한 탭 깨우기',
+      sleepTabs: '선택한 탭 절전',
       closeTabs: '선택한 탭 닫기',
       openLink: '새 탭에서 링크 열기',
       openLinkSplit: '분할 보기로 링크 열기',

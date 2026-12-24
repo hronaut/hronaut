@@ -243,6 +243,7 @@ export const frFRAppErrors: AppErrorMessages = {
   },
   devTools: {
     targetChanged: 'L’onglet a changé avant l’ouverture des outils de développement.',
+    inputLocked: 'La saisie de cet onglet est verrouillée. Déverrouillez-la pour ouvrir les outils de développement.',
     conditionsPending: 'Les conditions de requête sont encore en cours d’application. Attendez la fin avant d’ouvrir les outils de développement.',
     conditionsChanged: 'Les conditions de requête ont changé avant l’ouverture des outils de développement.'
   },

@@ -412,7 +412,7 @@ const shellInteraction = useAppShellInteractionFeatureController({
     reportShortcutError: feedback.reportShortcutError
   }
 })
-const { splitMenuOpen, runShellAction, openSupportSettings, guardShellInteraction } = shellInteraction
+const { splitMenuOpen, runShellAction, openSupportSettings } = shellInteraction
 const startup = useAppStartupFeatureController({
   tasks: [
     { id: 'settings', run: () => settingsStore.initialize() },
@@ -649,11 +649,6 @@ useAppLifecycleController({
       '--tab-rail-width': `${pageRailWidth}px`,
       '--tab-rail-expanded-width': `${expandedTabRailWidth}px`
     }"
-    @click.capture="guardShellInteraction"
-    @pointerdown.capture="guardShellInteraction"
-    @contextmenu.capture="guardShellInteraction"
-    @wheel.capture="guardShellInteraction"
-    @submit.capture="guardShellInteraction"
   >
     <AppBrowserChromeLayer
       ref="browserChromeLayer"

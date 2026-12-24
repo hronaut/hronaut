@@ -68,7 +68,6 @@ function createHarness() {
     runShortcut: vi.fn()
   }
   const controller = useAppShellKeyboardFeatureController({
-    allInteractionLocked: () => false,
     commandPalette: surfaces.commandPalette,
     modals: {
       walletApproval: { open: surfaces.walletApproval, close: () => undefined },

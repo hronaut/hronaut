@@ -247,6 +247,7 @@ export const enUSAppErrors = {
   },
   devTools: {
     targetChanged: 'Developer Tools handoff target changed',
+    inputLocked: 'This tab’s input is locked. Unlock it to open Developer Tools.',
     conditionsPending: 'Request-condition application is pending. Wait for it to settle before opening Developer Tools.',
     conditionsChanged: 'Request conditions changed before Developer Tools handoff'
   },

@@ -39,6 +39,9 @@ interface KeyboardResize {
   doubleClick: boolean
 }
 
+/** How far, in CSS pixels, the pointer may move during a press that still counts as a click. */
+const CLICK_SLOP = 3
+
 /** returnKeyboard gives the keyboard to the page in view. */
 export function useSplitViewResizeController(
   api?: HronautSplitDividerApi, returnKeyboard?: () => void, windowFocused?: () => Promise<boolean>
@@ -49,6 +52,8 @@ export function useSplitViewResizeController(
   let notification = 0
   let keyboard: KeyboardResize | null = null
   let settling: Gesture | null = null
+  /** Whether the last press on the divider dragged it. */
+  let dragged = false
   function cancelKeyboard(): void { keyboard = null }
   // Keys still queued when the window loses the keyboard are dropped; a double-click's reset is not a key held down.
   function cancelKeysOnBlur(): void { if (!keyboard?.doubleClick) cancelKeyboard() }
@@ -142,6 +147,7 @@ export function useSplitViewResizeController(
     const span = (current.initial.orientation === 'vertical' ? current.initial.area.width : current.initial.area.height) - current.initial.gap
     if (span <= 0) return
     current.latestCoordinate = position(event, current)
+    if (Math.abs(current.latestCoordinate - current.coordinate) > CLICK_SLOP) dragged = true
     current.ratio = normalizeSplitViewRatio(current.initial.ratio + (current.latestCoordinate - current.coordinate) / span)
     current.pending = current.ratio
     void pump(current)
@@ -175,6 +181,7 @@ export function useSplitViewResizeController(
     const completed = new Promise<SplitDividerGeometry | null>(resolve => { resolveCompleted = resolve })
     const current: Gesture = { completed, resolveCompleted, pointerId: event.pointerId, handle, keepsKeyboard, initial, afterGesture: settling, latestCoordinate: initial.orientation === 'vertical' ? event.clientX : event.clientY, coordinate: initial.orientation === 'vertical' ? event.clientX : event.clientY, ratio: initial.ratio, pending: null, session: null, running: false, ended: false, commit: false }
     gesture.value = current
+    dragged = false
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
     window.addEventListener('pointercancel', pointerCancel)
@@ -259,6 +266,8 @@ export function useSplitViewResizeController(
     keyboard = { afterGesture: settling, layout: current, target: normalizeSplitViewRatio(ratio), pending: true, doubleClick }
     void pumpKeyboard(keyboard)
   }
+  // Two drags in quick succession from the same spot also end in a double-click, which undid the second one.
+  function resetSize(): void { if (!dragged) setRatio(0.5, true) }
   function resizeWithKeyboard(event: KeyboardEvent): void {
     const current = geometry.value
     if (!current) return
@@ -285,6 +294,6 @@ export function useSplitViewResizeController(
   }
   onScopeDispose(dispose)
   return {
-    geometry, resizing: computed(() => gesture.value !== null), startResize, resizeWithKeyboard, resetSize: () => setRatio(0.5, true), releaseKeyboard, dispose
+    geometry, resizing: computed(() => gesture.value !== null), startResize, resizeWithKeyboard, resetSize, releaseKeyboard, dispose
   }
 }

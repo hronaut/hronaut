@@ -4226,6 +4226,8 @@ export const viVN: MessageSchema = {
       unmuteTabs: 'Bật tiếng các thẻ đã chọn',
       pinTabs: 'Ghim các thẻ đã chọn',
       unpinTabs: 'Bỏ ghim các thẻ đã chọn',
+      wakeTabs: 'Đánh thức các thẻ đã chọn',
+      sleepTabs: 'Cho các thẻ đã chọn ngủ',
       closeTabs: 'Đóng các thẻ đã chọn',
       openLink: 'Mở đường liên kết trong thẻ mới',
       openLinkSplit: 'Mở đường liên kết trong chế độ xem chia đôi',

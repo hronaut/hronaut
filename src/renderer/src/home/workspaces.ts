@@ -272,10 +272,13 @@ export function mountWorkspaces(data: HomeBootstrap, api: HronautHomeApi, signal
     const input = (event.target as Element).closest<HTMLInputElement>('[data-workspace-preference]')
     if (input?.dataset.workspaceId) void action({ view: 'preferences', workspaceId: input.dataset.workspaceId, [input.dataset.workspacePreference!]: input.checked })
   }, { signal })
-  // One card menu at a time; it closes on Escape or a click elsewhere.
+  // One card menu at a time; it closes on Escape or a click elsewhere. A menu that opens past the bottom of the window
+  // scrolls into view, so Archive and what follows show.
   root.addEventListener('toggle', event => {
     const opened = event.target as HTMLDetailsElement
-    if (opened.classList?.contains('card-menu') && opened.open) root.querySelectorAll<HTMLDetailsElement>('.card-menu[open]').forEach(menu => { if (menu !== opened) menu.open = false })
+    if (!opened.classList?.contains('card-menu') || !opened.open) return
+    root.querySelectorAll<HTMLDetailsElement>('.card-menu[open]').forEach(menu => { if (menu !== opened) menu.open = false })
+    opened.querySelector('.card-menu-list')?.scrollIntoView?.({ block: 'nearest' })
   }, { capture: true, signal })
   // Enter repeats while it is held. A menu's action gives the focus back to the menu's button and an archive or clear
   // gives it to Undo, so the repeats opened the menu again and restored the workspace just archived. A button here

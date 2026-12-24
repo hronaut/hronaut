@@ -10,6 +10,7 @@ import { publishChange } from '../browser-state/browser-state.js'
 import { markTabActiveInGroup, writeActiveTabId } from '../tab-selection/active-tab.js'
 import { personHoldsTab } from '../person-typed-text/person-typed-text.js'
 import { agentWheelsOf } from '../agent-wheel/agent-wheel.js'
+import { keepKeyboardFromLockedPage } from './page-focus-events.js'
 import { agentFollowOf } from '../agent-follow/published-agent-follow.js'
 
 /** After a click, key or scroll on the page in view, its overview preview waits this long for the page to settle. The keyboard listener keeps its own copy. */
@@ -76,6 +77,7 @@ export function attachPagePointerEvents(browser: Browser, tab: BrowserTab, webCo
       if ((mouse.type === 'mouseDown' || mouse.type === 'contextMenu') && !browser.agentInputWebContents.has(webContents.id)) {
         browser.mcpActivityFollower.noteHumanInput()
         selectOtherPane(browser, tab)
+        keepKeyboardFromLockedPage(browser, tab, webContents)
       }
       return
     }

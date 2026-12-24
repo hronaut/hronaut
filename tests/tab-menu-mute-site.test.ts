@@ -82,6 +82,13 @@ describe('Mute Site in a tab\'s menu', () => {
     expect(muted.setSiteMuted).toHaveBeenCalledExactlyOnceWith('client', false)
   })
 
+  it('shows an ampersand in a tab\'s title rather than taking it as an access key', () => {
+    const { browser } = menuBrowser([tab('own', 'own'), { ...tab('other', 'client'), title: 'Q&A' } as never], 'own')
+    showTabContextMenu(browser, 'own')
+    const split = built.templates.at(-1)!.find((candidate) => candidate.id === 'open-in-split-view')!
+    expect((split.submenu as Array<{ label: string }>).map((item) => item.label)).toEqual(['Q&&A'])
+  })
+
   it('is not there for Home, a page that is no website, or a tab in no workspace', () => {
     const { browser: menuBrowserFake } = menuBrowser([tab('home', undefined, 'hronaut://home/'), tab('data', 'client', 'data:text/html,a'), tab('loose')], 'loose')
     for (const id of ['home', 'data', 'loose']) {

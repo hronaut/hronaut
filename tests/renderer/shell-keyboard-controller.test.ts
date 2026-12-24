@@ -14,7 +14,6 @@ function surface(initial = false): ShellKeyboardSurface & { open: boolean; close
 }
 
 function setup(options: {
-  locked?: boolean
   commandPalette?: ShellKeyboardSurface
   modalSurfaces?: ShellKeyboardSurface[]
   escapeSurfaces?: ShellKeyboardSurface[]
@@ -22,7 +21,6 @@ function setup(options: {
   const runShortcut = vi.fn()
   const commandPalette = options.commandPalette ?? surface()
   const controller = useShellKeyboardController({
-    allInteractionLocked: () => options.locked ?? false,
     commandPalette,
     modalSurfaces: options.modalSurfaces ?? [],
     escapeSurfaces: options.escapeSurfaces ?? [],
@@ -255,19 +253,5 @@ describe('useShellKeyboardController', () => {
     controller.handleKeyDown(new KeyboardEvent('keydown', { key: 'Escape' }))
     expect(firstPanel.close).toHaveBeenCalledOnce()
     expect(secondPanel.close).not.toHaveBeenCalled()
-  })
-
-  it('blocks lock-protected close controls before their event handlers run', () => {
-    const { controller } = setup({ locked: true })
-    const protectedControl = document.createElement('span')
-    protectedControl.dataset.lockProtectedTabClose = ''
-    const icon = document.createElement('span')
-    protectedControl.append(icon)
-    icon.addEventListener('click', controller.guardInteraction)
-    const click = new MouseEvent('click', { bubbles: true, cancelable: true })
-
-    icon.dispatchEvent(click)
-
-    expect(click.defaultPrevented).toBe(true)
   })
 })

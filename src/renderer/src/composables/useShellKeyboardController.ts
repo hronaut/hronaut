@@ -15,7 +15,6 @@ export interface ShellKeyboardSurface {
 }
 
 export interface ShellKeyboardControllerOptions {
-  allInteractionLocked: () => boolean
   commandPalette: ShellKeyboardSurface
   modalSurfaces: readonly ShellKeyboardSurface[]
   escapeSurfaces: readonly ShellKeyboardSurface[]
@@ -23,16 +22,6 @@ export interface ShellKeyboardControllerOptions {
 }
 
 export function useShellKeyboardController(options: ShellKeyboardControllerOptions) {
-  function guardInteraction(event: Event): void {
-    if (
-      !options.allInteractionLocked()
-      || !(event.target instanceof Element)
-      || event.target.closest('[data-lock-protected-tab-close]') === null
-    ) return
-    event.preventDefault()
-    event.stopImmediatePropagation()
-  }
-
   function closeFirst(surfaces: readonly ShellKeyboardSurface[]): boolean {
     const surface = surfaces.find((candidate) => candidate.isOpen())
     if (!surface) return false
@@ -66,7 +55,6 @@ export function useShellKeyboardController(options: ShellKeyboardControllerOptio
     // A browser key left alone goes on to the application menu, which acts on the page in view. Under the palette or a
     // dialog that page is behind them, so there the key goes nowhere.
     const browserKey = isBrowserKey(input)
-    guardInteraction(event)
     if (event.defaultPrevented || composing) return
     // A held Escape repeats. Only its first press closes anything, so holding it after closing one surface, such as
     // Find, does not close the next one too, such as a panel in its own window.
@@ -95,7 +83,7 @@ export function useShellKeyboardController(options: ShellKeyboardControllerOptio
     if (escape) closeNearest(options.escapeSurfaces)
   }
 
-  return { guardInteraction, handleKeyDown }
+  return { handleKeyDown }
 }
 
 export type ShellKeyboardController = ReturnType<typeof useShellKeyboardController>

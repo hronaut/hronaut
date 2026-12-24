@@ -8,6 +8,7 @@ import { canMuteSite, isSiteMuted, setSiteMuted } from '../site-muting/site-muti
 import { setTabSleepingFromContextMenu, sleepBlockReason, sleepFallbackTab } from '../tab-sleep/tab-sleep.js'
 import { findTab, getTab, orderedTabs } from '../browser-core.js'
 import { reorderTab, setTabPinned } from '../tab-arrangement/tab-arrangement.js'
+import { historyMenuLabel } from './history-menu.js'
 import { workspaceContextMenuItems } from './workspace-context-menu.js'
 import { selectedMenuTabs, showSelectedTabsContextMenu } from './selected-tabs-context-menu.js'
 import { setTabPageLifecycle } from '../page-lifecycle/page-lifecycle.js'
@@ -66,7 +67,7 @@ export function showTabContextMenu(browser: Browser, tabId: string, onClosed?: (
   const groupMenu: MenuItemConstructorOptions = currentGroup
     ? {
         id: 'workspace',
-        label: browser.text('native.context.workspace', { name: currentGroup.name }),
+        label: browser.text('native.context.workspace', { name: historyMenuLabel(currentGroup.name) }),
         submenu: workspaceContextMenuItems(browser, currentGroup)
       }
     : {
@@ -124,7 +125,7 @@ export function showTabContextMenu(browser: Browser, tabId: string, onClosed?: (
           enabled: splitCandidates.length > 0,
           submenu: splitCandidates.map((candidate) => ({
             id: `split-with-${candidate.id}`,
-            label: tabTitleForDisplay(candidate, browser.text('tabSearch.newTabTitle')).slice(0, 72),
+            label: historyMenuLabel(tabTitleForDisplay(candidate, browser.text('tabSearch.newTabTitle'))),
             click: () => runAction('open the tab in split view', () => openSplitWith(tab.id, candidate.id))
           }))
         }

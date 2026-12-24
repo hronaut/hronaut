@@ -243,6 +243,7 @@ export const deDEAppErrors: AppErrorMessages = {
   },
   devTools: {
     targetChanged: 'Der Tab hat sich geändert, bevor die Entwicklertools geöffnet wurden.',
+    inputLocked: 'Die Eingabe in diesem Tab ist gesperrt. Entsperren Sie sie, um die Entwicklertools zu öffnen.',
     conditionsPending: 'Anfragebedingungen werden noch angewendet. Warten Sie, bis dies abgeschlossen ist, bevor Sie die Entwicklertools öffnen.',
     conditionsChanged: 'Die Anfragebedingungen haben sich geändert, bevor die Entwicklertools geöffnet wurden.'
   },

@@ -238,7 +238,7 @@ export function useBrowserTabActionsController(options: BrowserTabActionsControl
     })
   }
 
-  /** Runs a Developer Tools action for the tab in view, which Home and a locked tab have none of. */
+  /** Runs a Developer Tools action for the tab in view; Home has none. A locked tab refuses to open them and says why. */
   async function withDeveloperTools(action: (tabId: string) => Promise<boolean>): Promise<void> {
     if (disposed) return
     const tab = options.activeTab.value
@@ -248,8 +248,7 @@ export function useBrowserTabActionsController(options: BrowserTabActionsControl
       if (!current) return
       const locked = current.humanInteractionInputLocked
         ?? (options.state.value.allHumanInteractionLocked || current.humanInteractionLocked)
-      if (locked) return
-      options.beforeToggleDeveloperTools()
+      if (!locked) options.beforeToggleDeveloperTools()
       await action(tab.id)
     })
   }

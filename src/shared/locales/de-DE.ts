@@ -4226,6 +4226,8 @@ export const deDE: MessageSchema = {
       unmuteTabs: 'Ton der Tabs einschalten',
       pinTabs: 'Tabs anheften',
       unpinTabs: 'Tabs lösen',
+      wakeTabs: 'Tabs aufwecken',
+      sleepTabs: 'Tabs in Ruhezustand versetzen',
       closeTabs: 'Tabs schließen',
       openLink: 'Link in neuem Tab öffnen',
       openLinkSplit: 'Link in geteilter Ansicht öffnen',
