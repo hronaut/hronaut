@@ -204,13 +204,13 @@ onBeforeUnmount(() => { generation++; void props.browser.browserImport.cancel().
   >
     <nav v-if="profiles.length" class="browser-import-sources" :aria-label="t('browserImport.from')">
       <!-- Not disabled while working, so the pressed one keeps the keyboard focus. -->
-      <button
-        v-for="option in profiles" :key="option.id" type="button" :aria-current="option.id === profileId || undefined"
+      <UiButton
+        v-for="option in profiles" :key="option.id" appearance="application" :aria-current="option.id === profileId || undefined"
         :aria-disabled="Boolean(working)" @click="read(option.id)"
       >
         <span class="browser-import-tile" aria-hidden="true">{{ option.browser.replace(/^(Google|Microsoft) /, '').charAt(0) }}</span>
         <span class="browser-import-name"><strong>{{ option.browser }}</strong> <small>{{ option.name }}</small></span>
-      </button>
+      </UiButton>
     </nav>
 
     <div class="browser-import-main">
@@ -326,7 +326,7 @@ onBeforeUnmount(() => { generation++; void props.browser.browserImport.cancel().
 <style scoped>
 .browser-import-panel {
   /* One height for every state, so choosing a browser does not move what the person is about to press. */
-  display: grid; flex: 0 1 580px; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); min-height: 0; overflow: hidden;
+  display: grid; flex: 0 1 520px; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); min-height: 0; overflow: hidden;
   font-size: var(--type-body-size); line-height: 1.5;
 }
 .browser-import-panel.has-sources { grid-template-columns: 220px minmax(0, 1fr); }
@@ -336,14 +336,14 @@ onBeforeUnmount(() => { generation++; void props.browser.browserImport.cancel().
 .browser-import-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 .browser-import-sources { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow: auto; padding: 4px 12px 16px 16px; }
-.browser-import-sources button {
+.browser-import-sources .ui-button {
   display: flex; flex: none; align-items: center; gap: 10px; padding: 8px; border: 0; border-radius: var(--corner-2);
   background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer;
 }
-.browser-import-sources button:hover { background: var(--hover); }
-.browser-import-sources button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.browser-import-sources button[aria-current] { background: var(--accent-soft); }
-.browser-import-sources button[aria-disabled=true] { cursor: default; }
+.browser-import-sources .ui-button:hover { background: var(--hover); }
+.browser-import-sources .ui-button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.browser-import-sources .ui-button[aria-current] { background: var(--accent-soft); }
+.browser-import-sources .ui-button[aria-disabled=true] { cursor: default; }
 .browser-import-tile {
   display: grid; flex: none; width: 28px; height: 28px; place-items: center; border-radius: var(--corner-1);
   background: var(--surface); font-weight: var(--weight-strong);
@@ -394,14 +394,14 @@ onBeforeUnmount(() => { generation++; void props.browser.browserImport.cancel().
 @media (max-width: 640px) {
   .browser-import-panel.has-sources { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
   .browser-import-sources { flex-direction: row; padding: 0 16px 8px; }
-  .browser-import-sources button { max-width: 200px; }
+  .browser-import-sources .ui-button { max-width: 200px; }
   .browser-import-toolbar { margin-inline: 24px; }
   .browser-import-sites { padding-inline: 24px 9px; }
 }
 /* In a short window the list of sites needs the height more than the explanation. */
 @media (max-height: 640px) {
   .browser-import-footer { padding-block: 10px; }
-  .browser-import-sources button { padding-block: 4px; }
+  .browser-import-sources .ui-button { padding-block: 4px; }
   .browser-import-footer small { display: none; }
 }
 </style>

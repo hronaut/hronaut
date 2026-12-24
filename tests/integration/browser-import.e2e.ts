@@ -94,7 +94,7 @@ for (const sourceBrowser of ['chromium', 'firefox'] as const) {
             window.setSize(width, height)
           }, { width, height })
           const list = panel.locator('.browser-import-sites')
-          await expect.poll(() => list.evaluate(element => element.clientHeight)).toBeGreaterThanOrEqual(220)
+          await expect.poll(() => list.evaluate(element => element.clientHeight)).toBeGreaterThanOrEqual(180)
           await list.scrollIntoViewIfNeeded()
           expect(await list.evaluate(element => element.scrollHeight)).toBeGreaterThan(2000)
           expect(await list.evaluate(element => {

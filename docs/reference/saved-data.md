@@ -27,9 +27,8 @@ As in Chrome, a password field's context menu offers **Suggest Strong Password**
 ### Import browser sign-ins into one workspace
 
 On Linux, choose **Import from browser…** from a workspace's context menu, or
-open **Manage workspace → Browser data** and choose the destination. Archived
-workspaces are available through Home's Browser data transfer controls; select
-that workspace as the import destination. Pick a profile of Chrome, Chromium,
+**From a browser…** in its editor. An archived workspace is a destination in
+Home's Browser data transfer controls. Pick a profile of Chrome, Chromium,
 Brave, Edge, Vivaldi, Opera, Firefox, Zen or LibreWolf, approve the native
 permission to read cookies, then select sites using search, individual checkboxes,
 or Select all. Nothing is imported by the read permission alone. Site selections
