@@ -10,6 +10,7 @@ const props = defineProps<{
   disabled?: boolean
   browser: Pick<HronautApi, 'reviewWorkspaceContinuity' | 'checkpointWorkspaceContinuity' | 'reconcileWorkspaceContinuity'>
 }>()
+const emit = defineEmits<{ suspended: [value: boolean] }>()
 const { t } = useI18n({ useScope: 'global' })
 const report = ref<WorkspaceContinuityReport | null>(null)
 const busy = ref(false)
@@ -42,6 +43,7 @@ async function run(action: 'review' | 'checkpoint' | 'reconcile'): Promise<void>
     if (current === generation) busy.value = false
   }
 }
+watch(report, (value) => emit('suspended', Boolean(value?.checkpointId && value.suspended)))
 watch(() => props.workspaceId, () => {
   generation += 1; busy.value = false; report.value = null; marker.value = ''; acknowledged.value = false
   void run('review')
@@ -76,7 +78,7 @@ onBeforeUnmount(() => { generation += 1 })
 </template>
 
 <style scoped>
-.workspace-continuity { display: grid; gap: 0.65rem; margin-top: 18px; padding: 14px; background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--corner-3); }
+.workspace-continuity { display: grid; gap: 0.65rem; padding: 16px 0; }
 h3, p, ul { margin: 0; }
 h3 { font-size: var(--type-body-size); font-weight: var(--weight-strong); }
 p, small { color: var(--muted); }

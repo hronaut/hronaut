@@ -91,11 +91,11 @@ describe('app toast controller action hooks', () => {
     expect(controller.toasts.value[0]?.title).toBe('Tab closed')
 
     const nextRetain = vi.fn()
-    controller.show('success', 'Workspace closed', 'Research', { duration: UNDO_OFFER_MS, onRetain: nextRetain })
+    controller.show('success', 'Workspace deleted', 'Research', { duration: UNDO_OFFER_MS, onRetain: nextRetain })
     expect(nextRetain).toHaveBeenCalledOnce()
     expect(vi.getTimerCount()).toBe(0)
     await vi.advanceTimersByTimeAsync(60_000)
-    expect(controller.toasts.value[0]?.title).toBe('Workspace closed')
+    expect(controller.toasts.value[0]?.title).toBe('Workspace deleted')
     controller.dispose()
   })
 
@@ -285,7 +285,7 @@ describe('useUndoToasts', () => {
     [{ kind: 'tabs-closed' as const, count: 1 }, 'Tab closed'],
     [{ kind: 'tabs-closed' as const, count: 3 }, '3 tabs closed'],
     [{ kind: 'workspace-archived' as const, count: 1 }, 'Workspace archived'],
-    [{ kind: 'workspace-closed' as const, count: 1 }, 'Workspace closed'],
+    [{ kind: 'workspace-closed' as const, count: 1 }, 'Workspace deleted'],
     [{ kind: 'bookmark-removed' as const, count: 1 }, 'Bookmark removed'],
     [{ kind: 'collection-removed' as const, count: 1 }, 'Collection removed']
   ])('shows %o as a toast titled "%s" with an Undo button for six seconds', async (fields, title) => {

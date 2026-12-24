@@ -15,6 +15,7 @@ const props = defineProps<{
   disabled?: boolean
   browser: Pick<HronautApi, 'listHumanWaiting' | 'changeHumanWaiting'>
 }>()
+const emit = defineEmits<{ waiting: [count: number] }>()
 const { t, locale } = useI18n({ useScope: 'global' })
 const records = ref<HumanWaitingRecord[]>([])
 const reviewed = ref<Record<string, boolean>>({})
@@ -77,6 +78,7 @@ watch(() => [props.workspaceId, props.disabled] as const, ([workspaceId], previo
   generation += 1; records.value = []; reviewed.value = {}; accountAndTargetReviewed.value = {}; busy.value = false
   void refresh()
 }, { immediate: true })
+watch(records, (list) => emit('waiting', list.filter(active).length))
 onBeforeUnmount(() => { generation += 1 })
 </script>
 
@@ -84,7 +86,7 @@ onBeforeUnmount(() => { generation += 1 })
   <section class="human-waiting" :aria-label="t('humanWaiting.title')" :aria-busy="busy">
     <h3>{{ t('humanWaiting.title') }}</h3>
     <p>{{ t('humanWaiting.help') }}</p>
-    <UiButton appearance="standard" type="button" :disabled="busy || disabled" @click="refresh">{{ t('humanWaiting.refresh') }}</UiButton>
+    <UiButton class="waiting-refresh" appearance="standard" type="button" :disabled="busy || disabled" @click="refresh">{{ t('humanWaiting.refresh') }}</UiButton>
     <p v-if="error" role="alert">{{ t('humanWaiting.error') }}</p>
     <p v-else-if="!busy && !records.length">{{ t('humanWaiting.empty') }}</p>
     <div class="waiting-records">
@@ -164,9 +166,11 @@ onBeforeUnmount(() => { generation += 1 })
 </template>
 
 <style scoped>
-.human-waiting { display: grid; gap: 0.65rem; margin-top: 18px; padding: 14px; background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--corner-3); }
+.human-waiting { display: grid; gap: 0.65rem; padding: 16px 0; border-top: 1px solid var(--border-soft); }
 .human-waiting h3, .human-waiting h4, .human-waiting p { margin: 0; }
-.waiting-records { display: grid; gap: 12px; max-height: 380px; overflow: auto; }
+h3 { font-size: var(--type-body-size); font-weight: var(--weight-strong); }
+.waiting-refresh { justify-self: start; }
+.waiting-records { display: grid; gap: 12px; }
 .waiting-record { display: grid; gap: 0.6rem; padding: 10px; border: 1px solid var(--border-soft); border-radius: var(--corner-2); }
 .waiting-artifact { display: grid; gap: 0.55rem; padding: 10px; background: var(--surface-raised, var(--surface)); border: 1px solid var(--border-soft); border-radius: var(--corner-2); }
 .waiting-record dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.35rem 0.7rem; margin: 0; }

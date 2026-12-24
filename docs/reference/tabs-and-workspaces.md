@@ -10,7 +10,7 @@ With the tab rail on the left and more than 11 workspaces in it, the rail lists 
 
 ## Portable workspace templates
 
-Open **Create workspace → Portable workspace templates** to prepare an export or review a selected JSON template before import. File selection and preview create no profiles and open no pages.
+Open **Home → Workspaces → Portable workspace templates** to prepare an export or review a selected JSON template before import. File selection and preview create no profiles and open no pages.
 
 An export starts with a generic name and no start pages. You can edit names and colors, enter HTTP(S) start pages, or choose a source workspace. Adding a source copies only its color into a new entry; including its name or individual page URLs requires an explicit selection. Review every entry, remove sensitive information, check the review box, and choose **Save workspace template**. Names and URLs can contain secrets even without URL credentials; this is a reviewed setup template, not an automatic redaction guarantee.
 

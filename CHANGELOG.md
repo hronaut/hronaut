@@ -6,10 +6,14 @@ All notable changes to Hronaut are documented in this file.
 
 ### Added
 
+- Delete workspace, last in a workspace's right-click menu in the sidebar. Undo brings it back.
 - **Import from browser…** reads Brave, Microsoft Edge, Vivaldi, Opera, Zen and LibreWolf on Linux, and Chrome installed from Flatpak.
 
 ### Changed
 
+- The workspace editor is redone as one screen. Its name, color and note are edited in the header, allowed websites are a list you add to, and an agent's waiting decision shows at the top.
+- Changes to a workspace are saved as you make them, without Save. Creating one asks only for a name, and dropping a new one you started to fill in asks first.
+- Copying sign-ins and importing them from a browser open in the workspace editor with a way back.
 - **Import from browser…** has a new dialog on one screen: pick a browser on the left, and its sites show on the right, with the result in the same place. A site stands for all its hosts, the ones you used last come first, ad networks are listed apart, and the result names each site and offers to reload its open tabs.
 - **Import from browser…** is in the workspace menu on Linux only, where it works.
 

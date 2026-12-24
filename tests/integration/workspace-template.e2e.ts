@@ -134,8 +134,8 @@ test('reviews templates through the editor before export and resolves import col
     dialog.showSaveDialog = async () => ({ canceled: false, filePath: path })
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
   }, destination)
-  await appWindow.getByRole('button', { name: 'Create workspace', exact: true }).click()
-  await appWindow.getByRole('button', { name: 'Portable workspace templates', exact: true }).click()
+  // Home's Portable workspace templates button sends this.
+  await electronApp.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0]!.webContents.send('browser:home-workspace-editor', { view: 'templates' }) })
   const panel = appWindow.getByTestId('workspace-template-panel')
   await panel.getByRole('button', { name: 'Prepare export', exact: true }).click()
   await panel.getByRole('button', { name: 'Add workspace', exact: true }).click()
@@ -185,8 +185,8 @@ test('keeps a maximum-size template preview usable in dark mode without creating
   await electronApp.evaluate(({ dialog }, path) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
   }, path)
-  await appWindow.getByRole('button', { name: 'Create workspace', exact: true }).click()
-  await appWindow.getByRole('button', { name: 'Portable workspace templates', exact: true }).click()
+  // Home's Portable workspace templates button sends this.
+  await electronApp.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0]!.webContents.send('browser:home-workspace-editor', { view: 'templates' }) })
   const panel = appWindow.getByTestId('workspace-template-panel')
   await panel.getByRole('button', { name: 'Open workspace template', exact: true }).click()
   await expect(panel.locator('fieldset')).toHaveCount(20)
@@ -197,7 +197,7 @@ test('keeps a maximum-size template preview usable in dark mode without creating
   await review.check()
   await expect(panel.getByRole('button', { name: 'Import and open pages', exact: true })).toBeEnabled()
   await appWindow.screenshot({ path: testInfo.outputPath('template-dark-bottom.png') })
-  await appWindow.locator('.tab-group-editor > footer').getByRole('button', { name: 'Close', exact: true }).click()
+  await appWindow.getByRole('button', { name: 'Close workspace editor', exact: true }).click()
   await expect(panel).not.toBeVisible()
   const after = await appWindow.evaluate(() => (window as unknown as { hronaut: HronautApi }).hronaut.getState())
   expect(after.mcpTabGroups).toEqual(before.mcpTabGroups)

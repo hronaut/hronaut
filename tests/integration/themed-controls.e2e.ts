@@ -68,22 +68,18 @@ for (const theme of ['light', 'dark']) {
     await appWindow.evaluate(`window.hronautSettings.setTheme('${theme}')`)
     await expect(appWindow.locator('html')).toHaveAttribute('data-theme', theme)
 
-    await appWindow.getByRole('button', { name: 'Create workspace', exact: true }).click()
-    const editor = appWindow.getByRole('dialog', { name: 'Create workspace', exact: true })
-    await expect(editor).toBeVisible()
+    // Only a wallet's setup shows native radio buttons, so a pair of them stands in for it.
+    await appWindow.evaluate(() => {
+      for (const label of ['Chosen', 'Other']) {
+        const radio = Object.assign(document.createElement('input'), { type: 'radio', name: 'themed-fixture', checked: label === 'Chosen' })
+        radio.setAttribute('aria-label', label)
+        document.body.append(radio)
+      }
+    })
     await settleShellMotion(appWindow)
-    await expectThemedChoice(editor.getByRole('radio', { name: 'Start from scratch' }), true)
-    await expectThemedChoice(editor.getByRole('radio', { name: 'Fork a workspace' }), false)
-    const access = editor.getByRole('checkbox', { name: 'Allow direct agent access' })
-    await expectThemedChoice(access, true)
-    // The native control still owns the state, keyboard and label.
-    await access.focus()
-    await appWindow.keyboard.press('Space')
-    await expect(access).not.toBeChecked()
-    await settleShellMotion(appWindow)
-    await expectThemedChoice(access, false)
-    await editor.getByRole('button', { name: 'Cancel' }).click()
-    await expect(editor).toBeHidden()
+    await expectThemedChoice(appWindow.getByRole('radio', { name: 'Chosen', exact: true }), true)
+    await expectThemedChoice(appWindow.getByRole('radio', { name: 'Other', exact: true }), false)
+    await appWindow.evaluate(() => { document.querySelectorAll('[name=themed-fixture]').forEach(radio => { radio.remove() }) })
 
     // Page tools belong to a website tab.
     await appWindow.evaluate(async () => {
@@ -95,5 +91,16 @@ for (const theme of ['light', 'dark']) {
     await expectThemedSelect(dockPicker)
     await dockPicker.selectOption('left')
     await expect(dockPicker).toHaveValue('left')
+
+    await appWindow.getByRole('dialog', { name: 'Page tools' }).getByRole('button', { name: 'Open network monitor' }).click()
+    const failures = appWindow.getByRole('dialog', { name: 'Network' }).getByRole('checkbox', { name: 'Failures only' })
+    await settleShellMotion(appWindow)
+    await expectThemedChoice(failures, false)
+    // The native control still owns the state, keyboard and label.
+    await failures.focus()
+    await appWindow.keyboard.press('Space')
+    await expect(failures).toBeChecked()
+    await settleShellMotion(appWindow)
+    await expectThemedChoice(failures, true)
   })
 }

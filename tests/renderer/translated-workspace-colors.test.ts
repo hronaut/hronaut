@@ -39,6 +39,7 @@ describe('workspace colors in the interface language', () => {
     unmounts.push(() => wrapper.unmount())
     await (wrapper.vm as unknown as { openNew: () => Promise<void> }).openNew()
     await nextTick()
+    await wrapper.get('.workspace-color button').trigger('click')
     expect(wrapper.findAll('[role=radio][data-color]').map(radio => radio.attributes('aria-label'))).toEqual(german)
   })
 

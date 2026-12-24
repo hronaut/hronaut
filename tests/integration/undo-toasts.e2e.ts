@@ -97,7 +97,7 @@ test('offers Undo after closing tabs, closing a workspace and removing a bookmar
   const order = opened.mcpTabGroups.map((group) => group.id)
   expect(order.indexOf(workspace.id)).toBeLessThan(order.indexOf(opened.mcpTabGroups.find((group) => group.name === 'Undo later')!.id))
   await appWindow.evaluate((id) => (window as unknown as { hronaut: UndoApi }).hronaut.closeWorkspace(id, { undoable: true }), workspace.id)
-  const closed = appWindow.getByRole('status', { name: 'Workspace closed' })
+  const closed = appWindow.getByRole('status', { name: 'Workspace deleted' })
   await expect(closed).toContainText('Undo alpha')
   await expect.poll(() => toastText(electronApp)).toContain('Undo alpha')
   await expect.poll(async () => (await state(appWindow)).mcpTabGroups.some((group) => group.id === workspace.id)).toBe(false)
