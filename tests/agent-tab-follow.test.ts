@@ -127,6 +127,10 @@ function fixture(options: { pageFullscreen?: boolean; followAgentActivitySuspend
     window: {
       isDestroyed: () => false,
       isFocused: () => true,
+      isVisible: () => true,
+      isMinimized: () => false,
+      getNormalBounds: () => ({ x: 0, y: 0, width: 1440, height: 900 }),
+      on: vi.fn(),
       getContentBounds: () => ({ x: 0, y: 0, width: 1440, height: 900 }),
       webContents: { isDestroyed: () => false, getZoomFactor: () => 1 },
       contentView: { children: [video.view], addChildView: vi.fn(), removeChildView: vi.fn() }

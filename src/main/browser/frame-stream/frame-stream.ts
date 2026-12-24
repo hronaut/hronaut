@@ -46,7 +46,7 @@ const streams = new WeakMap<WebContents, FrameStream>()
 
 export interface FrameStreamImage { data: string; mimeType: 'image/jpeg' }
 
-/** Whether the person could see the page now; Chromium sends no frames for a page it does not draw. */
+/** Whether the person could see the page now. Chromium draws one out of sight only while its agent uses it. */
 function pageVisible(browser: Browser, tab: BrowserTab): boolean {
   return browser.activeTabId === tab.id && browser.window.isVisible() && !browser.window.isMinimized()
     && tab.view.getVisible() && !tab.sleeping

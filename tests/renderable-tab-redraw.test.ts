@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const electron = vi.hoisted(() => {
-  /** The capture windows withRenderableTab opens, which a test only needs to accept a page and close. */
-  class CaptureWindow {
+  /** The windows pages are drawn in out of sight, which a test only needs to accept a page and close. */
+  class PageWindow {
     destroyed = false
     readonly children: unknown[] = []
     readonly contentView = {
@@ -11,12 +11,11 @@ const electron = vi.hoisted(() => {
       removeChildView: (view: unknown) => { if (this.children.includes(view)) this.children.splice(this.children.indexOf(view), 1) }
     }
     isDestroyed(): boolean { return this.destroyed }
-    showInactive(): void {}
     destroy(): void { this.destroyed = true }
   }
-  return { CaptureWindow }
+  return { PageWindow }
 })
-vi.mock('electron', () => ({ BrowserWindow: electron.CaptureWindow }))
+vi.mock('electron', () => ({ BaseWindow: electron.PageWindow }))
 // The page's debugger lease, as the tab in use answers it.
 const lease = vi.hoisted(() => ({ withDebugger: undefined as unknown as Lease }))
 vi.mock('../src/main/browser/debugger-lease/debugger-lease.js', () => ({
@@ -43,7 +42,7 @@ type Lease = (page: unknown, operation: () => Promise<unknown>) => Promise<unkno
 const REDRAW = ['Page.captureScreenshot', { format: 'jpeg', quality: 10, fromSurface: true }] as const
 
 /**
- * A tab shown in a minimized window, so a capture presents its page in a capture window of its own. Its page sends no
+ * A tab shown in a minimized window, so a capture has its page drawn out of sight. Its page sends no
  * frame, and its capture probes never return unless a test makes one return a picture, after empty ones, while asking
  * it to draw again succeeds.
  */
@@ -61,6 +60,7 @@ function minimizedTab(options: {
     beginFrameSubscription: vi.fn((_onlyDirty: boolean, callback: () => void) => { if (options.presentsFrame) queueMicrotask(callback) }),
     endFrameSubscription: vi.fn(),
     invalidate: vi.fn(),
+    setBackgroundThrottling: vi.fn(),
     capturePage: vi.fn(() => {
       probes += 1
       if (options.probeReturnsOnCall === undefined) return new Promise(() => undefined)
@@ -78,12 +78,14 @@ function minimizedTab(options: {
     getVisible: () => visible,
     setVisible: vi.fn((value: boolean) => { visible = value })
   }
-  const tab = { id: 'tab', view, webContents } as unknown as BrowserTab
+  const tab = { id: 'tab', view, webContents, sleeping: false, pageLifecycleState: 'active' } as unknown as BrowserTab
   const windowChildren: unknown[] = [view]
   const shellWindow = {
     isDestroyed: () => false,
     isVisible: () => true,
     isMinimized: () => true,
+    getNormalBounds: () => ({ x: 0, y: 0, width: 1440, height: 900 }),
+    on: vi.fn(),
     contentView: {
       children: windowChildren,
       addChildView: (child: unknown) => { if (!windowChildren.includes(child)) windowChildren.push(child) },
@@ -113,7 +115,7 @@ describe('presenting a hidden tab for a capture', () => {
   beforeEach(() => { vi.useFakeTimers() })
   afterEach(() => { vi.useRealTimers() })
 
-  it('makes a page that sends no frame in its capture window draw again, and runs the capture once it has', async () => {
+  it('makes a page that sends no frame out of sight draw again, and runs the capture once it has', async () => {
     const { browser, tab, webContents, withDebugger } = minimizedTab()
     const operation = vi.fn(async () => 'captured')
     const result = withRenderableTab(browser, tab, operation)

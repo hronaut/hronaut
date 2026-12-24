@@ -4,6 +4,16 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- A page an agent works in runs at full speed when nobody sees it: behind another tab, and while Hronaut is in the tray, minimized or started hidden. Its animations, transitions, timers and lazy loading go on during the agent's calls and for 5 seconds after them, where they used to stop or slow to once a second. A page no agent uses still rests.
+- Agents can hold keys, play key sequences, turn the wheel, use touch and watch a page's frames while Hronaut is in the tray or minimized.
+
+### Fixed
+
+- The first screenshot of a page nobody sees no longer takes a second, hovering in it no longer 5 seconds, and waiting for its next frame no longer times out.
+- Capturing a page while Hronaut is in the tray opens no window off screen, which on Wayland could take the keyboard from the app in front.
+
 ## [3.14.51] - 2026-12-23
 
 ### Changed

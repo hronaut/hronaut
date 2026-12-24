@@ -6,28 +6,52 @@ regain focus before the tool returned. Checking only the final focused window
 therefore missed the interruption.
 
 The temporary capture host used `showInactive()` with `focusable: false`.
-Electron documents `showInactive()` as unsupported on Wayland. The revised path
-attaches the background tab outside the viewport of the existing host when it
-is visible and not minimized. This uses its compositor without mapping another
-native window or changing tab selection. Local child-view bounds keep the capture
-clear of the toolbar and visible pages; window-manager positioning is not needed.
+Electron documents `showInactive()` as unsupported on Wayland. No capture maps
+a native window any more:
 
-Hidden/minimized hosts still use the existing temporary capture host. Focus
-preservation for that path on Wayland is not established by this fix. Keeping
-that host hidden failed to produce a renderable surface in the tested runtime;
-removing it unconditionally would break tray screenshots. PDF export keeps its
-temporary print host hidden because printing does not require a presented
-compositor surface. A native Wayland regression verifies PDF output, retained
-page state, and zero foreground blur events during hidden export.
+- While Hronaut's window is on screen, a background tab no agent works in is
+  attached outside the viewport of that window for its capture. This uses its
+  compositor without changing tab selection. Local child-view bounds keep the
+  capture clear of the toolbar and visible pages; window-manager positioning is
+  not needed.
+- A page an agent works in out of sight, and any page captured while Hronaut is
+  in the tray or minimized, is drawn in a `BaseWindow` that is never shown
+  (`src/main/browser/page-drawing/page-drawing.ts`). PDF export uses it too.
+
+## Drawing a page in a window that is never shown
+
+Chromium draws no page outside a window on screen, and merely attaching one to
+a hidden window gives no surface to capture. Measured with Electron 45.8.2 on a
+page that animates all the time, two public settings together change that:
+
+| Page in a never-shown window | Animation frames a second |
+| --- | --- |
+| As it is | 0 |
+| `setBackgroundThrottling(false)`, changed after the page was attached | 1 |
+| The same, with `beginFrameSubscription` held | 60 |
+
+Only a change of the throttling setting makes Chromium look again at whether
+the page shows, so it is turned on and off again after each move. Each page has
+a window of its own: on macOS only the first page of a shared one kept its frame
+rate. The window is as large as the main one, because a page that lies wholly
+outside its window never learns that its view was resized. Selecting a tab moves its page to the main window, so the page is moved
+back while that window is not on screen.
+
+A page that draws all the time costs about 7% of a core more this way than at
+rest, because its frames are copied to the main process; a still page costs
+nothing. Pages are therefore drawn only during an agent's call or a capture and
+for 5 seconds after a call. Playwright turns on focus emulation, which makes hidden pages
+report themselves visible: measure without it.
 
 ## Regression coverage
 
 `tests/integration/agent-window-focus.e2e.ts` counts foreground blur events,
-checks that visible-host capture creates no extra native window, checks real
+checks that visible-host capture creates no extra browser window, checks real
 image pixels, and verifies retained unsaved form state and scroll position.
 It also covers delayed page focus, delayed navigation, and `browser_show`.
 `tests/integration/screenshot-tray.e2e.ts` covers hidden captures and tab lifecycle
-races. `tests/integration/tab-overview-page-preview.e2e.ts` additionally checks
+races, and `tests/integration/hidden-page-drawing.e2e.ts` pages drawn for their
+agent in the tray and behind another tab. `tests/integration/tab-overview-page-preview.e2e.ts` additionally checks
 that the capture view is outside the visible viewport and detaches at its response
 deadline. Run these with the standard focused Docker runner.
 

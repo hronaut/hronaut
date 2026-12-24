@@ -9,6 +9,7 @@ import { exitHiddenPageFullscreen } from '../page-fullscreen/page-fullscreen.js'
 import { publishPageGeometry } from '../page-geometry/page-geometry.js'
 import { scheduleTabOverviewPreview } from '../tab-overview-previews/tab-overview-previews.js'
 import { tabViewBounds } from '../emulation/tab-view-bounds.js'
+import { pageDrawnOutOfSight, reconcilePageDrawing } from '../page-drawing/page-drawing.js'
 import { reconcileTabPresentation } from '../presented-view-visibility.js'
 import { SPLIT_DIVIDER_IPC } from '../../../shared/ipc/page-geometry.js'
 import { sendTo } from '../../typed-ipc.js'
@@ -77,12 +78,14 @@ function squarePageCorners(browser: Browser, view: WebContentsView): void {
  * screen fills the window with square corners, and the other pane waits
  * behind it. Pages are hidden while trusted chrome covers them, once the
  * still image of them shows, or while the window has no room for them, except
- * a page an offscreen capture holds in its own window. The divider and page
+ * a page drawn out of sight, which goes on in its own window. The divider and page
  * geometry are published to the shell, and a page in full screen the window
  * no longer shows is asked to leave it.
  */
 export function layout(browser: Browser): void {
   if (browser.destroyed || browser.window.isDestroyed()) return
+  // A tab now in front is drawn in the window, and one that left it for an agent's work out of sight.
+  reconcilePageDrawing(browser)
   browser.occlusionSnapshot.reconcile()
   if (!browser.activeTabId) {
     // A frame must not outlive the last tab.
@@ -101,12 +104,9 @@ export function layout(browser: Browser): void {
   // Views held on screen under trusted chrome keep their place; they get new bounds before they are shown again.
   const placeViews = browserContentVisible && !browser.browserContentOccluded
   const fullscreenTab = shownPageFullscreenTab(browser)
-  // A page an offscreen capture holds in a capture window of its own stays shown there. That window never covers
-  // the shell, and a hidden page never presents the frame or surface the capture waits for, as on Windows while
-  // the window is minimized.
-  const showView = (shown: BrowserTab, visible: boolean): void => shown.view.setVisible(visible || (
-    browser.offscreenCaptureTabIds.has(shown.id) && !browser.window.contentView.children.includes(shown.view)
-  ))
+  // A page drawn out of sight stays visible in the window that holds it, which never covers the shell: a hidden page
+  // draws nothing, as on Windows while the window is minimized and has no room for it.
+  const showView = (shown: BrowserTab, visible: boolean): void => shown.view.setVisible(visible || pageDrawnOutOfSight(browser, shown))
   if (browser.splitView) {
     const firstTab = findTab(browser, browser.splitView!.firstTabId)
     const secondTab = findTab(browser, browser.splitView!.secondTabId)
