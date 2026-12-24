@@ -3,7 +3,7 @@ on: { push: { branches: [claude/project-thread-hwrctz], paths: ['.github/probe/*
 permissions: { contents: read }
 jobs:
   probe:
-    strategy: { fail-fast: false, matrix: { os: [windows-latest, macos-latest] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-latest] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 8
     steps:

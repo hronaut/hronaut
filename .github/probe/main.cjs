@@ -13,17 +13,18 @@ app.whenReady().then(async () => {
   const rest = v => { v.webContents.endFrameSubscription(); v.webContents.setBackgroundThrottling(true) }
   const cap = async (n, v) => { const t = Date.now(); const im = await Promise.race([v.webContents.capturePage().catch(e => e.message), sleep(4000)]); console.log('CAP', n, Date.now() - t, im?.getSize ? JSON.stringify(im.getSize()) + [...im.toBitmap().subarray(-4)] : im) }
   console.log('platform', process.platform, process.versions.electron)
-  for (const size of [1, 1200]) for (const T of [BaseWindow, BrowserWindow]) {
-    const h = new T({ show: false, width: size, height: size, frame: false, focusable: false, skipTaskbar: true }); const v = await mk(); await res('detached', v); draw(v, h)
-    console.log('first frame ms', await Promise.race([v.first, sleep(3000)])); await res(`${T.name} ${size}`, v); await cap('drawn', v)
-    const q = await mk(still); draw(q, h); console.log('still first frame', await Promise.race([q.first, sleep(3000)])); await cap('still', q)
-    const vs = [v]; for (let i = 0; i < 2; i++) { const x = await mk(); draw(x, h); vs.push(x) } await res('three stacked', ...vs)
-    v.webContents.debugger.attach('1.3'); const t = Date.now(); await Promise.race([v.webContents.debugger.sendCommand('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 50, y: 50, deltaX: 0, deltaY: 100 }), sleep(4000)]); await sleep(300); console.log('wheel', Date.now() - t, await v.webContents.executeJavaScript('wheels+" y"+scrollY')); v.webContents.debugger.detach()
-    rest(v); h.contentView.removeChildView(v); await res('rested', v)
-    const w = new BrowserWindow({ width: 1200, height: 800 }); await w.loadURL('data:text/html,shell'); w.contentView.addChildView(v); v.setVisible(true); await res('shown in main', v)
-    w.hide(); await res('main hidden', v); draw(v, h); await res('drawn from hidden main', v); await cap('drawn', v); rest(v); w.contentView.addChildView(v); w.show(); await res('main shown again', v); await cap('main', v)
-    const bg = await mk(); draw(bg, h); await res('drawn while main visible', bg); console.log('host visible', h.isVisible(), 'main focused', w.isFocused())
-    w.destroy(); h.destroy()
-  }
+  const host = () => new BaseWindow({ show: false, width: 1, height: 1, frame: false, focusable: false, skipTaskbar: true })
+  const ev = v => v.webContents.executeJavaScript("window.ev=[];document.addEventListener('visibilitychange',()=>ev.push(document.visibilityState))")
+  const evs = async (n, v) => console.log('R events', n, JSON.stringify(await v.webContents.executeJavaScript('ev')))
+  const first = v => Promise.race([v.first, sleep(3000)])
+  const w = new BrowserWindow({ width: 1200, height: 800 }); await w.loadURL('data:text/html,shell')
+  { const vs = []; for (let i = 0; i < 4; i++) { const v = await mk(); draw(v, host()); vs.push(v); console.log('first own', i, await first(v)) } await res('own host each, main visible', ...vs); for (const v of vs) v.webContents.close() }
+  { const h = host(); const vs = []; for (let i = 0; i < 3; i++) { const v = await mk(); draw(v, h); vs.push(v) } await res('shared', ...vs)
+    const x = vs[2]; const wc = x.webContents
+    const tries = { visToggle: () => { x.setVisible(false); x.setVisible(true) }, bt: () => { wc.setBackgroundThrottling(true); wc.setBackgroundThrottling(false) }, bounds: () => { x.setBounds({ ...B, width: 999 }); x.setBounds(B) }, resub: () => { wc.endFrameSubscription(); wc.beginFrameSubscription(false, () => {}) }, capture: () => wc.capturePage(), embed: () => wc.setEmbedder?.(w.webContents), reattach: () => { h.contentView.removeChildView(x); h.contentView.addChildView(x) }, resize: () => { h.setSize(1500, 900) }, otherHost: () => { const o = host(); o.contentView.addChildView(x) }, otherHostRedraw: () => { rest(x); const o = host(); draw(x, o) } }
+    for (const [n, f] of Object.entries(tries)) { await f(); await res('  kick ' + n, x) } for (const v of vs) v.webContents.close() }
+  { const v = await mk(still); draw(v, host()); console.log('still own', await first(v)); await cap('still own', v); v.webContents.close() }
+  { const v = await mk(); await ev(v); const h = host(); await cap('detached plain', v); await evs('detached capture', v); h.contentView.addChildView(v); v.setVisible(true); await cap('hidden host plain', v); await sleep(300); await evs('hidden host capture', v); await cap('hidden host plain 2', v); v.webContents.close() }
+  { const v = await mk(); await ev(v); const h = host(); h.contentView.addChildView(v); v.setVisible(true); let n = 0; const t = Date.now(); v.webContents.beginFrameSubscription(false, () => { if (!n++) console.log('first plain sub', Date.now() - t) }); v.webContents.invalidate(); await sleep(1500); await evs('plain sub', v); await res('plain sub n=' + n, v) }
   app.exit()
 })
