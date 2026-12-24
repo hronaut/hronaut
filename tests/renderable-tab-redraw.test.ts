@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const electron = vi.hoisted(() => {
   /** The windows pages are drawn in out of sight, which a test only needs to accept a page and close. */
   class PageWindow {
+    once(): void {}
     destroyed = false
     readonly children: unknown[] = []
     readonly contentView = {
