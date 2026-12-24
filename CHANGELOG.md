@@ -4,12 +4,19 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+## [3.14.54] - 2026-12-24
+
 ### Added
 
 - Full screen for the current tab: the **Full screen** button in the toolbar, **F11** on Windows and Linux, or **Toggle full screen** in the command palette. The page takes the whole screen, and resting the pointer on the top edge brings the tabs and the toolbar back.
 - **Settings → Workspaces & data → Cookies and cache** clears the cookies and site data, or the cached files, of all websites in every workspace.
 - `browser_steps` waits for text, an element or an address, fills a form and hovers, and goes on after its own steps open another page of the same website.
 - `browser_visual_compare` keeps a named baseline on disk, for any tab of the workspace and after a restart, and compares whole pages.
+- Copy from Workspace… in a workspace's right-click menu brings sign-ins from another workspace.
+- Copying, moving and forking a workspace bring its IndexedDB databases, where many websites keep their sign-in. A website with a database that cannot be copied is named.
+- After a copy, the workspace editor offers to reload the open tabs that show a copied website, which looked signed out until then.
+- Delete workspace, last in a workspace's right-click menu in the sidebar. Undo brings it back.
+- **Import from browser…** reads Brave, Microsoft Edge, Vivaldi, Opera, Zen and LibreWolf on Linux, and Chrome installed from Flatpak.
 
 ### Changed
 
@@ -23,25 +30,6 @@ All notable changes to Hronaut are documented in this file.
 - `browser_react` reads the components of React 16.8 to 19, in production and development builds, instead of 19.2.4 in production alone.
 - `browser_performance` and the performance report wait only until the page is quiet, about a quarter of a second on a page that has loaded, instead of always 0.8 seconds.
 - The tool definitions an agent reads before its first call are about 14% shorter.
-
-### Fixed
-
-- The bar above an emulated page names its size as Chrome DevTools does: **Mobile S**, **Mobile M**, **Mobile L**, **Tablet**, **Laptop**, **Laptop L** or **4K**, and **Desktop** from 1920 pixels. A phone-sized page an agent made with `browser_resize` said **Desktop**. Rest the pointer on the name for the rendering and input the page gets.
-- `browser_resize` tells the page it is in landscape when it is wider than tall, as Chrome does, instead of always portrait.
-- **Back to tab** on a picture-in-picture video shows the tab the video plays in. It closed the video's window and did nothing else.
-
-## [3.14.53] - 2026-12-24
-
-### Added
-
-- Copy from Workspace… in a workspace's right-click menu brings sign-ins from another workspace.
-- Copying, moving and forking a workspace bring its IndexedDB databases, where many websites keep their sign-in. A website with a database that cannot be copied is named.
-- After a copy, the workspace editor offers to reload the open tabs that show a copied website, which looked signed out until then.
-- Delete workspace, last in a workspace's right-click menu in the sidebar. Undo brings it back.
-- **Import from browser…** reads Brave, Microsoft Edge, Vivaldi, Opera, Zen and LibreWolf on Linux, and Chrome installed from Flatpak.
-
-### Changed
-
 - Copying from a workspace lists whole websites, so `shop.example` brings its sign-in on `auth.shop.example` too, with a filter for a long list. The result counts websites, not cookies and storage items.
 - Copying many known websites takes about half the time, and shows how much is done.
 - The workspace editor is redone as one screen. Its name, color and note are edited in the header, allowed websites are a list you add to, and an agent's waiting decision shows at the top.
@@ -72,6 +60,9 @@ All notable changes to Hronaut are documented in this file.
 
 ### Fixed
 
+- The bar above an emulated page names its size as Chrome DevTools does: **Mobile S**, **Mobile M**, **Mobile L**, **Tablet**, **Laptop**, **Laptop L** or **4K**, and **Desktop** from 1920 pixels. A phone-sized page an agent made with `browser_resize` said **Desktop**. Rest the pointer on the name for the rendering and input the page gets.
+- `browser_resize` tells the page it is in landscape when it is wider than tall, as Chrome does, instead of always portrait.
+- **Back to tab** on a picture-in-picture video shows the tab the video plays in. It closed the video's window and did nothing else.
 - Copying, moving or forking a workspace keeps partitioned cookies, which a website sets inside another one's page, apart. They were copied as ordinary cookies and could replace the sign-in of the website that set them.
 - Copying with no website selected is off, instead of reporting that 0 cookies were copied.
 - **Import from browser…** can bring a sign-in to a site you already opened or imported in the workspace. It skipped every such site, so you stayed signed out; now choosing a site that has data here replaces its cookies, and its row says so before you import.
