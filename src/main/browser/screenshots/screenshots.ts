@@ -173,7 +173,7 @@ export async function screenshot(browser: Browser, options: BrowserScreenshotOpt
  * Captures a rectangle of the page through the DevTools protocol, inside the page's debugger queue. With omitBackground
  * the white that Chromium paints behind every page is transparent for that one frame, and put back afterwards.
  */
-async function captureClip(
+export async function captureClip(
   webContents: WebContents,
   clip: { x: number; y: number; width: number; height: number; scale: number },
   format: BrowserScreenshotFormat,

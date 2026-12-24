@@ -9,16 +9,19 @@ workspaces, embedded frames and restored application sessions remain off.
 
 ## Supported observation
 
-The initial adapter supports the ReactDOM **19.2.4 production** registration and
-fiber topology protocol. It reports component names and parent relationships,
+The adapter reads the ReactDOM registration and fiber topology protocol of React
+**16.8 to 19**, production and development builds, canaries of 19 included. A
+development server's hot reload, such as Vite's, works as without it. A later major
+version is `unsupported-renderer` until its fibers are reviewed. It reports component names and parent relationships,
 including an `anonymous` fallback. Renderer version/package strings and component
 names are untrusted page claims, not authenticated provenance. Names can themselves
 contain private text. The result does not establish that unobserved components or
 private information are absent.
 
 The observer reads only own data descriptors for `current`, `child`, `sibling`,
-`tag`, `type`, `displayName`, `name`, `version` and `rendererPackageName`. It rejects
-accessors and native remote objects identified as Proxies before inspecting their
+`tag`, `type`, `render`, `displayName`, `name`, `version` and `rendererPackageName`. It rejects
+accessors (a `displayName` accessor, which development builds define, counts as no
+name and is not invoked) and native remote objects identified as Proxies before inspecting their
 descriptors. It does not inspect props, state, context, keys, source locations,
 DOM text or host instances. The original frozen API is captured and verified;
 page replacement of `globalThis` or descriptor/collection intrinsics does not
@@ -70,7 +73,7 @@ is provided.
 
 The hook retains at most **one renderer** and **16 root registrations**. Traversal
 visits at most **256 fibers**, including internal/host fibers, uses maximum depth
-**16** (root depth zero), returns at most **80 component nodes**, and bounds each
+**64** (root depth zero), returns at most **80 component nodes**, and bounds each
 name to 80 UTF-16 code units. Cycles stop traversal. Partial results set `partial`
 and a `limit` of `nodes`, `depth`, `visits`, `bytes`, `cycle` or `time`; omitted
 nodes do not imply absence. Returned parent references stay within the result.
@@ -92,7 +95,8 @@ and before returning output.
 ## Provenance and tests
 
 The small hook is authored locally; it does not copy or vendor React DevTools.
-Its protocol was reviewed against React tag `v19.2.4`, source commit
+The versions above were checked with their released 16.8.0, 16.14.0, 17.0.2, 18.3.1
+and 19.3.1 builds. The protocol was reviewed against React tag `v19.2.4`, source commit
 `90ab3f89f4824ac763b6f877c6f711200d1338d2`:
 [registration hook](https://github.com/facebook/react/blob/90ab3f89f4824ac763b6f877c6f711200d1338d2/packages/react-devtools-shared/src/hook.js),
 [reconciler integration](https://github.com/facebook/react/blob/90ab3f89f4824ac763b6f877c6f711200d1338d2/packages/react-reconciler/src/ReactFiberDevToolsHook.js),

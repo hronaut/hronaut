@@ -10,6 +10,7 @@ What a profile keeps, passwords, bookmarks, history, downloads, and clearing dat
 - A two-tab split view, its side-by-side or stacked layout, pane order, and proportion are restored from `tabs.json` too, and so are the pairs of split tabs not in view.
 - Per-tab and all-tab human-interaction locks are restored from `tabs.json` as well.
 - Appearance, search-engine, and other application settings are restored from `settings.json` in the same profile.
+- Visual baselines an agent saved under a name are PNG files in the `visual-baselines` folder of the same directory, one folder for each workspace, at most 50 in each. They can show anything the page showed. An agent deletes one with `browser_visual_compare` `clear`, and deleting the workspace deletes them all.
 - Allowed and blocked website permissions are restored from `site-permissions.json` in the same profile.
 - Window position, size, monitor, maximized state, and fullscreen state are restored. If that monitor is disconnected, the window is centered on the current primary display.
 - Closing the window hides it by default. The Electron process and MCP endpoint keep running; click the tray icon to open its menu and choose **Show Hronaut** or **Quit**. Disable **Hide in tray when closing** in **Settings → General** to make the window close button quit Hronaut instead.

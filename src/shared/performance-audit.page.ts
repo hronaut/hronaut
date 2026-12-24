@@ -13,7 +13,10 @@ import type {
 
 /** The measurement's options and bounds, as main sends them to the page. */
 export interface PerformanceAuditPageConfig {
-  settleMs: number
+  /** How long to wait before the report; without it, until nothing happened for quietMs, at most maxQuietWaitMs. */
+  settleMs?: number
+  quietMs: number
+  maxQuietWaitMs: number
   action: string
   version: string
   documentRouted: boolean
@@ -113,7 +116,7 @@ type PerformancePage = typeof globalThis & {
 
 /**
  * Runs in the isolated performance world, after web-vitals has loaded: on the first measurement it starts collecting
- * metrics, long tasks, long animation frames and layout shifts, and each measurement then waits settleMs and reports
+ * metrics, long tasks, long animation frames and layout shifts, and each measurement then waits settleMs, or until the page is quiet, and reports
  * them, with the navigation, resources and user timings, as bounded plain values. The LCP attribution and soft
  * navigation functions come in as arguments.
  */
@@ -311,7 +314,29 @@ export function performanceAuditInPage(
       observedAt: new Date().toISOString()
     }
   }
-  return new Promise((resolve) => setTimeout(() => {
+  const wait = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms) })
+  /**
+   * Waits until the page has loaded and for quietMs drew no larger element, shifted nothing, ran no long task and
+   * received nothing. The buffered entries of a first measurement arrive during the first wait.
+   */
+  const quiet = async (): Promise<void> => {
+    const { metrics, longTasks, layoutShifts } = page.__hronautPerformanceCollector!
+    const started = performance.now()
+    let next = config.quietMs
+    while (next > 0) {
+      await wait(next)
+      const now = performance.now()
+      const latest = Math.max(
+        metrics.LCP?.value ?? 0,
+        ...longTasks.map((task) => task.startTime + task.duration),
+        ...layoutShifts.map((shift) => shift.startTimeMs),
+        ...(performance.getEntriesByType('resource') as PerformanceResourceTiming[]).map((entry) => entry.responseEnd)
+      )
+      const missing = document.readyState === 'complete' ? config.quietMs - (now - latest) : config.quietMs
+      next = Math.min(missing, config.maxQuietWaitMs - (now - started))
+    }
+  }
+  const report = (): Omit<BrowserPerformanceReport, 'tabId'> => {
     const collector = page.__hronautPerformanceCollector!
     const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
     const resources = performance.getEntriesByType('resource') as PerformanceResourceTiming[]
@@ -419,7 +444,7 @@ export function performanceAuditInPage(
     if (metrics.LCP && (config.documentRouted || (navigation?.name && navigation.name !== location.href))) {
       metrics.LCP = { ...metrics.LCP, lcpAttribution: lcpAttribution({ navigationType: 'soft-navigation' } as LcpAttributionMetric) }
     }
-    resolve({
+    return {
       url: boundedText(location.href, 4096),
       title: boundedText(document.title, 500),
       measuredAt: new Date().toISOString(),
@@ -501,6 +526,7 @@ export function performanceAuditInPage(
         truncated: collector.layoutShiftsTruncated || layoutShifts.length > config.maxReportedLayoutShifts
       },
       caveats
-    })
-  }, config.settleMs))
+    }
+  }
+  return (config.settleMs === undefined ? quiet() : wait(config.settleMs)).then(report)
 }

@@ -21,7 +21,7 @@ export async function qualityAudit(browser: Browser, tabId?: string): Promise<Br
   const auditedUrl = tab.url
   const [accessibility, performance, metadata] = await Promise.all([
     accessibilityAudit(browser, { tabId: tab.id, standard: 'wcag-aa', maxViolations: 50, maxNodesPerViolation: 1 }),
-    performanceReport(browser, { tabId: tab.id, settleMs: 800, action: 'measure' }),
+    performanceReport(browser, { tabId: tab.id, action: 'measure' }),
     browser.metadata.inspect(tab.id)
   ])
   const security = securityReport(browser, tab.id)

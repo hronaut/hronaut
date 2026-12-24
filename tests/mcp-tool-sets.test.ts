@@ -374,7 +374,7 @@ describe('MCP tool sets', () => {
     expect(JSON.stringify(firstEssentials.tools).length).toBeLessThan(JSON.stringify(complete.tools).length / 2)
     // Every agent reads these definitions before its first call. Shorten another text rather than raise the number.
     const definitions = firstEssentials.tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }))
-    expect(JSON.stringify(definitions).length).toBeLessThan(56_000)
+    expect(JSON.stringify(definitions).length).toBeLessThan(50_000)
 
     // A misspelled field must be an error the agent can read, at any depth, never a call that runs without it.
     expect(complete.tools.flatMap(({ name, inputSchema }) => objectsTakingUnknownFields(inputSchema, name))).toEqual([])

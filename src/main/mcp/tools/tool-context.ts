@@ -97,6 +97,12 @@ export interface WorkspaceToolCall<S = undefined> {
   requireCurrentHumanInput: () => void
   /** A rejection when a destructive action's recorded authority no longer holds, else undefined. */
   authorityRejection: () => CallToolResult | undefined
+  /**
+   * Goes on with a destructive action's authority after what its own earlier steps may have changed: the workspace's
+   * cookies, or, once it waited for a page one of them led to, the document too. Another origin, a person's input or a
+   * changed policy still rejects.
+   */
+  acceptOwnEffects: (effects: 'cookies' | 'page') => void
   /** Records a capability or input denial so the call's settlement can report it. */
   rememberInputPolicy: (error: unknown) => void
   /** Whether a failure from here on leaves the call's effects unknown, for its activity and audit record. */

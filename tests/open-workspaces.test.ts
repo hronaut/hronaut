@@ -16,7 +16,7 @@ function setup() {
   const loadFile = vi.fn(async () => undefined)
   const open = () => openWorkspaces({
     window: { loadFile } as never,
-    browser: { listSavedTabGroups: () => [{ id: 'saved' }] } as never,
+    browser: { listSavedTabGroups: () => [{ id: 'saved' }], options: { profilePath: '/nonexistent/profile' } } as never,
     workspaceStartup,
     quit,
     forgetRemovedWorkspacesSitePermissions

@@ -21,7 +21,7 @@ describe('version-matched operator manifest', () => {
     })
     const runtimeInputs = Object.keys(result.metafile.inputs)
       .filter(path => path.startsWith('src/main/'))
-    expect(runtimeInputs).toEqual(['src/main/mcp/tool-catalog.ts'])
+    expect(runtimeInputs.sort()).toEqual(['src/main/mcp/tool-annotations.ts', 'src/main/mcp/tool-catalog.ts', 'src/main/mcp/tool-instructions.ts'])
     expect(result.metafile.outputs['operator-manifest.js']?.imports.every(entry =>
       entry.path.startsWith('node:')
     )).toBe(true)

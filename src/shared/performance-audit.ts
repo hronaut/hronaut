@@ -18,6 +18,8 @@ import type {
 
 export const PERFORMANCE_AUDIT_LIMITS = {
   maxSettleMs: 2_000,
+  quietMs: 250,
+  maxQuietWaitMs: 800,
   maxTargetsPerMetric: 5,
   maxTargetChars: 500,
   maxLongAnimationFrames: 200,
@@ -35,7 +37,8 @@ export const PERFORMANCE_AUDIT_LIMITS = {
 } as const
 
 export interface NormalizedPerformanceOptions {
-  settleMs: number
+  /** How long the page is given first; without it, until it is quiet. */
+  settleMs: number | undefined
   action: BrowserPerformanceAction
 }
 
@@ -60,8 +63,8 @@ export const PERFORMANCE_COMPARISON_CAVEATS = {
 export function normalizePerformanceOptions(
   options: BrowserPerformanceOptions = {}
 ): NormalizedPerformanceOptions {
-  const settleMs = options.settleMs ?? 800
-  if (!Number.isInteger(settleMs) || settleMs < 0 || settleMs > PERFORMANCE_AUDIT_LIMITS.maxSettleMs) {
+  const { settleMs } = options
+  if (settleMs !== undefined && (!Number.isInteger(settleMs) || settleMs < 0 || settleMs > PERFORMANCE_AUDIT_LIMITS.maxSettleMs)) {
     throw new Error(`settleMs must be an integer from 0 to ${PERFORMANCE_AUDIT_LIMITS.maxSettleMs}`)
   }
   const action = options.action ?? 'measure'
@@ -135,6 +138,8 @@ export function performanceAuditPageScript(
     ...options,
     version: webVitalsVersion,
     documentRouted,
+    quietMs: PERFORMANCE_AUDIT_LIMITS.quietMs,
+    maxQuietWaitMs: PERFORMANCE_AUDIT_LIMITS.maxQuietWaitMs,
     maxTargets: PERFORMANCE_AUDIT_LIMITS.maxTargetsPerMetric,
     maxTargetChars: PERFORMANCE_AUDIT_LIMITS.maxTargetChars,
     maxLongAnimationFrames: PERFORMANCE_AUDIT_LIMITS.maxLongAnimationFrames,

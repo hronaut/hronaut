@@ -8,6 +8,8 @@ All notable changes to Hronaut are documented in this file.
 
 - Full screen for the current tab: the **Full screen** button in the toolbar, **F11** on Windows and Linux, or **Toggle full screen** in the command palette. The page takes the whole screen, and resting the pointer on the top edge brings the tabs and the toolbar back.
 - **Settings → Workspaces & data → Cookies and cache** clears the cookies and site data, or the cached files, of all websites in every workspace.
+- `browser_steps` waits for text, an element or an address, fills a form and hovers, and goes on after its own steps open another page of the same website.
+- `browser_visual_compare` keeps a named baseline on disk, for any tab of the workspace and after a restart, and compares whole pages.
 
 ### Changed
 
@@ -18,6 +20,9 @@ All notable changes to Hronaut are documented in this file.
 - A button without text takes its name from the icon or image inside it, or shows a hint from its markup.
 - The address bar suggests the pages you visit most and lately first, instead of the last visited ones.
 - History keeps 10,000 pages instead of 2,000, and bookmarks 5,000 instead of 500.
+- `browser_react` reads the components of React 16.8 to 19, in production and development builds, instead of 19.2.4 in production alone.
+- `browser_performance` and the performance report wait only until the page is quiet, about a quarter of a second on a page that has loaded, instead of always 0.8 seconds.
+- The tool definitions an agent reads before its first call are about 14% shorter.
 
 ### Fixed
 

@@ -7,6 +7,13 @@ export interface ReactInspectionProtocolResult {
 interface Property { name: string; isOwn?: boolean; get?: unknown; set?: unknown; writable?: boolean; configurable?: boolean; value?: Remote }
 export interface ReactInspectionChannel { send(method: string, params?: Record<string, unknown>): Promise<ReactInspectionProtocolResult> }
 interface Observation { status: ReactInspectionStatus; nodes: ReactInspectionNode[]; limit?: ReactInspectionLimit; visited: number }
+/** Component fibers have had these fields and tags since React 16.8. A later major version may change them. */
+const SUPPORTED_REACT = /^(?:16\.(?:[89]|1\d)|1[789]\.\d+)\.\d/
+function supportedReactVersion(version: unknown): boolean {
+  return typeof version === 'string' && SUPPORTED_REACT.test(version)
+}
+/** Fibers of elements and providers count too, so a component of a real application often lies deeper than 16. */
+const MAX_DEPTH = 64
 function remote(result: ReactInspectionProtocolResult): Remote {
   if (result.exceptionDetails || !result.result || Array.isArray(result.result)) throw new Error('React inspection operation rejected')
   return result.result
@@ -75,7 +82,7 @@ export async function observeReactTopology(cdp: ReactInspectionChannel, subtree:
   const renderer = await invoke(cdp, api, 'rendererAt', [{value:0}])
   const version = await read(cdp, api, renderer, 'version')
   const name = await read(cdp, api, renderer, 'rendererPackageName')
-  if (version.value !== '19.2.4' || name.value !== 'react-dom') return { status: 'unsupported-renderer', nodes: [], visited: 0 }
+  if (!supportedReactVersion(version.value) || name.value !== 'react-dom') return { status: 'unsupported-renderer', nodes: [], visited: 0 }
   if (subtree && !subtree.startsWith(`${state.epoch}/${state.revision}/`)) throw new Error('stale subtree')
   const nodes: {id:string; parent:string|null; name:string}[] = []
   const seen = new Set<string>()
@@ -92,16 +99,20 @@ export async function observeReactTopology(cdp: ReactInspectionChannel, subtree:
     const key=await id(cdp,api,entry.fiber)
     if (seen.has(key)) { limit='cycle';break }
     seen.add(key)
-    if (entry.depth>16) { limit='depth';break }
+    if (entry.depth>MAX_DEPTH) { limit='depth';break }
     const tag=(await read(cdp, api,entry.fiber,'tag')).value
     let parent=entry.parent
     if (tag===0 || tag===1 || tag===11 || tag===14 || tag===15) {
       const type=await read(cdp, api,entry.fiber,'type')
       let label='anonymous'
       if (type.objectId) {
-        const display=await read(cdp, api,type,'displayName')
-        const named=typeof display.value==='string' ? display : await read(cdp, api,type,'name')
-        if(typeof named.value==='string' && named.value) label=named.value.slice(0,80)
+        // A forwardRef or memo type wraps the component that has the name.
+        const wrapped=tag===11 ? await read(cdp, api,type,'render') : tag===14 ? await read(cdp, api,type,'type') : undefined
+        for (const [object,field] of [[type,'displayName'],[wrapped??type,'displayName'],[wrapped??type,'name']] as const) {
+          if (!object.objectId) continue
+          const named=await read(cdp, api,object,field)
+          if(typeof named.value==='string' && named.value) { label=named.value.slice(0,80);break }
+        }
       }
       if(nodes.length>=80) { limit='nodes';break }
       nodes.push({id:key,parent,name:label});parent=key

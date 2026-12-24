@@ -2,6 +2,7 @@ import { app, type BrowserWindow } from 'electron'
 import { join } from 'node:path'
 import type { AppQuitState } from '../app-lifecycle.js'
 import { initializeBrowser } from '../browser/browser-lifecycle/initialize-browser.js'
+import { forgetRemovedWorkspacesVisualBaselines } from '../browser/visual-compare/visual-baseline-store.js'
 import type { Browser } from '../browser/browser.js'
 import { listMcpTabGroups } from '../browser/mcp-tab-groups/mcp-tab-groups.js'
 import { WorkspaceMetadataError } from '../browser/tab-store.js'
@@ -38,8 +39,10 @@ export async function openWorkspaces(host: OpenWorkspacesHost): Promise<void> {
   }
   // Only workspaces that loaded can tell which decisions belong to none: a forget that failed, or a crash, leaves those.
   // Quitting lets go of the workspaces, so from then on none is forgotten.
-  void host.forgetRemovedWorkspacesSitePermissions(() => host.quit.quitting ? null : [
+  const currentWorkspaces = (): string[] | null => host.quit.quitting ? null : [
     ...listMcpTabGroups(browser).map((workspace) => workspace.id),
     ...browser.listSavedTabGroups().map((workspace) => workspace.id)
-  ])
+  ]
+  void host.forgetRemovedWorkspacesSitePermissions(currentWorkspaces)
+  void forgetRemovedWorkspacesVisualBaselines(browser.options.profilePath, currentWorkspaces)
 }

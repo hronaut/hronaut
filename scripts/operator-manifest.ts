@@ -1,10 +1,10 @@
 import { writeFile } from 'node:fs/promises'
 import { isMainModule } from './is-main-module.ts'
 import {
-  BROWSER_SERVER_INSTRUCTIONS,
   BROWSER_TOOL_CATALOG,
   mcpToolCatalogForSet
 } from '../src/main/mcp/tool-catalog.ts'
+import { BROWSER_SERVER_INSTRUCTIONS } from '../src/main/mcp/tool-instructions.ts'
 import { MCP_TOOL_SETS } from '../src/shared/mcp-tool-sets.ts'
 
 export const OPERATOR_MANIFEST_SCHEMA_VERSION = '1.0'

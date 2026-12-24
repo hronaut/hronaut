@@ -8,9 +8,9 @@ const API_METHODS = ['status', 'rootAt', 'rendererAt', 'read', 'id', 'disable']
  * Each read takes `elapsed` ms and moves the wall clock by `step` more, as when the computer's clock is corrected while
  * the walk runs.
  */
-function reactPage(elapsed: number, step: number): ReactInspectionChannel {
+function reactPage(elapsed: number, step: number, version: unknown = '19.2.4'): ReactInspectionChannel {
   const objects: Record<string, Record<string, unknown>> = {
-    renderer: { version: '19.2.4', rendererPackageName: 'react-dom' },
+    renderer: { version, rendererPackageName: 'react-dom' },
     root: { current: { objectId: 'fiber' } },
     fiber: { tag: 0, type: { objectId: 'type' } },
     type: { name: 'App' }
@@ -59,4 +59,14 @@ it('stops the walk at its time limit when the wall clock steps back', async () =
   // The renderer and root reads before the walk take three seconds.
   const observation = await observeReactTopology(reactPage(1_000, -3_600_000), undefined, 'epoch')
   expect(observation).toEqual({ status: 'ready', nodes: [], limit: 'time', visited: 0 })
+})
+
+it.each(['16.8.0', '16.14.0', '17.0.2', '18.3.1', '19.3.1', '19.3.0-canary-1a2b3c4d-20261201'])('reads React %s', async (version) => {
+  const observed = await observeReactTopology(reactPage(0, 0, version), undefined, 'epoch')
+  expect(observed).toMatchObject({ status: 'ready', nodes: [{ name: 'App' }] })
+})
+
+it.each(['16.7.0', '15.6.2', '20.0.0', '0.0.0-experimental', '', 19, undefined])('leaves React %s alone', async (version) => {
+  const channel = version === undefined ? reactPage(0, 0, null) : reactPage(0, 0, version)
+  expect((await observeReactTopology(channel, undefined, 'epoch')).status).toBe('unsupported-renderer')
 })

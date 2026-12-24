@@ -1,5 +1,6 @@
 /** The MCP server's public entry: the HTTP server, the tool catalog and the contracts other modules and tests import. */
-export { BROWSER_SERVER_INSTRUCTIONS, BROWSER_TOOL_CATALOG, mcpToolCatalogForSet } from './tool-catalog.js'
+export { BROWSER_SERVER_INSTRUCTIONS } from './tool-instructions.js'
+export { BROWSER_TOOL_CATALOG, mcpToolCatalogForSet } from './tool-catalog.js'
 export type { BrowserToolDefinition } from './tool-catalog.js'
 export type { McpToolActivity, McpToolMetric } from './activity-history.js'
 export {

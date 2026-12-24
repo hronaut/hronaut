@@ -5,6 +5,7 @@ import type { AppIpcServices } from '../app-ipc.js'
 import { createBrowserQuestions } from '../browser-questions.js'
 import type { createBrowserShortcutRouting } from '../browser-shortcut-routing.js'
 import type { BrowserOptions } from '../browser/browser.js'
+import { forgetWorkspaceVisualBaselines } from '../browser/visual-compare/visual-baseline-store.js'
 import { fillCredentialWhileMcpPaused } from '../credentials/credential-fill-pause.js'
 import type { DownloadsUnderWayIcons } from '../download-progress/download-progress-icon.js'
 import { trustedShellUrl } from '../ipc-guards.js'
@@ -89,7 +90,10 @@ export function createBrowserOptions(host: BrowserOptionsHost): BrowserOptions {
       mcpRuntime.server?.forgetAgentWorkspaceSteps(workspaceId)
       receipts.finalizeWorkspaceReceipts(workspaceId)
     },
-    onWorkspaceForgotten: (workspaceId) => { void forgetWorkspaceSitePermissions(workspaceId) },
+    onWorkspaceForgotten: (workspaceId) => {
+      void forgetWorkspaceSitePermissions(workspaceId)
+      void forgetWorkspaceVisualBaselines(app.getPath('userData'), workspaceId)
+    },
     shortcutAvailable: shortcuts.pageShortcutAvailable,
     agentWorkingOnTab: (tabId, workspaceId) => takeOvers.available(tabId, workspaceId) !== undefined,
     onShortcutRequested: shortcuts.runPageShortcut,

@@ -6,7 +6,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import type { ElectronApplication, Page } from '@playwright/test'
 import type { ReactInspectionAction, ReactInspectionResult } from '../../src/shared/react-inspection.js'
 import { closeFixtureServer, expect, test as base, pageAt } from './fixtures.js'
-import { reactInspectionBundle } from './react-inspection-bundle.js'
+import { reactInspectionBundle, reactInspectionDevelopmentBundle } from './react-inspection-bundle.js'
 
 export function decode<T>(result: CallToolResult): T {
   return JSON.parse(result.content.filter(part => part.type === 'text').map(part => part.text).join('\n')) as T
@@ -16,6 +16,15 @@ export function rejected(result: CallToolResult): boolean {
   return ['unavailable', 'interrupted', 'timed-out', 'stale-observation'].includes(decode<ReactInspectionResult>(result).status)
 }
 export interface Workspace { id: string; resumeKey: string }
+/** Wraps the hook before React loads as React Refresh does on a development server, in strict mode. */
+const hotReloadPreamble = `globalThis.process = { env: { NODE_ENV: 'development' } };
+(() => { 'use strict'; const hook = globalThis.__REACT_DEVTOOLS_GLOBAL_HOOK__; if (!hook) return;
+  globalThis.refreshCommits = 0; hook.renderers.forEach(() => {});
+  const { inject, onCommitFiberRoot } = hook;
+  hook.inject = function () { return inject.apply(this, arguments) };
+  hook.onScheduleFiberRoot = () => {};
+  hook.onCommitFiberRoot = function () { globalThis.refreshCommits++; return onCommitFiberRoot.apply(this, arguments) }; })();
+`
 interface NativeHold { entered: boolean; objectId?: string; release(): void; restore(): void }
 interface TestGlobals { __reactHold?: NativeHold; __reactMenu?: Electron.Menu; __restoreReactMenu?: () => void }
 export interface ReactFixture {
@@ -45,8 +54,11 @@ export const test = base.extend<{ react: ReactFixture }>({
     let releaseDocument = () => {}
     let documentGate = Promise.resolve()
     const server = createServer((request, response) => {
-      const send = () => response.writeHead(200, { 'content-type': request.url === '/react.js' ? 'application/javascript' : 'text/html' })
-        .end(request.url === '/react.js' ? reactInspectionBundle : request.url?.startsWith('/bare') ? '<title>React bare fixture</title>'
+      const send = () => response.writeHead(200, { 'content-type': request.url?.endsWith('.js') ? 'application/javascript' : 'text/html' })
+        .end(request.url === '/react.js' ? reactInspectionBundle
+          : request.url === '/react-development.js' ? hotReloadPreamble + reactInspectionDevelopmentBundle
+          : request.url?.startsWith('/development') ? '<title>React development fixture</title><div id="root"></div><script src="/react-development.js"></script>'
+          : request.url?.startsWith('/bare') ? '<title>React bare fixture</title>'
           : '<title>React inspection fixture</title><div id="root"></div><script src="/react.js"></script>')
       if (request.url === heldPath) void documentGate.then(send)
       else send()
