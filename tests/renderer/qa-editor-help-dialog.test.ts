@@ -108,11 +108,20 @@ function mountEditor(navigationPolicy: BrowserWorkspaceNavigationPolicy = { mode
       tabCount: 0, activeTabId: null, storageOriginCount: 0, navigationPolicy
     }))
   }
-  Object.defineProperty(window, 'hronaut', { configurable: true, value: {
+  const browser = {
     getState: vi.fn(async () => state),
+    updateTabGroup: vi.fn(async (id: string, change: Partial<BrowserState['mcpTabGroups'][number]>) => {
+      state.mcpTabGroups = state.mcpTabGroups.map(group => group.id === id ? { ...group, ...change } : group)
+      return state
+    }),
+    updateWorkspaceNavigationPolicy: vi.fn(async (id: string, policy: BrowserWorkspaceNavigationPolicy) => {
+      state.mcpTabGroups = state.mcpTabGroups.map(group => group.id === id ? { ...group, navigationPolicy: policy } : group)
+      return state
+    }),
     listWorkspaceStorageOrigins: vi.fn(async () => []),
     listWorkspaceNavigationAudit: vi.fn(async () => [])
-  } })
+  }
+  Object.defineProperty(window, 'hronaut', { configurable: true, value: browser })
   const wrapper = mount(WorkspaceEditor, {
     attachTo: document.body,
     global: { plugins: [createHronautI18n('en-US')] },
@@ -120,95 +129,91 @@ function mountEditor(navigationPolicy: BrowserWorkspaceNavigationPolicy = { mode
       'onUpdate:open': (open: boolean) => { void wrapper.setProps({ open }) } }
   })
   const editor = wrapper.vm as unknown as { openNew: () => Promise<void>; openExisting: (id: string) => Promise<void> }
-  return { wrapper, editor }
+  return { wrapper, editor, browser }
 }
 
-describe('workspace editor cards', () => {
-  it('sorts the sections into tabs when editing and shows one at a time', async () => {
+describe('workspace editor', () => {
+  it('shows an open workspace on one screen, with a page to go back from for its decisions and copying', async () => {
     const { wrapper, editor } = mountEditor()
+    const shown = (probe: string): boolean => wrapper.find(probe).exists() && (wrapper.get(probe).element as HTMLElement).closest('[style*="display: none"]') === null
     try {
       await editor.openExisting('research')
       await flushPromises()
-      expect(wrapper.get('#tab-group-editor-title').text()).toBe('Research')
       expect(wrapper.get('[role=dialog]').attributes('aria-label')).toBe('Edit workspace')
-      const tabs = wrapper.findAll('[role=tab]')
-      expect(tabs.map(tab => tab.text())).toEqual(['General', 'Access', 'Activity', 'Data'])
-      const probes = ['#tab-group-name', '#workspace-websites', '.workspace-editor-activity', '#workspace-transfer-source']
-      for (const [index, tab] of tabs.entries()) {
-        await tab.trigger('click')
-        expect(probes.map(probe => (wrapper.get(probe).element as HTMLElement).closest('[style*="display: none"]') === null))
-          .toEqual(probes.map((_probe, other) => other === index))
-      }
+      expect(wrapper.findAll('[role=tab]')).toHaveLength(0)
+      // Nothing waits for a Save.
+      expect(wrapper.find('footer').exists()).toBe(false)
+      expect(['#tab-group-name', '.workspace-websites', '.workspace-danger-zone', '.workspace-continuity'].map(shown)).toEqual([true, true, true, false])
+      await wrapper.get('.workspace-row--link').trigger('click')
+      expect(wrapper.get('#tab-group-editor-title').text()).toBe('Decisions and checkpoints')
+      expect(['#tab-group-name', '.workspace-danger-zone', '.workspace-continuity'].map(shown)).toEqual([false, false, true])
+      expect(document.activeElement).toBe(wrapper.get('[role=dialog]').element)
+      await wrapper.get('.workspace-editor-back').trigger('click')
+      await wrapper.findAll('button').find(button => button.text() === 'From a workspace…')!.trigger('click')
+      expect(['#workspace-transfer-source', '.workspace-transfer-button', '.workspace-danger-zone'].map(shown)).toEqual([true, true, false])
+      await wrapper.get('.workspace-editor-back').trigger('click')
+      expect(wrapper.get<HTMLInputElement>('#tab-group-name').element.value).toBe('Research')
     } finally { wrapper.unmount() }
   })
 
-  it('creates on one page without tabs, deletion or website data transfer', async () => {
+  it('creates with a name alone, the rest folded away and nothing to delete or copy yet', async () => {
     const { wrapper, editor } = mountEditor()
     try {
       await editor.openNew()
       await flushPromises()
-      expect(wrapper.findAll('[role=tab]')).toHaveLength(0)
-      expect(wrapper.findAll('[role=switch]')).toHaveLength(3)
-      expect(wrapper.find('[style*="display: none"]').exists()).toBe(false)
+      expect(wrapper.get<HTMLDetailsElement>('details.workspace-options').element.open).toBe(false)
+      expect(wrapper.get<HTMLButtonElement>('footer .primary').element.disabled).toBe(false)
       expect(wrapper.find('.workspace-danger-zone').exists()).toBe(false)
       expect(wrapper.find('#workspace-transfer-source').exists()).toBe(false)
+      await wrapper.get('#tab-group-name').setValue(' ')
+      expect(wrapper.get<HTMLButtonElement>('footer .primary').element.disabled).toBe(true)
     } finally { wrapper.unmount() }
   })
 
-  it('saves only changes and says what a disabled Save or Delete waits for', async () => {
-    const { wrapper, editor } = mountEditor()
-    const note = (): string => wrapper.find('.workspace-editor-note').exists() ? wrapper.get('.workspace-editor-note').text() : ''
-    const save = (): boolean => !wrapper.get<HTMLButtonElement>('footer .primary').element.disabled
+  it('saves a choice as it is made, and says what a disabled Delete waits for', async () => {
+    const { wrapper, editor, browser } = mountEditor()
     try {
       await editor.openExisting('research')
       await flushPromises()
-      expect([save(), note()]).toEqual([false, ''])
-      const name = wrapper.get('#tab-group-name')
-      await name.setValue('Research 2')
-      expect([save(), note()]).toEqual([true, 'Unsaved changes'])
-      await name.setValue(' ')
-      expect([save(), note()]).toEqual([false, 'Enter a workspace name.'])
-      await name.setValue('Research')
-      expect([save(), note()]).toEqual([false, ''])
-      await wrapper.get('input[value="restricted"]').setValue(true)
-      expect([save(), note()]).toEqual([false, 'Add at least one allowed website in Access.'])
+      await wrapper.get('#tab-group-name').setValue('Research 2')
+      await wrapper.get('[data-value="copy"]').trigger('click')
+      await flushPromises()
+      expect(browser.updateTabGroup.mock.calls).toEqual([['research', { name: 'Research 2' }], ['research', { agentAccess: false }]])
+      expect(wrapper.get('.workspace-editor-header-actions [role=status]').text()).toBe('Saved')
       const remove = wrapper.get<HTMLButtonElement>('.workspace-danger-zone button')
       expect(remove.element.disabled).toBe(false)
-      const protect = wrapper.findAll('.ui-switch').find(row => row.text().includes('Protect from deletion'))!
-      await protect.get('input').setValue(true)
+      await wrapper.findAll('.ui-switch').find(row => row.text().includes('Protect from deletion'))!.get('input').setValue(true)
       expect(remove.element.disabled).toBe(true)
       expect(wrapper.get('#workspace-delete-help').text()).toBe('Turn off protection to delete it.')
     } finally { wrapper.unmount() }
   })
 
-  it('draws the allowed sites of a restricted workspace in the shared textarea', async () => {
-    const { wrapper, editor } = mountEditor({ mode: 'restricted', rules: ['https://shop.example'] })
+  it('lists the websites of a limited workspace, adds typed ones and keeps the last', async () => {
+    const { wrapper, editor, browser } = mountEditor({ mode: 'restricted', rules: ['https://shop.example'] })
+    const listed = (): string[] => wrapper.findAll('.workspace-website').map(chip => chip.text())
     try {
       await editor.openExisting('research')
       await flushPromises()
-      const rules = wrapper.get<HTMLTextAreaElement>('#workspace-navigation-rules')
-      expect(rules.element.tagName).toBe('TEXTAREA')
-      expect(rules.classes()).toEqual(expect.arrayContaining(['ui-control', 'ui-textarea']))
-      expect(rules.element.value).toBe('https://shop.example')
-      expect(wrapper.get('label[for="workspace-navigation-rules"]').text()).not.toBe('')
-    } finally { wrapper.unmount() }
-  })
-
-  it('draws the workspace pickers with the shared select, keeping their ids', async () => {
-    const { wrapper, editor } = mountEditor()
-    try {
-      await editor.openExisting('research')
+      expect(listed()).toEqual(['shop.example'])
+      expect(wrapper.get<HTMLButtonElement>('.workspace-website button').element.disabled).toBe(true)
+      const field = wrapper.get<HTMLInputElement>('#workspace-add-website')
+      await field.setValue('pay.example/checkout')
+      await field.trigger('keydown', { key: 'Enter' })
       await flushPromises()
-      for (const id of ['#workspace-transfer-source', '#workspace-transfer-target']) {
-        const select = wrapper.get(id)
-        expect(select.element.tagName, id).toBe('SELECT')
-        expect(select.classes(), id).toEqual(expect.arrayContaining(['ui-control', 'ui-select']))
-      }
-      await wrapper.get('.panel-close').trigger('click')
-      await editor.openNew()
+      expect(field.element.value).toBe('')
+      expect(listed()).toEqual(['shop.example', 'pay.example'])
+      expect(browser.updateWorkspaceNavigationPolicy).toHaveBeenLastCalledWith('research', { mode: 'restricted', rules: ['https://shop.example', 'https://pay.example'] })
+      // A pasted list keeps its lines apart.
+      const paste = Object.assign(new Event('paste', { cancelable: true }), { clipboardData: { getData: () => 'a.example\nb.example\n' } })
+      field.element.dispatchEvent(paste)
       await flushPromises()
-      await wrapper.get('input[value="fork-workspace"]').setValue(true)
-      expect(wrapper.get('#workspace-fork-source').classes()).toEqual(expect.arrayContaining(['ui-control', 'ui-select']))
+      expect(paste.defaultPrevented).toBe(true)
+      expect(listed()).toEqual(['shop.example', 'pay.example', 'a.example', 'b.example'])
+      await wrapper.get('[aria-label="Remove shop.example"]').trigger('click')
+      await flushPromises()
+      expect(listed()).toEqual(['pay.example', 'a.example', 'b.example'])
+      // The button that had the focus is gone.
+      expect(document.activeElement).toBe(field.element)
     } finally { wrapper.unmount() }
   })
 })
@@ -236,20 +241,15 @@ function mediaBlock(css: string, query: string): string {
   throw new Error(`Unclosed @media (${query})`)
 }
 
-describe('workspace editor card styles', () => {
-  it('draws the options card as a Settings card, with a hairline between options', () => {
-    const card = ruleBody(workspaces, '.workspace-options')
-    expect(card).toMatch(/border:\s*1px solid var\(--border-soft\);/u)
-    expect(card).toMatch(/border-radius:\s*var\(--corner-3\);/u)
-    expect(card).toMatch(/background:\s*var\(--surface\);/u)
-    expect(card).toMatch(/box-shadow:\s*var\(--elevation-1\);/u)
-    expect(ruleBody(workspaces, '.workspace-options > * + *')).toMatch(/border-top:\s*1px solid var\(--border-soft\);/u)
+describe('workspace editor styles', () => {
+  it('separates its rows with hairlines on one surface', () => {
+    expect(ruleBody(workspaces, '.workspace-row')).toMatch(/border-top:\s*1px solid var\(--border-soft\);/u)
+    expect(ruleBody(workspaces, '.workspace-row')).not.toMatch(/background/u)
   })
 
   it('keeps a visible system focus outline on the editor\'s shared controls under forced colors', () => {
-    const editorFocus = ruleBody(workspaces, '.workspace-editor .ui-control:focus-visible')
-    // The editor's own focus ring is a shadow, which forced colors drop; it must not clear the primitives' outline.
-    expect(editorFocus).not.toMatch(/(?:^|[;\s])outline\s*:/u)
+    // Its own focus rules must not clear the primitives' outline.
+    expect(ruleBody(workspaces, '.workspace-websites__list > .ui-control:focus-visible')).not.toMatch(/(?:^|[;\s])outline\s*:/u)
     const primitives = withoutComments(readFileSync(join(stylesRoot, 'primitives.css'), 'utf8'))
     const forced = mediaBlock(primitives, 'forced-colors: active')
     expect(forced).toMatch(/\.ui-control:focus-visible[^{]*\{[^}]*outline:\s*2px solid Highlight;/u)

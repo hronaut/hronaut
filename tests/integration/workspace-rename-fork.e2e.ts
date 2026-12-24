@@ -83,7 +83,7 @@ test('allows agent fork and scratch creation after a human renames a protected w
     })
     const editor = appWindow.getByRole('dialog', { name: 'Edit workspace' })
     await editor.getByLabel('Workspace name').fill('Hronaut (main)')
-    await editor.getByRole('button', { name: 'Save changes' }).click()
+    await editor.getByRole('button', { name: 'Close workspace editor', exact: true }).click()
     await expect(editor).toBeHidden()
     await expect.poll(() => appWindow.evaluate(`window.hronaut.getState().then((state) =>
       state.mcpTabGroups.find((workspace) => workspace.id === ${JSON.stringify(source.id)})?.name)`))

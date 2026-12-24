@@ -50,8 +50,9 @@ function setup(initial = stateWith(), refreshed = initial) {
     openTransfer: (id?: string) => Promise<void>
     openExisting: (id: string) => Promise<void>
   }
-  const destination = () => wrapper.get<HTMLSelectElement>('#browser-import-destination').element.value
-  return { browser, wrapper, editor, destination }
+  const source = () => wrapper.get<HTMLSelectElement>('#workspace-transfer-source').element.value
+  const destination = () => wrapper.get<HTMLSelectElement>('#workspace-transfer-target').element.value
+  return { browser, wrapper, editor, source, destination }
 }
 
 describe('workspace transfer presentation ownership', () => {
@@ -75,7 +76,7 @@ describe('workspace transfer presentation ownership', () => {
         await expect(older).resolves.toBeUndefined()
         await flushPromises()
         expect(wrapper.get<HTMLInputElement>('#tab-group-name').element.value).toBe('new workspace')
-        await wrapper.findAll('button').find(button => button.text() === 'Import…')!.trigger('click')
+        await wrapper.findAll('button').find(button => button.text() === 'From a browser…')!.trigger('click')
         await flushPromises()
         expect(wrapper.get('[data-test="import-target"]').text()).toBe('new')
       } finally { wrapper.unmount() }
@@ -89,47 +90,46 @@ describe('workspace transfer presentation ownership', () => {
     try {
       const opening = editor.openTransfer('old')
       await flushPromises()
-      await wrapper.get('#browser-import-destination').setValue('choice')
+      await wrapper.get('#workspace-transfer-target').setValue('choice')
       expect(destination()).toBe('choice')
       if (outcome === 'success') origins.resolve(['https://source.example'])
       else origins.reject(new Error('Origin inventory unavailable'))
       await opening
       await flushPromises()
       expect(destination()).toBe('choice')
-      const importButton = wrapper.findAll('button').find(button => button.text() === 'Import from browser…')!
+      const importButton = wrapper.findAll('button').find(button => button.text() === 'From a browser…')!
       await importButton.trigger('click')
       await flushPromises()
       expect(wrapper.get('[data-test="import-target"]').text()).toBe('choice')
     } finally { wrapper.unmount() }
   })
 
-  it('keeps the newer transfer destination when older state loading finishes last', async () => {
-    const { browser, wrapper, editor, destination } = setup()
+  it('keeps the workspaces of the newer transfer when older state loading finishes last', async () => {
+    const { browser, wrapper, editor, source, destination } = setup()
     const pending = deferred<BrowserState>()
     browser.getState.mockReturnValueOnce(pending.promise)
     try {
       const older = editor.openTransfer('old')
       await editor.openTransfer('new')
       await flushPromises()
-      expect(destination()).toBe('new')
+      expect([source(), destination()]).toEqual(['new', 'old'])
       pending.resolve(stateWith())
       await older
       await flushPromises()
-      expect(destination()).toBe('new')
-      expect(wrapper.get<HTMLSelectElement>('#workspace-transfer-source').element.value).toBe('new')
+      expect([source(), destination()]).toEqual(['new', 'old'])
     } finally { wrapper.unmount() }
   })
 
-  it.each([undefined, 'new'])('initializes destination %s from the accepted refreshed state', async preferred => {
-    const { wrapper, editor, destination } = setup(stateWith([]), stateWith())
+  it.each([undefined, 'new'])('starts from workspace %s of the accepted refreshed state', async preferred => {
+    const { wrapper, editor, source, destination } = setup(stateWith([]), stateWith())
     try {
       await editor.openTransfer(preferred)
       await flushPromises()
-      expect(destination()).toBe(preferred ?? 'old')
+      expect([source(), destination()]).toEqual(preferred ? ['new', 'old'] : ['old', 'new'])
     } finally { wrapper.unmount() }
   })
 
-  it('initializes the current error presentation without reusing the prior editor destination', async () => {
+  it('initializes the current error presentation without a workspace to copy to or import into', async () => {
     const { browser, wrapper, editor, destination } = setup()
     try {
       await editor.openExisting('new')
@@ -137,7 +137,8 @@ describe('workspace transfer presentation ownership', () => {
       await editor.openTransfer('old')
       await flushPromises()
       expect(wrapper.text()).toContain('Current state read failed')
-      expect(destination()).toBe('old')
+      expect(destination()).toBe('')
+      expect(wrapper.findAll('button').find(button => button.text() === 'From a browser…')!.attributes()).toHaveProperty('disabled')
     } finally { wrapper.unmount() }
   })
 })

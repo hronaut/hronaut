@@ -6076,10 +6076,16 @@ test('creates, renames, and permanently closes an isolated human workspace', asy
   await appWindow.keyboard.press(`${primaryModifier}+Shift+P`)
   await expect(editor).toBeVisible()
   await expect(appWindow.getByRole('dialog', { name: 'Commands' })).toHaveCount(0)
+  await editor.getByText('More options', { exact: true }).click()
+  await expect(editor.locator('[data-value="unrestricted"]')).toBeChecked()
+  await expect(editor.locator('[data-value="restricted"]')).not.toBeChecked()
+  await editor.getByRole('button', { name: 'Change color', exact: true }).click()
   await expect(editor.locator('.tab-group-color-options').getByRole('radio')).toHaveCount(9)
-  await expect(editor.getByRole('radio', { name: 'Any safe website' })).toBeChecked()
-  await expect(editor.getByRole('radio', { name: 'Only listed sites' })).not.toBeChecked()
   await editor.getByRole('radio', { name: 'Orange' }).click()
+  // Escape closes the palette alone and gives the focus back to its button.
+  await appWindow.keyboard.press('Escape')
+  await expect(editor.locator('.tab-group-color-options')).toBeHidden()
+  await expect(editor.getByRole('button', { name: 'Change color', exact: true })).toBeFocused()
   await editor.getByRole('button', { name: 'Create workspace' }).click()
   await expect(editor).toBeHidden()
   await expect(createWorkspaceButton).toBeFocused()
@@ -6103,7 +6109,7 @@ test('creates, renames, and permanently closes an isolated human workspace', asy
   })
   const editDialog = appWindow.getByRole('dialog', { name: 'Edit workspace' })
   await editDialog.getByLabel('Workspace name').fill('Renamed debugging')
-  await editDialog.getByRole('button', { name: 'Save changes' }).click()
+  await editDialog.getByRole('button', { name: 'Close workspace editor' }).click()
   const renamedWorkspaceLabel = appWindow.locator('.tab-group-label', { hasText: 'Renamed debugging' })
   await expect(renamedWorkspaceLabel).toBeVisible()
 
@@ -6135,7 +6141,7 @@ test('creates, renames, and permanently closes an isolated human workspace', asy
   await expect.poll(() => appWindow.evaluate(`window.hronaut.getState().then((state) => state.mcpTabGroups.some((workspace) => workspace.name === 'Renamed debugging'))`)).toBe(false)
 })
 
-test('keeps the workspace editor trustworthy while a save is pending', async ({ appWindow, electronApp }, testInfo) => {
+test('closes the workspace editor only once the name being typed is saved', async ({ appWindow, electronApp }, testInfo) => {
   const state = await appWindow.evaluate(`window.hronaut.createWorkspace({ name: 'Pending workspace save', storage: 'scratch' })`) as BrowserState
   const workspaceId = state.mcpTabGroups.find((workspace) => workspace.name === 'Pending workspace save')?.id
   if (!workspaceId) throw new Error('Pending workspace fixture was not created')
@@ -6173,15 +6179,12 @@ test('keeps the workspace editor trustworthy while a save is pending', async ({ 
     }))
   }, { state })
 
-  await editor.getByRole('button', { name: 'Save changes' }).click()
-  await expect(editor).toHaveAttribute('aria-busy', 'true')
-  await expect(editor.locator('header').getByRole('status')).toHaveText('Saving workspace…')
-  await expect(editor.getByRole('button', { name: 'Close workspace editor' })).toBeDisabled()
-  await expect(editor.getByRole('button', { name: 'Cancel' })).toBeDisabled()
-  await expect(editor.getByRole('button', { name: 'Save changes' })).toBeDisabled()
-
   await appWindow.keyboard.press('Escape')
+  await expect.poll(() => electronApp.evaluate(() => Boolean(
+    (globalThis as typeof globalThis & { __resolveWorkspaceUpdate?: () => void }).__resolveWorkspaceUpdate
+  ))).toBe(true)
   await expect(editor).toBeVisible()
+  await expect(editor.getByLabel('Workspace name')).toHaveValue('Saved after pending state')
   await appWindow.screenshot({ path: testInfo.outputPath('workspace-editor-save-pending.png') })
 
   await electronApp.evaluate(() => {
@@ -6226,7 +6229,7 @@ test('keeps the latest workspace editor request when native events resolve out o
     (globalThis as typeof globalThis & { __workspaceEditorOlderRequestResolved?: boolean }).__workspaceEditorOlderRequestResolved
   ))).toBe(true)
   await expect(editor.getByLabel('Workspace name')).toHaveValue('Newer editor request')
-  await editor.getByRole('button', { name: 'Cancel' }).click()
+  await editor.getByRole('button', { name: 'Close workspace editor' }).click()
 })
 
 test('does not open a delayed native workspace editor over newer Settings', async ({ appWindow, electronApp }) => {

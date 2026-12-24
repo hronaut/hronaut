@@ -2,6 +2,8 @@ import { computed, ref, watch, type Ref } from 'vue'
 import type {
   BrowserState,
   BrowserTabGroupColor,
+  BrowserTabGroupState,
+  BrowserTabGroupUpdate,
   BrowserWorkspaceNavigationAuditEntry,
   BrowserWorkspaceNavigationPolicy,
   HronautApi
@@ -9,6 +11,7 @@ import type {
 import { MAX_ARCHIVED_WORKSPACES } from '../../../../shared/undo.js'
 import { splitConfirmation, type Confirmation } from '../../../../shared/confirmation.js'
 import { suggestWorkspaceName } from '../../workspace-names.js'
+import { websiteRules } from './website-rules.js'
 import { createWorkspaceOriginLoader } from './useWorkspaceOriginLoader.js'
 import { friendlyUiError } from '../../composables/useAppToastController.js'
 
@@ -37,6 +40,11 @@ export interface WorkspaceEditorControllerOptions {
   canPresent: () => boolean
 }
 
+type WorkspaceDetails = Required<BrowserTabGroupUpdate>
+
+/**
+ * The workspace editor. Editing saves each change as it is made, in order; creating keeps a draft until Create.
+ */
 export function useWorkspaceEditorController(options: WorkspaceEditorControllerOptions) {
   const mode = ref<'create' | 'edit' | 'transfer'>('edit')
   const workspaceId = ref<string | null>(null)
@@ -57,13 +65,20 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
   const storageMessage = ref('')
   const actionState = ref<'idle' | 'saving' | 'closing'>('idle')
   const navigationMode = ref<BrowserWorkspaceNavigationPolicy['mode']>('unrestricted')
-  const navigationRulesText = ref('')
+  const websites = ref<string[]>([])
   const navigationAudit = ref<BrowserWorkspaceNavigationAuditEntry[]>([])
   const navigationAuditState = ref<'idle' | 'loading' | 'error'>('idle')
   const originLoader = createWorkspaceOriginLoader((id) => options.browser.listWorkspaceStorageOrigins(id))
   let suppressOriginReload = false
   let presentationGeneration = 0
   let lastSuggestedName = ''
+  /** What main keeps, by detail, so only what changed is sent and a refused change goes back to it. */
+  let saved: WorkspaceDetails | null = null
+  let savedPolicy: BrowserWorkspaceNavigationPolicy = { mode: 'unrestricted', rules: [] }
+  /** Text main refused. It stays in its field to correct, and is not sent again until it changes. */
+  const refused = new Map<'name' | 'description', string>()
+  let committing: Promise<void> = Promise.resolve()
+  const changesSaved = ref(false)
 
   const workspace = computed(() => options.state.value.mcpTabGroups.find((candidate) => candidate.id === workspaceId.value))
   const availableWorkspaces = computed(() => [
@@ -77,24 +92,17 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
   const validTarget = computed(() => targetWorkspaces.value.some(group => group.id === targetWorkspaceId.value))
   const actionPending = computed(() => actionState.value !== 'idle')
   const dismissBlocked = computed(() => actionPending.value || storageState.value === 'saving')
-  /** What the form still needs before it can be saved. */
-  const missing = computed<'name' | 'websites' | null>(() => {
-    if (!name.value.trim()) return 'name'
-    return navigationMode.value === 'restricted' && navigationRules().length === 0 ? 'websites' : null
-  })
-  /** What the person can change and save here, as one text to compare with what the editor opened with. */
-  const draft = computed(() => JSON.stringify([
-    name.value, description.value, color.value, hiddenFromSidebar.value, deletionProtected.value, agentAccess.value,
-    navigationPolicy(), mode.value === 'create' ? storageMode.value : ''
-  ]))
+  /** Whether the list of allowed websites waits for its first one. Until then the workspace keeps its old rule. */
+  const websitesMissing = computed(() => navigationMode.value === 'restricted' && websites.value.length === 0)
+  /** What the person can change before creating, as one text to compare with what the editor opened with. */
+  const draft = computed(() => JSON.stringify([details(), navigationPolicy(), storageMode.value]))
   const openedWith = ref<string | null>(null)
   const dirty = computed(() => openedWith.value !== null && draft.value !== openedWith.value)
   const saveDisabled = computed(() => (
     dismissBlocked.value
-    || missing.value !== null
-    || (mode.value === 'edit' && !dirty.value)
-    || (mode.value === 'create'
-      && storageMode.value !== 'scratch'
+    || !name.value.trim()
+    || websitesMissing.value
+    || (storageMode.value !== 'scratch'
       && (!validSource.value || storageState.value === 'loading' || storageState.value === 'error'))
   ))
 
@@ -105,6 +113,9 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
   function beginPresentation(): number {
     presentationGeneration += 1
     openedWith.value = null
+    saved = null
+    refused.clear()
+    changesSaved.value = false
     originLoader.invalidate()
     actionState.value = 'idle'
     return presentationGeneration
@@ -125,9 +136,16 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
     navigationAuditState.value = 'idle'
   }
 
-  /** Closes the editor, after asking when that loses unsaved changes. Answers whether it closed. */
+  /**
+   * Closes the editor and answers whether it closed. Text still being typed is saved first; when main refuses it, the
+   * editor stays to show why, and closes the next time. A new workspace's draft is dropped only after asking.
+   */
   async function close(): Promise<boolean> {
     if (dismissBlocked.value) return false
+    if (saved) {
+      const presentation = presentationGeneration
+      if (!(await commit()) || !isPresentationCurrent(presentation) || dismissBlocked.value) return false
+    }
     if (dirty.value) {
       const presentation = presentationGeneration
       const confirmed = await options.confirm(splitConfirmation(() => options.translate('workspaceEditor.discardConfirm')))
@@ -184,15 +202,7 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
     mode.value = 'edit'
     options.open.value = true
     workspaceId.value = id
-    name.value = group.name
-    description.value = group.description
-    color.value = group.color
-    hiddenFromSidebar.value = group.hiddenFromSidebar === true
-    deletionProtected.value = group.deletionProtected === true
-    agentAccess.value = group.agentAccess !== false
-    navigationMode.value = group.navigationPolicy.mode
-    navigationRulesText.value = group.navigationPolicy.rules.join('\n')
-    openedWith.value = draft.value
+    showSaved(group)
     navigationAudit.value = []
     navigationAuditState.value = 'loading'
     error.value = ''
@@ -232,7 +242,7 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
     deletionProtected.value = false
     agentAccess.value = true
     navigationMode.value = 'unrestricted'
-    navigationRulesText.value = ''
+    websites.value = []
     navigationAudit.value = []
     navigationAuditState.value = 'idle'
     error.value = ''
@@ -247,7 +257,7 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
     await loadOrigins()
   }
 
-  async function openTransfer(preferredSourceWorkspaceId?: string, onPresent?: () => void): Promise<void> {
+  async function openTransfer(preferredSourceWorkspaceId?: string): Promise<void> {
     const presentation = beginPresentation()
     options.open.value = false
     let next: BrowserState
@@ -262,7 +272,6 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
       storageState.value = 'error'
       storageMessage.value = ''
       error.value = friendlyUiError(cause, options.translate('runtime.toast.actionFailed'))
-      onPresent?.()
       options.open.value = true
       return
     }
@@ -282,7 +291,6 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
     targetWorkspaceId.value = next.savedTabGroups.find(group => group.id !== sourceWorkspaceId.value)?.id
       ?? availableWorkspaces.value.find(group => group.id !== sourceWorkspaceId.value)?.id ?? ''
     suppressOriginReload = false
-    onPresent?.()
     options.open.value = true
     await loadOrigins(next)
   }
@@ -295,17 +303,137 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
       : selected
   }
 
-  function navigationRules(): string[] {
-    return [...new Set(navigationRulesText.value
-      .split(/\r?\n/)
-      .map((rule) => rule.trim())
-      .filter(Boolean))]
-  }
-
   function navigationPolicy(): BrowserWorkspaceNavigationPolicy {
     return navigationMode.value === 'restricted'
-      ? { mode: 'restricted', rules: navigationRules() }
+      ? { mode: 'restricted', rules: [...websites.value] }
       : { mode: 'unrestricted', rules: [] }
+  }
+
+  function details(): WorkspaceDetails {
+    return {
+      name: name.value,
+      description: description.value,
+      color: color.value,
+      hiddenFromSidebar: hiddenFromSidebar.value,
+      deletionProtected: deletionProtected.value,
+      agentAccess: agentAccess.value
+    }
+  }
+
+  function showDetails(next: WorkspaceDetails): void {
+    name.value = next.name
+    description.value = next.description
+    color.value = next.color
+    hiddenFromSidebar.value = next.hiddenFromSidebar
+    deletionProtected.value = next.deletionProtected
+    agentAccess.value = next.agentAccess
+  }
+
+  function showPolicy(policy: BrowserWorkspaceNavigationPolicy): void {
+    navigationMode.value = policy.mode
+    websites.value = [...policy.rules]
+  }
+
+  function showSaved(group: BrowserTabGroupState): void {
+    saved = {
+      name: group.name,
+      description: group.description,
+      color: group.color,
+      hiddenFromSidebar: group.hiddenFromSidebar === true,
+      deletionProtected: group.deletionProtected === true,
+      agentAccess: group.agentAccess !== false
+    }
+    savedPolicy = { mode: group.navigationPolicy.mode, rules: [...group.navigationPolicy.rules] }
+    showDetails(saved)
+    showPolicy(savedPolicy)
+  }
+
+  /** Saves what changed in the open workspace, after the changes before it. Answers whether main took all of it. */
+  async function commit(): Promise<boolean> {
+    const presentation = presentationGeneration
+    let accepted = true
+    committing = committing.then(async () => {
+      if (isPresentationCurrent(presentation)) accepted = await commitChanges(presentation)
+    })
+    await committing
+    return accepted
+  }
+
+  async function commitChanges(presentation: number): Promise<boolean> {
+    const id = workspaceId.value
+    const kept = saved
+    if (!id || !kept) return true
+    if (!name.value.trim()) name.value = kept.name
+    const wanted = details()
+    let accepted = true
+    // Each detail goes on its own, so a refused name does not take a switch back with it.
+    for (const key of Object.keys(wanted) as (keyof WorkspaceDetails)[]) {
+      if (wanted[key] === kept[key]) {
+        if (key === 'name' || key === 'description') refused.delete(key)
+        continue
+      }
+      if ((key === 'name' || key === 'description') && refused.get(key) === wanted[key]) continue
+      const taken = await send(presentation, () => options.browser.updateTabGroup(id, { [key]: wanted[key] }))
+      if (!isPresentationCurrent(presentation)) return false
+      if (taken) {
+        const now = taken.mcpTabGroups.find(group => group.id === id)
+        // Main trims a name; the field shows what it kept, unless it changed again meanwhile.
+        if (key === 'name' && now && name.value === wanted.name) name.value = now.name
+        Object.assign(kept, { [key]: key === 'name' && now ? now.name : wanted[key] })
+        if (key === 'name' || key === 'description') refused.delete(key)
+        continue
+      }
+      accepted = false
+      if (key === 'name' || key === 'description') refused.set(key, wanted[key])
+      else if (details()[key] === wanted[key]) showDetails({ ...details(), [key]: kept[key] })
+    }
+    if (websitesMissing.value) return accepted
+    const policy = navigationPolicy()
+    if (JSON.stringify(policy) === JSON.stringify(savedPolicy)) return accepted
+    const taken = await send(presentation, () => options.browser.updateWorkspaceNavigationPolicy(id, policy))
+    if (!isPresentationCurrent(presentation)) return false
+    const changedMeanwhile = JSON.stringify(navigationPolicy()) !== JSON.stringify(policy)
+    if (taken) {
+      const now = taken.mcpTabGroups.find(group => group.id === id)?.navigationPolicy ?? policy
+      savedPolicy = { mode: now.mode, rules: [...now.rules] }
+      // The list stays in the editor while any website can open, so choosing it again brings it back.
+      if (!changedMeanwhile && now.mode === 'restricted') showPolicy(savedPolicy)
+      return accepted
+    }
+    if (!changedMeanwhile) showPolicy(savedPolicy)
+    return false
+  }
+
+  async function send(presentation: number, change: () => Promise<BrowserState>): Promise<BrowserState | null> {
+    changesSaved.value = false
+    error.value = ''
+    try {
+      const state = await change()
+      await options.syncState(state)
+      if (isPresentationCurrent(presentation)) changesSaved.value = true
+      return state
+    } catch (cause) {
+      if (isPresentationCurrent(presentation)) error.value = friendlyUiError(cause, options.translate('runtime.toast.actionFailed'))
+      return null
+    }
+  }
+
+  /** Limits the workspace to a list. It starts with the websites its tabs show, so choosing it closes none of them. */
+  function limitWebsites(): void {
+    const shown = options.state.value.tabs
+      .filter(tab => tab.mcpGroupId === workspaceId.value && /^https?:/i.test(tab.url))
+      .map(tab => URL.parse(tab.url)?.origin ?? '')
+      .filter(Boolean)
+    websites.value = [...new Set([...websites.value, ...(workspaceId.value ? shown : [])])]
+    navigationMode.value = 'restricted'
+  }
+
+  function addWebsites(text: string): void {
+    websites.value = [...new Set([...websites.value, ...websiteRules(text)])]
+  }
+
+  function removeWebsite(website: string): void {
+    websites.value = websites.value.filter(candidate => candidate !== website)
   }
 
   function toggleAllOrigins(): void {
@@ -314,51 +442,18 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
       : [...originOptions.value]
   }
 
-  async function save(): Promise<void> {
-    if (saveDisabled.value) return
+  async function create(): Promise<void> {
+    if (mode.value !== 'create' || saveDisabled.value) return
     const presentation = presentationGeneration
-    const currentMode = mode.value
-    const currentWorkspaceId = workspaceId.value
     actionState.value = 'saving'
     error.value = ''
     try {
-      if (currentMode === 'create') {
-        await options.syncState(options.browser.createWorkspace({
-          name: name.value,
-          description: description.value,
-          color: color.value,
-          storage: storageMode.value,
-          ...(storageMode.value !== 'scratch' ? { origins: transferOrigins() } : {}),
-          ...(storageMode.value === 'fork-workspace' ? { sourceWorkspaceId: sourceWorkspaceId.value } : {}),
-          hiddenFromSidebar: hiddenFromSidebar.value,
-          deletionProtected: deletionProtected.value,
-          agentAccess: agentAccess.value,
-          navigationPolicy: navigationPolicy()
-        }))
-      } else if (currentWorkspaceId) {
-        const current = workspace.value
-        const nextPolicy = navigationPolicy()
-        const policyChanged = !current || JSON.stringify(current.navigationPolicy) !== JSON.stringify(nextPolicy)
-        // Agents get access only once the rules chosen with it are saved, so rules the main process refuses, such as
-        // one with a path, leave access off; the other details are saved first, so a refused name changes nothing.
-        // Otherwise the details go first, so agents lose access before looser rules apply.
-        const enablesAgentsWithNewRules = policyChanged && agentAccess.value && current?.agentAccess === false
-        let state = await options.browser.updateTabGroup(currentWorkspaceId, {
-          name: name.value,
-          description: description.value,
-          color: color.value,
-          hiddenFromSidebar: hiddenFromSidebar.value,
-          deletionProtected: deletionProtected.value,
-          agentAccess: enablesAgentsWithNewRules ? false : agentAccess.value
-        })
-        if (!isPresentationCurrent(presentation)) return
-        if (policyChanged) state = await options.browser.updateWorkspaceNavigationPolicy(currentWorkspaceId, nextPolicy)
-        if (enablesAgentsWithNewRules) {
-          if (!isPresentationCurrent(presentation)) return
-          state = await options.browser.updateTabGroup(currentWorkspaceId, { agentAccess: true })
-        }
-        await options.syncState(state)
-      }
+      await options.syncState(options.browser.createWorkspace({
+        ...details(),
+        storage: storageMode.value,
+        ...(storageMode.value === 'fork-workspace' ? { origins: transferOrigins(), sourceWorkspaceId: sourceWorkspaceId.value } : {}),
+        navigationPolicy: navigationPolicy()
+      }))
       if (!isPresentationCurrent(presentation)) return
       finishAndClose()
     } catch (cause) {
@@ -497,20 +592,24 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
     storageMessage,
     actionState,
     navigationMode,
-    navigationRulesText,
+    websites,
+    websitesMissing,
+    changesSaved,
     navigationAudit,
     navigationAuditState,
     actionPending,
     dismissBlocked,
     saveDisabled,
-    dirty,
-    missing,
     workspace,
     openExisting,
     openNew,
     openTransfer,
     close,
-    save,
+    create,
+    commit,
+    limitWebsites,
+    addWebsites,
+    removeWebsite,
     transferStorage,
     closeWorkspace,
     toggleAllOrigins,

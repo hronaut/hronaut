@@ -10,8 +10,9 @@ All notable changes to Hronaut are documented in this file.
 
 ### Changed
 
-- The workspace editor has four tabs: General, Access, Activity and Data. Protection and deletion are together in General, and a disabled Delete or Save says why.
-- Closing the workspace editor with unsaved changes asks before dropping them.
+- The workspace editor is redone as one screen. Its name, color and note are edited in the header, allowed websites are a list you add to, and an agent's waiting decision shows at the top.
+- Changes to a workspace are saved as you make them, without Save. Creating one asks only for a name, and dropping a new one you started to fill in asks first.
+- Copying sign-ins and importing them from a browser open in the workspace editor with a way back.
 
 ## [3.14.52] - 2026-12-24
 

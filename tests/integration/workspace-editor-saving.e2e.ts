@@ -1,42 +1,47 @@
-import type { BrowserState, HronautApi } from '../../src/shared/types.js'
+import type { HronautApi } from '../../src/shared/types.js'
 import { expect, test } from './fixtures.js'
 import { answerEveryTrustedDialog, answeredTrustedDialogs } from './trusted-dialog-fixture.js'
 
-test('asks before discarding workspace changes, and closes an unchanged editor at once', async ({ appWindow, electronApp }) => {
-  const state = await appWindow.evaluate(() => (
-    (window as unknown as { hronaut: HronautApi }).hronaut.createWorkspace({ name: 'Draft keeper', storage: 'scratch' })
-  )) as BrowserState
-  const id = state.mcpTabGroups.find(group => group.name === 'Draft keeper')!.id
-  const show = (): Promise<void> => electronApp.evaluate(({ BrowserWindow }, id) => {
+test('saves each change of an open workspace as it is made, without asking', async ({ appWindow, electronApp }) => {
+  const id = await appWindow.evaluate(async () => {
+    const api = (window as unknown as { hronaut: HronautApi }).hronaut
+    const state = await api.createWorkspace({ name: 'Draft keeper', storage: 'scratch' })
+    return state.mcpTabGroups.find(group => group.name === 'Draft keeper')!.id
+  })
+  const kept = () => appWindow.evaluate(async id => {
+    const state = await (window as unknown as { hronaut: HronautApi }).hronaut.getState()
+    const { name, color, agentAccess, deletionProtected, navigationPolicy } = state.mcpTabGroups.find(group => group.id === id)!
+    return { name, color, agentAccess, deletionProtected, navigationPolicy }
+  }, id)
+  await electronApp.evaluate(({ BrowserWindow }, id) => {
     BrowserWindow.getAllWindows()[0]!.webContents.send('browser:edit-tab-group', id)
   }, id)
   const editor = appWindow.getByRole('dialog', { name: 'Edit workspace', exact: true })
-  const name = editor.getByLabel('Workspace name', { exact: true })
-
-  await show()
-  await expect(editor.getByRole('button', { name: 'Save changes', exact: true })).toBeDisabled()
   await answerEveryTrustedDialog(appWindow, 'Cancel')
+
+  await editor.locator('[data-value="copy"]').click()
+  await editor.locator('.ui-switch', { hasText: 'Protect from deletion' }).click()
+  await editor.getByRole('button', { name: 'Change color', exact: true }).click()
+  await editor.getByRole('radio', { name: 'Orange', exact: true }).click()
+  await appWindow.keyboard.press('Escape')
+  await expect.poll(kept).toMatchObject({ color: 'orange', agentAccess: false, deletionProtected: true })
+  await expect(editor.getByRole('button', { name: 'Delete workspace', exact: true })).toBeDisabled()
+
+  // A list without a website is not in force yet; the first one turns it on.
+  await editor.locator('[data-value="restricted"]').click()
+  const add = editor.locator('#workspace-add-website')
+  await add.fill('shop.example/cart')
+  expect((await kept()).navigationPolicy.mode).toBe('unrestricted')
+  await add.press('Enter')
+  await expect(editor.locator('.workspace-website')).toHaveText(['shop.example'])
+  await expect.poll(kept).toMatchObject({ navigationPolicy: { mode: 'restricted', rules: ['https://shop.example'] } })
+
+  // Closing saves the name still being typed.
+  await editor.getByLabel('Workspace name', { exact: true }).fill('Renamed keeper')
   await appWindow.keyboard.press('Escape')
   await expect(editor).toBeHidden()
+  await expect.poll(kept).toMatchObject({ name: 'Renamed keeper' })
   expect(await answeredTrustedDialogs(appWindow)).toEqual([])
-
-  await show()
-  await name.fill('Unsaved name')
-  // The change stays while you look at another tab.
-  await editor.getByRole('tab', { name: 'Access', exact: true }).click()
-  await expect(name).toBeHidden()
-  await expect(editor.getByText('Unsaved changes', { exact: true })).toBeVisible()
-  await appWindow.keyboard.press('Escape')
-  await expect.poll(async () => (await answeredTrustedDialogs(appWindow)).length).toBe(1)
-  await expect(editor).toBeVisible()
-  await editor.getByRole('tab', { name: 'General', exact: true }).click()
-  await expect(name).toHaveValue('Unsaved name')
-
-  await answerEveryTrustedDialog(appWindow, 'OK')
-  await editor.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await expect(editor).toBeHidden()
-  await show()
-  await expect(name).toHaveValue('Draft keeper')
 })
 
 test('deletes a workspace from its own menu with Undo, and never a protected one', async ({ appWindow, electronApp }) => {

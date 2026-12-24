@@ -68,14 +68,18 @@ for (const theme of ['light', 'dark']) {
     await appWindow.evaluate(`window.hronautSettings.setTheme('${theme}')`)
     await expect(appWindow.locator('html')).toHaveAttribute('data-theme', theme)
 
-    await appWindow.getByRole('button', { name: 'Create workspace', exact: true }).click()
-    const editor = appWindow.getByRole('dialog', { name: 'Create workspace', exact: true })
-    await expect(editor).toBeVisible()
+    // Only a wallet's setup shows native radio buttons, so a pair of them stands in for it.
+    await appWindow.evaluate(() => {
+      for (const label of ['Chosen', 'Other']) {
+        const radio = Object.assign(document.createElement('input'), { type: 'radio', name: 'themed-fixture', checked: label === 'Chosen' })
+        radio.setAttribute('aria-label', label)
+        document.body.append(radio)
+      }
+    })
     await settleShellMotion(appWindow)
-    await expectThemedChoice(editor.getByRole('radio', { name: 'Start from scratch' }), true)
-    await expectThemedChoice(editor.getByRole('radio', { name: 'Fork a workspace' }), false)
-    await editor.getByRole('button', { name: 'Cancel' }).click()
-    await expect(editor).toBeHidden()
+    await expectThemedChoice(appWindow.getByRole('radio', { name: 'Chosen', exact: true }), true)
+    await expectThemedChoice(appWindow.getByRole('radio', { name: 'Other', exact: true }), false)
+    await appWindow.evaluate(() => { document.querySelectorAll('[name=themed-fixture]').forEach(radio => { radio.remove() }) })
 
     // Page tools belong to a website tab.
     await appWindow.evaluate(async () => {

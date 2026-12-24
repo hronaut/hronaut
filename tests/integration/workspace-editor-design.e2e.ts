@@ -11,7 +11,7 @@ test('workspace description stays aligned and readable across themes, sizes, and
     return state.mcpTabGroups.find(group => group.name === 'Checkout QA')!.id
   }, descriptionText)
 
-  // The unsaved description is discarded as each editor closes.
+  // The unsaved description of the new workspace is discarded as its editor closes.
   await answerEveryTrustedDialog(appWindow, 'OK')
   for (const mode of ['create', 'edit']) {
     if (mode === 'create') await appWindow.getByRole('button', { name: 'Create workspace', exact: true }).click()
@@ -31,7 +31,7 @@ test('workspace description stays aligned and readable across themes, sizes, and
         }, { width, height })
         await appWindow.evaluate(scale => (window as unknown as { hronautSettings: HronautSettingsApi }).hronautSettings.setInterfaceScale(scale), scale)
         await expect.poll(() => appWindow.evaluate(() => innerWidth)).toBe(Math.round(width / scale))
-        await editor.locator('.workspace-editor-body').evaluate(element => { element.scrollTop = 0 })
+        await editor.locator('.workspace-editor-body').first().evaluate(element => { element.scrollTop = 0 })
         await appWindow.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
         // Capture the native window so Electron zoom does not crop the screenshot.
         const screenshot = await electronApp.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0]!.capturePage()).toPNG().toString('base64'))
@@ -40,7 +40,6 @@ test('workspace description stays aligned and readable across themes, sizes, and
         const layout = await editor.evaluate(element => {
           const name = element.querySelector<HTMLInputElement>('#tab-group-name')!
           const description = element.querySelector<HTMLTextAreaElement>('#workspace-description')!
-          const hint = [...element.querySelectorAll('small, p')].find(candidate => candidate.textContent?.startsWith('Agents see this'))!
           const body = element.querySelector('.workspace-editor-body')!
           const rect = (node: Element) => {
             const { left, right, top, bottom, width, height } = node.getBoundingClientRect()
@@ -48,32 +47,32 @@ test('workspace description stays aligned and readable across themes, sizes, and
           }
           const style = (node: Element) => {
             const value = getComputedStyle(node)
-            return { background: value.backgroundColor, color: value.color, borderRadius: value.borderRadius, fontFamily: value.fontFamily, fontSize: value.fontSize }
+            return { background: value.backgroundColor, borderRadius: value.borderRadius, fontFamily: value.fontFamily }
           }
           return {
-            name: rect(name), description: rect(description), hint: rect(hint), body: rect(body),
-            editor: rect(element), footer: rect(element.querySelector('footer')!),
-            nameStyle: style(name), descriptionStyle: style(description), resize: getComputedStyle(description).resize,
+            name: rect(name), description: rect(description), body: rect(body),
+            editor: rect(element), footer: element.querySelector('footer')?.getBoundingClientRect().top ?? null,
+            nameStyle: style(name), descriptionStyle: style(description), descriptionOverflow: description.scrollHeight - description.clientHeight,
+            bodyContent: body.scrollHeight,
             bodyOverflow: body.scrollWidth - body.clientWidth,
             viewport: { width: innerWidth, height: innerHeight }
           }
         })
         expect(Math.abs(layout.description.left - layout.name.left)).toBeLessThanOrEqual(1)
         expect(Math.abs(layout.description.width - layout.name.width)).toBeLessThanOrEqual(1)
-        expect(layout.description.height).toBeGreaterThanOrEqual(80)
         expect(layout.descriptionStyle).toEqual(layout.nameStyle)
-        expect(layout.resize).toBe('vertical')
-        expect(layout.hint.top).toBeGreaterThanOrEqual(layout.description.bottom + 4)
-        expect(Math.abs(layout.hint.left - layout.description.left)).toBeLessThanOrEqual(1)
+        // The note grows with its text and leaves the settings below room to scroll.
+        expect(layout.descriptionOverflow).toBeLessThanOrEqual(1)
+        expect(layout.description.bottom).toBeLessThanOrEqual(layout.body.top)
+        expect(layout.body.height).toBeGreaterThanOrEqual(Math.min(180, layout.bodyContent - 1))
         expect(layout.bodyOverflow).toBeLessThanOrEqual(1)
-        expect(layout.body.bottom).toBeLessThanOrEqual(layout.footer.top + 1)
+        expect(layout.body.bottom).toBeLessThanOrEqual((layout.footer ?? layout.editor.bottom) + 1)
         expect(layout.editor.left).toBeGreaterThanOrEqual(0)
         expect(layout.editor.right).toBeLessThanOrEqual(layout.viewport.width)
         expect(layout.editor.bottom).toBeLessThanOrEqual(layout.viewport.height)
-        await expect(editor.locator('footer').getByRole('button').last()).toBeInViewport()
+        if (mode === 'create') await expect(editor.locator('footer').getByRole('button').last()).toBeInViewport()
       }
     }
-    await expect(description).toHaveAccessibleDescription('Agents see this when they pick a workspace.')
     await description.focus()
     expect(await description.evaluate(element => getComputedStyle(element).boxShadow)).not.toBe('none')
     await description.fill('x'.repeat(1000))

@@ -46,11 +46,13 @@ test('starts without Default and does not recreate a deleted last workspace', as
   expect(deleted.tabs.map(tab => tab.url)).toEqual(['hronaut://home/'])
 })
 
-test('uses separate native keyboard radio groups for workspace starting data and site access', async ({ appWindow }) => {
+test('uses separate keyboard radio groups for workspace starting data and site access', async ({ appWindow }) => {
+  // There is something to start from only once another workspace exists.
+  await appWindow.evaluate(() => (window as unknown as { hronaut: HronautApi }).hronaut.createWorkspace({ name: 'Seed', storage: 'scratch' }))
   await appWindow.getByRole('button', { name: 'Create workspace' }).click()
   const editor = appWindow.getByRole('dialog', { name: 'Create workspace' })
-  const scratch = editor.locator('input[value="scratch"]')
-  const fork = editor.locator('input[value="fork-workspace"]')
+  const scratch = editor.locator('[data-value="scratch"]')
+  const fork = editor.locator('[data-value="fork-workspace"]')
   await scratch.focus()
   await appWindow.keyboard.press('ArrowRight')
   await expect(fork).toBeChecked()
@@ -59,15 +61,16 @@ test('uses separate native keyboard radio groups for workspace starting data and
   await expect(scratch).toBeChecked()
   await expect(scratch).toBeFocused()
 
-  const unrestricted = editor.locator('input[value="unrestricted"]')
-  const restricted = editor.locator('input[value="restricted"]')
+  await editor.getByText('More options', { exact: true }).click()
+  const unrestricted = editor.locator('[data-value="unrestricted"]')
+  const restricted = editor.locator('[data-value="restricted"]')
   await unrestricted.focus()
   await appWindow.keyboard.press('ArrowDown')
   await expect(restricted).toBeChecked()
   await expect(restricted).toBeFocused()
-  await expect(editor.locator('#workspace-navigation-rules')).toBeVisible()
+  await expect(editor.locator('#workspace-add-website')).toBeVisible()
   await expect(scratch).toBeChecked()
   await appWindow.keyboard.press('ArrowUp')
   await expect(unrestricted).toBeChecked()
-  await expect(editor.locator('#workspace-navigation-rules')).toHaveCount(0)
+  await expect(editor.locator('#workspace-add-website')).toHaveCount(0)
 })

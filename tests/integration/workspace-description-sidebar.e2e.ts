@@ -24,7 +24,7 @@ test('workspace navigation keeps descriptions in hover text without showing a pe
   await electronApp.evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows()[0]!.webContents.send('browser:edit-tab-group', id), workspaceId)
   const editor = appWindow.getByRole('dialog', { name: 'Edit workspace', exact: true })
   await editor.getByRole('textbox', { name: 'Description', exact: true }).fill('Review the saved cart.')
-  await editor.getByRole('button', { name: 'Save changes', exact: true }).click()
+  await editor.getByRole('button', { name: 'Close workspace editor', exact: true }).click()
   await expect(header).toHaveAccessibleDescription('Review the saved cart.')
   await expect(header).toHaveAttribute('data-tooltip', /Review the saved cart\./)
   await expect(workspace.locator('.workspace-tab-description')).toHaveCount(0)

@@ -22,8 +22,12 @@ describe('workspace editor outside interaction', () => {
         tabCount: 0, activeTabId: null, storageOriginCount: 0,
         navigationPolicy: { mode: 'unrestricted', rules: [] } }]
     }
+    const updateTabGroup = vi.fn(async (_id: string, change: Partial<BrowserState['mcpTabGroups'][number]>) => {
+      Object.assign(state.mcpTabGroups[0], change)
+      return state
+    })
     Object.defineProperty(window, 'hronaut', { configurable: true, value: {
-      getState: vi.fn(async () => state),
+      getState: vi.fn(async () => state), updateTabGroup,
       listWorkspaceStorageOrigins: vi.fn(async () => []),
       listWorkspaceNavigationAudit: vi.fn(async () => [])
     } })
@@ -53,8 +57,20 @@ describe('workspace editor outside interaction', () => {
       await overlay.trigger('click')
       expect(wrapper.find('[role=dialog]').exists()).toBe(true)
       expect(input.element.value).toBe('My unfinished launch checks')
-      // Closing with unsaved changes asks first: Cancel keeps the draft, OK drops it.
       const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+      if (mode === 'edit') {
+        // An open workspace has no draft: closing saves the text still being typed.
+        await wrapper.get('.panel-close').trigger('click')
+        await flushPromises()
+        expect(confirm).not.toHaveBeenCalled()
+        expect(updateTabGroup.mock.calls).toEqual([
+          ['draft', { name: 'My unfinished launch checks' }],
+          ['draft', { description: 'Do not lose this investigation context' }]
+        ])
+        expect(wrapper.find('[role=dialog]').exists()).toBe(false)
+        return
+      }
+      // Closing the draft of a new workspace asks first: Cancel keeps it, OK drops it.
       await wrapper.get('.panel-close').trigger('click')
       await flushPromises()
       expect(confirm).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Discard unsaved changes?'))
@@ -69,7 +85,7 @@ describe('workspace editor outside interaction', () => {
 
 
 describe('workspace data and agent access controls', () => {
-  it('offers archived fork sources, starts blank, and saves the unchecked direct-access preference', async () => {
+  it('offers archived fork sources, starts blank, and saves that agents work in a copy', async () => {
     const state: BrowserState = {
       revision: 1,
       tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false, mcpUrl: '', profilePath: '',
@@ -91,14 +107,11 @@ describe('workspace data and agent access controls', () => {
     try {
       await (wrapper.vm as unknown as { openNew: () => Promise<void> }).openNew()
       await flushPromises()
-      await wrapper.get('input[value="fork-workspace"]').setValue(true)
+      await wrapper.get('[data-value="fork-workspace"]').trigger('click')
       await wrapper.get('#workspace-fork-source').setValue('saved')
       await flushPromises()
       expect(wrapper.get('#workspace-fork-source').text()).toContain('Saved research · Archived')
-      expect(wrapper.text()).toContain('The new workspace opens a blank tab. Existing tabs are not copied.')
-      expect(wrapper.text()).toContain('When off, agents can only work in their own copy of it.')
-      const access = wrapper.findAll('label').find(label => label.text().includes('Agents can use this workspace'))!
-      await access.get('input').setValue(false)
+      await wrapper.get('[data-value="copy"]').trigger('click')
       await wrapper.get('form').trigger('submit')
       await flushPromises()
       expect(createWorkspace).toHaveBeenCalledWith(expect.objectContaining({
@@ -128,12 +141,13 @@ describe('workspace data and agent access controls', () => {
       await flushPromises()
       expect(wrapper.get<HTMLInputElement>('#tab-group-name').element.disabled).toBe(false)
       expect(wrapper.find('.workspace-danger-zone').exists()).toBe(true)
-      expect(wrapper.find('#workspace-transfer-source').exists()).toBe(true)
-      await wrapper.get('input[value="move"]').setValue(true)
+      await (wrapper.vm as unknown as { openTransfer: (id: string) => Promise<void> }).openTransfer('default')
+      await flushPromises()
+      await wrapper.get('[data-value="move"]').trigger('click')
       expect(wrapper.get<HTMLButtonElement>('.workspace-transfer-button').element.disabled).toBe(true)
       expect(wrapper.text()).toContain('Archive both workspaces before moving data')
       expect(wrapper.text()).toContain('Matching destination cookies and storage keys are overwritten')
-      await wrapper.get('input[value="copy"]').setValue(true)
+      await wrapper.get('[data-value="copy"]').trigger('click')
       expect(wrapper.get<HTMLButtonElement>('.workspace-transfer-button').element.disabled).toBe(false)
     } finally { wrapper.unmount() }
   })
@@ -173,7 +187,7 @@ it.each(['success', 'failure'] as const)('keeps the current browser import desti
     await expect(older).resolves.toBeUndefined()
     await flushPromises()
     expect(wrapper.get<HTMLInputElement>('#tab-group-name').element.value).toBe('new workspace')
-    await wrapper.findAll('button').find(button => button.text() === 'Import…')!.trigger('click')
+    await wrapper.findAll('button').find(button => button.text() === 'From a browser…')!.trigger('click')
     await flushPromises()
     expect(wrapper.get('[data-test="import-target"]').text()).toBe('new')
   } finally { wrapper.unmount() }
@@ -264,6 +278,7 @@ it.each([
     await (wrapper.vm as unknown as { openNew: () => Promise<void> }).openNew()
     await flushPromises()
     await wrapper.get('#tab-group-name').setValue('Keyboard colors')
+    await wrapper.get('.workspace-color button').trigger('click')
     const initial = wrapper.get<HTMLButtonElement>(`[data-color="${start}"]`)
     await initial.trigger('click')
     initial.element.focus()
@@ -284,9 +299,10 @@ it.each([
 })
 
 
-it('keeps native arrow-key navigation within each workspace radio group', async () => {
+it('moves between the choices of each workspace setting with the arrow keys', async () => {
   const state = { revision: 1, tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false,
-    mcpUrl: '', profilePath: '', savedTabGroups: [], mcpTabGroups: [] } as BrowserState
+    mcpUrl: '', profilePath: '', savedTabGroups: [], mcpTabGroups: [{ id: 'other', name: 'Other', description: '', color: 'purple', createdAt: '', lastUsedAt: '',
+      tabCount: 0, activeTabId: null, storageOriginCount: 0, navigationPolicy: { mode: 'unrestricted', rules: [] } }] } as BrowserState
   Object.defineProperty(window, 'hronaut', { configurable: true, value: {
     getState: vi.fn(async () => state),
     listWorkspaceStorageOrigins: vi.fn(async () => []),
@@ -302,43 +318,43 @@ it('keeps native arrow-key navigation within each workspace radio group', async 
     await (wrapper.vm as unknown as { openNew: () => Promise<void> }).openNew()
     await flushPromises()
     const user = userEvent.setup()
-    const scratch = wrapper.get<HTMLInputElement>('input[value="scratch"]')
-    const fork = wrapper.get<HTMLInputElement>('input[value="fork-workspace"]')
+    const scratch = wrapper.get<HTMLButtonElement>('[data-value=\"scratch\"]')
+    const fork = wrapper.get<HTMLButtonElement>('[data-value=\"fork-workspace\"]')
     scratch.element.focus()
     await user.keyboard('{ArrowRight}')
-    expect(fork.element).toBeChecked()
+    expect(fork.element).toHaveAttribute('aria-checked', 'true')
     expect(fork.element).toHaveFocus()
     await user.keyboard('{ArrowRight}')
-    expect(scratch.element).toBeChecked()
+    expect(scratch.element).toHaveAttribute('aria-checked', 'true')
     expect(scratch.element).toHaveFocus()
 
-    const unrestricted = wrapper.get<HTMLInputElement>('input[value="unrestricted"]')
-    const restricted = wrapper.get<HTMLInputElement>('input[value="restricted"]')
+    const unrestricted = wrapper.get<HTMLButtonElement>('[data-value=\"unrestricted\"]')
+    const restricted = wrapper.get<HTMLButtonElement>('[data-value=\"restricted\"]')
     unrestricted.element.focus()
     await user.keyboard('{ArrowDown}')
-    expect(restricted.element).toBeChecked()
+    expect(restricted.element).toHaveAttribute('aria-checked', 'true')
     expect(restricted.element).toHaveFocus()
-    expect(wrapper.find('#workspace-navigation-rules').exists()).toBe(true)
-    expect(scratch.element).toBeChecked()
+    expect(wrapper.find('#workspace-add-website').exists()).toBe(true)
+    expect(scratch.element).toHaveAttribute('aria-checked', 'true')
     await user.keyboard('{ArrowUp}')
-    expect(unrestricted.element).toBeChecked()
-    expect(wrapper.find('#workspace-navigation-rules').exists()).toBe(false)
+    expect(unrestricted.element).toHaveAttribute('aria-checked', 'true')
+    expect(wrapper.find('#workspace-add-website').exists()).toBe(false)
     await (wrapper.vm as unknown as { openTransfer: () => Promise<void> }).openTransfer()
     await flushPromises()
-    const copy = wrapper.get<HTMLInputElement>('input[value="copy"]')
-    const move = wrapper.get<HTMLInputElement>('input[value="move"]')
+    const copy = wrapper.get<HTMLButtonElement>('[data-value=\"copy\"]')
+    const move = wrapper.get<HTMLButtonElement>('[data-value=\"move\"]')
     copy.element.focus()
     await user.keyboard('{ArrowRight}')
-    expect(move.element).toBeChecked()
+    expect(move.element).toHaveAttribute('aria-checked', 'true')
     expect(move.element).toHaveFocus()
     await user.keyboard('{ArrowRight}')
-    expect(copy.element).toBeChecked()
+    expect(copy.element).toHaveAttribute('aria-checked', 'true')
     expect(copy.element).toHaveFocus()
   } finally { wrapper.unmount() }
 })
 
 describe('workspace editor decisions', () => {
-  it('opens a workspace with its activity and decisions shown and focused, as Review the decision does', async () => {
+  it('opens a workspace with its decisions shown and focused, as Review the decision does', async () => {
     const state: BrowserState = {
       revision: 1,
       tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false,
@@ -360,16 +376,16 @@ describe('workspace editor decisions', () => {
     })
     const editor = wrapper.vm as unknown as { openExisting: (id: string) => Promise<void>; openDecisions: (id: string) => Promise<void> }
     try {
-      // Editing the workspace starts on its General tab.
       await editor.openExisting('checkout')
       await flushPromises()
-      expect(wrapper.get('[role=tab][aria-selected=true]').text()).toBe('General')
+      expect(wrapper.get('[role=dialog]').attributes('aria-label')).toBe('Edit workspace')
       await wrapper.get('.panel-close').trigger('click')
       await editor.openDecisions('checkout')
       await flushPromises()
-      const selected = wrapper.get('[role=tab][aria-selected=true]')
-      expect(selected.text()).toBe('Activity')
-      expect(document.activeElement).toBe(selected.element)
+      expect(wrapper.get('#tab-group-editor-title').text()).toBe('Decisions and checkpoints')
+      expect(document.activeElement).toBe(wrapper.get('[role=dialog]').element)
+      await wrapper.get('.workspace-editor-back').trigger('click')
+      expect(wrapper.get<HTMLInputElement>('#tab-group-name').element.value).toBe('Checkout')
     } finally { wrapper.unmount() }
   })
 
@@ -397,9 +413,9 @@ describe('workspace editor decisions', () => {
     const editor = wrapper.vm as unknown as { openDecisions: (id: string) => Promise<void> }
     try {
       const opening = editor.openDecisions('checkout')
-      await vi.waitFor(() => expect(wrapper.find('[role=tab][aria-selected=true]').exists()).toBe(true))
-      expect(wrapper.get('[role=tab][aria-selected=true]').text()).toBe('Activity')
-      expect(document.activeElement).toBe(wrapper.get('[role=tab][aria-selected=true]').element)
+      await vi.waitFor(() => expect(wrapper.find('#tab-group-editor-title').exists()).toBe(true))
+      expect(wrapper.get('#tab-group-editor-title').text()).toBe('Decisions and checkpoints')
+      expect(document.activeElement).toBe(wrapper.get('[role=dialog]').element)
       // You move on while the workspace's history is still loading: its arrival leaves you there.
       const close = wrapper.get<HTMLButtonElement>('.panel-close').element
       close.focus()
