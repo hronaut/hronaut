@@ -181,6 +181,12 @@ function reconcilePage(browser: Browser, tab: BrowserTab, page: DrawnPage): void
 }
 
 function startDrawing(browser: Browser, tab: BrowserTab, page: DrawnPage): void {
+  openWindow(browser, tab, page)
+  page.navigated = () => drawAfterNavigation(browser, tab, page)
+  tab.webContents.on('did-navigate', page.navigated)
+}
+
+function openWindow(browser: Browser, tab: BrowserTab, page: DrawnPage): void {
   // As large as the main window, whose places the views keep: a page wholly outside its window never learns that its
   // view was resized. A minimized window on Windows reports no content area, so this goes by its restored size.
   const { width, height } = browser.window.getNormalBounds()
@@ -194,9 +200,22 @@ function startDrawing(browser: Browser, tab: BrowserTab, page: DrawnPage): void 
     page.reader = undefined
   })
   drawInWindow(browser, tab, page, window)
-  // Another site, or a page loaded after a crash, comes with a renderer that Chromium takes for hidden and never draws.
-  page.navigated = () => countAsShown(tab)
-  tab.webContents.on('did-navigate', page.navigated)
+}
+
+/**
+ * Has the page drawn on after it went somewhere: another site, or a page loaded after a crash, comes with a renderer
+ * that Chromium takes for hidden and never draws. On macOS that renderer draws only one frame a second once the page
+ * was captured, which nothing but a window of its own again puts right.
+ */
+function drawAfterNavigation(browser: Browser, tab: BrowserTab, page: DrawnPage): void {
+  const { window } = page
+  if (!window) return
+  if (process.platform !== 'darwin' || pageDrawingOf(browser).quitting) {
+    countAsShown(tab)
+    return
+  }
+  openWindow(browser, tab, page)
+  window.destroy()
 }
 
 /**
