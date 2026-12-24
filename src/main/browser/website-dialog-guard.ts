@@ -19,6 +19,8 @@ interface WebsiteDialogState {
   open: boolean
   /** Resolvers of whenWebsiteDialogCloses, called when the hold ends. */
   closed: Array<() => void>
+  /** Runs a call that a website dialog holds, as the page's own calls run. */
+  settleBeforeDialog?: <T>(call: () => Promise<T>) => Promise<T>
 }
 
 const states = new WeakMap<object, WebsiteDialogState>()
@@ -37,6 +39,11 @@ export function whenWebsiteDialogCloses(page: object): Promise<void> {
   const state = states.get(page)
   if (!state?.open) return Promise.resolve()
   return new Promise(resolve => { state.closed.push(resolve) })
+}
+
+/** Runs a call to one of the page's frames, which fails as the page's own calls do while a website dialog holds the page. */
+export function untilWebsiteDialogOpens<T>(page: object, call: () => Promise<T>): Promise<T> {
+  return states.get(page)?.settleBeforeDialog?.(call) ?? call()
 }
 
 type GuardedPage = Pick<WebContents, 'executeJavaScript' | 'executeJavaScriptInIsolatedWorld'> & {
@@ -106,6 +113,7 @@ export function guardPageCallsDuringWebsiteDialog(page: GuardedPage, answeredAtO
       pending.then(resolve, reject).finally(() => inFlight.delete(reject))
     })
   }
+  state.settleBeforeDialog = settleBeforeDialog
   const executeJavaScript = page.executeJavaScript.bind(page)
   const executeJavaScriptInIsolatedWorld = page.executeJavaScriptInIsolatedWorld.bind(page)
   const sendCommand = page.debugger.sendCommand.bind(page.debugger)

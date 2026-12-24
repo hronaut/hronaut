@@ -1,7 +1,16 @@
-/** Requires exactly one of an element reference or a selector. */
-export function validateTarget(target: { ref?: string; selector?: string }): void {
+/** A ref inside a frame taken apart: the frame's own ref, which can be in a frame too, and the control's in its document. */
+export function frameRefParts(ref: string | undefined): { frame: string; ref: string } | undefined {
+  const parts = /^(e\d{1,7}(?:\.e\d{1,7}){0,5})\.(e\d{1,7})$/.exec(ref ?? '')
+  return parts ? { frame: parts[1]!, ref: parts[2]! } : undefined
+}
+
+/** Requires exactly one of an element reference or a selector, and refuses a control in a frame unless the action reaches into frames. */
+export function validateTarget(target: { ref?: string; selector?: string }, frames: 'frames' | 'page-only' = 'page-only'): void {
   if (!target.ref && !target.selector) throw new Error('Provide ref or selector')
   if (target.ref && target.selector) throw new Error('Provide either ref or selector, not both')
+  if (frames === 'page-only' && frameRefParts(target.ref)) {
+    throw new Error('This tool does not reach into frames. Click, type, select, fill_form, hover, scroll and wait take a ref inside a frame.')
+  }
 }
 
 /**
@@ -15,7 +24,7 @@ export function coordinatePointOrValidateTarget(
 ): { x: number; y: number } | undefined {
   const hasCoordinates = target.x !== undefined || target.y !== undefined
   if (!hasCoordinates) {
-    validateTarget(target)
+    validateTarget(target, 'frames')
     return undefined
   }
   if (target.x === undefined || target.y === undefined) {

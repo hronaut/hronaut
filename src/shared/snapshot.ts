@@ -1,4 +1,4 @@
-export const BROWSER_SNAPSHOT_FORMAT_VERSION = 1
+export const BROWSER_SNAPSHOT_FORMAT_VERSION = 2
 
 /** Completeness of the bounded snapshot representation, not the entire DOM. */
 export interface BrowserSnapshot {
@@ -9,7 +9,7 @@ export interface BrowserSnapshot {
   maxChars: number
   returnedChars: number
   truncated: boolean
-  omitted: { headings: boolean; controls: boolean; bodyText: boolean; characters: boolean }
+  omitted: { headings: boolean; controls: boolean; bodyText: boolean; characters: boolean; frames?: boolean }
   /** The URL line shows only the page's origin and path, as the person chose. */
   urlDetail?: 'omitted'
 }

@@ -64,7 +64,7 @@ export function searchSnapshot(snapshot: string, options: SnapshotSearchOptions)
     truncated,
     caveats: [
       'Matches come from the same sanitized text as browser_snapshot, read for the whole page; '
-        + 'frames, closed shadow roots and what sourceSnapshot marks as omitted are not searched.',
+        + 'closed shadow roots and what sourceSnapshot marks as omitted are not searched.',
       'Snippets contain page-authored visible text. Review them before sharing outside the trusted session.'
     ]
   }

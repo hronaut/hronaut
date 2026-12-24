@@ -31,6 +31,20 @@ export type SnapshotPageResult = { scopeError: SnapshotScopeError } | {
   truncated: boolean
   omitted: { headings: boolean; controls: boolean; bodyText: boolean; characters: boolean }
   targetNames: [string, string][]
+  /** Where the page's text starts in `text`, or -1 when it shows none. */
+  textAt: number
+  frames: SnapshotFrame[]
+}
+
+/** A visible frame the page embeds, as main finds the document in it: its ref, its place in the page's frame list and its size. */
+export interface SnapshotFrame {
+  ref: string
+  name: string
+  /** The frame's place among the page's `count` frames, or -1 for one in a shadow root, which that list leaves out. */
+  index: number
+  count: number
+  source: string
+  frameName: string
 }
 
 type SnapshotPage = typeof globalThis & { __hronautSnapshotIdentity?: { next: number; refs: WeakMap<Element, string> } }
@@ -38,8 +52,9 @@ type SnapshotPage = typeof globalThis & { __hronautSnapshotIdentity?: { next: nu
 /**
  * Runs in the snapshot's isolated world: the page's URL, title, visible headings and controls, each control with a ref
  * the agent can act on, and the rendered text, within `maxChars`. Editor content and form field values are never read.
- * Controls inside open shadow roots get refs too, named by the text they show. With a root selector, only that one
- * visible light-DOM component is captured.
+ * Controls inside open shadow roots get refs too, named by the text they show, and so do elements the page lets a
+ * person press without marking them as controls. The text keeps its lines, with a table row on one. With a root
+ * selector, only that one visible light-DOM component is captured.
  */
 export function snapshotInPage(
   config: SnapshotPageConfig,
@@ -51,7 +66,7 @@ export function snapshotInPage(
   const maxHeadings = find ? 5000 : 80
   // Past the first 500 controls a search lists those it matches, at most 500 of them.
   const maxControls = 500
-  const snapshotText = createSnapshotText(find ? { maxVisits: 1_000_000 } : {}, maxChars)
+  const snapshotText = createSnapshotText({ keepLines: true, ...(find ? { maxVisits: 1_000_000 } : {}) }, maxChars)
   let root: Document | Element = document
   if (rootSelector !== null) {
     let matches
@@ -105,8 +120,9 @@ export function snapshotInPage(
   // isolated snapshot world, outside page JavaScript; the DOM attribute is
   // only the published handle and is never read back as identity.
   const page = globalThis as SnapshotPage
-  const identity = page.__hronautSnapshotIdentity
-    || (page.__hronautSnapshotIdentity = { next: 0, refs: new WeakMap() })
+  // A frame has no such world: there the page can see the map, which holds nothing but its own elements.
+  const identity = page.__hronautSnapshotIdentity ?? { next: 0, refs: new WeakMap<Element, string>() }
+  if (!page.__hronautSnapshotIdentity) Object.defineProperty(page, '__hronautSnapshotIdentity', { configurable: true, value: identity })
   if (identity.next > config.refLimit - 2 * maxControls) { identity.next = 0; identity.refs = new WeakMap() }
   // Open shadow roots, outermost first, at most 2,000; a ref is cleared in each and controls are read in the first 200.
   const shadowRoots: ShadowRoot[] = []
@@ -189,6 +205,37 @@ export function snapshotInPage(
   // Closed roots and frames stay unread, and so does text in a shadow root other than a control's name.
   const readRoots = new Set(shadowRoots.slice(0, 200))
   if (shadowRoots.length > 200) omitted.controls = true
+  // Elements that show the pointer cursor from themselves on, or have an onclick attribute, and are not part of a
+  // control: a page that styles a row or an icon to be pressed often marks it no other way.
+  const clickables = new Set<Element>()
+  let clickableVisits = find ? 200_000 : 20_000
+  const pressedAs = (element: Element): boolean => {
+    if (element.closest(interactive)) return true
+    const host = element.getRootNode()
+    if (host instanceof ShadowRoot && host.host.closest(interactive)) return true
+    const field = element.closest('label')?.control
+    return Boolean(field && visible(field))
+  }
+  const withClickables = (controls: Element[], elements: Element[]): Element[] => {
+    const known = new Set(controls)
+    const pointing = new Set<Element>()
+    return elements.filter(element => {
+      if (known.has(element)) return true
+      if (element.localName === 'html' || element.localName === 'body') return false
+      if (--clickableVisits < 0) { omitted.controls = true; return false }
+      if (!(element instanceof HTMLElement) && element.localName !== 'svg') return false
+      const style = getComputedStyle(element)
+      const points = style.cursor === 'pointer' && style.pointerEvents !== 'none'
+      if (points) pointing.add(element)
+      if (!(points && !(element.parentElement && pointing.has(element.parentElement))) && !element.hasAttribute('onclick')) return false
+      // A wrapper around many controls is not itself what a person presses.
+      if (pressedAs(element) || element.querySelectorAll(interactive).length > 10) return false
+      clickables.add(element)
+      return true
+    })
+  }
+  const shadowControls = (scope: ShadowRoot): Element[] =>
+    controlsIn(withClickables([...scope.querySelectorAll(interactive)], [...scope.querySelectorAll('*')]), scope)
   const controlsIn = (light: Element[], scope: Document | ShadowRoot): Element[] => {
     const hosts = (scope === document ? select('*') : [...scope.querySelectorAll('*')])
       .filter(element => element.shadowRoot && readRoots.has(element.shadowRoot))
@@ -199,7 +246,7 @@ export function snapshotInPage(
     return ordered.flatMap(element => [
       ...(controls.has(element) ? [element] : []),
       ...(element.shadowRoot && readRoots.has(element.shadowRoot)
-        ? controlsIn([...element.shadowRoot.querySelectorAll(interactive)], element.shadowRoot) : [])
+        ? shadowControls(element.shadowRoot) : [])
     ])
   }
   // A control in a shadow root is often named by text a slot shows, which its own text leaves out.
@@ -218,13 +265,35 @@ export function snapshotInPage(
     walk(element)
     return text
   }
-  const visibleElements = controlsIn(select(interactive), document).filter(element => visible(element) && !snapshotText.editingContext(element.parentElement))
+  // What tells a control without a name apart: a name something inside it has, else the words its markup gives it.
+  const innerName = (element: Element): string => {
+    for (const inner of [...element.querySelectorAll('[aria-label],[alt],[title],svg>title')].slice(0, 20)) {
+      const name = inner.localName === 'title' ? inner.textContent
+        : inner.getAttribute('aria-label') || inner.getAttribute('alt') || inner.getAttribute('title')
+      if (name?.trim() && !snapshotText.editingContext(inner)) return name
+    }
+    return ''
+  }
+  const markupHint = (element: Element): string => {
+    const parts = [element, ...[...element.querySelectorAll('*')].slice(0, 20)]
+    const words = (value: string | null | undefined): string => value && value.length <= 80 && /[a-z]{3}/i.test(value) ? value : ''
+    for (const part of parts) {
+      const icon = /(?:^|[\s_-])(?:icon|fa|lucide|bi|mdi|ti|ri|codicon|octicon)[-_]+([a-z][\w-]{2,40})/i.exec(part.getAttribute('class') ?? '')
+      const hint = words(part.getAttribute('data-testid')) || words(part.getAttribute('data-icon'))
+        || (part.localName === 'use' ? words((part as SVGUseElement).href.baseVal.split('#')[1]) : '')
+        || words(icon?.[1])
+      if (hint) return hint
+    }
+    return words(element.getAttribute('name')) || words(element.id)
+  }
+  const visibleElements = controlsIn(withClickables(select(interactive), select('*')), document)
+    .filter(element => visible(element) && !snapshotText.editingContext(element.parentElement))
   if (!find) omitted.controls ||= visibleElements.length > maxControls
   const foundIn = (text: string): boolean => find !== null && (find.caseSensitive ? text.includes(find.query)
     : text.toLowerCase().includes(find.query.toLowerCase()))
   let furtherMatches = 0
   for (const [index, element] of (find ? visibleElements : visibleElements.slice(0, maxControls)).entries()) {
-    const role = element.getAttribute('role') || element.tagName.toLowerCase()
+    const role = element.getAttribute('role') || (clickables.has(element) ? 'clickable' : element.tagName.toLowerCase())
     // In a shadow root, a form field is named only by its label, never by its text or options, as a component capture.
     const inShadow = element.getRootNode() instanceof ShadowRoot
     // Elsewhere a field's <label> names it, and a list keeps its choices after the name.
@@ -233,9 +302,12 @@ export function snapshotInPage(
     const label = element.getAttribute('aria-label') || (choices ? named.trim() + ': ' + choices : named)
       || element.getAttribute('title') || element.getAttribute('placeholder')
       || (inShadow && element.matches('input,textarea,select') ? '' : snapshotText.safeText(element) || (inShadow ? shownText(element) : ''))
-    const name = String(label).replace(/\s+/g, ' ').trim()
+    const isField = element.matches('input,textarea,select,[contenteditable]')
+    const name = (String(label).trim() || (isField ? '' : innerName(element))).replace(/\s+/g, ' ').trim()
+    const hint = name ? '' : markupHint(element).replace(/\s+/g, ' ').trim()
     const href = element instanceof HTMLAnchorElement ? ' href=' + JSON.stringify(safeUrl(element.href)) : ''
-    const line = role + ' ' + JSON.stringify(name.slice(0, 300)) + href + controlState(element)
+    const line = role + ' ' + JSON.stringify(name.slice(0, 300)) + (hint ? ' hint=' + JSON.stringify(hint) : '') + href
+      + controlState(element)
     if (index >= maxControls) {
       if (!foundIn(line)) continue
       if (++furtherMatches > maxControls) { omitted.controls = true; break }
@@ -247,16 +319,53 @@ export function snapshotInPage(
     const shown = lines.length
     add('[' + ref + '] ' + line)
     if (lines.length > shown) {
-      const stepName = String(stepTargetName(element, label) || '').replace(/\s+/g, ' ').trim().slice(0, 120)
+      const stepName = String(stepTargetName(element, String(label).trim() ? label : name) || '').replace(/\s+/g, ' ').trim().slice(0, 120)
       if (stepName) targetNames.push([ref, stepName])
     }
   }
-  const bodyText = snapshotText.safeText(root === document ? document.body : root as Element).replace(/\s+/g, ' ').trim()
+  // The frames a person sees, each with a ref as a control has, so that main can name what is in it.
+  const frames: SnapshotFrame[] = []
+  const embedded = [...select('iframe,frame'), ...[...readRoots].filter(() => root === document).flatMap(scope => [...scope.querySelectorAll('iframe')])]
+  for (const element of embedded.slice(0, 200) as HTMLIFrameElement[]) {
+    const rect = element.getBoundingClientRect()
+    if (!visible(element) || rect.width < 10 || rect.height < 10 || snapshotText.editingContext(element)) continue
+    const style = getComputedStyle(element)
+    if (Number(style.opacity) === 0) continue
+    let ref = identity.refs.get(element)
+    if (!ref) { ref = 'e' + (++identity.next); identity.refs.set(element, ref) }
+    element.setAttribute('data-hronaut-ref', ref)
+    let index = -1
+    for (let place = 0; place < window.length && index < 0; place++) if (window[place] === element.contentWindow) index = place
+    frames.push({ ref, index, count: window.length, source: element.src, frameName: element.name,
+      name: (element.getAttribute('aria-label') || element.title || element.name).replace(/\s+/g, ' ').trim().slice(0, 120) })
+  }
+  // The text as lines: a table row is one, its cells apart, and a heading is marked where it stands. A preformatted text
+  // may hold tabs of its own.
+  const textLines = (raw: string): string[] => {
+    const rows = raw.includes('\t') && !(root as Element).querySelector('pre') ? raw.replace(/\n*\t\n*/g, '\t') : raw
+    return rows.split('\n').map(line => line.split('\t').map(cell => cell.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' | ')).filter(Boolean)
+  }
+  const shownLines = textLines(snapshotText.safeText(root === document ? document.body : root as Element))
+  const titles = select('h1,h2,h3,h4,h5,h6').slice(0, 500).filter(element => visible(element) && !snapshotText.editingContext(element))
+    .map(element => ({ mark: '#'.repeat(Number(element.tagName[1])) + ' ', line: textLines(snapshotText.safeText(element))[0] ?? '' }))
+    .filter(title => title.line)
+  for (let line = 0, next = 0; line < shownLines.length && next < titles.length; line++) {
+    // A heading whose line the text shows differently is passed over once a later one is met.
+    const ahead = titles.slice(next, next + 5).findIndex(title => title.line === shownLines[line])
+    if (ahead < 0) continue
+    shownLines[line] = titles[next + ahead]!.mark + shownLines[line]!
+    next += ahead + 1
+  }
+  // Lines after the first are set in, so that no text can pass for a control of the snapshot.
+  const bodyText = shownLines.join('\n  ')
+  const textStart = shownChars + (lines.length ? 1 : 0)
+  const linesBefore = lines.length
   omitted.bodyText = bodyText.length > Math.max(0, maxChars - shownChars - (lines.length ? 1 : 0) - 6)
   if (bodyText) add('TEXT: ' + bodyText.slice(0, Math.max(0, maxChars - shownChars)))
+  const textAt = lines.length > linesBefore ? textStart : -1
   if (snapshotText.limited()) omitted.characters = true
   const text = lines.join('\n').slice(0, maxChars)
   if (root !== document && !(root as Element).isConnected) return { scopeError: 'detached-root' }
   return { ...(rootSelector === null ? {} : { scope: { kind: 'component', rootTag: (root as Element).localName, outsideScopeOmitted: true } }), formatVersion: config.formatVersion, text, maxChars,
-    returnedChars: text.length, truncated: Object.values(omitted).some(Boolean), omitted, targetNames }
+    returnedChars: text.length, truncated: Object.values(omitted).some(Boolean), omitted, targetNames, textAt, frames }
 }

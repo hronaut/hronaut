@@ -52,19 +52,49 @@ interface SnapshotNode {
   value: string
 }
 
-function snapshotNodes(text: string): SnapshotNode[] {
+interface SnapshotParts {
+  nodes: SnapshotNode[]
+  /** The lines of the page's text under `text`, and what each frame shows besides controls under its own key. */
+  texts: Map<string, string[]>
+}
+
+function snapshotParts(text: string): SnapshotParts {
+  const lines = text.split('\n')
+  const texts = new Map<string, string[]>()
+  const keep = (key: string, line: string): void => {
+    const kept = texts.get(key)
+    if (kept) kept.push(line)
+    else texts.set(key, [line])
+  }
+  const structural: string[] = []
+  let frame: string | undefined
+  for (const [index, line] of lines.entries()) {
+    if (line.startsWith('TEXT: ')) {
+      // The page's text is last, and nothing in it is anything else.
+      texts.set('text', lines.slice(index))
+      break
+    }
+    frame = /^FRAME \[([^\]]+)\]/u.exec(line)?.[1] ?? (line.startsWith('  ') ? frame : undefined)
+    if (frame && line.startsWith('  ') && !line.startsWith(`  [${frame}.`)) keep(`frame-text:${frame}`, line.slice(2))
+    else structural.push(line)
+  }
+  return { nodes: snapshotNodes(structural), texts }
+}
+
+function snapshotNodes(lines: string[]): SnapshotNode[] {
   const occurrences = new Map<string, number>()
-  return text.split('\n').map((value, index) => {
+  return lines.map((value, index) => {
     let family = `line:${index + 1}`
     if (value.startsWith('URL: ')) family = 'url'
     else if (value.startsWith('TITLE: ')) family = 'title'
     else if (/^h[1-3]: /u.test(value)) family = value.slice(0, 2)
-    else if (value.startsWith('TEXT: ')) family = 'text'
     else {
-      const control = /^\[([^\]]+)\]/u.exec(value)
+      const control = /^(?: {2})?\[([^\]]+)\]/u.exec(value)
+      const frame = /^FRAME \[([^\]]+)\]/u.exec(value)
       if (control?.[1]) family = `control:${control[1]}`
+      else if (frame?.[1]) family = `frame:${frame[1]}`
     }
-    if (family === 'url' || family === 'title' || family === 'text' || family.startsWith('control:')) {
+    if (family === 'url' || family === 'title' || family.startsWith('frame:') || family.startsWith('control:')) {
       return { key: family, value }
     }
     const occurrence = (occurrences.get(family) ?? 0) + 1
@@ -95,9 +125,40 @@ function compactValue(value: string, other?: string, maximum = 360): string {
   return excerpt.length <= maximum ? excerpt : compactValue(excerpt, undefined, maximum)
 }
 
+/** The lines of a text that are not in the other, as often as they are missing there. */
+function linesMissingIn(lines: readonly string[], other: readonly string[]): string[] {
+  const left = new Map<string, number>()
+  for (const line of other) left.set(line, (left.get(line) ?? 0) + 1)
+  return lines.filter(line => {
+    const count = left.get(line) ?? 0
+    if (count) left.set(line, count - 1)
+    return !count
+  })
+}
+
+/** A text's changes line by line, so that a new row does not repeat the rows around it. */
+function textChanges(key: string, before: readonly string[], after: readonly string[]): BrowserSnapshotDeltaChange[] {
+  const plain = (line: string): string => line.replace(/^(?:TEXT: | {2})/u, '')
+  const removed = linesMissingIn(before.map(plain), after.map(plain))
+  const added = linesMissingIn(after.map(plain), before.map(plain))
+  if (!removed.length && !added.length) {
+    const [from, to] = [before.map(plain).join('\n'), after.map(plain).join('\n')]
+    return from === to ? [] : [{ kind: 'updated', key, before: compactValue(from, to), after: compactValue(to, from) }]
+  }
+  if (removed.length === added.length) {
+    return added.map((line, index) => ({
+      kind: 'updated', key, before: compactValue(removed[index]!, line), after: compactValue(line, removed[index]!)
+    }))
+  }
+  return [
+    ...added.map((line): BrowserSnapshotDeltaChange => ({ kind: 'added', key, after: compactValue(line) })),
+    ...removed.map((line): BrowserSnapshotDeltaChange => ({ kind: 'removed', key, before: compactValue(line) }))
+  ]
+}
+
 export function snapshotDeltaChanges(before: string, after: string): BrowserSnapshotDeltaChange[] {
-  const previous = snapshotNodes(before)
-  const current = snapshotNodes(after)
+  const { nodes: previous, texts: previousTexts } = snapshotParts(before)
+  const { nodes: current, texts: currentTexts } = snapshotParts(after)
   const previousByKey = new Map(previous.map((node) => [node.key, node.value]))
   const currentByKey = new Map(current.map((node) => [node.key, node.value]))
   const changes: BrowserSnapshotDeltaChange[] = []
@@ -114,6 +175,9 @@ export function snapshotDeltaChanges(before: string, after: string): BrowserSnap
         after: compactValue(node.value, previousValue)
       })
     }
+  }
+  for (const key of new Set([...currentTexts.keys(), ...previousTexts.keys()])) {
+    changes.push(...textChanges(key, previousTexts.get(key) ?? [], currentTexts.get(key) ?? []))
   }
   for (const node of previous) {
     if (!currentByKey.has(node.key)) {

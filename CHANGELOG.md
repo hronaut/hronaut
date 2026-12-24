@@ -11,6 +11,10 @@ All notable changes to Hronaut are documented in this file.
 ### Changed
 
 - On Windows and Linux **F11** hides the tabs and the toolbar too, as in Chrome, instead of only enlarging the window. **Ctrl+Shift+F** brings them back to stay.
+- `browser_snapshot` and `browser_find` read the frames in a page, those of other sites too, such as payment and sign-in forms. Click, type, select, form fill, hover, scroll and wait take the refs in them, such as `e7.e3`.
+- Snapshots list elements a page lets a person press without marking them as controls, such as a table row or an icon, as `clickable`.
+- The text of a snapshot keeps its lines: a table row is one line with its cells apart, and headings are marked. A delta compares it line by line.
+- A button without text takes its name from the icon or image inside it, or shows a hint from its markup.
 
 ## [3.14.53] - 2026-12-24
 
