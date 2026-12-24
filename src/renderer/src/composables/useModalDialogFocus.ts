@@ -33,6 +33,7 @@ const activeDialogs: ActiveDialog[] = []
 let listeningDocument: Document | null = null
 let listeningWindow: Window | null = null
 let returnFocus: HTMLElement | null = null
+let givingFocusBack = false
 let restoreGeneration = 0
 let reactivationGeneration = 0
 
@@ -160,6 +161,14 @@ export async function applicationHasFocus(): Promise<boolean> {
   }
 }
 
+/**
+ * Whether a closed dialog is giving the focus back to the control that had it. The person did not go to that control, so
+ * it opens nothing: the address field's suggestions would close a panel the dialog has just opened.
+ */
+export function dialogGivesFocusBack(): boolean {
+  return givingFocusBack
+}
+
 export function useModalDialogFocus(options: ModalDialogFocusOptions): void {
   let registered = false
   let focusGeneration = 0
@@ -227,7 +236,12 @@ export function useModalDialogFocus(options: ModalDialogFocusOptions): void {
       const activeElement = document.activeElement
       if (activeElement && activeElement !== document.body && activeElement !== document.documentElement
         && !closingPanel?.contains(activeElement) && !options.panel.value?.contains(activeElement)) return
-      target.focus({ preventScroll: true })
+      givingFocusBack = true
+      try {
+        target.focus({ preventScroll: true })
+      } finally {
+        givingFocusBack = false
+      }
     },
     { immediate: true }
   )
