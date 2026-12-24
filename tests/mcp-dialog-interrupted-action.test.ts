@@ -109,7 +109,7 @@ async function callStoppedBy(error: Error, tool: keyof typeof TOOL_CALLS, dialog
   const activityEvents = vi.fn()
   const server = new McpHttpServer(manager as never, {
     host: '127.0.0.1', port: 0, version: 'test', toolSet: 'complete', auditReceipts: auditReceipts as never,
-    onTabActivity: activityEvents, showWindowInactive: () => undefined, getUserAttention: () => null, requestUserAttention: vi.fn(),
+    onTabActivity: activityEvents, showWindowInactive: () => undefined, getUserAttentions: () => [], requestUserAttention: vi.fn(),
     bookmarks: {} as never, history: {} as never, siteData: {} as never
   })
   const client = new Client({ name: 'dialogs', version: '1' })

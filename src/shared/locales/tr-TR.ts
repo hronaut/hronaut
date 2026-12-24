@@ -1271,6 +1271,7 @@ export const trTR: MessageSchema = {
     },
     mcp: {
       settling: 'Ajanlar duraklatıldı · {count} işlem tamamlanıyor',
+      showWaitingAgent: 'Size ihtiyaç duyan ajana git',
       pauseGuidance: 'Yeni komutlar engellenir ve çalışma alanı yazma kiraları iptal edilir. Duraklatma, zaten gönderilmiş eylemleri geri almaz. Görünen sayfayı inceleyin, ajanları devam ettirin ve devam etmeden önce yazma sahipliğini yeniden alın.',
       copied: 'MCP URL’si kopyalandı',
       starting: 'MCP başlatılıyor',

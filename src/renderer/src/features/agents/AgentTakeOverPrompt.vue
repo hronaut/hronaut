@@ -2,7 +2,7 @@
 /** Marks the agent's avatar when the toolbar has no room for the take-over prompt. */
 export interface AgentTakeOverBadge {
   clientKey: string
-  /** You can take over from this agent, or you already have its tab. */
+  /** You can take over from this agent, or you already have its tab, which the strip below the toolbar hands back. */
   kind: 'offer' | 'control'
 }
 </script>
@@ -37,8 +37,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   /** Pause the agent on this tab and give you control. */
   takeOver: [tabId: string]
-  /** Resume the agent on this tab, which hears what changed. */
-  handBack: [tabId: string]
 }>()
 
 const { t } = useI18n({ useScope: 'global' })
@@ -93,6 +91,8 @@ const workingHere = computed<AgentPresence | undefined>(() => {
   return agents.value.find((agent) => agent.state === 'working' && agent.lastTabId === current.id)
 })
 const takenOver = computed(() => tab.value?.agentPaused === true && tab.value.takenOverAt !== undefined)
+// Taking over by the shortcut in the page answers the offer too, which must not come back once you hand the tab back.
+watch(takenOver, (taken) => { if (taken) endOffer() })
 // The tab goes back to the agent that last used it, while it is still in the workspace.
 const handBackTo = computed(() => takenOver.value ? agents.value.find((agent) => agent.lastTabId === tab.value?.id) : undefined)
 
@@ -105,7 +105,6 @@ const announcement = computed(() => offerText.value || (takenOver.value ? t('she
 const state = computed<'offer' | 'control' | undefined>(() => offeredBy.value ? 'offer' : takenOver.value ? 'control' : undefined)
 const agent = computed(() => offeredBy.value ?? handBackTo.value)
 const agentColor = computed(() => agent.value ? { '--agent-color': agentAvatarColorHex(agent.value.colorIndex) } : undefined)
-const handBackLabel = computed(() => handBackTo.value ? t('shell.takeOver.handBackTo', { name: name(handBackTo.value) }) : t('shell.takeOver.handBack'))
 
 // The prompt takes only room the toolbar can spare: beside the commands when they share the address's row, where
 // the address field gives up width only above its comfortable width, and before them when they have a row of their
@@ -144,7 +143,7 @@ function freeRoom(toolbar: HTMLElement, commands: HTMLElement, gap: number): num
 function measure(): void {
   const toolbar = root.value?.closest<HTMLElement>('.toolbar')
   const commands = root.value?.closest<HTMLElement>('.toolbar-commands')
-  if (!state.value || !toolbar || !commands || !measureFull.value || !measureCompact.value) {
+  if (state.value !== 'offer' || !toolbar || !commands || !measureFull.value || !measureCompact.value) {
     fit.value = 'none'
     return
   }
@@ -162,8 +161,8 @@ useResizeObserver(() => {
 }, measure)
 watch([state, agent, () => props.agentControlLocked], () => { void nextTick(measure) }, { immediate: true })
 
-/** The avatar of the agent the prompt is about, marked when the toolbar has no room for the prompt. */
-const badge = computed<AgentTakeOverBadge | undefined>(() => state.value && agent.value && fit.value === 'none'
+/** The agent whose tab you have, or the one to take over from when the toolbar has no room for the prompt. */
+const badge = computed<AgentTakeOverBadge | undefined>(() => state.value && agent.value && (state.value === 'control' || fit.value === 'none')
   ? { clientKey: agent.value.clientKey, kind: state.value }
   : undefined)
 
@@ -176,10 +175,6 @@ function takeOver(): boolean {
   return true
 }
 
-function handBack(): void {
-  if (takenOver.value && tab.value && !props.agentControlLocked) emit('handBack', tab.value.id)
-}
-
 defineExpose({ takeOver, offerText, badge })
 </script>
 
@@ -187,15 +182,15 @@ defineExpose({ takeOver, offerText, badge })
   <div ref="root" class="agent-take-over-slot">
     <span class="sr-only" role="status">{{ announcement }}</span>
     <!-- Unseen copies, with and without the words, to know which fits. -->
-    <div v-if="state" class="agent-take-over-measure" aria-hidden="true" inert>
+    <div v-if="state === 'offer'" class="agent-take-over-measure" aria-hidden="true" inert>
       <div ref="measureFull" class="agent-take-over" :style="agentColor">
-        <span class="agent-take-over-text">{{ state === 'offer' ? offerText : t('shell.takeOver.control') }}</span>
-        <UiButton appearance="application" class="agent-take-over-button" :class="{ primary: state === 'offer' }" type="button" tabindex="-1">{{ state === 'offer' ? t('shell.takeOver.takeOver') : handBackLabel }}</UiButton>
-        <UiButton v-if="state === 'offer'" appearance="application" class="agent-take-over-dismiss" type="button" tabindex="-1"><IconClose /></UiButton>
+        <span class="agent-take-over-text">{{ offerText }}</span>
+        <UiButton appearance="application" class="agent-take-over-button primary" type="button" tabindex="-1">{{ t('shell.takeOver.takeOver') }}</UiButton>
+        <UiButton appearance="application" class="agent-take-over-dismiss" type="button" tabindex="-1"><IconClose /></UiButton>
       </div>
       <div ref="measureCompact" class="agent-take-over compact" :style="agentColor">
-        <UiButton appearance="application" class="agent-take-over-button" :class="{ primary: state === 'offer' }" type="button" tabindex="-1">{{ state === 'offer' ? t('shell.takeOver.takeOver') : t('shell.takeOver.handBack') }}</UiButton>
-        <UiButton v-if="state === 'offer'" appearance="application" class="agent-take-over-dismiss" type="button" tabindex="-1"><IconClose /></UiButton>
+        <UiButton appearance="application" class="agent-take-over-button primary" type="button" tabindex="-1">{{ t('shell.takeOver.takeOver') }}</UiButton>
+        <UiButton appearance="application" class="agent-take-over-dismiss" type="button" tabindex="-1"><IconClose /></UiButton>
       </div>
     </div>
     <div
@@ -227,29 +222,6 @@ defineExpose({ takeOver, offerText, badge })
         v-tooltip="t('shell.takeOver.dismiss')"
         @click="dismiss"
       ><IconClose aria-hidden="true" /></UiButton>
-    </div>
-    <div
-      v-else-if="state === 'control' && fit !== 'none'"
-      ref="pill"
-      class="agent-take-over"
-      :class="{ compact: fit === 'compact' }"
-      role="group"
-      data-testid="agent-take-over"
-      data-state="control"
-      :data-fit="fit"
-      :aria-label="t('shell.takeOver.control')"
-      :style="agentColor"
-    >
-      <span v-if="fit === 'full'" class="agent-take-over-text" aria-hidden="true">{{ t('shell.takeOver.control') }}</span>
-      <UiButton
-        appearance="application"
-        class="agent-take-over-button"
-        type="button"
-        :aria-label="handBackLabel"
-        :disabled="agentControlLocked"
-        v-tooltip="t('shell.takeOver.handBackDescription')"
-        @click="handBack"
-      >{{ fit === 'full' ? handBackLabel : t('shell.takeOver.handBack') }}</UiButton>
     </div>
   </div>
 </template>

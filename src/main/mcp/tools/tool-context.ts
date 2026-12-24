@@ -295,7 +295,7 @@ export interface McpToolContext {
   workspaceNotices: WorkspaceNotices
   showWindowInactive: () => void
   getPaused: () => boolean
-  getUserAttention: () => UserAttentionRequest | null
+  getUserAttentions: () => UserAttentionRequest[]
   requestUserAttention: (request: UserAttentionInput) => Promise<UserAttentionRequest>
   onTabActivity: ((activity: McpTabActivity, workspaceId: string) => void) | undefined
   registerTool: <OutputArgs extends ZodRawShapeCompat | AnySchema, InputArgs extends undefined | ZodRawShapeCompat | AnySchema = undefined>(name: string, config: {

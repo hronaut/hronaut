@@ -1,7 +1,8 @@
 import type { AgentPresence } from '../../shared/agent-presence.js'
 import { strongerAgentState, type ConnectedAgent } from '../../shared/agent-status.js'
 import type { HomeWorkspaceActivity } from '../../shared/home.js'
-import { agentColorIndex, agentInitial, sanitizeAgentName } from './agent-presence.js'
+import { agentColorIndex, agentInitials } from '../../shared/agent-identity.js'
+import { sanitizeAgentName } from './agent-presence.js'
 import type { McpClientActivity } from './http-server.js'
 
 /**
@@ -31,7 +32,7 @@ export function connectedAgents(
     agents.push({
       key,
       name,
-      initial: known?.avatar.initial ?? agentInitial(name),
+      initial: known?.avatar.initial ?? agentInitials(name),
       colorIndex: known?.avatar.colorIndex ?? agentColorIndex(name),
       state: known?.state ?? 'idle',
       workspaceIds: known?.workspaceIds ?? [],

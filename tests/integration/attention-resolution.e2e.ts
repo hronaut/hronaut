@@ -29,6 +29,8 @@ test('human tab-menu resolution satisfies concurrent exact-request MCP waits aft
     const tabId = (created.tabs as Array<{ id: string }>)[0]!.id
     await appWindow.evaluate(`Promise.all([window.hronaut.setTabPinned(${JSON.stringify(tabId)}, true), window.hronaut.setTabMuted(${JSON.stringify(tabId)}, true), window.hronaut.setTabHumanInteractionLocked(${JSON.stringify(tabId)}, true)])`)
     const request = parsed(await client.callTool({ name: 'browser_request_user_attention', arguments: { workspaceId, tabId, reason: 'Complete the manual task.' } }) as CallToolResult)
+    // A request does not show its tab by itself; the person goes there.
+    await appWindow.evaluate(`window.hronaut.selectTab(${JSON.stringify(tabId)})`)
     // Real chrome right-click acknowledges the alert before the native menu opens.
     await appWindow.getByRole('tab', { name: /^Resolve attention/ }).click({ button: 'right' })
     await expect.poll(() => electronApp.evaluate(() => (globalThis as MenuProbe).attentionMenu?.getMenuItemById('resolve-attention')?.label)).toBe('Mark as resolved')
@@ -44,7 +46,7 @@ test('human tab-menu resolution satisfies concurrent exact-request MCP waits aft
     })
     for (const result of await Promise.all(waits)) expect(parsed(result as CallToolResult).outcome).toBe('resolved')
     expect(parsed(await client.callTool({ name: 'browser_user_attention', arguments: { workspaceId, requestId: request.id, action: 'wait' } }) as CallToolResult).outcome).toBe('resolved')
-    expect(await appWindow.evaluate('window.hronaut.getUserAttention()')).toBeNull()
+    expect(await appWindow.evaluate('window.hronaut.getUserAttentions()')).toEqual([])
     expect(await appWindow.evaluate(`window.hronaut.getState().then(state => { const tab = state.tabs.find(tab => tab.id === ${JSON.stringify(tabId)}); return { pinned: tab.pinned, muted: tab.muted, locked: tab.humanInteractionLocked } })`)).toEqual({ pinned: true, muted: true, locked: true })
     await appWindow.evaluate(`window.hronaut.showTabContextMenu(${JSON.stringify(tabId)})`)
     expect(await electronApp.evaluate(() => !!(globalThis as MenuProbe).attentionMenu?.getMenuItemById('resolve-attention'))).toBe(false)

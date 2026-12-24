@@ -72,7 +72,7 @@ async function startServer(manager: Record<string, unknown>) {
     ...manager
   } as never, {
     host: '127.0.0.1', port: 0, version: 'test', toolSet: 'complete', onTabActivity,
-    showWindowInactive: () => undefined, getUserAttention: () => null, requestUserAttention: vi.fn(),
+    showWindowInactive: () => undefined, getUserAttentions: () => [], requestUserAttention: vi.fn(),
     bookmarks: {} as never, history: {} as never, siteData: {} as never
   })
   const client = new Client({ name: 'tab-activity-test', version: '1' })

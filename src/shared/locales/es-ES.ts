@@ -1271,6 +1271,7 @@ export const esES: MessageSchema = {
     },
     mcp: {
       settling: 'Agentes en pausa · {count} en curso',
+      showWaitingAgent: 'Ir al agente que te necesita',
       pauseGuidance: 'Las nuevas órdenes están bloqueadas. La pausa no deshace las acciones ya iniciadas. Revise la página visible y obtenga una nueva instantánea antes de continuar.',
       copied: 'URL de MCP copiada',
       starting: 'MCP se está iniciando',

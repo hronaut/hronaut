@@ -36,7 +36,7 @@ const props = defineProps<{
   /** Reads the browser state: a function, so a new state draws again the rows of the tabs that changed, not the strip. */
   readState: () => BrowserState
   settingsActive?: boolean
-  userAttention?: UserAttentionRequest | null
+  attentionRequests?: readonly UserAttentionRequest[]
   /** The workspace switcher is open. */
   workspaceSwitcherOpen?: boolean
   hydrated: boolean
@@ -205,10 +205,10 @@ const followingLabel = computed(() => {
   return follow ? t('shell.tabs.followingAgent', { name: follow.agentName || t('shell.agents.unnamed') }) : ''
 })
 
-const { attentionLine, workspaceNeedsYou, tabGroupLabelName, tabGroupLabelDescription } = useWorkspaceHeaderText({
+const { tabAttention, workspaceNeedsYou, tabGroupLabelName, tabGroupLabelDescription } = useWorkspaceHeaderText({
   tabs: strip.tabs,
   workspaces,
-  userAttention: () => props.userAttention,
+  attentionRequests: () => props.attentionRequests ?? [],
   isCollapsed: isTabGroupCollapsed,
   tabCount: tabGroupTabCount,
   agents: (workspaceId) => groupAgents.agents(workspaceId),
@@ -665,7 +665,7 @@ defineExpose({
           :all-tabs-muted="allTabsMuted"
           :split-orientation="strip.tabSplit(tab.id)?.orientation"
           :split-paired="strip.tabSplit(tab.id)?.paired === true"
-          :attention="userAttention?.tabId === tab.id ? attentionLine : undefined"
+          :attention="tabAttention(tab.id)"
           :keyboard-index="tabKeyboardIndex(tab)"
           :group-color="tabGroupColor(tab)"
           :worker-capture-error="workerCaptureErrors.get(tab.id)"

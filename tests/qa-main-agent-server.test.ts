@@ -90,7 +90,7 @@ async function startServer(options: Partial<McpHttpServerOptions> = {}) {
   const onAgentPresenceChanged = vi.fn()
   const server = new McpHttpServer(browser as never, {
     host: '127.0.0.1', port: 0, version: 'test',
-    showWindowInactive: vi.fn(), getUserAttention: () => state.attention, requestUserAttention,
+    showWindowInactive: vi.fn(), getUserAttentions: () => state.attention ? [state.attention] : [], requestUserAttention,
     bookmarks: {} as never, history: {} as never, siteData: {} as never,
     onAgentPresenceChanged,
     ...options
@@ -281,7 +281,7 @@ describe('Home agent data from the MCP server', () => {
 
 describe('workspace activity and connected agents from a presence snapshot', () => {
   function presenceOf(registry: AgentPresenceRegistry, now: number, currentAttentionId: string | null) {
-    return registry.derive(now, { workspaceOpen: () => true, currentAttentionId, tabInWorkspace: () => true })
+    return registry.derive(now, { workspaceOpen: () => true, openAttentionIds: new Set(currentAttentionId ? [currentAttentionId] : []), tabInWorkspace: () => true })
   }
 
   it('orders several agents needs you, working, then idle, and leads with the first', async () => {
@@ -321,7 +321,7 @@ describe('workspace activity and connected agents from a presence snapshot', () 
     const expected = {
       key: registry.clientKey('asking-session'),
       name: 'Claude Code',
-      initial: 'C',
+      initial: 'CC',
       colorIndex: expect.any(Number),
       state: 'needs-you'
     }

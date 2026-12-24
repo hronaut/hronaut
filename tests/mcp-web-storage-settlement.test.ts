@@ -113,7 +113,7 @@ for (const action of ['get', 'list', 'set', 'delete', 'clear'] as const) it.each
   }
   const server = new McpHttpServer(manager as never, {
     host: '127.0.0.1', port: 0, version: 'test', toolSet: 'complete', humanWaiting: waiting as never, auditReceipts: auditReceipts as never,
-    showWindowInactive: () => undefined, getUserAttention: () => null, requestUserAttention: vi.fn(),
+    showWindowInactive: () => undefined, getUserAttentions: () => [], requestUserAttention: vi.fn(),
     bookmarks: {} as never, history: {} as never, siteData: {} as never
   })
   const client = new Client({ name: 'web-storage-settlement', version: '1' })

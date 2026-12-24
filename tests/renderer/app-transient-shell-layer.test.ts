@@ -53,7 +53,7 @@ function createHarness(options: { browser?: object; locale?: 'en-US' | 'uk-UA'; 
   const reportZoomError = vi.fn()
   const searchTabs = vi.fn()
   const createWorkspace = vi.fn()
-  const userAttention = { id: 'attention-1', workspaceId: 'workspace-1', reason: 'Sign in', requestedAt: '2026-10-16T00:00:00.000Z' }
+  const attentionRequests = [{ id: 'attention-1', workspaceId: 'workspace-1', reason: 'Sign in', requestedAt: '2026-10-16T00:00:00.000Z' }]
   const wrapper = mount(AppTransientShellLayer, {
     props: {
       ...(options.onUpdated ? { onVnodeUpdated: options.onUpdated } : {}),
@@ -65,7 +65,7 @@ function createHarness(options: { browser?: object; locale?: 'en-US' | 'uk-UA'; 
       dock: 'right',
       readState,
       activeTab: undefined,
-      userAttention: userAttention as never,
+      attentionRequests: attentionRequests as never,
       credentials: [],
       collectionsController: { id: 'collections' } as never,
       activeUrl: null,
@@ -107,7 +107,7 @@ function createHarness(options: { browser?: object; locale?: 'en-US' | 'uk-UA'; 
         CommandPalette: exposedStub('CommandPalette', ['open', 'websiteAvailable', 'agentControlLocked', 'formatNumber', 'runCommand', 'reportCommandError'], handles.command),
         WorkspaceSwitcher: defineComponent({
           name: 'WorkspaceSwitcher',
-          props: ['open', 'readState', 'userAttention', 'browser', 'syncState', 'selectTab', 'expandTabGroup', 'formatNumber', 'formatError', 'showError'],
+          props: ['open', 'readState', 'attentionRequests', 'browser', 'syncState', 'selectTab', 'expandTabGroup', 'formatNumber', 'formatError', 'showError'],
           emits: ['update:open', 'search-tabs', 'create-workspace'],
           setup(_props, { expose }) {
             expose(handles.switcher)
@@ -144,7 +144,7 @@ function createHarness(options: { browser?: object; locale?: 'en-US' | 'uk-UA'; 
       reportZoomError,
       searchTabs,
       createWorkspace,
-      userAttention
+      attentionRequests
     }
   }
 }
@@ -232,7 +232,7 @@ describe('AppTransientShellLayer', () => {
     expect(switcher().props()).toMatchObject({
       open: false,
       readState: forwarded.readState,
-      userAttention: forwarded.userAttention,
+      attentionRequests: forwarded.attentionRequests,
       syncState: forwarded.syncState,
       selectTab: forwarded.selectTab,
       expandTabGroup: forwarded.expandTabGroup,

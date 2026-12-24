@@ -1,6 +1,7 @@
 import { computed, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AGENT_AVATAR_VISIBLE_LIMIT, type AgentPresence } from '../../../../shared/agent-presence.js'
+import { attentionWorkspaceId } from '../../../../shared/attention-requests.js'
 import type { UserAttentionRequest } from '../../../../shared/types.js'
 import { keyedPinnedWorkspaces } from '../../../../shared/workspace-shortcuts.js'
 import { attentionReasonText } from '../agents/agent-attention-reason.js'
@@ -9,7 +10,7 @@ import type { StripTab, StripWorkspace } from '../tabs/useTabStripModel.js'
 interface WorkspaceHeaderTextOptions {
   tabs: Readonly<Ref<readonly StripTab[]>>
   workspaces: Readonly<Ref<readonly StripWorkspace[]>>
-  userAttention(): UserAttentionRequest | null | undefined
+  attentionRequests(): readonly UserAttentionRequest[]
   isCollapsed(workspaceId: string): boolean
   tabCount(workspaceId: string): number
   agents(workspaceId: string): ReadonlyArray<Pick<AgentPresence, 'name' | 'state'>>
@@ -24,20 +25,27 @@ export function useWorkspaceHeaderText(options: WorkspaceHeaderTextOptions) {
   const { t } = useI18n({ useScope: 'global' })
 
   // Why the agent needs you, as the tab and workspace tooltips say it.
-  const attentionLine = computed(() => {
-    const request = options.userAttention()
-    return request
-      ? t('shell.tabs.agentAttentionReason', { reason: attentionReasonText(t, request.reason, request.humanWaitingDecisionId !== undefined) })
-      : ''
+  function attentionLine(request: UserAttentionRequest): string {
+    return t('shell.tabs.agentAttentionReason', { reason: attentionReasonText(t, request.reason, request.humanWaitingDecisionId !== undefined) })
+  }
+
+  /** What agents wait for on this tab, a line for each request; undefined when none does. */
+  function tabAttention(tabId: string): string | undefined {
+    return options.attentionRequests().filter((request) => request.tabId === tabId).map(attentionLine).join('\n') || undefined
+  }
+
+  // The requests of each workspace, also while the person has folded it or is in another one.
+  const waiting = computed(() => {
+    const requests = new Map<string | undefined, UserAttentionRequest[]>()
+    for (const request of options.attentionRequests()) {
+      const workspaceId = attentionWorkspaceId(request, options.tabs.value)
+      requests.set(workspaceId, [...(requests.get(workspaceId) ?? []), request])
+    }
+    return requests
   })
 
-  // A request names its tab when it has one; that tab's workspace is the one
-  // waiting, even when the person has folded it or moved to another workspace.
   function workspaceNeedsYou(groupId: string): boolean {
-    const request = options.userAttention()
-    if (!request) return false
-    if (request.tabId) return options.tabs.value.some((tab) => tab.id === request.tabId && tab.mcpGroupId === groupId)
-    return request.workspaceId === groupId
+    return waiting.value.has(groupId)
   }
 
   function tabGroupLabelName(workspace: StripWorkspace): string {
@@ -66,11 +74,11 @@ export function useWorkspaceHeaderText(options: WorkspaceHeaderTextOptions) {
   })
 
   function tabGroupLabelDescription(workspace: StripWorkspace): string | undefined {
-    const reason = workspaceNeedsYou(workspace.id) ? attentionLine.value : ''
+    const reason = waiting.value.get(workspace.id)?.map(attentionLine).join('\n')
     const key = pinnedWorkspaceKeys.value.get(workspace.id)
     const pinned = workspace.pinnedAt ? (key ? t('shell.tabs.pinnedWorkspaceKey', { key }) : t('shell.tabs.pinnedWorkspace')) : ''
     return [reason, pinned, tabGroupAgentsDescription(workspace.id), workspace.description].filter(Boolean).join('\n\n') || undefined
   }
 
-  return { attentionLine, workspaceNeedsYou, tabGroupLabelName, tabGroupLabelDescription }
+  return { tabAttention, workspaceNeedsYou, tabGroupLabelName, tabGroupLabelDescription }
 }

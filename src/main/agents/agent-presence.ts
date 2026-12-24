@@ -6,6 +6,7 @@ import type { McpControlState } from '../../shared/types.js'
 import { retainAgentFollow } from '../browser/agent-follow/agent-follow.js'
 import { notifyHomeChanged } from '../browser/home-tabs/home-tabs.js'
 import { AGENT_PRESENCE_IPC } from '../../shared/ipc/agent-presence.js'
+import type { UserAttentionState } from '../attention/open-attention.js'
 import type { EventSender } from '../../shared/ipc/channel.js'
 
 interface AgentPresenceHost {
@@ -15,12 +16,12 @@ interface AgentPresenceHost {
   tabs(): Browser
   /** Publishes the MCP status, whose toolbar names the connected agents. */
   publishMcpControlState(options?: { refreshHome?: boolean }): McpControlState
-  /** Whether the person already responded to the open request for their attention; the tray and agents read it too. */
-  attentionQuiet(): boolean
-  /** Whether an agent avatar that can answer the open request still shows. */
-  userAttentionShown(workspaces: AgentPresenceSnapshot['workspaces']): boolean
-  /** Ends the open request for the person's attention. */
-  endUserAttention(options?: { disposition?: 'acknowledged' | 'dismissed'; keepPending?: boolean }): void
+  /** The requests open for the person's attention; the tray and agents read them too. */
+  userAttention: UserAttentionState
+  /** Whether an agent avatar that can answer the request still shows. */
+  userAttentionShown(id: string, workspaces: AgentPresenceSnapshot['workspaces']): boolean
+  /** Ends an open request for the person's attention. */
+  endUserAttention(id: string): void
   sendToMainWindow: EventSender
 }
 
@@ -80,7 +81,9 @@ export function createAgentPresence(host: AgentPresenceHost): {
       homeFeedSentRevision = feedRevision
       // A seen request whose avatar went away, such as when the MCP server stopped or agent access was
       // turned off, has no card left to answer it, so it ends.
-      if (host.attentionQuiet() && !host.userAttentionShown(snapshot.workspaces)) host.endUserAttention({ keepPending: true })
+      for (const { quiet, request } of [...host.userAttention.open]) {
+        if (quiet && !host.userAttentionShown(request.id, snapshot.workspaces)) host.endUserAttention(request.id)
+      }
       if (snapshot.revision === agentPresenceSentRevision) return
       agentPresenceSentRevision = snapshot.revision
       host.sendToMainWindow(AGENT_PRESENCE_IPC.changed, snapshot)

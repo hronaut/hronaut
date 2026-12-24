@@ -1271,6 +1271,7 @@ export const koKR: MessageSchema = {
     },
     mcp: {
       settling: '에이전트 일시중지됨 · {count}개 마무리 중',
+      showWaitingAgent: '사용자를 기다리는 에이전트로 이동',
       pauseGuidance: '새 명령이 차단되고 작업 공간 쓰기 임대가 취소됩니다. 일시중지해도 이미 전달된 작업은 취소되지 않습니다. 표시된 페이지를 검사하고 에이전트를 재개한 후, 계속하기 전에 새로 쓰기 소유권을 받으세요.',
       copied: 'MCP URL 복사됨',
       starting: 'MCP 시작 중',

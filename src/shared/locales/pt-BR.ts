@@ -1271,6 +1271,7 @@ export const ptBR: MessageSchema = {
     },
     mcp: {
       settling: 'Agentes pausados · {count} finalizando',
+      showWaitingAgent: 'Ir para o agente que precisa de você',
       pauseGuidance: 'Novos comandos estão bloqueados e as concessões de escrita dos espaços de trabalho foram revogadas. Pausar não desfaz ações já enviadas. Inspecione a página visível, retome os agentes e reivindique uma nova posse de escrita antes de continuar.',
       copied: 'URL do MCP copiado',
       starting: 'MCP iniciando',

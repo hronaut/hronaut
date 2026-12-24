@@ -7,48 +7,48 @@ function request(id: string): UserAttentionRequest {
 }
 
 function harness() {
-  let listener: ((next: UserAttentionRequest | null) => void) | undefined
-  let answer: (initial: UserAttentionRequest | null) => void = () => undefined
+  let listener: ((next: UserAttentionRequest[]) => void) | undefined
+  let answer: (initial: UserAttentionRequest[]) => void = () => undefined
   const unsubscribe = vi.fn()
   const browser = {
-    onUserAttentionChanged: vi.fn((next: (request: UserAttentionRequest | null) => void) => {
+    onUserAttentionsChanged: vi.fn((next: (requests: UserAttentionRequest[]) => void) => {
       listener = next
       return unsubscribe
     }),
-    getUserAttention: vi.fn(() => new Promise<UserAttentionRequest | null>((resolve) => { answer = resolve }))
+    getUserAttentions: vi.fn(() => new Promise<UserAttentionRequest[]>((resolve) => { answer = resolve }))
   }
   const attention = useUserAttention(browser)
-  return { attention, browser, unsubscribe, emit: (next: UserAttentionRequest | null) => listener?.(next), answer: (initial: UserAttentionRequest | null) => answer(initial) }
+  return { attention, browser, unsubscribe, emit: (next: UserAttentionRequest[]) => listener?.(next), answer: (initial: UserAttentionRequest[]) => answer(initial) }
 }
 
 describe('useUserAttention', () => {
   it('listens before it asks, and fills in the first answer', async () => {
     const h = harness()
-    expect(h.browser.onUserAttentionChanged.mock.invocationCallOrder[0]).toBeLessThan(h.browser.getUserAttention.mock.invocationCallOrder[0])
-    expect(h.attention.request.value).toBeNull()
-    h.answer(request('first'))
+    expect(h.browser.onUserAttentionsChanged.mock.invocationCallOrder[0]).toBeLessThan(h.browser.getUserAttentions.mock.invocationCallOrder[0])
+    expect(h.attention.requests.value).toEqual([])
+    h.answer([request('first')])
     await Promise.resolve()
-    expect(h.attention.request.value?.id).toBe('first')
+    expect(h.attention.requests.value.map(({ id }) => id)).toEqual(['first'])
   })
 
   it('keeps a request that arrived before a late first answer', async () => {
     const h = harness()
-    h.emit(request('newer'))
-    h.answer(request('stale'))
+    h.emit([request('newer')])
+    h.answer([request('stale')])
     await Promise.resolve()
-    expect(h.attention.request.value?.id).toBe('newer')
+    expect(h.attention.requests.value.map(({ id }) => id)).toEqual(['newer'])
     // An ended request also stands over the late answer.
     const ended = harness()
-    ended.emit(null)
-    ended.answer(request('stale'))
+    ended.emit([])
+    ended.answer([request('stale')])
     await Promise.resolve()
-    expect(ended.attention.request.value).toBeNull()
+    expect(ended.attention.requests.value).toEqual([])
   })
 
   it('asks nothing in the window of a detached panel, which main refuses', () => {
     window.history.replaceState(null, '', '?hronautPanel=console')
     try {
-      expect(harness().browser.getUserAttention).not.toHaveBeenCalled()
+      expect(harness().browser.getUserAttentions).not.toHaveBeenCalled()
     } finally {
       window.history.replaceState(null, '', window.location.pathname)
     }

@@ -45,7 +45,7 @@ test('shows the agents working in the workspace in view, who needs you, and forg
       return avatar.left >= address.right && avatar.width >= 32 && avatar.height >= 32
     })).toBe(true)
     const face = claudeAvatar.locator('.agent-avatar-face')
-    await expect(face).toHaveText('C')
+    await expect(face).toHaveText('CC')
     expect(await face.evaluate(element => getComputedStyle(element, '::after').animationName)).toBe('agent-avatar-breathe')
 
     // A second client in the same workspace joins the group, after the first.
@@ -53,7 +53,7 @@ test('shows the agents working in the workspace in view, who needs you, and forg
     succeeded(await windsurf.client.callTool({ name: 'browser_snapshot', arguments: { tabId: firstTabId } }) as CallToolResult)
     const windsurfAvatar = group.getByRole('button', { name: /^Windsurf, / })
     await expect(windsurfAvatar).toHaveAttribute('data-tooltip', 'Windsurf · Reading the page')
-    await expect(group.getByRole('button')).toHaveText(['C', 'W'])
+    await expect(group.getByRole('button')).toHaveText(['CC', 'Ws'])
     // They overlap, Figma style, and the one under the pointer comes to the front.
     const edges = await group.getByRole('button').evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect()).map(box => ({ left: box.left, right: box.right })))
     expect(edges[1]!.left).toBeLessThan(edges[0]!.right)
@@ -74,7 +74,7 @@ test('shows the agents working in the workspace in view, who needs you, and forg
     succeeded(await windsurf.client.callTool({ name: 'browser_request_user_attention', arguments: { tabId: firstTabId, reason: 'Check the total.' } }) as CallToolResult)
     const asking = group.getByRole('button', { name: 'Windsurf, needs you', exact: true })
     await expect(asking).toHaveAttribute('data-tooltip', 'Windsurf · Needs you: Check the total.')
-    await expect(group.getByRole('button')).toHaveText(['W', 'C'])
+    await expect(group.getByRole('button')).toHaveText(['Ws', 'CC'])
     await expect(asking.locator('.agent-avatar-badge')).toBeVisible()
     const ring = await asking.locator('.agent-avatar-face').evaluate(element => {
       const probe = document.createElement('i')
@@ -97,11 +97,11 @@ test('shows the agents working in the workspace in view, who needs you, and forg
     await appWindow.locator('.address-form input').click()
     await expect.poll(statusAttention).toBeNull()
     await expect(asking).toBeVisible()
-    expect(await appWindow.evaluate('window.hronaut.getUserAttention().then(request => request?.id)')).toBe(request!.id)
+    expect(await appWindow.evaluate('window.hronaut.getUserAttentions().then(([request]) => request?.id)')).toBe(request!.id)
     // An answer for another request changes nothing; answering this one ends it.
     expect(await appWindow.evaluate('window.hronaut.answerUserAttention("00000000-0000-4000-8000-000000000000", "dismissed")')).toBe(false)
     expect(await appWindow.evaluate(`window.hronaut.answerUserAttention(${JSON.stringify(request!.id)}, "dismissed")`)).toBe(true)
-    await expect.poll(() => appWindow.evaluate('window.hronaut.getUserAttention()')).toBeNull()
+    await expect.poll(() => appWindow.evaluate('window.hronaut.getUserAttentions()')).toEqual([])
     await expect(group.getByRole('button', { name: /^Windsurf/ })).toHaveCount(0)
     await expect(group.getByRole('button', { name: /^Claude Code, / })).toBeVisible()
 
@@ -111,7 +111,7 @@ test('shows the agents working in the workspace in view, who needs you, and forg
       await connectMcpWorkspace(other.client, 'Elsewhere', false)
       const elsewhere = parsed(await other.client.callTool({ name: 'browser_new_tab', arguments: { url: 'data:text/html,<title>Elsewhere</title>', active: true } }) as CallToolResult)
       await appWindow.evaluate(`window.hronaut.selectTab(${JSON.stringify((elsewhere.tabs as Array<{ id: string }>)[0]!.id)})`)
-      await expect(group.getByRole('button')).toHaveText(['C'])
+      await expect(group.getByRole('button')).toHaveText(['Cx'])
       await expect(group.getByRole('button', { name: /^Codex, / })).toBeVisible()
     } finally {
       await other.client.close()

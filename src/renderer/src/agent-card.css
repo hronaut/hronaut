@@ -48,7 +48,7 @@
   .agent-card-header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px; }
   .agent-card-avatar {
     display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
-    background: color-mix(in srgb, var(--agent-color) 30%, var(--surface));
+    background: color-mix(in srgb, var(--agent-color) 55%, var(--surface));
     font-weight: var(--weight-strong); font-size: var(--type-body-size);
   }
   .agent-card-avatar svg { width: 18px; height: 18px; }

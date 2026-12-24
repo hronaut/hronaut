@@ -10,8 +10,6 @@ import {
   AGENT_STEP_THUMBNAIL_LIMIT,
   AGENT_WORKING_GRACE_MS,
   AgentPresenceRegistry,
-  agentColorIndex,
-  agentInitial,
   AGENT_STEP_TARGET_MAX_GRAPHEMES,
   AGENT_STEP_TARGET_MAX_UNITS,
   agentCursorIdentity,
@@ -22,6 +20,7 @@ import {
   type AgentPresenceContext
 } from '../src/main/mcp/agent-presence.js'
 import { McpHttpServer, type McpHttpServerOptions, type UserAttentionInput, type UserAttentionRequest } from '../src/main/mcp/server.js'
+import { agentColorIndex, agentInitials } from '../src/shared/agent-identity.js'
 import { AGENT_AVATAR_COLORS, AGENT_AVATAR_INK, agentAvatarColorHex } from '../src/shared/agent-presence.js'
 import { WalletRequesterSchema } from '../src/shared/wallet.js'
 import type { McpTabActivity } from '../src/shared/types.js'
@@ -87,7 +86,7 @@ function activity(phase: McpTabActivity['phase'], occurredAt: number, overrides:
 function context(overrides: Partial<AgentPresenceContext> = {}): AgentPresenceContext {
   return {
     workspaceOpen: () => true,
-    currentAttentionId: null,
+    openAttentionIds: new Set(),
     tabInWorkspace: () => true,
     ...overrides
   }
@@ -98,7 +97,7 @@ describe('agent presence registry', () => {
     const registry = new AgentPresenceRegistry()
     registry.track(claude, workspace, activity('started', 1_000), 1_000)
     expect(registry.derive(1_000, context())[workspace]).toEqual([expect.objectContaining({
-      name: 'Claude Code', initial: 'C', state: 'working', step: 'click', lastTabId: 'tab-1'
+      name: 'Claude Code', initial: 'CC', state: 'working', step: 'click', lastTabId: 'tab-1'
     })])
     // A call still running near the end of the window keeps the agent working.
     expect(registry.derive(1_000 + AGENT_PRESENCE_WINDOW_MS - 1, context())[workspace]?.[0]?.state).toBe('working')
@@ -146,7 +145,7 @@ describe('agent presence registry', () => {
     const registry = new AgentPresenceRegistry()
     registry.track(claude, workspace, activity('started', 1_000), 1_000)
     registry.recordAttention(cursor, workspace, 'attention-1', 'tab-2', 1_100)
-    const asking = context({ currentAttentionId: 'attention-1' })
+    const asking = context({ openAttentionIds: new Set(['attention-1']) })
     expect(registry.derive(1_200, asking)[workspace]?.map((agent) => [agent.name, agent.state, agent.step, agent.attentionTabId])).toEqual([
       ['Cursor', 'needs-you', 'askYou', 'tab-2'],
       ['Claude Code', 'working', 'click', undefined]
@@ -164,7 +163,7 @@ describe('agent presence registry', () => {
 
   it('brings back nothing from a session after it closed, except a request for you until answered', () => {
     const registry = new AgentPresenceRegistry()
-    const asking = context({ currentAttentionId: 'attention-1' })
+    const asking = context({ openAttentionIds: new Set(['attention-1']) })
     registry.track(claude, workspace, activity('started', 1_000), 1_000)
     registry.removeClient(claude.id)
     // A call that settles after its session closed shows no one.
@@ -225,7 +224,7 @@ describe('agent presence registry', () => {
     ])
     // Steps belong to the workspace they happened in, and a request for you alone has none.
     registry.recordAttention(cursor, otherWorkspace, 'attention-1', undefined, 2_000)
-    expect(registry.derive(2_100, context({ currentAttentionId: 'attention-1' }))[otherWorkspace]?.[0]?.recentSteps).toEqual([])
+    expect(registry.derive(2_100, context({ openAttentionIds: new Set(['attention-1']) }))[otherWorkspace]?.[0]?.recentSteps).toEqual([])
   })
 
   it('names what a call acts on through its tab activity and in its finished step, until a call without one', () => {
@@ -248,7 +247,7 @@ describe('agent presence registry', () => {
     // While the agent asks for you, its step is the request, with no target.
     call('c', 'browser_click', 'started', 1_600, 'call', 'Pay now')
     registry.recordAttention(claude, workspace, 'attention-1', undefined, 1_700)
-    expect(registry.derive(1_800, context({ currentAttentionId: 'attention-1' }))[workspace]?.[0]).not.toHaveProperty('target')
+    expect(registry.derive(1_800, context({ openAttentionIds: new Set(['attention-1']) }))[workspace]?.[0]).not.toHaveProperty('target')
   })
 
   it('keeps the last 20 steps per agent and workspace for All steps, with ids and the tab each acted on', () => {
@@ -394,29 +393,31 @@ describe('agent presence registry', () => {
     registry.recordAttention(claude, workspace, 'attention-1', 'tab-1', 1_000)
     // Reading, waiting, scrolling, scripts or showing a tab: still waiting for you.
     for (const toolName of ['browser_snapshot', 'browser_wait', 'browser_scroll', 'browser_select_tab', 'browser_evaluate', 'browser_user_attention', 'browser_status']) {
-      expect(call(claude, toolName, 'finished'), toolName).toBeUndefined()
+      expect(call(claude, toolName, 'finished'), toolName).toEqual([])
     }
     // An action that only started or failed, the tab activity it caused, another workspace or another agent: not yet.
-    expect(call(claude, 'browser_click', 'started')).toBeUndefined()
-    expect(call(claude, 'browser_click', 'failed')).toBeUndefined()
-    expect(call(claude, 'browser_click', 'finished', { source: 'tab' })).toBeUndefined()
-    expect(call(claude, 'browser_click', 'finished', { workspace: otherWorkspace })).toBeUndefined()
-    expect(call(cursor, 'browser_click', 'finished')).toBeUndefined()
+    expect(call(claude, 'browser_click', 'started')).toEqual([])
+    expect(call(claude, 'browser_click', 'failed')).toEqual([])
+    expect(call(claude, 'browser_click', 'finished', { source: 'tab' })).toEqual([])
+    expect(call(claude, 'browser_click', 'finished', { workspace: otherWorkspace })).toEqual([])
+    expect(call(cursor, 'browser_click', 'finished')).toEqual([])
     // An action that started before it asked, running alongside the request, or on another tab than the one it asked about.
-    expect(call(claude, 'browser_click', 'finished', { startedAt: 900 })).toBeUndefined()
-    expect(call(claude, 'browser_navigate', 'finished', { tabId: 'tab-2' })).toBeUndefined()
-    expect(call(claude, 'browser_click', 'finished')).toBe('attention-1')
-    expect(call(claude, 'browser_navigate', 'finished', { tabId: 'tab-1' })).toBe('attention-1')
-    // A human-waiting decision ends only with the decision.
-    registry.recordAttention(claude, workspace, 'attention-2', undefined, 2_000, 'decision-1')
-    expect(call(claude, 'browser_click', 'finished', { startedAt: 2_100 })).toBeUndefined()
+    expect(call(claude, 'browser_click', 'finished', { startedAt: 900 })).toEqual([])
+    expect(call(claude, 'browser_navigate', 'finished', { tabId: 'tab-2' })).toEqual([])
+    expect(call(claude, 'browser_click', 'finished')).toEqual(['attention-1'])
+    expect(call(claude, 'browser_navigate', 'finished', { tabId: 'tab-1' })).toEqual(['attention-1'])
+    // Several requests of one agent each end for themselves; a human-waiting decision ends only with the decision.
+    registry.recordAttention(claude, workspace, 'attention-2', 'tab-2', 2_000)
+    registry.recordAttention(claude, workspace, 'attention-3', undefined, 2_000, 'decision-1')
+    expect(call(claude, 'browser_click', 'finished', { startedAt: 2_100, tabId: 'tab-2' })).toEqual(['attention-2'])
+    expect(call(claude, 'browser_click', 'finished', { startedAt: 2_100 })).toEqual(['attention-1', 'attention-2'])
   })
 
   it('stops showing needs you once another request replaces it', () => {
     const registry = new AgentPresenceRegistry()
     registry.recordAttention(claude, workspace, 'attention-1', undefined, 1_000)
     registry.recordAttention(cursor, workspace, 'attention-2', undefined, 1_100)
-    const states = registry.derive(1_200, context({ currentAttentionId: 'attention-2' }))[workspace]?.map((agent) => [agent.name, agent.state])
+    const states = registry.derive(1_200, context({ openAttentionIds: new Set(['attention-2']) }))[workspace]?.map((agent) => [agent.name, agent.state])
     expect(states).toEqual([['Cursor', 'needs-you'], ['Claude Code', 'idle']])
   })
 
@@ -439,7 +440,7 @@ describe('agent presence registry', () => {
     registry.track(agents[1]!, workspace, activity('finished', 1_001), 1_001)
     registry.track(agents[2]!, workspace, activity('started', 1_002), 1_002)
     registry.recordAttention(agents[3]!, workspace, 'attention-1', undefined, 1_003)
-    const names = registry.derive(1_000 + AGENT_WORKING_GRACE_MS + 10, context({ currentAttentionId: 'attention-1' }))[workspace]?.map((agent) => agent.name)
+    const names = registry.derive(1_000 + AGENT_WORKING_GRACE_MS + 10, context({ openAttentionIds: new Set(['attention-1']) }))[workspace]?.map((agent) => agent.name)
     expect(names).toEqual(['Delta', 'Charlie', 'Alpha', 'Bravo'])
   })
 
@@ -583,7 +584,7 @@ describe('agent names', () => {
     expect(sanitizeAgentName('Agent\uE000 One\u{10FFFD}')).toBe('Agent One')
     expect(sanitizeAgentName('\u115F\u1160Claude\u3164\uFFA0')).toBe('Claude')
     expect(sanitizeAgentName('\u3164\u200B\uFEFF\u2028')).toBe('')
-    expect(agentInitial(sanitizeAgentName('\u3164'))).toBe('')
+    expect(agentInitials(sanitizeAgentName('\u3164'))).toBe('')
   })
 
   it('keeps a step target as plain, bounded text, cut with an ellipsis', () => {
@@ -600,12 +601,29 @@ describe('agent names', () => {
     expect(sanitizeAgentStepTarget(`${'é'.repeat(59)}${'e\u0301'.repeat(40)}`)!.length).toBeLessThanOrEqual(AGENT_STEP_TARGET_MAX_UNITS)
   })
 
-  it('takes the first letter or number as the initial', () => {
-    expect(agentInitial('claude code')).toBe('C')
-    expect(agentInitial('  ñandú')).toBe('Ñ')
-    expect(agentInitial('🤖 2nd agent')).toBe('2')
-    expect(agentInitial('🤖')).toBe('')
-    expect(agentInitial('')).toBe('')
+  it('gives clients people run side by side letters and colors of their own', () => {
+    const names = ['Claude Code', 'Codex', 'Cursor']
+    expect(names.map(agentInitials)).toEqual(['CC', 'Cx', 'Cu'])
+    expect(new Set(names.map(agentColorIndex)).size).toBe(3)
+    // The same client under the name it reports, or through a bridge, looks the same.
+    for (const name of ['claude-code', 'claude-code (via mcp-remote 0.1.37)']) {
+      expect([agentInitials(name), agentColorIndex(name)]).toEqual(['CC', agentColorIndex('Claude Code')])
+    }
+  })
+
+  it('takes the first letters of two words, or two letters of one, as the initials', () => {
+    expect(agentInitials('my test agent')).toBe('MT')
+    expect(agentInitials('build-bot')).toBe('BB')
+    expect(agentInitials('zedEditor')).toBe('ZE')
+    expect(agentInitials('  ñandú')).toBe('Ña')
+    expect(agentInitials('агент')).toBe('Аг')
+    expect(agentInitials('Agent 2')).toBe('A2')
+    expect(agentInitials('🤖 2nd agent')).toBe('2A')
+    expect(agentInitials('x')).toBe('X')
+    // One wide letter fills the avatar.
+    expect(agentInitials('智能体')).toBe('智')
+    expect(agentInitials('🤖')).toBe('')
+    expect(agentInitials('')).toBe('')
   })
 
   it('gives a stable color per name, ignoring case', () => {
@@ -660,7 +678,7 @@ describe('agent presence over MCP', () => {
     const onAgentPresenceChanged = vi.fn()
     const started = new McpHttpServer(manager as never, {
       host: '127.0.0.1', port: 0, version: 'test',
-      showWindowInactive: vi.fn(), getUserAttention: () => state.attention, requestUserAttention: request,
+      showWindowInactive: vi.fn(), getUserAttentions: () => state.attention ? [state.attention] : [], requestUserAttention: request,
       bookmarks: {} as never, history: {} as never, siteData: {} as never,
       onAgentPresenceChanged,
       ...options
@@ -690,10 +708,10 @@ describe('agent presence over MCP', () => {
     let asked = await ask(claudeClient.client, 'Approve the order.')
     expect(asked.isError, text(asked)).not.toBe(true)
     // The attention call reaches main with the client's name, which the person's webhook says needs them.
-    expect(requestUserAttention).toHaveBeenLastCalledWith({ reason: 'Approve the order.', tabId, workspaceId, agentName: 'Claude Code' })
+    expect(requestUserAttention).toHaveBeenLastCalledWith({ reason: 'Approve the order.', tabId, workspaceId, agentName: 'Claude Code', askedBy: expect.any(String) })
     expect(onAgentPresenceChanged).toHaveBeenCalled()
     expect(server.getAgentPresence()[workspaceId]).toEqual([expect.objectContaining({
-      name: 'Claude Code', initial: 'C', state: 'needs-you', step: 'askYou', attentionTabId: tabId
+      name: 'Claude Code', initial: 'CC', state: 'needs-you', step: 'askYou', attentionId: 'attention-1', attentionTabId: tabId
     })])
 
     asked = await ask(cursorClient.client, 'Check the total.')
@@ -768,7 +786,7 @@ describe('agent presence over MCP', () => {
     expect(feed[0]).toEqual(expect.objectContaining({ agentName: 'Claude Code', workspaceId, step: 'working', outcome: 'done' }))
     expect(feed[0]?.agentKey).toBe(server.getAgentPresence()[workspaceId]?.[0]?.clientKey)
     expect(server.getWorkspaceActivity()[workspaceId]).toEqual(expect.objectContaining({ state: 'working', agentKeys: [feed[0]?.agentKey] }))
-    expect(server.getConnectedAgents()[0]).toEqual(expect.objectContaining({ name: 'Claude Code', initial: 'C', workspaceIds: [workspaceId] }))
+    expect(server.getConnectedAgents()[0]).toEqual(expect.objectContaining({ name: 'Claude Code', initial: 'CC', workspaceIds: [workspaceId] }))
     expect(JSON.stringify([feed, server.getWorkspaceActivity(), server.getConnectedAgents()])).not.toContain(claudeClient.transport.sessionId!)
 
     // Closing the workspace forgets its feed entries with its steps.
@@ -917,7 +935,7 @@ describe('agent presence over MCP', () => {
   it('keeps needs you while the request is open after a click, and reports an action of the agent that asked', async () => {
     let openId: string | null = null
     const onAgentMovedOn = vi.fn()
-    const { server, state, connect } = await startServer(undefined, { getOpenUserAttentionId: () => openId, onAgentMovedOn })
+    const { server, state, connect } = await startServer(undefined, { getOpenUserAttentionIds: () => openId ? [openId] : [], onAgentMovedOn })
     const claudeClient = await connect('Claude Code')
     expect((await ask(claudeClient.client, 'Log in, then hand back.')).isError).not.toBe(true)
     openId = state.attention!.id

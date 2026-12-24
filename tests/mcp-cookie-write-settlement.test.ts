@@ -104,7 +104,7 @@ it.each(['admission-session', 'late-review', 'late-audit', 'late-access', 'late-
   }
   const server = new McpHttpServer(manager as never, {
     host: '127.0.0.1', port: 0, version: 'test', toolSet: 'complete', humanWaiting: waiting as never, auditReceipts: auditReceipts as never,
-    showWindowInactive: () => undefined, getUserAttention: () => null, requestUserAttention: vi.fn(),
+    showWindowInactive: () => undefined, getUserAttentions: () => [], requestUserAttention: vi.fn(),
     bookmarks: {} as never, history: {} as never, siteData: {} as never
   })
   const client = new Client({ name: 'cookie-settlement', version: '1' })

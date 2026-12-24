@@ -144,7 +144,7 @@ describe('the rail over the page in the browser chrome', () => {
         state,
         settingsActive: false,
         workspaceSwitcherOpen: false,
-        userAttention: null,
+        attentionRequests: [],
         collapsedWorkspaceIds: [],
         scrollTop: 0,
         mcpActivityByTab: {},

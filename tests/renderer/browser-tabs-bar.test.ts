@@ -233,7 +233,7 @@ describe('BrowserTabsBar', () => {
 
     const capturing = { ...state, tabs: [first, tab('second', { pwaLifecycleActive: true })] }
     expect(await remeasured({ state: capturing })).toBeGreaterThan(0)
-    expect(await remeasured({ userAttention: { id: 'attention-1', reason: 'Human decision required: provide-input', requestedAt: '2026-10-28T00:00:00.000Z', tabId: 'second' } })).toBeGreaterThan(0)
+    expect(await remeasured({ attentionRequests: [{ id: 'attention-1', reason: 'Human decision required: provide-input', requestedAt: '2026-10-28T00:00:00.000Z', tabId: 'second' }] })).toBeGreaterThan(0)
     expect(await remeasured({ state: { ...capturing, agentFollow: { tabId: first.id, agentName: 'Claude Code' } } })).toBeGreaterThan(0)
     expect(screen.getByTestId('workspace-following')).toBeTruthy()
   })
@@ -322,17 +322,17 @@ describe('BrowserTabsBar', () => {
     // The tab read "Agent benötigt Ihre Aufmerksamkeit: Human decision required: provide-input".
     const view = renderTabs(browserState({ tabs: [tab('first'), tab('second', { active: true })], activeTabId: 'second' }), true, 'horizontal', true, 'de-DE')
     const first = screen.getByRole('tab', { name: 'Page first' })
-    await view.rerender({ userAttention: { id: 'attention-1', reason: 'Human decision required: provide-input', requestedAt: '2026-10-21T00:00:00.000Z', tabId: 'first', humanWaitingDecisionId: 'decision-1' } })
+    await view.rerender({ attentionRequests: [{ id: 'attention-1', reason: 'Human decision required: provide-input', requestedAt: '2026-10-21T00:00:00.000Z', tabId: 'first', humanWaitingDecisionId: 'decision-1' }] })
     expect(first).toHaveAccessibleDescription('Agent benötigt Ihre Aufmerksamkeit: Der Agent braucht Ihre Antwort, um weiterzumachen.')
     expect(first.dataset.tooltip).toBe('Page first\n\nAgent benötigt Ihre Aufmerksamkeit: Der Agent braucht Ihre Antwort, um weiterzumachen.')
     // An agent's own request keeps its words.
-    await view.rerender({ userAttention: { id: 'attention-2', reason: 'Approve this step.', requestedAt: '2026-10-21T00:00:00.000Z', tabId: 'first' } })
+    await view.rerender({ attentionRequests: [{ id: 'attention-2', reason: 'Approve this step.', requestedAt: '2026-10-21T00:00:00.000Z', tabId: 'first' }] })
     expect(first).toHaveAccessibleDescription('Agent benötigt Ihre Aufmerksamkeit: Approve this step.')
   })
 
   it('says why a workspace waiting on a decision needs you, with each language\'s punctuation', async () => {
     const view = renderTabs(browserState({ tabs: [tab('first'), tab('second', { active: true })], activeTabId: 'second' }), true, 'horizontal', true, 'fr-FR')
-    await view.rerender({ userAttention: { id: 'attention-1', reason: 'Human decision required: approve-action', requestedAt: '2026-10-21T00:00:00.000Z', tabId: 'first', humanWaitingDecisionId: 'decision-1' } })
+    await view.rerender({ attentionRequests: [{ id: 'attention-1', reason: 'Human decision required: approve-action', requestedAt: '2026-10-21T00:00:00.000Z', tabId: 'first', humanWaitingDecisionId: 'decision-1' }] })
     const header = view.container.querySelector('[aria-description*="L’agent a besoin de votre attention"]:not([role="tab"])')
     expect(header?.getAttribute('aria-description')).toBe('L’agent a besoin de votre attention : L’agent attend votre accord avant d’agir.')
     expect(screen.getByRole('tab', { name: 'Page first' })).toHaveAccessibleDescription('L’agent a besoin de votre attention : L’agent attend votre accord avant d’agir.')
@@ -342,12 +342,12 @@ describe('BrowserTabsBar', () => {
     const view = renderTabs(browserState({ tabs: [tab('first'), tab('second', { active: true })], activeTabId: 'second' }), true, orientation)
     const first = screen.getByRole('tab', { name: 'Page first' })
     const second = screen.getByRole('tab', { name: 'Page second' })
-    await view.rerender({ userAttention: { id: 'attention-1', reason: 'Approve this step.', requestedAt: '2026-09-23T00:00:00.000Z', tabId: 'first' } })
+    await view.rerender({ attentionRequests: [{ id: 'attention-1', reason: 'Approve this step.', requestedAt: '2026-09-23T00:00:00.000Z', tabId: 'first' }] })
     expect(first).toHaveClass('needs-attention')
     expect(first).toHaveAccessibleDescription('Agent needs your attention: Approve this step.')
     expect(first.querySelector('.tab-attention-badge')).toBeInTheDocument()
     expect(second).not.toHaveClass('needs-attention')
-    await view.rerender({ userAttention: null })
+    await view.rerender({ attentionRequests: [] })
     expect(first).not.toHaveClass('needs-attention')
     expect(first.querySelector('.tab-attention-badge')).not.toBeInTheDocument()
     expect(first).not.toHaveAttribute('aria-description')
@@ -368,7 +368,7 @@ describe('BrowserTabsBar', () => {
     const folded = screen.getByRole('button', { name: 'Expand workspace Checkout QA, 1 tab' })
     expect(screen.queryByRole('tab', { name: 'Page review' })).toBeNull()
 
-    await view.rerender({ userAttention: { id: 'attention-1', reason: 'Approve the refund.', requestedAt: '2026-10-16T07:00:00.000Z', workspaceId: waiting.id, tabId: 'review' } })
+    await view.rerender({ attentionRequests: [{ id: 'attention-1', reason: 'Approve the refund.', requestedAt: '2026-10-16T07:00:00.000Z', workspaceId: waiting.id, tabId: 'review' }] })
     expect(folded).toHaveAccessibleName('Expand workspace Checkout QA, 1 tab, Needs you')
     expect(folded).toHaveAccessibleDescription('Agent needs your attention: Approve the refund.\n\nStaging checkout')
     expect(folded).toHaveTextContent('Checkout QA Needs you 1')
@@ -377,12 +377,12 @@ describe('BrowserTabsBar', () => {
     expect(research.closest('.workspace-tab-section')).not.toHaveClass('needs-you')
     expect(research.querySelector('.tab-group-needs-you')).toBeNull()
 
-    await view.rerender({ userAttention: { id: 'attention-2', reason: 'Pick a plan.', requestedAt: '2026-10-16T07:01:00.000Z', workspaceId: 'workspace-1' } })
+    await view.rerender({ attentionRequests: [{ id: 'attention-2', reason: 'Pick a plan.', requestedAt: '2026-10-16T07:01:00.000Z', workspaceId: 'workspace-1' }] })
     expect(folded.closest('.workspace-tab-section')).not.toHaveClass('needs-you')
     expect(research).toHaveAccessibleName('Collapse workspace Research, 1 tab, Needs you')
     expect(research.closest('.workspace-tab-section')).toHaveClass('needs-you')
 
-    await view.rerender({ userAttention: null })
+    await view.rerender({ attentionRequests: [] })
     expect(research).toHaveAccessibleName('Collapse workspace Research, 1 tab')
     expect(research.getAttribute('aria-description') ?? '').not.toContain('Agent needs your attention')
     expect(document.querySelector('.workspace-tab-section.needs-you')).toBeNull()
@@ -414,13 +414,13 @@ describe('BrowserTabsBar', () => {
     expect(row).toHaveAttribute('aria-expanded', 'true')
 
     // A workspace that needs you stays listed too, even under Settings.
-    await view.rerender({ settingsActive: true, userAttention: { id: 'attention-1', reason: 'Approve the refund.', requestedAt: '2026-10-16T07:00:00.000Z', workspaceId: 'w12', tabId: 't12' } })
+    await view.rerender({ settingsActive: true, attentionRequests: [{ id: 'attention-1', reason: 'Approve the refund.', requestedAt: '2026-10-16T07:00:00.000Z', workspaceId: 'w12', tabId: 't12' }] })
     expect(headers()).toEqual([...groups.slice(0, 10), groups[11], groups[12]].map((group) => group.name))
     expect(screen.getByRole('button', { name: 'Collapse workspace Client 12, 1 tab, Needs you' }).closest('.workspace-tab-section')).toHaveClass('needs-you')
     expect(screen.getByRole('button', { name: 'All 14 workspaces' })).not.toHaveClass('needs-you')
 
     // Keyboard navigation skips folded tabs: from the tenth workspace's tab the next is the one in view.
-    await view.rerender({ settingsActive: false, userAttention: null })
+    await view.rerender({ settingsActive: false, attentionRequests: [] })
     screen.getByRole('tab', { name: 'Page t1' }).focus()
     await userEvent.keyboard('{End}')
     expect(screen.getByRole('tab', { name: 'Page t13' })).toHaveFocus()
@@ -458,7 +458,7 @@ describe('BrowserTabsBar', () => {
     await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Show more tabs' })).not.toBeInTheDocument())
 
     // A request in a folded workspace lists it again, and the rail overflows again.
-    await view.rerender({ userAttention: { id: 'attention-1', reason: 'Approve the refund.', requestedAt: '2026-10-16T07:00:00.000Z', workspaceId: 'w14', tabId: 't14' } })
+    await view.rerender({ attentionRequests: [{ id: 'attention-1', reason: 'Approve the refund.', requestedAt: '2026-10-16T07:00:00.000Z', workspaceId: 'w14', tabId: 't14' }] })
     await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Show more tabs' })).toBeVisible())
   })
 
@@ -474,7 +474,7 @@ describe('BrowserTabsBar', () => {
     const view = renderTabs(browserState({ mcpTabGroups: [workspace(), hidden] }), true, 'vertical')
     expect(document.querySelector('[data-testid="all-workspaces"]')).toBeNull()
 
-    await view.rerender({ userAttention: { id: 'attention-1', reason: 'Approve the refund.', requestedAt: '2026-10-16T07:00:00.000Z', workspaceId: hidden.id } })
+    await view.rerender({ attentionRequests: [{ id: 'attention-1', reason: 'Approve the refund.', requestedAt: '2026-10-16T07:00:00.000Z', workspaceId: hidden.id }] })
     const row = screen.getByRole('button', { name: 'All 2 workspaces' })
     expect(row).toHaveAccessibleDescription('A workspace not listed here needs you')
     expect(row).toHaveClass('needs-you')
@@ -483,9 +483,9 @@ describe('BrowserTabsBar', () => {
     expect(document.querySelectorAll('.tab-group-label')).toHaveLength(1)
 
     // A request in a listed workspace leaves the row out.
-    await view.rerender({ userAttention: { id: 'attention-2', reason: 'Pick a plan.', requestedAt: '2026-10-16T07:01:00.000Z', workspaceId: 'workspace-1' } })
+    await view.rerender({ attentionRequests: [{ id: 'attention-2', reason: 'Pick a plan.', requestedAt: '2026-10-16T07:01:00.000Z', workspaceId: 'workspace-1' }] })
     expect(document.querySelector('[data-testid="all-workspaces"]')).toBeNull()
-    await view.rerender({ userAttention: null })
+    await view.rerender({ attentionRequests: [] })
     expect(document.querySelector('[data-testid="all-workspaces"]')).toBeNull()
   })
 
@@ -496,7 +496,7 @@ describe('BrowserTabsBar', () => {
       activeTabId: 'first',
       mcpTabGroups: [workspace(), other]
     }), true, 'vertical')
-    await view.rerender({ userAttention: { id: 'attention-1', reason: 'Confirm.', requestedAt: '2026-10-16T07:00:00.000Z', workspaceId: 'workspace-1', tabId: 'moved' } })
+    await view.rerender({ attentionRequests: [{ id: 'attention-1', reason: 'Confirm.', requestedAt: '2026-10-16T07:00:00.000Z', workspaceId: 'workspace-1', tabId: 'moved' }] })
     expect(screen.getByRole('button', { name: 'Collapse workspace Billing, 1 tab, Needs you' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Collapse workspace Research, 1 tab' })).toBeInTheDocument()
   })

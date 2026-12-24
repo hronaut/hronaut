@@ -106,8 +106,11 @@ test('the person takes a page over from its agent in the toolbar and hands it ba
 
     // Ctrl+Shift+O pressed in the page now takes it over, and the page does not get it.
     await inPage(electronApp, url, { type: 'key', keyCode: 'O', modifiers: ['control', 'shift'] })
-    const control = appWindow.getByRole('group', { name: 'You have control', exact: true })
-    await expect(control).toBeVisible()
+    // The strip under the toolbar says so and gives the tab back; the toolbar is as it was.
+    const control = appWindow.locator('[data-testid="agent-live-strip"][data-state="control"]')
+    await expect(control).toContainText('You have control')
+    await expect(prompt).toHaveCount(0)
+    await expect(appWindow.getByRole('status').filter({ hasText: 'You have control' })).toHaveCount(1)
     await expect.poll(() => appWindow.evaluate(`window.hronaut.getState().then(state => state.tabs.find(tab => tab.id === ${JSON.stringify(tabId)}))`))
       .toMatchObject({ agentPaused: true, takenOverAt: expect.any(Number) })
     expect(await pageKeys(electronApp, url)).toEqual(['O', 'O'])
@@ -129,12 +132,11 @@ test('the person takes a page over from its agent in the toolbar and hands it ba
     await expect.poll(() => appWindow.evaluate(`window.hronaut.getState().then(state => state.tabs.find(tab => tab.id === ${JSON.stringify(tabId)})?.url)`)).toBe(next)
     await expect(control).toBeVisible()
     expect((await toolbar.boundingBox())!.height).toBe(toolbarHeight)
-    expect((await address.boundingBox())!.width).toBeLessThan(addressWidth)
-    expect((await address.boundingBox())!.width).toBeGreaterThanOrEqual(520)
+    expect((await address.boundingBox())!.width).toBe(addressWidth)
 
     // Hand back resumes the agent, which reads what changed.
     await control.getByRole('button', { name: 'Hand back to Claude Code', exact: true }).click()
-    await expect(prompt).toHaveCount(0)
+    await expect(control).toHaveCount(0)
     const tabs = JSON.parse(succeeded(await client.callTool({ name: 'browser_tabs', arguments: {} }) as CallToolResult)) as Array<Record<string, unknown>>
     const handed = tabs.find((tab) => tab.id === tabId)!
     expect(handed.agentPaused).toBe(false)
@@ -149,10 +151,13 @@ test('the person takes a page over from its agent in the toolbar and hands it ba
     // Done, hand back on the agent's request for you also hands back a tab you took over, as from the live strip.
     const request = parsed(await client.callTool({ name: 'browser_request_user_attention', arguments: { tabId, reason: 'Sign in, please.' } }) as CallToolResult)
     await appWindow.evaluate(`window.hronaut.setTabAgentPaused(${JSON.stringify(tabId)}, true, { takeOver: true })`)
-    await expect(control).toBeVisible()
+    // Its request comes first in the strip, which then has one Hand back, not two.
+    const strip = appWindow.getByTestId('agent-live-strip')
+    await expect(strip).toContainText('Sign in, please.')
+    await expect(strip.getByRole('button', { name: /^Hand back/ })).toHaveCount(1)
     const waited = client.callTool({ name: 'browser_user_attention', arguments: { workspaceId, requestId: request.id, action: 'wait', timeoutMs: 30_000 } })
-    await appWindow.evaluate('window.hronaut.getUserAttention().then((request) => window.hronaut.answerUserAttention(request.id, "resolved"))')
-    await expect(prompt).toHaveCount(0)
+    await appWindow.evaluate('window.hronaut.getUserAttentions().then(([request]) => window.hronaut.answerUserAttention(request.id, "resolved"))')
+    await expect(strip).toHaveCount(0)
     await expect.poll(() => appWindow.evaluate(`window.hronaut.getState().then(state => state.tabs.find(tab => tab.id === ${JSON.stringify(tabId)}))`))
       .toMatchObject({ agentPaused: false, handedBack: { note: expect.stringContaining('handed it back') } })
     // The agent waiting on its request reads the page with the answer: what changed, and the page as it is now.

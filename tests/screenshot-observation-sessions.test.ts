@@ -91,7 +91,7 @@ it('returns no image for unchanged pixels and refuses tracking of anything but a
   const manager = fakeManager()
   const server = new McpHttpServer(manager as never, {
     host: '127.0.0.1', port: 0, version: 'test', toolSet: 'essentials',
-    showWindowInactive: () => undefined, getUserAttention: () => null, requestUserAttention: vi.fn(),
+    showWindowInactive: () => undefined, getUserAttentions: () => [], requestUserAttention: vi.fn(),
     bookmarks: {} as never, history: {} as never, siteData: {} as never
   })
   const first = new Client({ name: 'screenshot-session', version: '1' })

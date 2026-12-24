@@ -7,6 +7,17 @@ import trayAttentionIconPath from '../../../build/icons/tray-attention.png?asset
 import type { Browser } from '../browser/browser.js'
 import type { McpHttpServer } from '../mcp/server.js'
 import type { UserAttentionLifecycle } from './user-attention-lifecycle.js'
+import {
+  attentionTouched,
+  findAttention,
+  OPEN_ATTENTION_LIMIT,
+  replacedAttention,
+  shellAttention,
+  tabsInView,
+  type OpenAttention,
+  type TouchedPage,
+  type UserAttentionState
+} from './open-attention.js'
 import type { AgentPresenceSnapshot } from '../../shared/agent-presence.js'
 import { humanDecisionFromAttentionReason } from '../../shared/human-waiting.js'
 import type { MessageKey, MessageParameters } from '../../shared/i18n.js'
@@ -18,27 +29,13 @@ import type {
   UserAttentionInput,
   UserAttentionRequest
 } from '../../shared/types.js'
+import { browserState } from '../browser/browser-state/browser-state.js'
 import { selectTabAndWait } from '../browser/tab-selection/tab-selection.js'
 import { UPDATES_IPC } from '../../shared/ipc/updates.js'
 import { ATTENTION_IPC } from '../../shared/ipc/attention.js'
 import { sendTo } from '../typed-ipc.js'
 import { listMcpTabGroups } from '../browser/mcp-tab-groups/mcp-tab-groups.js'
 import { personNeededWebhook } from './person-needed-webhook-ipc.js'
-
-/**
- * The attention request still open for the user, created once by createRuntime. It shows as needs you until it is answered
- * or ends; a click or key only quiets it, which agents see as answered in status and preflight. The shell, Home, the
- * IPC handlers, agent presence and the MCP server read the fields when they run, so they always see the current
- * request.
- */
-export interface UserAttentionState {
-  /** The request still open for the user; a newer request replaces it. */
-  request: UserAttentionRequest | null
-  /** Whether the user already responded to the open request with a click or key. */
-  quiet: boolean
-  /** The human-waiting decision the open request stands for, if any. */
-  decisionId: string | undefined
-}
 
 interface TrayAttentionHost {
   /** Translates into the current interface language; read on every use because the language can change. */
@@ -55,7 +52,7 @@ interface TrayAttentionHost {
   requestQuit(): void
   /** The record of attention requests agents read; it lives as long as the app. */
   userAttentionLifecycle: Pick<UserAttentionLifecycle, 'acknowledge' | 'reconcile' | 'request' | 'supersede'>
-  /** The open request; createRuntime creates the record, and the shell, Home, the IPC handlers and agents read it too. */
+  /** The open requests; createRuntime creates the record, and the shell, the IPC handlers and agents read it too. */
   state: UserAttentionState
   agentPresenceSnapshot(): AgentPresenceSnapshot
   scheduleAgentPresencePublish(): void
@@ -79,33 +76,30 @@ function compactAttentionReason(reason: string): string {
 }
 
 /**
- * The tray icon and its menu, and how an agent's request for the user's attention shows: a pulsing tray icon, a
- * flashing window frame, a system notification and the shell's needs-you state, until the user responds or the
- * request ends. The tray, its icons, the signal timers and the agent commands still running on pages, during which a
- * key or click is not a response, live here; the open request is the UserAttentionState record createRuntime creates,
- * because other features read it.
+ * The tray icon and its menu, and how agents' requests for the user's attention show: a pulsing tray icon, a
+ * flashing window frame, a system notification and the shell's needs-you state. Requests wait side by side, each until
+ * the user answers it or it ends. The tray, its icons, the signals and the agent commands still running on pages,
+ * during which a key or click is not a response, live here; the open requests are the UserAttentionState record
+ * createRuntime creates, because other features read it.
  */
 export function createTrayAttention(host: TrayAttentionHost): {
   setTrayContextMenu(): void
-  shellUserAttention(): UserAttentionRequest | null
-  userAttentionShown(workspaces: AgentPresenceSnapshot['workspaces']): boolean
-  quietUserAttention(): void
-  endUserAttention(options?: { disposition?: 'acknowledged' | 'dismissed'; keepPending?: boolean }): void
+  shellUserAttentions(): UserAttentionRequest[]
+  userAttentionShown(id: string, workspaces: AgentPresenceSnapshot['workspaces']): boolean
+  quietUserAttention(id: string): void
+  endUserAttention(id: string, disposition?: 'acknowledged' | 'dismissed'): void
   reconcileUserAttention(state: BrowserState): void
-  acknowledgeUserAttention(): void
+  acknowledgeUserAttention(touched?: TouchedPage): void
   requestUserAttention(input: UserAttentionInput): Promise<UserAttentionRequest>
-  userAttentionForAgents(): UserAttentionRequest | null
-  openUserAttentionId(): string | null
+  userAttentionsForAgents(): UserAttentionRequest[]
+  openUserAttentionIds(): string[]
   agentMovedOn(attentionId: string): void
   noteMcpTabActivity(activity: Pick<McpTabActivity, 'activityId' | 'phase'>): void
   createTray(): boolean
 } {
   let tray: Tray | null = null
-  let attentionRequestGeneration = 0
   let attentionPulseTimer: NodeJS.Timeout | null = null
-  let attentionExpiryTimer: NodeJS.Timeout | null = null
   let attentionPulseOn = false
-  let attentionNotification: Notification | null = null
   let trayIcon: NativeImage | null = null
   let trayAttentionIcon: NativeImage | null = null
   let followingDesktopTray = false
@@ -113,47 +107,51 @@ export function createTrayAttention(host: TrayAttentionHost): {
   const activeMcpActivities = new Set<string>()
 
   /**
-   * Why the open request needs the user, as the tray and the system notification say it: a decision's fixed English
+   * Why a request needs the user, as the tray and the system notification say it: a decision's fixed English
    * line in the interface language, and any other reason as the agent wrote it. Agents keep the English line.
    */
-  function openAttentionReasonText(): string {
-    const reason = host.state.request?.reason ?? ''
-    const decision = host.state.decisionId ? humanDecisionFromAttentionReason(reason) : undefined
-    return decision ? host.text(`shell.agentCard.decisionReasons.${decision}`) : reason
+  function attentionReasonText(open: OpenAttention): string {
+    const decision = open.decisionId ? humanDecisionFromAttentionReason(open.request.reason) : undefined
+    return decision ? host.text(`shell.agentCard.decisionReasons.${decision}`) : open.request.reason
   }
 
-  /** The tray's tooltip and menu for the open request, or for none; the interface language reruns it. */
+  /** The request the tray names: the newest one the user has not responded to, or else the newest. */
+  function trayAttention(): OpenAttention | undefined {
+    return host.state.open.findLast((open) => !open.quiet) ?? host.state.open.at(-1)
+  }
+
+  /** Shows the page a request is about, which only the user asks for: a request never changes the tab by itself. */
+  function showAttention(id: string): void {
+    const open = findAttention(host.state, id)
+    if (!open) return
+    const { tabId, workspaceId } = open.request
+    host.runNativeBrowserAction('show the requested tab', async () => {
+      const target = tabId ?? (workspaceId && listMcpTabGroups(host.tabs()).find((group) => group.id === workspaceId)?.activeTabId)
+      if (target) await selectTabAndWait(host.tabs(), target)
+      if (!findAttention(host.state, id)) return
+      host.showWindow()
+      quietUserAttention(id)
+    })
+  }
+
+  /** The tray's tooltip and menu for the request it names, or for none; the interface language reruns it. */
   function setTrayContextMenu(): void {
     if (!tray || tray.isDestroyed()) return
-    tray.setToolTip(host.state.request ? host.text('native.tray.tooltipAttention', { reason: compactAttentionReason(openAttentionReasonText()) }) : 'Hronaut')
+    const open = trayAttention()
+    const reason = open ? compactAttentionReason(attentionReasonText(open)) : ''
+    tray.setToolTip(open ? host.text('native.tray.tooltipAttention', { reason }) : 'Hronaut')
     const contextMenu = Menu.buildFromTemplate([
-      ...(host.state.request
+      ...(open
         ? [
-            { label: host.text('native.tray.attention', { reason: compactAttentionReason(openAttentionReasonText()) }), enabled: false },
-            {
-              label: host.text('native.tray.showRequested'),
-              click: () => {
-                const requestedAttention = host.state.request
-                const requestedTabId = requestedAttention?.tabId
-                if (requestedAttention && requestedTabId) {
-                  host.runNativeBrowserAction('show the requested tab', async () => {
-                    await selectTabAndWait(host.tabs(), requestedTabId)
-                    if (host.state.request?.id !== requestedAttention.id) return
-                    host.showWindow()
-                    quietUserAttention()
-                  })
-                  return
-                }
-                host.showWindow()
-                quietUserAttention()
-              }
-            },
+            { label: host.text('native.tray.attention', { reason }), enabled: false },
+            { label: host.text('native.tray.showRequested'), click: () => showAttention(open.request.id) },
             {
               label: host.text('native.tray.dismissAttention'),
               click: () => {
-                // Dismissing leaves a decision open, so it is not an answer to one.
-                if (host.state.request && !host.state.decisionId) host.mcpServer()?.recordAgentAnswer(host.state.request!.id, 'dismissed')
-                endUserAttention({ disposition: 'dismissed' })
+                // The request can end while the menu is open. Dismissing leaves a decision open, so it is not an answer to one.
+                if (!findAttention(host.state, open.request.id)) return
+                if (!open.decisionId) host.mcpServer()?.recordAgentAnswer(open.request.id, 'dismissed')
+                endUserAttention(open.request.id, 'dismissed')
               }
             },
             { type: 'separator' as const }
@@ -184,82 +182,98 @@ export function createTrayAttention(host: TrayAttentionHost): {
     tray.setImage(attentionPulseOn ? trayAttentionIcon : trayIcon)
   }
 
-  /** The open request as the shell shows it, marked when it belongs to a human-waiting decision. */
-  function shellUserAttention(): UserAttentionRequest | null {
-    if (!host.state.request) return null
-    return { ...host.state.request!, ...(host.state.decisionId ? { humanWaitingDecisionId: host.state.decisionId } : {}) }
+  /** The open requests as the shell shows them, oldest first. */
+  function shellUserAttentions(): UserAttentionRequest[] {
+    return host.state.open.map(shellAttention)
   }
 
+  function publishUserAttentions(): void {
+    const window = host.mainWindow()
+    if (window && !window.webContents.isDestroyed()) sendTo(window.webContents, ATTENTION_IPC.changed, shellUserAttentions())
+    host.scheduleAgentPresencePublish()
+    setTrayContextMenu()
+  }
+
+  function closeNotification(open: OpenAttention): void {
+    open.notification?.close()
+    open.notification = undefined
+  }
+
+  /** Stops the pulse, the flash and every notification. */
   function stopAttentionSignals(): void {
-    attentionNotification?.close()
-    attentionNotification = null
-    if (attentionPulseTimer) clearInterval(attentionPulseTimer)
+    for (const open of host.state.open) closeNotification(open)
+    if (!attentionPulseTimer) return
+    clearInterval(attentionPulseTimer)
     attentionPulseTimer = null
     attentionPulseOn = false
     host.mainWindow()?.flashFrame(false)
     if (tray && !tray.isDestroyed() && trayIcon) tray.setImage(trayIcon)
   }
 
-  /** Whether an agent's avatar shows the open request, so that its card can answer it. */
-  function userAttentionShown(workspaces: AgentPresenceSnapshot['workspaces']): boolean {
-    const workspaceId = host.state.request?.workspaceId
+  /** Whether an agent's avatar shows the request, so that its card can answer it. */
+  function userAttentionShown(id: string, workspaces: AgentPresenceSnapshot['workspaces']): boolean {
+    const workspaceId = findAttention(host.state, id)?.request.workspaceId
     return Boolean(workspaceId && workspaces[workspaceId]?.some((agent) => agent.state === 'needs-you'))
   }
 
   /**
-   * The user responded with a click or key: stop the pulse, flash and notification, and let agents
-   * see the request as answered. It still shows as needs you until it is answered or ends; without an
-   * avatar whose card can answer it, the response ends it, as it always did.
+   * The user responded to this request with a click or key: its signals stop and agents see it as answered. It still
+   * shows as needs you until it is answered or ends; without an avatar whose card can answer it, the response ends it.
    */
-  function quietUserAttention(): void {
-    if (!host.state.request || host.state.quiet) return
-    if (!userAttentionShown(host.agentPresenceSnapshot().workspaces)) {
-      endUserAttention()
+  function quietUserAttention(id: string): void {
+    const open = findAttention(host.state, id)
+    if (!open || open.quiet) return
+    if (!userAttentionShown(id, host.agentPresenceSnapshot().workspaces)) {
+      endUserAttention(id)
       return
     }
-    host.state.quiet = true
-    host.userAttentionLifecycle.acknowledge(host.state.request!.id, 'acknowledged')
-    stopAttentionSignals()
+    open.quiet = true
+    host.userAttentionLifecycle.acknowledge(id, 'acknowledged')
+    closeNotification(open)
+    if (host.state.open.every((other) => other.quiet)) stopAttentionSignals()
+    setTrayContextMenu()
   }
 
-  /**
-   * The request ended: answered, dismissed, expired, replaced, or its tab, workspace or decision is gone.
-   * keepPending leaves another agent's request that is still waiting for its tab to wake to arrive,
-   * for an end that is about this request alone.
-   */
-  function endUserAttention(options: { disposition?: 'acknowledged' | 'dismissed'; keepPending?: boolean } = {}): void {
-    if (host.state.request) host.userAttentionLifecycle.acknowledge(host.state.request!.id, options.disposition ?? 'acknowledged')
-    if (!options.keepPending) attentionRequestGeneration += 1
-    host.state.decisionId = undefined
-    host.state.quiet = false
-    if (attentionExpiryTimer) clearTimeout(attentionExpiryTimer)
-    attentionExpiryTimer = null
-    attentionNotification?.close()
-    attentionNotification = null
-    if (!host.state.request && !attentionPulseTimer) return
-    host.state.request = null
-    if (host.mainWindow() && !host.mainWindow()!.webContents.isDestroyed()) sendTo(host.mainWindow()!.webContents, ATTENTION_IPC.changed, null)
-    host.scheduleAgentPresencePublish()
-    stopAttentionSignals()
-    setTrayContextMenu()
+  /** Takes a request out of the open ones; the others keep waiting, and the signals stop once none needs a response. */
+  function removeAttention(open: OpenAttention): void {
+    clearTimeout(open.expiryTimer)
+    closeNotification(open)
+    host.state.open.splice(host.state.open.indexOf(open), 1)
+    if (host.state.open.every((other) => other.quiet)) stopAttentionSignals()
+  }
+
+  /** The request ended: answered, dismissed, expired, or its tab, workspace or decision is gone. */
+  function endUserAttention(id: string, disposition: 'acknowledged' | 'dismissed' = 'acknowledged'): void {
+    const open = findAttention(host.state, id)
+    if (!open) return
+    host.userAttentionLifecycle.acknowledge(id, disposition)
+    removeAttention(open)
+    publishUserAttentions()
   }
 
   function reconcileUserAttention(state: BrowserState): void {
     host.userAttentionLifecycle.reconcile(state.tabs, state.mcpTabGroups.map(workspace => workspace.id))
-    const request = host.state.request
-    if (!request) return
-    const workspaceExists = !request.workspaceId
-      || state.mcpTabGroups.some((workspace) => workspace.id === request.workspaceId)
-    const requestedTab = request.tabId
-      ? state.tabs.find((tab) => tab.id === request.tabId)
-      : undefined
-    const tabExistsInTargetWorkspace = !request.tabId
-      || Boolean(requestedTab && (!request.workspaceId || requestedTab.mcpGroupId === request.workspaceId))
-    if (!workspaceExists || !tabExistsInTargetWorkspace) endUserAttention()
+    for (const { request } of [...host.state.open]) {
+      const workspaceExists = !request.workspaceId
+        || state.mcpTabGroups.some((workspace) => workspace.id === request.workspaceId)
+      const requestedTab = request.tabId
+        ? state.tabs.find((tab) => tab.id === request.tabId)
+        : undefined
+      const tabExistsInTargetWorkspace = !request.tabId
+        || Boolean(requestedTab && (!request.workspaceId || requestedTab.mcpGroupId === request.workspaceId))
+      if (!workspaceExists || !tabExistsInTargetWorkspace) endUserAttention(request.id)
+    }
   }
 
-  function acknowledgeUserAttention(): void {
-    if (activeMcpActivities.size === 0) quietUserAttention()
+  /**
+   * The user clicked or pressed a key, in this page or else in the shell: they are here, so the signals stop, and the
+   * requests about what they have in view count as responded to. A request about another page goes on waiting.
+   */
+  function acknowledgeUserAttention(touched?: TouchedPage): void {
+    if (activeMcpActivities.size > 0 || host.state.open.length === 0) return
+    stopAttentionSignals()
+    const pages = touched ? [touched] : tabsInView(browserState(host.tabs()))
+    for (const open of [...host.state.open]) if (attentionTouched(open.request, pages)) quietUserAttention(open.request.id)
   }
 
   /** An agent command started or settled on a page, as the MCP server reports its tab activity. */
@@ -286,8 +300,39 @@ export function createTrayAttention(host: TrayAttentionHost): {
     })
   }
 
+  /** Pulses the tray icon and flashes the window's frame until the user responds. */
+  function startAttentionSignals(): void {
+    if (attentionPulseTimer) clearInterval(attentionPulseTimer)
+    attentionPulseTimer = setInterval(renderAttentionPulse, 650)
+    attentionPulseTimer.unref()
+    attentionPulseOn = false
+    renderAttentionPulse()
+    host.mainWindow()?.flashFrame(true)
+  }
+
+  function notifyAttention(open: OpenAttention): void {
+    if (!Notification.isSupported()) return
+    try {
+      // The shell plays the attention sound the person picked; the notification's own sound would double it.
+      const notification = new Notification({
+        title: 'Hronaut',
+        body: open.request.notificationMessage || attentionReasonText(open),
+        silent: host.settings().attentionSound
+      })
+      open.notification = notification
+      notification.on('click', () => showAttention(open.request.id))
+      notification.show()
+    } catch (error) {
+      console.error('[attention] Failed to show system notification:', error)
+    }
+  }
+
+  /**
+   * Opens a request beside the ones already waiting. It replaces only what the same agent asked about the same page or
+   * workspace before, and never changes the tab or the focus: the user goes there when they choose.
+   */
   async function requestUserAttention(input: UserAttentionInput): Promise<UserAttentionRequest> {
-    const requestGeneration = ++attentionRequestGeneration
+    if (input.expiresAt !== undefined && (!Number.isSafeInteger(input.expiresAt) || input.expiresAt <= Date.now())) throw new Error('User attention request expired')
     const request: UserAttentionRequest = {
       id: randomUUID(),
       reason: input.reason.replace(/\s+/g, ' ').trim(),
@@ -296,80 +341,43 @@ export function createTrayAttention(host: TrayAttentionHost): {
       ...(input.workspaceId && { workspaceId: input.workspaceId }),
       ...(input.tabId && { tabId: input.tabId })
     }
-    if (input.tabId) await selectTabAndWait(host.tabs(), input.tabId, { focus: false })
-    if (requestGeneration !== attentionRequestGeneration) {
-      throw new Error('User attention request was superseded by a newer request.')
+    const replaced = replacedAttention(host.state, input) ?? (host.state.open.length >= OPEN_ATTENTION_LIMIT ? host.state.open[0] : undefined)
+    if (replaced) {
+      host.userAttentionLifecycle.supersede(replaced.request.id)
+      removeAttention(replaced)
     }
-    if (input.expiresAt !== undefined && (!Number.isSafeInteger(input.expiresAt) || input.expiresAt <= Date.now())) throw new Error('User attention request expired')
     if (input.workspaceId && !input.humanWaitingDecisionId) host.userAttentionLifecycle.request(request)
-    else host.userAttentionLifecycle.supersede()
-    host.state.request = request
-    host.state.quiet = false
-    host.state.decisionId = input.humanWaitingDecisionId
-    attentionNotification?.close()
-    attentionNotification = null
-    if (host.mainWindow() && !host.mainWindow()!.webContents.isDestroyed()) sendTo(host.mainWindow()!.webContents, ATTENTION_IPC.changed, shellUserAttention())
-    host.scheduleAgentPresencePublish()
-    if (attentionExpiryTimer) clearTimeout(attentionExpiryTimer)
-    attentionExpiryTimer = null
-    const attentionExpiresAt = input.expiresAt ?? (input.workspaceId && !input.humanWaitingDecisionId ? Date.now() + 86_400_000 : undefined)
-    if (attentionExpiresAt !== undefined) {
-      attentionExpiryTimer = setTimeout(() => {
-        if (host.state.request?.id === request.id) endUserAttention({ keepPending: true })
-      }, Math.min(86_400_000, Math.max(1, attentionExpiresAt - Date.now())))
-      attentionExpiryTimer.unref()
+    const open: OpenAttention = { request, quiet: false, decisionId: input.humanWaitingDecisionId, askedBy: input.askedBy }
+    host.state.open.push(open)
+    const expiresAt = input.expiresAt ?? (input.workspaceId && !input.humanWaitingDecisionId ? Date.now() + 86_400_000 : undefined)
+    if (expiresAt !== undefined) {
+      open.expiryTimer = setTimeout(() => endUserAttention(request.id), Math.min(86_400_000, Math.max(1, expiresAt - Date.now())))
+      open.expiryTimer.unref()
     }
-    if (attentionPulseTimer) clearInterval(attentionPulseTimer)
-    attentionPulseTimer = setInterval(renderAttentionPulse, 650)
-    attentionPulseTimer.unref()
-    attentionPulseOn = false
-    renderAttentionPulse()
-    host.mainWindow()?.flashFrame(true)
-    setTrayContextMenu()
-    if (host.mainWindow() && !host.mainWindow()!.webContents.isDestroyed()) {
-      sendTo(host.mainWindow()!.webContents, ATTENTION_IPC.requested)
-    }
+    startAttentionSignals()
+    publishUserAttentions()
+    const window = host.mainWindow()
+    if (window && !window.webContents.isDestroyed()) sendTo(window.webContents, ATTENTION_IPC.requested)
     messagePersonElsewhere(request, input)
-    if (Notification.isSupported()) {
-      try {
-        // The shell plays the attention sound the person picked; the notification's own sound would double it.
-        const notification = new Notification({
-          title: 'Hronaut',
-          body: request.notificationMessage || openAttentionReasonText(),
-          silent: host.settings().attentionSound
-        })
-        attentionNotification = notification
-        notification.on('click', () => {
-          if (host.state.request?.id !== request.id) return
-          host.runNativeBrowserAction('show the requested tab', async () => {
-            if (request.tabId) await selectTabAndWait(host.tabs(), request.tabId)
-            if (host.state.request?.id !== request.id) return
-            host.showWindow()
-            quietUserAttention()
-          })
-        })
-        notification.show()
-      } catch (error) {
-        console.error('[attention] Failed to show system notification:', error)
-      }
-    }
+    notifyAttention(open)
     return { ...request }
   }
 
-  /** The request agents see in status and preflight, as a copy: open and not yet answered by a click or key. */
-  function userAttentionForAgents(): UserAttentionRequest | null {
-    return host.state.request && !host.state.quiet ? { ...host.state.request } : null
+  /** The requests agents see in status and preflight, as copies, oldest first: open and not yet answered by a click or key. */
+  function userAttentionsForAgents(): UserAttentionRequest[] {
+    return host.state.open.filter((open) => !open.quiet).map((open) => ({ ...open.request }))
   }
 
-  /** The id of the request still open for the user, which agents see as needs you even once it is quiet. */
-  function openUserAttentionId(): string | null {
-    return host.state.request?.id ?? null
+  /** The ids of the requests still open for the user, which agents see as needs you even once they are quiet. */
+  function openUserAttentionIds(): string[] {
+    return host.state.open.map((open) => open.request.id)
   }
 
-  /** The agent that asked for the open plain request acted on a page in its workspace again. */
+  /** The agent that asked for this plain request acted on a page in its workspace again. */
   function agentMovedOn(attentionId: string): void {
     // After the user responded, the agent acting again on a page ends its own request.
-    if (host.state.request?.id === attentionId && host.state.quiet && !host.state.decisionId) endUserAttention({ keepPending: true })
+    const open = findAttention(host.state, attentionId)
+    if (open?.quiet && !open.decisionId) endUserAttention(attentionId)
   }
 
   function createTray(): boolean {
@@ -425,15 +433,15 @@ export function createTrayAttention(host: TrayAttentionHost): {
 
   return {
     setTrayContextMenu,
-    shellUserAttention,
+    shellUserAttentions,
     userAttentionShown,
     quietUserAttention,
     endUserAttention,
     reconcileUserAttention,
     acknowledgeUserAttention,
     requestUserAttention,
-    userAttentionForAgents,
-    openUserAttentionId,
+    userAttentionsForAgents,
+    openUserAttentionIds,
     agentMovedOn,
     noteMcpTabActivity,
     createTray

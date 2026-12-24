@@ -23,7 +23,7 @@ type Translate = (key: string, parameters?: Record<string, unknown>, plural?: nu
 export interface CommandPaletteSearchOptions extends Omit<WorkspaceNavigation, 'state'> {
   state: Readonly<Ref<BrowserState>>
   history: Readonly<Ref<readonly BrowserHistoryEntry[]>>
-  userAttention: Readonly<Ref<Pick<UserAttentionRequest, 'tabId' | 'workspaceId'> | null | undefined>>
+  attentionRequests: Readonly<Ref<readonly Pick<UserAttentionRequest, 'tabId' | 'workspaceId'>[]>>
   /** Agents seen in each workspace; without it, workspaces show no agent status. */
   presence?: Readonly<Ref<AgentPresenceSnapshot>>
   translate: Translate
@@ -43,7 +43,7 @@ export function useCommandPaletteSearch(options: CommandPaletteSearchOptions) {
   const workspaces = computed(() => workspaceSwitcherEntries(
     options.state.value,
     options.presence?.value.workspaces ?? {},
-    options.userAttention.value,
+    options.attentionRequests.value,
     t('shell.agents.unnamed')
   ))
   const settings = computed(() => SETTINGS_NAVIGATION.map((item) => ({

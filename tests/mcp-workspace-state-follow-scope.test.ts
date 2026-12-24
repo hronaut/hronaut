@@ -171,7 +171,7 @@ describe('browser state returned by a workspace tool', () => {
     vi.mocked(mcpGroupTabState).mockImplementation((_browser, _workspaceId, id) => tabs.find((entry) => entry.id === id && entry.mcpGroupId === workspaceId) as never)
     server = new McpHttpServer(manager as never, {
       host: '127.0.0.1', port: 0, version: 'test', toolSet: 'complete',
-      showWindowInactive: () => undefined, getUserAttention: () => null, requestUserAttention: vi.fn(),
+      showWindowInactive: () => undefined, getUserAttentions: () => [], requestUserAttention: vi.fn(),
       bookmarks: {} as never, history: {} as never, siteData: {} as never
     })
     client = new Client({ name: 'follow-scope', version: '1' })

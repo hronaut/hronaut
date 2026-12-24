@@ -7,7 +7,7 @@ import type { McpActionTracker } from './mcp/action-tracker.js'
 import type { WorkspaceNavigationDecision } from './browser/workspace-navigation-policy.js'
 import type { HumanWaitingService } from './mcp/human-waiting-service.js'
 import type { TaskRunService } from './mcp/task-run-service.js'
-import type { UserAttentionState } from './attention/tray-attention.js'
+import type { UserAttentionState } from './attention/open-attention.js'
 import { humanWaitingDecisionOpen } from '../shared/human-waiting.js'
 import type { BrowserWorkspaceNavigationAuditSource } from '../shared/types.js'
 
@@ -49,10 +49,10 @@ interface AgentServicesHost {
   state: AgentServicesState
   /** The agent commands in flight, whose admitted dispatches a changed capability profile invalidates. */
   mcpActionTracker: Pick<McpActionTracker, 'invalidatePendingDispatches'>
-  /** The attention request open for the person, which ends with the decision it stands for. */
-  userAttention: Pick<UserAttentionState, 'request' | 'decisionId'>
-  /** Ends the open attention request. */
-  endUserAttention(options: { keepPending: boolean }): void
+  /** The attention requests open for the person; one that stands for a decision ends with it. */
+  userAttention: UserAttentionState
+  /** Ends an open attention request. */
+  endUserAttention(id: string): void
 }
 
 /**
@@ -67,10 +67,11 @@ export function createAgentServices(host: AgentServicesHost): {
   host.state.capabilityProfiles.followAuthority(() => host.mcpActionTracker.invalidatePendingDispatches())
   host.state.humanWaiting.onSaved((records) => {
     // A decision's request ends with the decision, however it ends.
-    const decisionId = host.userAttention.decisionId
-    if (!decisionId || !host.userAttention.request) return
-    const record = records.find((candidate) => candidate.id === decisionId)
-    if (!record || !humanWaitingDecisionOpen(record.state)) host.endUserAttention({ keepPending: true })
+    for (const { decisionId, request } of [...host.userAttention.open]) {
+      if (!decisionId) continue
+      const record = records.find((candidate) => candidate.id === decisionId)
+      if (!record || !humanWaitingDecisionOpen(record.state)) host.endUserAttention(request.id)
+    }
   })
 
   /** Records a workspace's site access decision in its audit receipts. */

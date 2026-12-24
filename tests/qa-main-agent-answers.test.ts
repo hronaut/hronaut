@@ -14,7 +14,7 @@ const claude = { id: 'session-claude', name: 'Claude Code' }
 const cursor = { id: 'session-cursor', name: 'Cursor' }
 
 function context(overrides: Partial<AgentPresenceContext> = {}): AgentPresenceContext {
-  return { workspaceOpen: () => true, currentAttentionId: null, tabInWorkspace: () => true, ...overrides }
+  return { workspaceOpen: () => true, openAttentionIds: new Set(), tabInWorkspace: () => true, ...overrides }
 }
 
 /** A finished tool call, so the agent is seen working in the workspace. */
@@ -96,7 +96,7 @@ describe('recording your answer to an agent', () => {
     registry.recordAttention(claude, workspace, 'attention-1', undefined, 2_000)
     registry.recordAttention(cursor, workspace, 'attention-2', undefined, 2_500)
     // Only the newer request is current, so the older one no longer shows as needs you.
-    const shown = registry.derive(2_600, context({ currentAttentionId: 'attention-2' }))[workspace]
+    const shown = registry.derive(2_600, context({ openAttentionIds: new Set(['attention-2']) }))[workspace]
     expect(shown?.map((agent) => agent.name)).toEqual(['Cursor', 'Claude Code'])
     expect(shown?.map((agent) => agent.state)[1]).not.toBe('needs-you')
     expect(registry.recordAnswer('attention-1', 'approved', 3_000, 3_000)).toBe(true)

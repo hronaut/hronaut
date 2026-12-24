@@ -60,10 +60,10 @@ export interface McpHttpServerOptions {
   version: string
   toolSet?: McpToolSet
   showWindowInactive: () => void
-  /** The request agents see in status and preflight: open and not yet answered by a click or key. */
-  getUserAttention: () => UserAttentionRequest | null
-  /** The id of the request still open for the user, shown as needs you. Defaults to getUserAttention. */
-  getOpenUserAttentionId?: () => string | null
+  /** The requests agents see in status and preflight, oldest first: open and not yet answered by a click or key. */
+  getUserAttentions: () => UserAttentionRequest[]
+  /** The ids of the requests still open for the user, shown as needs you. Defaults to getUserAttentions. */
+  getOpenUserAttentionIds?: () => string[]
   /** The agent that asked for this plain request has since acted on a page in its workspace. */
   onAgentMovedOn?: (attentionId: string) => void
   requestUserAttention: (request: UserAttentionInput) => Promise<UserAttentionRequest>
@@ -412,9 +412,9 @@ export class McpHttpServer {
             taskRuns: this.options.taskRuns,
             userAttentionLifecycle: this.options.userAttentionLifecycle,
             showWindowInactive: this.options.showWindowInactive,
-            getUserAttention: this.options.getUserAttention,
+            getUserAttentions: this.options.getUserAttentions,
             requestUserAttention: async (input) => {
-              const attention = await this.options.requestUserAttention({ ...input, agentName: client.name })
+              const attention = await this.options.requestUserAttention({ ...input, agentName: client.name, askedBy: client.id })
               this.recordAgentAttention(client, input, attention)
               return attention
             },
@@ -482,7 +482,7 @@ export class McpHttpServer {
   getAgentPresence(monotonicNow = performance.now()): Record<string, AgentPresence[]> {
     return this.agentPresence.derive(monotonicNow, {
       workspaceOpen: (workspaceId) => this.manager.isOpenAgentWorkspace(workspaceId),
-      currentAttentionId: this.options.getOpenUserAttentionId ? this.options.getOpenUserAttentionId() : this.options.getUserAttention()?.id ?? null,
+      openAttentionIds: new Set(this.options.getOpenUserAttentionIds?.() ?? this.options.getUserAttentions().map((request) => request.id)),
       tabInWorkspace: (workspaceId, tabId) => tabBelongsToMcpGroup(this.manager, workspaceId, tabId)
     })
   }
@@ -665,7 +665,7 @@ export class McpHttpServer {
   }
 
   private trackAgentCall(call: AgentCall, client: McpClientActivity, workspaceId: string): void {
-    let movedOn: string | undefined
+    let movedOn: string[] = []
     try {
       const tabInWorkspace = (tabId: string): boolean => tabBelongsToMcpGroup(this.manager, workspaceId, tabId)
       movedOn = this.agentPresence.track({ id: client.id, name: client.name }, workspaceId, call, performance.now(), tabInWorkspace)
@@ -686,9 +686,9 @@ export class McpHttpServer {
         this.agentStepThumbnails.request(step.tabId, { sessionId: client.id, workspaceId, stepId: step.id })
       }
     }
-    if (movedOn) {
+    for (const attentionId of movedOn) {
       try {
-        this.options.onAgentMovedOn?.(movedOn)
+        this.options.onAgentMovedOn?.(attentionId)
       } catch (error) {
         console.error('[mcp] Failed to end an answered attention request:', error)
       }

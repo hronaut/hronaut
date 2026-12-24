@@ -87,7 +87,7 @@ it('finishes an agent\'s click during which the computer\'s clock is set forward
   }
   const server = new McpHttpServer(manager as never, {
     host: '127.0.0.1', port: 0, version: 'test', toolSet: 'essentials',
-    showWindowInactive: () => undefined, getUserAttention: () => null, requestUserAttention: vi.fn(),
+    showWindowInactive: () => undefined, getUserAttentions: () => [], requestUserAttention: vi.fn(),
     bookmarks: {} as never, history: {} as never, siteData: {} as never
   })
   const client = new Client({ name: 'clock-step-test', version: '1' })

@@ -89,7 +89,7 @@ test('the full-page view gives the page the window and brings the chrome back at
     await expect(strip.getByText('Check the total.', { exact: true })).toBeVisible()
     const stripHeight = (await appWindow.locator('.agent-live-strip').boundingBox())!.height
     await expect.poll(() => pageBounds(electronApp, url)).toEqual({ ...normal, y: normal.y + stripHeight, height: normal.height - stripHeight })
-    await appWindow.evaluate('window.hronaut.getUserAttention().then((request) => window.hronaut.answerUserAttention(request.id, "resolved"))')
+    await appWindow.evaluate('window.hronaut.getUserAttentions().then(([request]) => window.hronaut.answerUserAttention(request.id, "resolved"))')
     await expect(shell).toHaveClass(/full-page-concealed/)
 
     // The same keys pressed in the website leave the view.

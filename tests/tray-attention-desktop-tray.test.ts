@@ -53,7 +53,7 @@ function trayAttention() {
     text: (key: string) => key, showWindow, mainWindow: () => null, tabs: () => null, mcpServer: () => null,
     runNativeBrowserAction: vi.fn(), checkForUpdates: vi.fn(), requestQuit: vi.fn(),
     userAttentionLifecycle: { acknowledge: vi.fn(), reconcile: vi.fn(), request: vi.fn(), supersede: vi.fn() },
-    state: { request: null, quiet: false, decisionId: undefined },
+    state: { open: [] },
     agentPresenceSnapshot: vi.fn(), scheduleAgentPresencePublish: vi.fn(),
     settings: () => ({ hideInTray: false }), setSettings: vi.fn(), publishSettings: vi.fn(), updateSettings: vi.fn()
   }

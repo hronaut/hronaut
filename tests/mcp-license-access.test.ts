@@ -25,7 +25,7 @@ it('checks licensing before each tool handler, while allowing discovery and reac
   const server = new McpHttpServer({ listMcpTabGroups: listWorkspaces } as never, {
     host: '127.0.0.1', port: 0, version: 'test', authorizeAutomation,
     showWindowInactive: () => undefined,
-    getUserAttention: () => null,
+    getUserAttentions: () => [],
     requestUserAttention: async (request) => ({ ...request, id: 'request', requestedAt: new Date().toISOString() }),
     bookmarks: {} as never, history: {} as never, siteData: {} as never
   })
@@ -62,7 +62,7 @@ it('rechecks entitlement after admission before dispatch without repeating an ad
     authorizeAutomation: async () => { entitled = false },
     assertAutomationAccess,
     showWindowInactive: () => undefined,
-    getUserAttention: () => null,
+    getUserAttentions: () => [],
     requestUserAttention: async (request) => ({ ...request, id: 'request', requestedAt: new Date().toISOString() }),
     bookmarks: {} as never, history: {} as never, siteData: {} as never
   })

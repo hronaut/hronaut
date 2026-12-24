@@ -62,6 +62,7 @@ function model(overrides: Partial<SidebarOverlayModel> = {}): SidebarOverlayMode
       allTabsMuted: false,
       settingsActive: false,
       workspaceSwitcherOpen: false,
+      attentions: [],
       collapsedWorkspaceIds: [],
       agents: {},
       scrollTop: 0

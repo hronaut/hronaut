@@ -1271,6 +1271,7 @@ export const itIT: MessageSchema = {
     },
     mcp: {
       settling: 'Agenti in pausa · {count} in completamento',
+      showWaitingAgent: 'Vai all’agente che ha bisogno di te',
       pauseGuidance: 'I nuovi comandi sono bloccati e le concessioni di scrittura delle aree di lavoro sono revocate. La pausa non annulla le azioni già inviate. Esamina la pagina visibile, riprendi gli agenti, quindi rivendica di nuovo la proprietà di scrittura prima di continuare.',
       copied: 'URL MCP copiato',
       starting: 'Avvio di MCP',

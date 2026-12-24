@@ -1,3 +1,4 @@
+import { findDecisionAttention, type UserAttentionState } from './attention/open-attention.js'
 import type {
   BrowserWindow,
   OpenDialogOptions,
@@ -19,8 +20,7 @@ import { isBrowserTabGroupColor } from '../shared/tab-groups.js'
 import type {
   BrowserTabGroupUpdate,
   BrowserWorkspaceCreateOptions,
-  BrowserWorkspaceStorageTransferOptions,
-  UserAttentionRequest
+  BrowserWorkspaceStorageTransferOptions
 } from '../shared/types.js'
 import { parseWorkspaceTemplate, WORKSPACE_TEMPLATE_ERRORS } from '../shared/workspace-template.js'
 import { closeWorkspaceForPerson, restoreSavedTabGroup, saveAndCloseTabGroup, deleteSavedTabGroup } from './browser/workspace-archive/workspace-archive.js'
@@ -46,15 +46,13 @@ interface WorkspacesIpcHost {
   tabs(): Browser
   /** Decisions agents wait on in a workspace; null until the MCP services start. */
   humanWaiting(): Pick<HumanWaitingService, 'list' | 'change'> | null
-  /** The attention request the shell shows now; read on every check because a newer request replaces it. */
-  userAttention(): Pick<UserAttentionRequest, 'id' | 'workspaceId'> | null
-  /** The human-waiting decision the current attention request stands for, if any. */
-  attentionDecisionId(): string | undefined
+  /** The attention requests open now, some of which stand for a decision. */
+  userAttention: UserAttentionState
   mcpServer(): Pick<McpHttpServer, 'recordAgentDecisionAnswer'> | null
-  /** The person answered the attention request: its signals stop, but it still shows until it ends. */
-  quietUserAttention(): void
-  /** Ends the attention request the shell shows. */
-  endUserAttention(): void
+  /** The person responded to an open request: its signals stop, but it still shows until it ends. */
+  quietUserAttention(id: string): void
+  /** Ends an open request. */
+  endUserAttention(id: string): void
   mainWindow(): BrowserWindow | null
   /** Electron's `dialog.showOpenDialog` on the given window. */
   showOpenDialog(window: BrowserWindow, options: OpenDialogOptions): Promise<OpenDialogReturnValue>
@@ -136,15 +134,15 @@ export function registerWorkspacesIpc(host: WorkspacesIpcHost): void {
       }
       checkpointId = report.checkpointId
     }
-    const attentionId = host.userAttention()?.workspaceId === workspaceId && host.attentionDecisionId() === id ? host.userAttention()!.id : undefined
+    const attentionId = findDecisionAttention(host.userAttention, workspaceId, id)?.request.id
     const record = await host.humanWaiting()!.change(workspaceId, id, revision, action, authorize, validateFresh, trustedConfirmation, { note: answerNote })
-    // The agent that asked sees how you answered in its steps, even when its request ended or another one replaced it.
+    // The agent that asked sees how you answered in its steps, even when its request ended.
     if (action !== 'acknowledge' && !humanWaitingDecisionOpen(record.state)) {
       host.mcpServer()?.recordAgentDecisionAnswer(workspaceId, id, agentAnswerForDecision(record.decision, action))
     }
-    if (attentionId && host.userAttention()?.id === attentionId) {
-      if (humanWaitingDecisionOpen(record.state)) host.quietUserAttention()
-      else host.endUserAttention()
+    if (attentionId) {
+      if (humanWaitingDecisionOpen(record.state)) host.quietUserAttention(attentionId)
+      else host.endUserAttention(attentionId)
     }
     return record
   })

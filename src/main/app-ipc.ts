@@ -7,7 +7,8 @@ import type { TakeOverOffers } from './agents/take-over-offers.js'
 import type { AppQuitState } from './app-lifecycle.js'
 import { registerAppRestartIpc } from './app-restart.js'
 import { registerAttentionIpc } from './attention/attention-ipc.js'
-import type { createTrayAttention, UserAttentionState } from './attention/tray-attention.js'
+import type { UserAttentionState } from './attention/open-attention.js'
+import type { createTrayAttention } from './attention/tray-attention.js'
 import type { UserAttentionLifecycle } from './attention/user-attention-lifecycle.js'
 import type { BookmarksAndHistoryState, createBookmarksAndHistory } from './bookmarks-history/bookmarks-and-history.js'
 import { registerBookmarksFileIpc } from './bookmarks-history/bookmarks-file-ipc.js'
@@ -176,7 +177,7 @@ export function registerAppIpc(services: AppIpcServices): void {
   } = services.shellOverlays
   const { showWindow, sendToPanelWindow } = services.shellWindows
   const { currentBrowsingDataSiteSummary, clearWebsiteData } = services.siteData
-  const { shellUserAttention, quietUserAttention, endUserAttention } = services.trayAttention
+  const { shellUserAttentions, quietUserAttention, endUserAttention } = services.trayAttention
   const { assertWalletPageSender, currentWalletServiceStatus, generateWallet } = services.wallets
   const { applyTheme, applyInterfaceScale } = services.windowAppearance
 
@@ -238,9 +239,8 @@ export function registerAppIpc(services: AppIpcServices): void {
   })
   registerAttentionIpc(ipc, {
     assertMainShellSender,
-    shellUserAttention,
-    userAttention: () => userAttentionState.request,
-    attentionDecisionId: () => userAttentionState.decisionId,
+    shellUserAttentions,
+    userAttention: userAttentionState,
     userAttentionLifecycle: () => userAttentionLifecycle,
     mcpServer: () => mcpRuntime.server,
     endUserAttention,
@@ -314,8 +314,7 @@ export function registerAppIpc(services: AppIpcServices): void {
     handleBrowserIpc,
     tabs,
     humanWaiting: () => agentServices.humanWaiting,
-    userAttention: () => userAttentionState.request,
-    attentionDecisionId: () => userAttentionState.decisionId,
+    userAttention: userAttentionState,
     mcpServer: () => mcpRuntime.server,
     quietUserAttention,
     endUserAttention,
