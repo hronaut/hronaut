@@ -265,13 +265,13 @@ describe('The request that still waits for you (#873)', () => {
 })
 
 describe('Live activity avatars (#873)', () => {
-  it('uses the connected agent\'s initial, else the first character of its name, else the unnamed agent\'s', async () => {
+  it('uses the connected agent\'s initials, else the first letters of its name, else the unnamed agent\'s', async () => {
     await mountFeed([
       entry('c', 'shop', { agentKey: 'claude', agentName: 'Claude Code' }),
       entry('b', 'shop', { agentKey: 'bot', agentName: '🤖 helper', step: 'read' }),
       entry('a', 'shop', { agentKey: 'blank', agentName: '  ', step: 'hover' })
     ], { dashboard: { agents: [agent('claude', 'Claude Code', 'idle', { initial: 'Q' })] } })
-    expect(['c', 'b', 'a'].map(key => query('.feed-avatar', row(key)).textContent)).toEqual(['Q', '🤖', 'A'])
+    expect(['c', 'b', 'a'].map(key => query('.feed-avatar', row(key)).textContent)).toEqual(['Q', 'He', 'Ag'])
     expect(say(row('a')).meta).toBe('Agent · Acme Store · 1 minute ago')
     for (const key of ['c', 'b', 'a']) expect(query('.feed-avatar', row(key)).getAttribute('aria-hidden')).toBe('true')
   })

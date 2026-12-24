@@ -156,9 +156,7 @@ const AgentPresenceAvatarsStub = defineComponent({
   props: {
     workspaceId: String,
     activeTabId: String,
-    attentionReason: String,
-    attentionId: String,
-    attentionDecision: Boolean,
+    attentionRequests: Array,
     takeOverBadge: Object
   },
   emits: ['select', 'takeOver', 'answerAttention', 'reviewDecision', 'setPinLiveStatus'],
@@ -183,7 +181,7 @@ const AgentTakeOverPromptStub = defineComponent({
     tabs: Array,
     agentControlLocked: Boolean
   },
-  emits: ['takeOver', 'handBack'],
+  emits: ['takeOver'],
   setup(_props, { expose }) {
     expose({ takeOver: takeOverSpy, offerText: takeOverOfferText, badge: takeOverBadge })
     return () => h('div', { 'data-testid': 'agent-take-over' })
@@ -200,15 +198,12 @@ const AgentLiveStripStub = defineComponent({
   props: {
     workspaceId: String,
     pinned: Boolean,
-    attentionReason: String,
-    attentionId: String,
-    attentionDecision: Boolean,
-    attentionWorkspaceId: String,
-    attentionTabId: String,
+    activeTabId: String,
+    attentionRequests: Array,
     tabs: Array,
     agentControlLocked: Boolean
   },
-  emits: ['setPaused', 'takeOver', 'handBack', 'openCard', 'unpin'],
+  emits: ['setPaused', 'takeOver', 'handBack', 'handBackTab', 'openCard', 'unpin'],
   setup() {
     return () => h('button', { 'data-testid': 'agent-live-strip', type: 'button' })
   }
@@ -460,6 +455,7 @@ function createHarness(home = false, options: { attach?: boolean; onUpdated?: ()
     runAction,
     syncState,
     actions,
+    attentionRequests: [],
     commandPaletteOpen: true,
     zoomOpen: true,
     siteControlsOpen: true,
@@ -757,7 +753,12 @@ describe('AppBrowserChromeLayer', () => {
     prompt.vm.$emit('takeOver', 'tab-1')
     await flushPromises()
     expect(harness.tabActions.setTabAgentPaused).toHaveBeenLastCalledWith('tab-1', true, { takeOver: true })
-    prompt.vm.$emit('handBack', 'tab-1')
+    // The tab taken over keeps the live strip under the toolbar, with its way back to the agent.
+    const takenOver = tab({ mcpGroupId: 'workspace-1', agentPaused: true, takenOverAt: 1 })
+    await harness.setState({ ...harness.state, tabs: harness.state.tabs.map((candidate) => candidate.id === takenOver.id ? takenOver : candidate) })
+    harness.runtimeActiveTab.value = takenOver
+    await nextTick()
+    harness.wrapper.getComponent(AgentLiveStripStub).vm.$emit('handBackTab', 'tab-1')
     await flushPromises()
     expect(harness.tabActions.setTabAgentPaused).toHaveBeenLastCalledWith('tab-1', false)
 
@@ -790,11 +791,11 @@ describe('AppBrowserChromeLayer', () => {
     harness.wrapper.getComponent(AgentPresenceAvatarsStub).vm.$emit('setPinLiveStatus', true)
     await flushPromises()
     expect(harness.setPinAgentLiveStatus).toHaveBeenCalledWith(true)
-    await harness.wrapper.setProps({ userAttention: { id: 'attention-1', reason: 'Log in.', requestedAt: '2026-10-16T00:00:00.000Z', workspaceId: 'workspace-1', tabId: 'tab-1' } })
+    await harness.wrapper.setProps({ attentionRequests: [{ id: 'attention-1', reason: 'Log in.', requestedAt: '2026-10-16T00:00:00.000Z', workspaceId: 'workspace-1', tabId: 'tab-1' }] })
     const strip = harness.wrapper.getComponent(AgentLiveStripStub)
     expect(strip.props()).toMatchObject({
-      workspaceId: 'workspace-1', attentionReason: 'Log in.', attentionId: 'attention-1', attentionDecision: false,
-      attentionWorkspaceId: 'workspace-1', attentionTabId: 'tab-1', agentControlLocked: false
+      workspaceId: 'workspace-1', activeTabId: 'tab-1', agentControlLocked: false,
+      attentionRequests: [{ id: 'attention-1', reason: 'Log in.' }]
     })
     expect(strip.props('tabs')).toEqual(agentTabs(harness.state))
 
@@ -825,7 +826,7 @@ describe('AppBrowserChromeLayer', () => {
     harness.runtimeActiveTab.value = tab({ mcpGroupId: 'workspace-1' })
     await nextTick()
 
-    await harness.wrapper.setProps({ userAttention: null })
+    await harness.wrapper.setProps({ attentionRequests: [] })
     // Its chevron unpins it; focus, left on nothing once the strip is gone, goes to the agent's avatar.
     harness.wrapper.getComponent(AgentLiveStripStub).vm.$emit('unpin')
     await flushPromises()
@@ -1028,18 +1029,34 @@ describe('AppBrowserChromeLayer', () => {
     const harness = createHarness()
     const request = { id: 'attention-1', reason: 'Log in.', requestedAt: '2026-10-16T00:00:00.000Z', workspaceId: 'workspace-1', tabId: 'tab-1' }
     const strip = () => harness.wrapper.findComponent(AgentLiveStripStub)
-    await harness.wrapper.setProps({ userAttention: request })
-    expect(strip().props()).toMatchObject({ workspaceId: 'workspace-1', pinned: false, attentionReason: 'Log in.' })
+    await harness.wrapper.setProps({ attentionRequests: [request] })
+    expect(strip().props()).toMatchObject({ workspaceId: 'workspace-1', pinned: false, attentionRequests: [request] })
     harness.activeIsHome.value = true
     await nextTick()
     expect(strip().exists()).toBe(false)
     harness.activeIsHome.value = false
-    await harness.wrapper.setProps({ userAttention: { ...request, workspaceId: 'workspace-2' } })
+    await harness.wrapper.setProps({ attentionRequests: [{ ...request, workspaceId: 'workspace-2' }] })
     expect(strip().exists()).toBe(false)
-    await harness.wrapper.setProps({ userAttention: request })
+    await harness.wrapper.setProps({ attentionRequests: [request] })
     expect(strip().exists()).toBe(true)
-    await harness.wrapper.setProps({ userAttention: null })
+    await harness.wrapper.setProps({ attentionRequests: [] })
     expect(strip().exists()).toBe(false)
+  })
+
+  it('goes from Needs you to the agent that waits, or opens its card when you already have it in view', async () => {
+    const harness = createHarness()
+    const topbar = harness.wrapper.getComponent(AppTopbarActionsStub)
+    openAgentCardSpy.mockClear()
+    const request = (id: string, tabId?: string) => ({ id, reason: 'Log in.', requestedAt: '2026-10-16T00:00:00.000Z', workspaceId: 'workspace-1', ...(tabId ? { tabId } : {}) })
+    await harness.wrapper.setProps({ attentionRequests: [request('attention-1', 'tab-1'), request('attention-2', 'tab-2')] })
+    topbar.vm.$emit('showWaitingAgent')
+    await flushPromises()
+    expect(harness.tabActions.selectBrowserTab).toHaveBeenLastCalledWith('tab-2')
+    expect(openAgentCardSpy).not.toHaveBeenCalled()
+    await harness.wrapper.setProps({ attentionRequests: [request('attention-1', 'tab-1')] })
+    topbar.vm.$emit('showWaitingAgent')
+    await flushPromises()
+    expect(openAgentCardSpy).toHaveBeenCalledOnce()
   })
 
   it('counts the trial down in the top bar', async () => {
@@ -1174,16 +1191,16 @@ describe('AppBrowserChromeLayer', () => {
 
     // The agent avatars follow the workspace of the page in view and select a tab like the tab bar.
     expect(avatars.props()).toMatchObject({ workspaceId: 'workspace-1', activeTabId: 'tab-1' })
-    await harness.wrapper.setProps({ userAttention: { id: 'attention-1', reason: 'Check the total.', requestedAt: '2026-10-16T00:00:00.000Z' } })
-    expect(avatars.props()).toMatchObject({ attentionReason: 'Check the total.', attentionId: 'attention-1', attentionDecision: false })
+    await harness.wrapper.setProps({ attentionRequests: [{ id: 'attention-1', reason: 'Check the total.', requestedAt: '2026-10-16T00:00:00.000Z' }] })
+    expect(avatars.props()).toMatchObject({ attentionRequests: [{ id: 'attention-1', reason: 'Check the total.' }] })
     // The card's answers go to main with the id of the request they answer, and a decision opens its workspace.
     avatars.vm.$emit('answerAttention', 'attention-1', 'resolved')
     await nextTick()
     expect(harness.browser.answerUserAttention).toHaveBeenCalledWith('attention-1', 'resolved')
     avatars.vm.$emit('reviewDecision', 'workspace-1')
     expect(harness.actions.reviewDecisions).toHaveBeenCalledWith('workspace-1')
-    await harness.wrapper.setProps({ userAttention: { id: 'attention-2', reason: 'Approve it.', requestedAt: '2026-10-16T00:00:00.000Z', humanWaitingDecisionId: 'decision-1' } })
-    expect(avatars.props('attentionDecision')).toBe(true)
+    await harness.wrapper.setProps({ attentionRequests: [{ id: 'attention-2', reason: 'Approve it.', requestedAt: '2026-10-16T00:00:00.000Z', humanWaitingDecisionId: 'decision-1' }] })
+    expect(avatars.props('attentionRequests')).toMatchObject([{ id: 'attention-2', humanWaitingDecisionId: 'decision-1' }])
     closeSettings.mockClear()
     avatars.vm.$emit('select', 'tab-2')
     await nextTick()

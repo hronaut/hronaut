@@ -97,7 +97,7 @@ describe('browser_public_outcome agent pause', () => {
     }
     server = new McpHttpServer(manager as never, {
       host: '127.0.0.1', port: 0, version: 'test', toolSet: 'complete',
-      showWindowInactive: () => undefined, getUserAttention: () => null, requestUserAttention: vi.fn(),
+      showWindowInactive: () => undefined, getUserAttentions: () => [], requestUserAttention: vi.fn(),
       bookmarks: {} as never, history: {} as never, siteData: {} as never
     })
     client = new Client({ name: 'public-outcome-pause', version: '1' })

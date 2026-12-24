@@ -154,8 +154,14 @@ test('rejects stale audit results after baseline changes or navigation', async (
       )
       await releaseAudit()
       const changedEnvironment = await pendingAudit
-      expect(changedEnvironment.isError).toBe(true)
-      expect(text(changedEnvironment)).toContain('The browser environment changed during the performance measurement')
+      if (action === 'measure') {
+        // Nothing is kept from a plain measurement, so it is taken again in the new environment.
+        expect(changedEnvironment.isError, text(changedEnvironment)).not.toBe(true)
+        expect(JSON.parse(text(changedEnvironment))).toMatchObject({ baseline: baselineSummary, comparison: { sameEnvironment: false } })
+      } else {
+        expect(changedEnvironment.isError).toBe(true)
+        expect(text(changedEnvironment)).toContain('The browser environment changed during the performance measurement')
+      }
       const fresh = await call('browser_performance', {
         workspaceId: workspace.id, tabId, action: 'measure', settleMs: 0
       })

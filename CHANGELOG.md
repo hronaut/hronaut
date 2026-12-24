@@ -6,10 +6,17 @@ All notable changes to Hronaut are documented in this file.
 
 ### Changed
 
+- Several agents can wait for you at the same time. A new request no longer replaces another agent's: each keeps its mark and is answered on its own.
+- An agent's request no longer changes the tab you are on or takes the keyboard from what you are typing. The Needs you button, the notification and the tray take you there when you choose.
+- The Needs you button goes to the agent that waits, and pressed again to the next one, instead of opening the connection details.
+- After Take over, the strip below the toolbar says You have control with a Hand back button, also in a narrow window.
+- Agents show two letters and a color of their own, such as CC for Claude Code, Cx for Codex and Cu for Cursor.
 - Thumbnails in Home's Tabs view are sharp on high-density displays.
 
 ### Fixed
 
+- Quality audit and Page performance give their result the first time you run them, instead of saying that the page's environment changed when their panel opens beside the page.
+- The offer to take over no longer comes back after you took over with the shortcut in the page and handed the tab back.
 - Home's Tabs view shows a thumbnail for tabs an agent opened in the background, and brings old ones up to date while it is open.
 - A tab keeps its thumbnail when an agent opens another page in it while you work in another application.
 

@@ -61,7 +61,7 @@ test('shows each workspace\'s agents in the rail and opens a folded workspace wh
     const header = appWindow.getByRole('button', { name: /^(Collapse|Expand) workspace Shop, 1 tab/u })
     const avatars = header.getByTestId('workspace-agents')
     await expect(avatars.locator('.tab-group-agent')).toHaveCount(1)
-    await expect(avatars.locator('.tab-group-agent')).toHaveAttribute('data-initial', 'C')
+    await expect(avatars.locator('.tab-group-agent')).toHaveAttribute('data-initial', 'CC')
     await expect(avatars.locator('.tab-group-agent')).toHaveAttribute('data-state', 'working')
     await expect(header).toHaveAccessibleDescription(/Agents here: Claude Code \(Working\)/u)
     // Drawn inside the header, after the name and before the tab count.
@@ -111,7 +111,7 @@ test('shows each workspace\'s agents in the rail and opens a folded workspace wh
     await expect.poll(() => headerLayout(header)).toMatchObject({ countInside: true })
     expect((await headerLayout(header)).nameWhole).toBe(true)
     // Once answered, the agents come back, as many as fit whole, the first always.
-    const request = await appWindow.evaluate(() => (window as unknown as { hronaut: { getUserAttention: () => Promise<{ id: string } | null> } }).hronaut.getUserAttention())
+    const request = await appWindow.evaluate(() => (window as unknown as { hronaut: { getUserAttentions: () => Promise<{ id: string }[]> } }).hronaut.getUserAttentions().then(([open]) => open))
     expect(await appWindow.evaluate((id) => (window as unknown as { hronaut: { answerUserAttention: (id: string, outcome: string) => Promise<boolean> } }).hronaut.answerUserAttention(id, 'dismissed'), request!.id)).toBe(true)
     await expect(avatars).toBeVisible()
     await expect.poll(() => headerLayout(header)).toMatchObject({ nameWhole: true, nameBeforeAgents: true, agentsBeforeCount: true, countInside: true })

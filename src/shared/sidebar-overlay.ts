@@ -18,6 +18,8 @@ import type { ShellTooltipRequest } from './shell-tooltip.js'
 /** Most tabs and workspaces the open rail lists; a larger rail is the shell's own to show. */
 export const SIDEBAR_OVERLAY_MAX_TABS = 1_000
 export const SIDEBAR_OVERLAY_MAX_WORKSPACES = 1_000
+/** The rail marks at most this many of agents' requests, more than main keeps open. */
+export const SIDEBAR_OVERLAY_MAX_ATTENTIONS = 100
 /** Longest text the view draws for one tab, workspace or button; the shell cuts longer text before sending it. */
 export const SIDEBAR_OVERLAY_TEXT_LIMIT = 2_000
 /** Largest favicon the view draws, as a data URL; the shell leaves out a larger one and the tab shows its globe. */
@@ -87,6 +89,13 @@ export interface SidebarOverlaySplitView {
   orientation: 'vertical' | 'horizontal'
 }
 
+export interface SidebarOverlayAttention {
+  tabId?: string
+  workspaceId?: string
+  reason: string
+  decision: boolean
+}
+
 export interface SidebarOverlayRail {
   tabs: SidebarOverlayTab[]
   workspaces: SidebarOverlayWorkspace[]
@@ -99,8 +108,8 @@ export interface SidebarOverlayRail {
   agentFollow?: { tabId: string; agentName: string }
   settingsActive: boolean
   workspaceSwitcherOpen: boolean
-  /** The agent's request for the person, by the tab or workspace it names. */
-  attention?: { tabId?: string; workspaceId?: string; reason: string; decision: boolean }
+  /** Agents' requests for the person, by the tab or workspace each names. */
+  attentions: SidebarOverlayAttention[]
   /** The workspaces folded in the rail. */
   collapsedWorkspaceIds: string[]
   /** The agents in each workspace, in display order. */
@@ -188,6 +197,7 @@ export const SIDEBAR_OVERLAY_FOOTER_ACTIONS = [
   'update-settings',
   'license-settings',
   'settings',
+  'waiting-agent',
   'mcp-summary',
   'mcp-pause'
 ] as const
@@ -384,6 +394,18 @@ function parseSplitView(value: unknown): SidebarOverlaySplitView {
   return { firstTabId: identifier(split.firstTabId, 'split view'), secondTabId: identifier(split.secondTabId, 'split view'), orientation: split.orientation }
 }
 
+function parseAttention(value: unknown): SidebarOverlayAttention {
+  const request = record(value) ?? invalid('attention')
+  const tabId = optionalIdentifier(request.tabId, 'attention')
+  const workspaceId = optionalIdentifier(request.workspaceId, 'attention')
+  return {
+    ...(tabId !== undefined ? { tabId } : {}),
+    ...(workspaceId !== undefined ? { workspaceId } : {}),
+    reason: text(request.reason, 'attention'),
+    decision: flag(request.decision, 'attention')
+  }
+}
+
 function parseRail(value: unknown): SidebarOverlayRail {
   const rail = record(value) ?? invalid('rail')
   const tabs = list(rail.tabs, 'tabs', SIDEBAR_OVERLAY_MAX_TABS).map(parseTab)
@@ -398,18 +420,6 @@ function parseRail(value: unknown): SidebarOverlayRail {
   if (rail.agentFollow !== undefined) {
     const follow = record(rail.agentFollow) ?? invalid('follow')
     agentFollow = { tabId: identifier(follow.tabId, 'follow'), agentName: text(follow.agentName, 'follow', 200) }
-  }
-  let attention: SidebarOverlayRail['attention']
-  if (rail.attention !== undefined) {
-    const request = record(rail.attention) ?? invalid('attention')
-    const tabId = optionalIdentifier(request.tabId, 'attention')
-    const workspaceId = optionalIdentifier(request.workspaceId, 'attention')
-    attention = {
-      ...(tabId !== undefined ? { tabId } : {}),
-      ...(workspaceId !== undefined ? { workspaceId } : {}),
-      reason: text(request.reason, 'attention'),
-      decision: flag(request.decision, 'attention')
-    }
   }
   const agentsSource = record(rail.agents) ?? invalid('agents')
   const agentEntries = Object.entries(agentsSource)
@@ -429,7 +439,7 @@ function parseRail(value: unknown): SidebarOverlayRail {
     ...(agentFollow ? { agentFollow } : {}),
     settingsActive: flag(rail.settingsActive, 'rail'),
     workspaceSwitcherOpen: flag(rail.workspaceSwitcherOpen, 'rail'),
-    ...(attention ? { attention } : {}),
+    attentions: list(rail.attentions, 'attention', SIDEBAR_OVERLAY_MAX_ATTENTIONS).map(parseAttention),
     collapsedWorkspaceIds: list(rail.collapsedWorkspaceIds, 'folded workspaces', SIDEBAR_OVERLAY_MAX_WORKSPACES)
       .map((id) => identifier(id, 'folded workspace')),
     agents,

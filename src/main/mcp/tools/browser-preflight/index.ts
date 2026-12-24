@@ -18,7 +18,7 @@ export function registerBrowserPreflight(context: McpToolContext): void {
     auditAuthorization,
     auditReceipts,
     getPaused,
-    getUserAttention,
+    getUserAttentions,
     manager,
     registerTool,
     requireAgentWorkspace,
@@ -41,12 +41,11 @@ export function registerBrowserPreflight(context: McpToolContext): void {
         try { workspace = requireAgentWorkspace(workspaceId) } catch { return unavailable() }
         const state = getMcpGroupState(manager, workspaceId)
         const selected = state.tabs.find(tab => tab.id === (tabId ?? state.activeTabId))
-        const attention = getUserAttention()
-        const attentionRequired = !!attention && (
+        const attentionRequired = getUserAttentions().some((attention) => (
           attention.workspaceId === workspaceId
           || (attention.workspaceId === undefined && attention.tabId !== undefined
             && tabBelongsToMcpGroup(manager, workspaceId, attention.tabId))
-        )
+        ))
         return textResult(workspacePreflight({
           authorized: true,
           tab: selected ? { url: selected.url, loading: selected.loading, sleeping: selected.sleeping } : null,

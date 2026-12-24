@@ -59,6 +59,8 @@ const emit = defineEmits<{
   openUpdateSettings: []
   openLicenseSettings: []
   toggleSettings: []
+  /** Go to the agent that needs you. */
+  showWaitingAgent: []
 }>()
 
 const { t, locale } = useI18n({ useScope: 'global' })
@@ -164,7 +166,7 @@ watch(() => props.licenseReminderShown, (shown) => {
     >
       <IconVisibility aria-hidden="true" />
     </UiButton>
-    <McpStatusControls :controller="mcpStatusController" />
+    <McpStatusControls :controller="mcpStatusController" @show-waiting-agent="emit('showWaitingAgent')" />
     <UiButton appearance="application"
       class="topbar-icon-button settings-button"
       type="button"

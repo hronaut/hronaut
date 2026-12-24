@@ -63,7 +63,7 @@ it('exposes tabless waiting only to its owner and blocks dispatch without allowi
   const waiting = new HumanWaitingService({ load: async () => null, save: async () => undefined })
   server = new McpHttpServer(manager as never, {
     host: '127.0.0.1', port: 0, version: 'test', toolSet: 'complete', humanWaiting: waiting,
-    showWindowInactive: vi.fn(), getUserAttention: () => null, requestUserAttention: vi.fn(),
+    showWindowInactive: vi.fn(), getUserAttentions: () => [], requestUserAttention: vi.fn(),
     bookmarks: {} as never, history: {} as never, siteData: {} as never
   })
   client = new Client({ name: 'waiting-test', version: '1' })

@@ -242,7 +242,7 @@ function createSearch(initial = state()) {
   const search = useCommandPaletteSearch({
     state: browserState,
     history,
-    userAttention: ref(null),
+    attentionRequests: ref([]),
     presence,
     browser,
     syncState: async (next) => { browserState.value = await Promise.resolve(next) },

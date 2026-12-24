@@ -178,12 +178,13 @@ export interface HronautUndoApi {
   finishUndo(token: string): Promise<void>
 }
 
-/** An agent's request for the person's attention. */
+/** Agents' requests for the person's attention. */
 export interface HronautAttentionApi {
-  getUserAttention(): Promise<UserAttentionRequest | null>
+  /** The open requests, oldest first. */
+  getUserAttentions(): Promise<UserAttentionRequest[]>
   /** Answers the open plain request from its agent's card. False when that request is no longer open. */
   answerUserAttention(id: string, answer: 'resolved' | 'skipped' | 'dismissed'): Promise<boolean>
-  onUserAttentionChanged(listener: (request: UserAttentionRequest | null) => void): () => void
+  onUserAttentionsChanged(listener: (requests: UserAttentionRequest[]) => void): () => void
   onUserAttentionRequested(listener: () => void): () => void
 }
 

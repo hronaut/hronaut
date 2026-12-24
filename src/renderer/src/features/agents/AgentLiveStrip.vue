@@ -5,6 +5,7 @@ import IconKeyboardArrowUp from '~icons/material-symbols/keyboard-arrow-up-round
 import IconSmartToy from '~icons/material-symbols/smart-toy-outline-rounded'
 import { agentAvatarColorHex, type AgentPresence, type HronautAgentPresenceApi } from '../../../../shared/agent-presence.js'
 import { agentStepText } from '../../../../shared/agent-step-text.js'
+import type { UserAttentionRequest } from '../../../../shared/types.js'
 import { useAgentPresence } from './useAgentPresence.js'
 import UiButton from '../../ui/UiButton.vue'
 import { vTooltip } from '../../ui/tooltip.js'
@@ -15,17 +16,11 @@ const props = defineProps<{
   workspaceId: string
   /** Kept under the toolbar by the person; otherwise the strip is here only while an agent waits for them. */
   pinned?: boolean
-  /** The reason of the current request for you, shown for the agent that made it. */
-  attentionReason?: string
-  /** That request's id, which Hand back answers. */
-  attentionId?: string
-  /** That request is a human-waiting decision, answered in the agent's card instead. */
-  attentionDecision?: boolean
-  /** The workspace and tab that request is about. */
-  attentionWorkspaceId?: string
-  attentionTabId?: string
-  /** The open tabs, to find the one an agent acts on and whether agents are paused there. */
-  tabs?: readonly { id: string; agentPaused?: boolean }[]
+  activeTabId?: string
+  /** The open requests for you; an agent's own is shown while it needs you. */
+  attentionRequests?: readonly UserAttentionRequest[]
+  /** The open tabs, to find the one an agent acts on, whether agents are paused there and whether you took it over. */
+  tabs?: readonly { id: string; agentPaused?: boolean; takenOverAt?: number }[]
   agentControlLocked?: boolean
   api?: HronautAgentPresenceApi
 }>()
@@ -35,6 +30,8 @@ const emit = defineEmits<{
   takeOver: [tabId: string]
   /** The person finished what the agent asked for. */
   handBack: [id: string]
+  /** You are done with the tab in view, which you took over: its agent goes on. */
+  handBackTab: [tabId: string]
   /** Open the card of the agent that needs you, where a decision is answered. */
   openCard: []
   unpin: []
@@ -44,22 +41,35 @@ const { t } = useI18n({ useScope: 'global' })
 const presence = useAgentPresence(props.api)
 onBeforeUnmount(presence.dispose)
 
-// Main orders a workspace's agents: needs you, working, idle. The strip shows the first; the
-// toolbar's avatars show them all.
+// Main orders a workspace's agents: needs you, working, idle. The strip shows the first, or the one whose tab you
+// took over while you have it in view; the toolbar's avatars show them all.
 const agents = computed(() => presence.snapshot.value.workspaces[props.workspaceId] ?? [])
-const agent = computed<AgentPresence | undefined>(() => agents.value[0])
-const others = computed(() => agents.value.slice(1))
-const needsYou = computed(() => agent.value?.state === 'needs-you')
-// The request for you is this agent's only when it is about this workspace and the tab the agent asked
-// about: main sends a new request before it publishes who made it.
-const requestHere = computed(() => needsYou.value && Boolean(props.attentionId) && props.attentionWorkspaceId === props.workspaceId
-  && (!props.attentionTabId || !agent.value?.attentionTabId || props.attentionTabId === agent.value.attentionTabId))
+function requestOf(candidate: AgentPresence | undefined): UserAttentionRequest | undefined {
+  const id = candidate?.state === 'needs-you' ? candidate.attentionId : undefined
+  return id ? props.attentionRequests?.find((request) => request.id === id) : undefined
+}
+const takenOver = computed(() => props.tabs?.find((candidate) => candidate.id === props.activeTabId && candidate.takenOverAt !== undefined))
+// Handing back what an agent asked for on the tab you took over also hands the tab back, so its request comes first.
+const control = computed(() => {
+  const request = requestOf(agents.value[0])
+  return takenOver.value && !(request && (request.tabId ?? takenOver.value.id) === takenOver.value.id) ? takenOver.value : undefined
+})
+const agent = computed<AgentPresence | undefined>(() => control.value
+  ? agents.value.find((candidate) => candidate.lastTabId === control.value?.id)
+  : agents.value[0])
+const others = computed(() => control.value ? [] : agents.value.slice(1))
+const needsYou = computed(() => !control.value && agent.value?.state === 'needs-you')
+const request = computed(() => needsYou.value ? requestOf(agent.value) : undefined)
 const name = computed(() => agent.value?.name || t('shell.agents.unnamed'))
+const state = computed(() => {
+  if (control.value) return 'control'
+  return presence.loaded.value ? agent.value?.state ?? 'none' : 'loading'
+})
 
 const tab = computed(() => {
   const tabId = agent.value && (agent.value.attentionTabId ?? agent.value.lastTabId)
   const found = tabId ? props.tabs?.find((candidate) => candidate.id === tabId) : undefined
-  return found && { id: found.id, agentPaused: found.agentPaused === true }
+  return found && { id: found.id, agentPaused: found.agentPaused === true, takenOver: found.takenOverAt !== undefined }
 })
 
 const detail = computed(() => {
@@ -67,19 +77,23 @@ const detail = computed(() => {
   if (!current) return ''
   // A decision's request carries a fixed English line; the card reads the decision and says it in your language.
   if (current.state === 'needs-you') {
-    if (!requestHere.value) return t('shell.agents.steps.askYou')
-    return props.attentionDecision ? t('shell.agentStrip.decision') : props.attentionReason || t('shell.agents.steps.askYou')
+    if (!request.value) return t('shell.agents.steps.askYou')
+    return request.value.humanWaitingDecisionId !== undefined ? t('shell.agentStrip.decision') : request.value.reason
   }
   if (current.state === 'idle') return t('shell.agentCard.nowIdle')
   return agentStepText(t, current.step, current.target, 'now')
 })
 
 const moreLabel = computed(() => t('shell.agents.more', { names: others.value.map((other) => other.name || t('shell.agents.unnamed')).join(', ') }))
-const canHandBack = computed(() => requestHere.value && !props.attentionDecision)
-const canAnswer = computed(() => requestHere.value && props.attentionDecision === true)
+const canHandBack = computed(() => request.value !== undefined && request.value.humanWaitingDecisionId === undefined)
+const canAnswer = computed(() => request.value?.humanWaitingDecisionId !== undefined)
 
 function handBack(): void {
-  if (canHandBack.value && props.attentionId) emit('handBack', props.attentionId)
+  if (canHandBack.value && request.value) emit('handBack', request.value.id)
+}
+
+function handBackTab(): void {
+  if (control.value && !props.agentControlLocked) emit('handBackTab', control.value.id)
 }
 
 function togglePause(): void {
@@ -111,11 +125,29 @@ onUpdated(() => {
       class="agent-live-strip-pill"
       role="group"
       data-testid="agent-live-strip"
-      :data-state="presence.loaded.value ? agent?.state ?? 'none' : 'loading'"
+      :data-state="state"
       :aria-label="t('shell.agentStrip.label')"
       :style="agent ? { '--agent-color': agentAvatarColorHex(agent.colorIndex) } : undefined"
     >
-      <template v-if="agent">
+      <template v-if="control">
+        <span v-if="agent" class="agent-live-strip-avatar" aria-hidden="true">
+          <template v-if="agent.initial">{{ agent.initial }}</template>
+          <IconSmartToy v-else />
+        </span>
+        <strong class="agent-live-strip-detail agent-live-strip-control">{{ t('shell.takeOver.control') }}</strong>
+        <div class="agent-live-strip-actions">
+          <UiButton
+            appearance="application"
+            class="agent-live-strip-button primary"
+            type="button"
+            :disabled="agentControlLocked"
+            v-tooltip="t('shell.takeOver.handBackDescription')"
+            @keydown="ignoreHeldEnter"
+            @click="handBackTab"
+          >{{ agent ? t('shell.takeOver.handBackTo', { name }) : t('shell.takeOver.handBack') }}</UiButton>
+        </div>
+      </template>
+      <template v-else-if="agent">
         <span class="agent-live-strip-avatar" aria-hidden="true">
           <template v-if="agent.initial">{{ agent.initial }}</template>
           <IconSmartToy v-else />
@@ -155,7 +187,7 @@ onUpdated(() => {
             @click="togglePause"
           >{{ t(tab.agentPaused ? 'shell.agentStrip.resume' : 'shell.agentStrip.pause') }}</UiButton>
           <UiButton
-            v-if="tab"
+            v-if="tab && !tab.takenOver"
             appearance="application"
             class="agent-live-strip-button"
             type="button"

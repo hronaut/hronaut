@@ -6,7 +6,8 @@ import { createAgentPresence } from '../agents/agent-presence.js'
 import { TakeOverOffers } from '../agents/take-over-offers.js'
 import { registerAppIpc, type AppIpcServices } from '../app-ipc.js'
 import type { AppQuitState, AppRuntime } from '../app-lifecycle.js'
-import { createTrayAttention, type UserAttentionState } from '../attention/tray-attention.js'
+import type { UserAttentionState } from '../attention/open-attention.js'
+import { createTrayAttention } from '../attention/tray-attention.js'
 import { UserAttentionLifecycle } from '../attention/user-attention-lifecycle.js'
 import { createBookmarksAndHistory } from '../bookmarks-history/bookmarks-and-history.js'
 import { createBrowserSession, type BrowserSessionState } from '../browser-session.js'
@@ -319,11 +320,7 @@ export function createRuntime(host: RuntimeHost): Runtime {
   })
   const { configureAutoUpdater, checkForUpdates } = appUpdater
   const userAttentionLifecycle = new UserAttentionLifecycle()
-  const userAttentionState: UserAttentionState = {
-    request: null,
-    quiet: false,
-    decisionId: undefined
-  }
+  const userAttentionState: UserAttentionState = { open: [] }
   const trayAttention = createTrayAttention({
     text,
     showWindow,
@@ -344,7 +341,7 @@ export function createRuntime(host: RuntimeHost): Runtime {
   })
   const {
     setTrayContextMenu, userAttentionShown, endUserAttention, acknowledgeUserAttention,
-    requestUserAttention, userAttentionForAgents, openUserAttentionId, agentMovedOn, noteMcpTabActivity, createTray
+    requestUserAttention, userAttentionsForAgents, openUserAttentionIds, agentMovedOn, noteMcpTabActivity, createTray
   } = trayAttention
   const receipts = createAgentServices({
     state: agentServices,
@@ -361,7 +358,7 @@ export function createRuntime(host: RuntimeHost): Runtime {
     mcpRuntime,
     tabs,
     publishMcpControlState: (options) => publishMcpControlState(options),
-    attentionQuiet: () => userAttentionState.quiet,
+    userAttention: userAttentionState,
     userAttentionShown,
     endUserAttention,
     sendToMainWindow
@@ -459,12 +456,6 @@ export function createRuntime(host: RuntimeHost): Runtime {
     currentRendererSettingsState
   })
   const { applyTheme, applyInterfaceScale, followSystemTheme } = windowAppearance
-
-  if (process.env.HRONAUT_INTEGRATION_TEST_HOOKS === '1') {
-    ;(globalThis as typeof globalThis & {
-      __hronautRequestUserAttentionForTest?: typeof requestUserAttention
-    }).__hronautRequestUserAttentionForTest = requestUserAttention
-  }
 
   const { installApplicationMenu, requestHelp } = createApplicationMenu({
     text,
@@ -595,8 +586,8 @@ export function createRuntime(host: RuntimeHost): Runtime {
       toolSet: settingsState.current.mcpToolSet,
       showWindowInactive,
       userAttentionLifecycle,
-      getUserAttention: userAttentionForAgents,
-      getOpenUserAttentionId: openUserAttentionId,
+      getUserAttentions: userAttentionsForAgents,
+      getOpenUserAttentionIds: openUserAttentionIds,
       onAgentMovedOn: agentMovedOn,
       requestUserAttention,
       bookmarks: agentBookmarks,

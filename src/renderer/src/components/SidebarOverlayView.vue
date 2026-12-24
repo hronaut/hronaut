@@ -113,18 +113,14 @@ const browserState = computed((): BrowserState => {
   }
 })
 
-const userAttention = computed((): UserAttentionRequest | null => {
-  const attention = model.value?.rail.attention
-  if (!attention) return null
-  return {
-    id: 'sidebar-overlay',
-    requestedAt: '',
-    reason: attention.reason,
-    ...(attention.tabId !== undefined ? { tabId: attention.tabId } : {}),
-    ...(attention.workspaceId !== undefined ? { workspaceId: attention.workspaceId } : {}),
-    ...(attention.decision ? { humanWaitingDecisionId: 'sidebar-overlay' } : {})
-  }
-})
+const attentionRequests = computed((): UserAttentionRequest[] => (model.value?.rail.attentions ?? []).map((attention, index) => ({
+  id: `sidebar-overlay-${index}`,
+  requestedAt: '',
+  reason: attention.reason,
+  ...(attention.tabId !== undefined ? { tabId: attention.tabId } : {}),
+  ...(attention.workspaceId !== undefined ? { workspaceId: attention.workspaceId } : {}),
+  ...(attention.decision ? { humanWaitingDecisionId: 'sidebar-overlay' } : {})
+})))
 
 const mcpActivityByTab = computed((): Record<string, McpTabActivity> => Object.fromEntries(
   [...railTabs.value.values()].filter((tab) => tab.agentCommand).map((tab) => [tab.id, {
@@ -386,7 +382,7 @@ onBeforeUnmount(() => {
           :key="state.session"
           :read-state="readState"
           :settings-active="model.rail.settingsActive"
-          :user-attention="userAttention"
+          :attention-requests="attentionRequests"
           :workspace-switcher-open="model.rail.workspaceSwitcherOpen"
           :hydrated="true"
           orientation="vertical"
@@ -446,6 +442,7 @@ onBeforeUnmount(() => {
           @open-update-settings="footer('update-settings')"
           @open-license-settings="footer('license-settings')"
           @toggle-settings="footer('settings')"
+          @show-waiting-agent="footer('waiting-agent')"
         />
       </div>
     </div>

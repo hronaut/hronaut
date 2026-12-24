@@ -13,6 +13,7 @@ import {
   type AgentPresence,
   type HronautAgentPresenceApi
 } from '../../../../shared/agent-presence.js'
+import type { UserAttentionRequest } from '../../../../shared/types.js'
 import { agentStepText } from '../../../../shared/agent-step-text.js'
 import { attentionReasonText } from './agent-attention-reason.js'
 import { agentCardModel, useAgentCard } from './useAgentCard.js'
@@ -27,15 +28,8 @@ const props = withDefaults(defineProps<{
   workspaceId?: string
   workspaceName?: string
   activeTabId?: string
-  /** The reason of the current request for you, shown for the agent that made it. */
-  attentionReason?: string
-  /** That request's id, which an answer from the card must match. */
-  attentionId?: string
-  /** That request is a human-waiting decision. */
-  attentionDecision?: boolean
-  /** The decision it asks about and its workspace, for answering it in the card. */
-  attentionDecisionId?: string
-  attentionWorkspaceId?: string
+  /** The open requests for you; each is shown for the agent that made it. */
+  attentionRequests?: readonly UserAttentionRequest[]
   /** Reads and answers decisions; without it, decisions are answered in the workspace. */
   browser?: AgentDecisionBrowser
   /** The open tabs, to find the one an agent acts on and whether agents are paused there. */
@@ -96,6 +90,12 @@ const shown = computed(() => agents.value.slice(0, AGENT_AVATAR_VISIBLE_LIMIT))
 const more = computed(() => agents.value.slice(AGENT_AVATAR_VISIBLE_LIMIT))
 const moreLabel = computed(() => t('shell.agents.more', { names: more.value.map(displayName).join(', ') }))
 
+/** What this agent waits for you on; an answer from its card must name it. */
+function requestOf(agent: AgentPresence | undefined): UserAttentionRequest | undefined {
+  if (agent?.state !== 'needs-you' || !agent.attentionId || gone(agent)) return undefined
+  return props.attentionRequests?.find((request) => request.id === agent.attentionId)
+}
+
 function displayName(agent: AgentPresence): string {
   return agent.name || t('shell.agents.unnamed')
 }
@@ -123,8 +123,9 @@ function tooltip(agent: AgentPresence): string {
   const takeOver = takeOverBadgeFor(agent)
   if (takeOver) return t(takeOver === 'offer' ? 'shell.takeOver.avatarOffer' : 'shell.takeOver.avatarControl', { name })
   if (agent.state === 'needs-you') {
-    return props.attentionReason
-      ? t('shell.agents.needsYouReason', { name, reason: attentionReasonText(t, props.attentionReason, props.attentionDecision === true) })
+    const request = requestOf(agent)
+    return request
+      ? t('shell.agents.needsYouReason', { name, reason: attentionReasonText(t, request.reason, request.humanWaitingDecisionId !== undefined) })
       : t('shell.agents.needsYou', { name })
   }
   if (agent.state === 'idle') return t('shell.agents.idle', { name })
@@ -180,9 +181,13 @@ function avatarElement(clientKey: string): HTMLElement | null {
 const decisionCardOpen = ref(false)
 const decisionAnswers = useAgentDecisionAnswers({
   browser: () => props.browser,
-  target: () => props.attentionDecisionId && props.attentionId && props.workspaceId && props.attentionWorkspaceId === props.workspaceId
-    ? { workspaceId: props.workspaceId, decisionId: props.attentionDecisionId, requestId: props.attentionId }
-    : undefined,
+  target: () => {
+    const key = card.openKey.value
+    const request = requestOf(key ? agentByKey(key) : undefined)
+    return props.workspaceId && request?.humanWaitingDecisionId
+      ? { workspaceId: props.workspaceId, decisionId: request.humanWaitingDecisionId, requestId: request.id }
+      : undefined
+  },
   active: () => decisionCardOpen.value
 })
 
@@ -192,12 +197,12 @@ const card = useAgentCard({
     const agent = agentByKey(clientKey)
     if (!agent) return undefined
     const tab = openTab(cardTabId) ?? openTab(target(agent))
+    const request = requestOf(agent)
     return agentCardModel(agent, {
       workspaceName: props.workspaceName || props.workspaceId || '',
-      ...(props.attentionReason ? { attentionReason: props.attentionReason } : {}),
-      ...(props.attentionId ? { attentionId: props.attentionId } : {}),
-      ...(props.attentionDecision ? { attentionDecision: true } : {}),
-      ...(props.attentionDecision && decisionAnswers.state.value ? { decision: decisionAnswers.state.value } : {}),
+      ...(request ? { attentionReason: request.reason, attentionId: request.id } : {}),
+      ...(request?.humanWaitingDecisionId ? { attentionDecision: true } : {}),
+      ...(decisionAnswers.state.value && decisionAnswers.state.value.id === request?.humanWaitingDecisionId ? { decision: decisionAnswers.state.value } : {}),
       follow: props.follow === true,
       showCursor: props.showCursor,
       pinLiveStatus: props.pinLiveStatus === true,
@@ -252,7 +257,7 @@ function run(clientKey: string, action: AgentCardAction, key?: string, note?: st
   const tab = agent && (openTab(cardTabId) ?? openTab(target(agent)))
   if (action === 'answer-check' || action === 'answer-resolve' || action === 'answer-reject') {
     // The decision checks the key against the revision the card showed; a tick names the reading it confirms.
-    if (!key || !props.attentionDecision || agent?.state !== 'needs-you' || gone(agent)) return
+    if (!key || !requestOf(agent)?.humanWaitingDecisionId) return
     if (action === 'answer-check') decisionAnswers.confirm(key)
     else void decisionAnswers.answer(key, action === 'answer-resolve' ? 'resolve' : 'reject', note)
     return
@@ -277,13 +282,14 @@ function run(clientKey: string, action: AgentCardAction, key?: string, note?: st
   }
   if (action === 'hand-back' || action === 'skip' || action === 'dismiss' || action === 'review-decision') {
     // An answer applies only to the request the card showed, while this agent still asks it.
-    if (!key || key !== props.attentionId || agent?.state !== 'needs-you' || gone(agent)) return
+    const request = requestOf(agent)
+    if (!key || key !== request?.id) return
     if (action === 'review-decision') {
       card.close()
       if (props.workspaceId) emit('reviewDecision', props.workspaceId)
       return
     }
-    if (props.attentionDecision) return
+    if (request.humanWaitingDecisionId) return
     emit('answerAttention', key, action === 'hand-back' ? 'resolved' : action === 'skip' ? 'skipped' : 'dismissed')
     return
   }

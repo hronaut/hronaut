@@ -90,7 +90,7 @@ describe('MCP user-attention presentation failures', () => {
     }
     server = new McpHttpServer(manager as never, {
       host: '127.0.0.1', port: 0, version: 'test', userAttentionLifecycle: lifecycle,
-      showWindowInactive: vi.fn(), getUserAttention: () => null, requestUserAttention: vi.fn(),
+      showWindowInactive: vi.fn(), getUserAttentions: () => [], requestUserAttention: vi.fn(),
       bookmarks: {} as never, history: {} as never, siteData: {} as never
     })
     client = new Client({ name: 'attention-lifecycle-authorization', version: '1.0.0' })
@@ -135,7 +135,7 @@ describe('MCP user-attention presentation failures', () => {
       port: 0,
       version: 'test',
       showWindowInactive,
-      getUserAttention: () => null,
+      getUserAttentions: () => [],
       requestUserAttention,
       bookmarks: {} as never,
       history: {} as never,
@@ -153,7 +153,7 @@ describe('MCP user-attention presentation failures', () => {
     expect(attention.isError).toBe(true)
     expect(text(attention)).toContain('simulated async attention rejection')
     expect(requestUserAttention).toHaveBeenCalledWith({
-      reason: 'Review this page.', notificationMessage: 'Approval needed on the checkout tab.', tabId, workspaceId, agentName: 'hronaut-attention-await-test'
+      reason: 'Review this page.', notificationMessage: 'Approval needed on the checkout tab.', tabId, workspaceId, agentName: 'hronaut-attention-await-test', askedBy: expect.any(String)
     })
 
     const show = await client.callTool({
@@ -208,7 +208,7 @@ describe('MCP user-attention presentation failures', () => {
       port: 0,
       version: 'test',
       showWindowInactive,
-      getUserAttention: () => userAttention,
+      getUserAttentions: () => userAttention ? [userAttention] : [],
       requestUserAttention,
       bookmarks: {} as never,
       history: {} as never,
@@ -246,7 +246,7 @@ describe('MCP user-attention presentation failures', () => {
       notificationMessage: undefined,
       tabId: undefined,
       workspaceId,
-      agentName: 'hronaut-empty-workspace-attention-test'
+      agentName: 'hronaut-empty-workspace-attention-test', askedBy: expect.any(String)
     })
     expect(manager.requireTabInMcpGroup).not.toHaveBeenCalled()
 

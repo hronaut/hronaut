@@ -9,10 +9,15 @@ import { createHronautI18n } from '../../src/renderer/src/i18n.js'
 import type { AgentCardEvent, AgentCardShowRequest, HronautAgentCardApi } from '../../src/shared/agent-card.js'
 import type { AgentPresence, AgentPresenceSnapshot, HronautAgentPresenceApi } from '../../src/shared/agent-presence.js'
 import { AGENT_STEP_KINDS, AGENT_STEP_TARGET_KINDS } from '../../src/shared/agent-steps.js'
+import type { UserAttentionRequest } from '../../src/shared/types.js'
 import { SUPPORTED_LOCALES } from '../../src/shared/locale.js'
 
 function agent(name: string, overrides: Partial<AgentPresence> = {}): AgentPresence {
   return { clientKey: `key-${name}`, name, initial: name.slice(0, 1).toUpperCase(), colorIndex: 1, state: 'working', step: 'click', recentSteps: [], lastTabId: 'tab-2', ...overrides }
+}
+
+function request(id: string, reason: string, overrides: Partial<UserAttentionRequest> = {}): UserAttentionRequest {
+  return { id, reason, requestedAt: '2026-10-16T00:00:00.000Z', workspaceId: 'workspace-a', ...overrides }
 }
 
 function fakeApi(initial: Promise<AgentPresenceSnapshot>) {
@@ -51,10 +56,10 @@ function renderAvatars(agents: AgentPresence[], props: Record<string, unknown> =
 describe('agent avatars in the toolbar', () => {
   it('shows each agent in the workspace with its name, state and current step', async () => {
     renderAvatars([
-      agent('Windsurf', { state: 'needs-you', step: 'askYou', attentionTabId: 'tab-3' }),
+      agent('Windsurf', { state: 'needs-you', step: 'askYou', attentionId: 'attention-1', attentionTabId: 'tab-3' }),
       agent('Claude Code', { step: 'navigate' }),
       agent('Cursor', { state: 'idle' })
-    ], { attentionReason: 'Approve the order.' })
+    ], { attentionRequests: [request('attention-1', 'Approve the order.')] })
     const group = await screen.findByRole('group', { name: 'Agents in this workspace' })
     const buttons = within(group).getAllByRole('button')
     expect(buttons.map((button) => [button.getAttribute('aria-label'), button.dataset.state, button.dataset.tooltip])).toEqual([
@@ -68,7 +73,7 @@ describe('agent avatars in the toolbar', () => {
   })
 
   it('carries a hand badge for the take over when the toolbar has no room for its prompt', async () => {
-    const { view } = renderAvatars([agent('Claude Code'), agent('Windsurf', { state: 'needs-you' })])
+    const { view } = renderAvatars([agent('Claude Code'), agent('Windsurf', { state: 'needs-you', attentionId: 'attention-3' })])
     const group = await screen.findByRole('group', { name: 'Agents in this workspace' })
     expect(group.querySelector('.agent-avatar-badge.take-over')).toBeNull()
     await view.rerender({ takeOverBadge: { clientKey: 'key-Claude Code', kind: 'offer' } })
@@ -86,8 +91,8 @@ describe('agent avatars in the toolbar', () => {
 
   it('says why an agent waiting on a decision needs you instead of the request\'s English line', async () => {
     // The tooltip read "Windsurf · Needs you: Human decision required: approve-action".
-    renderAvatars([agent('Windsurf', { state: 'needs-you', step: 'askYou' })], {
-      attentionReason: 'Human decision required: approve-action', attentionId: 'attention-3', attentionDecision: true
+    renderAvatars([agent('Windsurf', { state: 'needs-you', attentionId: 'attention-3', step: 'askYou' })], {
+      attentionRequests: [request('attention-3', 'Human decision required: approve-action', { humanWaitingDecisionId: 'decision-1' })]
     })
     const group = await screen.findByRole('group', { name: 'Agents in this workspace' })
     expect(within(group).getByRole('button', { name: 'Windsurf, needs you' }).dataset.tooltip)
@@ -129,9 +134,9 @@ describe('agent avatars in the toolbar', () => {
   it('opens a card for an agent, acting on the tab it asked about or last used', async () => {
     const card = fakeCardApi()
     const { view } = renderAvatars([
-      agent('Windsurf', { state: 'needs-you', attentionTabId: 'tab-3', lastTabId: 'tab-2' }),
+      agent('Windsurf', { state: 'needs-you', attentionId: 'attention-1', attentionTabId: 'tab-3', lastTabId: 'tab-2' }),
       agent('Claude Code', { lastTabId: 'tab-1' })
-    ], { cardApi: card.api, attentionReason: 'Approve the order.', workspaceName: 'Checkout' })
+    ], { cardApi: card.api, attentionRequests: [request('attention-1', 'Approve the order.')], workspaceName: 'Checkout' })
     const user = userEvent.setup()
     const windsurf = await screen.findByRole('button', { name: 'Windsurf, needs you' })
     expect(windsurf.getAttribute('aria-haspopup')).toBe('dialog')
@@ -162,8 +167,8 @@ describe('agent avatars in the toolbar', () => {
 
   it('answers the request the card showed, and nothing once a newer request or another agent asks', async () => {
     const card = fakeCardApi()
-    const asking = agent('Windsurf', { state: 'needs-you', attentionTabId: 'tab-3' })
-    const { view, change } = renderAvatars([asking, agent('Claude Code')], { cardApi: card.api, attentionReason: 'Log in, then hand back.', attentionId: 'attention-1' })
+    const asking = agent('Windsurf', { state: 'needs-you', attentionId: 'attention-1', attentionTabId: 'tab-3' })
+    const { view, change } = renderAvatars([asking, agent('Claude Code')], { cardApi: card.api, attentionRequests: [request('attention-1', 'Log in, then hand back.')] })
     await fireEvent.click(await screen.findByRole('button', { name: 'Windsurf, needs you' }))
     await nextTick()
     const { cardId, model } = card.last()
@@ -174,7 +179,7 @@ describe('agent avatars in the toolbar', () => {
     expect(view.emitted('answerAttention')).toEqual([['attention-1', 'resolved'], ['attention-1', 'skipped'], ['attention-1', 'dismissed']])
 
     // A newer request arrived while the old card's answer was on its way: that answer changes nothing.
-    await view.rerender({ attentionReason: 'Approve the order.', attentionId: 'attention-2' })
+    await view.rerender({ attentionRequests: [request('attention-2', 'Approve the order.')] })
     card.emit({ cardId, kind: 'action', action: 'hand-back', key: 'attention-1' })
     card.emit({ cardId, kind: 'action', action: 'hand-back' })
     expect(view.emitted('answerAttention')).toHaveLength(3)
@@ -187,8 +192,8 @@ describe('agent avatars in the toolbar', () => {
 
   it('opens the workspace to review a waiting decision, which the card does not answer itself', async () => {
     const card = fakeCardApi()
-    const { view } = renderAvatars([agent('Windsurf', { state: 'needs-you' })], {
-      cardApi: card.api, attentionReason: 'Human decision required: review-page', attentionId: 'attention-3', attentionDecision: true
+    const { view } = renderAvatars([agent('Windsurf', { state: 'needs-you', attentionId: 'attention-3' })], {
+      cardApi: card.api, attentionRequests: [request('attention-3', 'Human decision required: review-page', { humanWaitingDecisionId: 'decision-1' })]
     })
     await fireEvent.click(await screen.findByRole('button', { name: 'Windsurf, needs you' }))
     await nextTick()
@@ -218,10 +223,9 @@ describe('agent avatars in the toolbar', () => {
       changeHumanWaiting: vi.fn(async () => ({ ...waiting, state: 'REJECTED' as const }))
     }
     const decisionProps = {
-      cardApi: card.api, browser, attentionReason: 'Human decision required: review-page', attentionId: 'attention-3', attentionDecision: true,
-      attentionDecisionId: 'decision-1', attentionWorkspaceId: 'workspace-a'
+      cardApi: card.api, browser, attentionRequests: [request('attention-3', 'Human decision required: review-page', { humanWaitingDecisionId: 'decision-1' })]
     }
-    const { view, change } = renderAvatars([agent('Windsurf', { state: 'needs-you' }), agent('Claude Code')], decisionProps)
+    const { view, change } = renderAvatars([agent('Windsurf', { state: 'needs-you', attentionId: 'attention-3' }), agent('Claude Code')], decisionProps)
     const group = await screen.findByRole('group', { name: 'Agents in this workspace' })
     // Nothing is read before a card for the agent that needs you opens.
     await fireEvent.click(within(group).getByRole('button', { name: 'Claude Code, working' }))
@@ -247,8 +251,8 @@ describe('agent avatars in the toolbar', () => {
     change({ revision: 2, workspaces: { 'workspace-a': [agent('Windsurf', { state: 'working' }), agent('Claude Code')] } })
     await nextTick()
     card.emit({ cardId, kind: 'action', action: 'answer-resolve', key: 'decision-1_revision-1' })
-    await view.rerender({ ...decisionProps, attentionWorkspaceId: 'workspace-b' })
-    change({ revision: 3, workspaces: { 'workspace-a': [agent('Windsurf', { state: 'needs-you' }), agent('Claude Code')] } })
+    await view.rerender({ ...decisionProps, attentionRequests: [] })
+    change({ revision: 3, workspaces: { 'workspace-a': [agent('Windsurf', { state: 'needs-you', attentionId: 'attention-3' }), agent('Claude Code')] } })
     await flushPromises()
     card.emit({ cardId, kind: 'action', action: 'answer-reject', key: 'decision-1_revision-1' })
     await flushPromises()
@@ -273,9 +277,8 @@ describe('agent avatars in the toolbar', () => {
       reconcileWorkspaceContinuity: vi.fn(async () => undefined),
       changeHumanWaiting: vi.fn(async () => ({ ...waiting, state: 'RESOLVED' as const }))
     }
-    renderAvatars([agent('Windsurf', { state: 'needs-you' })], {
-      cardApi: card.api, browser, attentionReason: 'Human decision required: review-page', attentionId: 'attention-3', attentionDecision: true,
-      attentionDecisionId: 'decision-1', attentionWorkspaceId: 'workspace-a'
+    renderAvatars([agent('Windsurf', { state: 'needs-you', attentionId: 'attention-3' })], {
+      cardApi: card.api, browser, attentionRequests: [request('attention-3', 'Human decision required: review-page', { humanWaitingDecisionId: 'decision-1' })]
     })
     await fireEvent.click(await screen.findByRole('button', { name: 'Windsurf, needs you' }))
     await flushPromises()
@@ -367,7 +370,7 @@ describe('agent avatars in the toolbar', () => {
 
   it('keeps the tab a needs-you avatar showed when pressed, even if pressing answered the request first', async () => {
     const card = fakeCardApi()
-    const asking = agent('Windsurf', { state: 'needs-you', attentionTabId: 'tab-3', lastTabId: 'tab-2' })
+    const asking = agent('Windsurf', { state: 'needs-you', attentionId: 'attention-1', attentionTabId: 'tab-3', lastTabId: 'tab-2' })
     const answered = agent('Windsurf', { lastTabId: 'tab-2' })
     const { view, change } = renderAvatars([asking], { cardApi: card.api })
     const button = await screen.findByRole('button', { name: 'Windsurf, needs you' })
@@ -467,7 +470,7 @@ describe('agent avatars in the toolbar', () => {
 
   it('keeps the avatar of an agent that disconnects while its card is open, until the card closes', async () => {
     const card = fakeCardApi()
-    const { change } = renderAvatars([agent('Windsurf', { state: 'needs-you', attentionTabId: 'tab-3' }), agent('Claude Code')], { cardApi: card.api })
+    const { change } = renderAvatars([agent('Windsurf', { state: 'needs-you', attentionId: 'attention-1', attentionTabId: 'tab-3' }), agent('Claude Code')], { cardApi: card.api })
     await fireEvent.click(await screen.findByRole('button', { name: 'Windsurf, needs you' }))
     await nextTick()
     change({ revision: 2, workspaces: { 'workspace-a': [agent('Claude Code')] } })
@@ -518,7 +521,7 @@ describe('agent avatars in the toolbar', () => {
 
   it('opens the card of the agent that needs you from the shortcut, or else the first one', async () => {
     const card = fakeCardApi()
-    const { api, change } = fakeApi(Promise.resolve({ revision: 1, workspaces: { 'workspace-a': [agent('Claude Code'), agent('Windsurf', { state: 'needs-you' })] } }))
+    const { api, change } = fakeApi(Promise.resolve({ revision: 1, workspaces: { 'workspace-a': [agent('Claude Code'), agent('Windsurf', { state: 'needs-you', attentionId: 'attention-1' })] } }))
     const wrapper = mount(AgentPresenceAvatars, {
       attachTo: document.body,
       global: { plugins: [createHronautI18n('en-US')] },
@@ -551,7 +554,7 @@ describe('agent avatars in the toolbar', () => {
 
   it('shows an open card again as a new card when asked to reopen, so a late close from the press does not win', async () => {
     const card = fakeCardApi()
-    const { api } = fakeApi(Promise.resolve({ revision: 1, workspaces: { 'workspace-a': [agent('Windsurf', { state: 'needs-you' })] } }))
+    const { api } = fakeApi(Promise.resolve({ revision: 1, workspaces: { 'workspace-a': [agent('Windsurf', { state: 'needs-you', attentionId: 'attention-1' })] } }))
     const wrapper = mount(AgentPresenceAvatars, {
       attachTo: document.body,
       global: { plugins: [createHronautI18n('en-US')] },

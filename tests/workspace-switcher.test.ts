@@ -70,7 +70,7 @@ describe('workspace switcher entries', () => {
     const entries = workspaceSwitcherEntries(
       source(),
       { ops: [agent('Codex', 'working'), agent('Claude Code', 'working'), agent('Cursor', 'idle')], docs: [agent('Claude Code', 'idle')] },
-      { tabId: 'blog-1' },
+      [{ tabId: 'blog-1' }],
       'Agent'
     )
 
@@ -95,25 +95,25 @@ describe('workspace switcher entries', () => {
     pinned.mcpTabGroups = pinned.mcpTabGroups.map((workspace) => workspace.id === 'docs'
       ? { ...workspace, pinnedAt: '2026-10-17T01:00:00.000Z' }
       : workspace.id === 'ops' ? { ...workspace, pinnedAt: '2026-10-17T00:30:00.000Z' } : workspace)
-    const entries = workspaceSwitcherEntries(pinned, {}, { tabId: 'blog-1' }, 'Agent')
+    const entries = workspaceSwitcherEntries(pinned, {}, [{ tabId: 'blog-1' }], 'Agent')
     // Ops and Docs were used before Shop, so recent use alone would list them after it.
     expect(entries.map((entry) => entry.id)).toEqual(['blog', 'ops', 'docs', 'shop', 'old', 'older'])
     expect(entries.map((entry) => entry.pinnedAt > 0)).toEqual([false, true, true, false, false, false])
     // An agent working there still comes first.
-    const working = workspaceSwitcherEntries(pinned, { shop: [agent('Claude Code', 'working')] }, null, 'Agent')
+    const working = workspaceSwitcherEntries(pinned, { shop: [agent('Claude Code', 'working')] }, [], 'Agent')
     expect(working.map((entry) => entry.id)).toEqual(['shop', 'ops', 'docs', 'blog', 'old', 'older'])
   })
 
   it('takes needs you from a request without a tab, or from an agent waiting there, and names an unnamed agent', () => {
-    const fromWorkspace = workspaceSwitcherEntries(source(), {}, { workspaceId: 'docs' }, 'Agent')
+    const fromWorkspace = workspaceSwitcherEntries(source(), {}, [{ workspaceId: 'docs' }], 'Agent')
     expect(fromWorkspace[0]).toMatchObject({ id: 'docs', status: 'needs-you' })
 
-    const fromAgent = workspaceSwitcherEntries(source(), { ops: [agent('', 'needs-you')] }, null, 'Agent')
+    const fromAgent = workspaceSwitcherEntries(source(), { ops: [agent('', 'needs-you')] }, [], 'Agent')
     expect(fromAgent[0]).toMatchObject({ id: 'ops', status: 'needs-you', agents: ['Agent'], workingAgents: [] })
   })
 
   it('finds workspaces by name, description, agent, site and allowed site, with every word matching', () => {
-    const entries = workspaceSwitcherEntries(source(), { ops: [agent('Claude Code', 'working')] }, null, 'Agent')
+    const entries = workspaceSwitcherEntries(source(), { ops: [agent('Claude Code', 'working')] }, [], 'Agent')
     const ids = (query: string) => filterWorkspaceSwitcherEntries(entries, query).map((entry) => entry.id)
 
     expect(ids('')).toEqual(entries.map((entry) => entry.id))
@@ -138,7 +138,7 @@ describe('workspace switcher entries', () => {
         group('d', 'Subclients', '2026-10-16T17:00:00.000Z')
       ],
       savedTabGroups: [archived('e', 'Client', '2026-10-16T21:00:00.000Z')]
-    }, {}, null, 'Agent')
+    }, {}, [], 'Agent')
 
     expect(filterWorkspaceSwitcherEntries(entries, 'Client').map((entry) => entry.id)).toEqual(['c', 'a', 'b', 'd', 'e'])
   })

@@ -24,7 +24,7 @@ async function startServer() {
   const onAgentPresenceChanged = vi.fn(() => { published.push(server.getConnectedAgents().map((agent) => agent.name)) })
   const server = new McpHttpServer(manager as never, {
     host: '127.0.0.1', port: 0, version: 'test',
-    showWindowInactive: vi.fn(), getUserAttention: () => null, requestUserAttention: vi.fn(),
+    showWindowInactive: vi.fn(), getUserAttentions: () => [], requestUserAttention: vi.fn(),
     bookmarks: {} as never, history: {} as never, siteData: {} as never,
     onAgentPresenceChanged
   })

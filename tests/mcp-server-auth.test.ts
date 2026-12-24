@@ -101,7 +101,7 @@ describe('MCP HTTP authentication middleware order', () => {
     server = new McpHttpServer({} as never, {
       host: '127.0.0.1', port: 0, version: 'test', token: TOKEN,
       bookmarks: {} as never, history: {} as never, siteData: {} as never,
-      showWindowInactive: () => undefined, getUserAttention: () => null,
+      showWindowInactive: () => undefined, getUserAttentions: () => [],
       requestUserAttention: async request => ({ ...request, id: 'request', requestedAt: new Date().toISOString() })
     })
     const endpoint = await server.start()
@@ -133,7 +133,7 @@ describe('MCP HTTP authentication middleware order', () => {
     server = new McpHttpServer({} as never, {
       host: '0.0.0.0', port: 0, version: 'test',
       bookmarks: {} as never, history: {} as never, siteData: {} as never,
-      showWindowInactive: () => undefined, getUserAttention: () => null,
+      showWindowInactive: () => undefined, getUserAttentions: () => [],
       requestUserAttention: async request => ({ ...request, id: 'request', requestedAt: new Date().toISOString() })
     })
     const endpoint = await server.start()
@@ -161,7 +161,7 @@ describe('MCP HTTP authentication middleware order', () => {
       version: 'test',
       token: TOKEN,
       showWindowInactive: () => undefined,
-      getUserAttention: () => null,
+      getUserAttentions: () => [],
       requestUserAttention: async (request) => ({ ...request, id: 'request', requestedAt: new Date().toISOString() }),
       bookmarks: {} as never,
       history: {} as never,
@@ -186,7 +186,7 @@ describe('MCP HTTP authentication middleware order', () => {
       version: 'test',
       token: TOKEN,
       showWindowInactive: () => undefined,
-      getUserAttention: () => null,
+      getUserAttentions: () => [],
       requestUserAttention: async (request) => ({ ...request, id: 'request', requestedAt: new Date().toISOString() }),
       bookmarks: {} as never,
       history: {} as never,
@@ -230,7 +230,7 @@ describe('MCP HTTP authentication middleware order', () => {
       host: '127.0.0.1', port: 0, version: 'test', token: TOKEN,
       actionTracker,
       showWindowInactive: () => undefined,
-      getUserAttention: () => null,
+      getUserAttentions: () => [],
       requestUserAttention: async (request) => ({ ...request, id: 'request', requestedAt: new Date().toISOString() }),
       bookmarks: {} as never,
       history: {} as never,
@@ -262,7 +262,7 @@ describe('MCP HTTP authentication middleware order', () => {
       host: '127.0.0.1', port: 0, version: 'test', token: TOKEN,
       actionTracker,
       showWindowInactive: () => undefined,
-      getUserAttention: () => null,
+      getUserAttentions: () => [],
       requestUserAttention: async (request) => ({ ...request, id: 'request', requestedAt: new Date().toISOString() }),
       bookmarks: {} as never,
       history: {} as never,
@@ -290,7 +290,7 @@ describe('MCP HTTP authentication middleware order', () => {
     server = new McpHttpServer(manager as never, {
       host: '127.0.0.1', port: 0, version: 'test', token: TOKEN,
       showWindowInactive: () => undefined,
-      getUserAttention: () => null,
+      getUserAttentions: () => [],
       requestUserAttention: async (request) => ({ ...request, id: 'request', requestedAt: new Date().toISOString() }),
       bookmarks: {} as never,
       history: {} as never,
@@ -383,7 +383,7 @@ describe('MCP capability profile authentication', () => {
     }
     server = new McpHttpServer(manager as never, {
       host: '127.0.0.1', port: 0, version: 'test', token: TOKEN, capabilityProfiles: profiles,
-      showWindowInactive, getUserAttention: () => null,
+      showWindowInactive, getUserAttentions: () => [],
       requestUserAttention: async (request) => ({ ...request, id: 'request', requestedAt: new Date().toISOString() }),
       bookmarks: (overrides.bookmarks ?? {}) as never,
       history: (overrides.history ?? {}) as never,
