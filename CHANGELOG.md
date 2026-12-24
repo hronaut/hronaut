@@ -20,6 +20,7 @@ All notable changes to Hronaut are documented in this file.
 - **Print** and **Save Page As** work on a tab whose input is locked, where they silently did nothing.
 - The browser's keys, such as F5, Ctrl+T and Ctrl+J, work after a click on a locked page or its reload, which took the keyboard and left them dead.
 - The split view divider can be dragged while the input of all tabs is locked.
+- Dragging the split view divider twice in quick succession no longer puts the panes back to equal size.
 - Opening Developer Tools on a locked tab says to unlock its input first, instead of doing nothing.
 - A card's menu on Home that opened past the bottom of the window scrolls into view, so its last actions show.
 - An ampersand in a workspace's name, a tab's title or an agent's request shows in native menus.

@@ -276,6 +276,17 @@ describe('direct split divider resizing', () => {
     expect(h.api.setRatio).toHaveBeenCalledTimes(1)
     if (change === 'revision' || change === 'layout') expect(h.controller.geometry.value).toEqual(next)
   })
+  it('keeps a second quick drag, whose release the browser also reports as a double-click', async () => {
+    const h = harness(); await flush()
+    h.start(); h.pointer('pointerup', 653); await flush()
+    h.start(); h.pointer('pointerup', 653)
+    h.controller.resetSize(); await flush()
+    expect(h.api.setRatio).not.toHaveBeenCalled()
+    // A click that wobbles is still a click.
+    h.start(); h.pointer('pointerup', 505)
+    h.controller.resetSize(); await flush()
+    expect(h.api.setRatio).toHaveBeenCalledWith(1, .5)
+  })
   it('queues double-click reset after the preceding pointer commit acknowledges its revision', async () => {
     const h = harness({ ...initial, ratio: .65 })
     const finish = deferred<SplitDividerGeometry | null>()
