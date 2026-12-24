@@ -18,6 +18,7 @@ import { inlineAddressCompletion, siteVisits } from '../../address-inline-comple
 import { acceptedInlineCompletion, keepsTakenCompletion, type ShownInlineCompletion } from './address-inline-acceptance.js'
 import { keywordSearchTarget } from '../../address-keyword-search.js'
 import { disposeAll, registerDisposers } from '../../composables/dispose-all.js'
+import { dialogGivesFocusBack } from '../../composables/useModalDialogFocus.js'
 import { addressSuggestionId, addressSuggestionMeta, addressSwitchSuggestionId } from './address-suggestion-labels.js'
 import { createAddressTabEdits } from './address-tab-edits.js'
 import { useAddressFocusReturn } from './useAddressFocusReturn.js'
@@ -202,7 +203,7 @@ export function useAddressBarController(options: AddressBarControllerOptions) {
   function handleFocus(): void {
     focused.value = true
     editing.value = true
-    if (!focusReturn.returning()) openSuggestions()
+    if (!focusReturn.returning() && !dialogGivesFocusBack()) openSuggestions()
   }
 
   function handleInput(event?: Event): void {
