@@ -1,3 +1,4 @@
+import type { WebContents } from 'electron'
 import { pageScript } from '../../../shared/page-script.js'
 import { redactNetworkUrl } from '../../../shared/network-details.js'
 import { normalizePageUrlWaitPattern, pageUrlMatchesWait } from '../../../shared/page-url-wait.js'
@@ -7,7 +8,32 @@ import type { Browser } from '../browser.js'
 import { getTab } from '../browser-core.js'
 import { validateTarget } from '../input-targets/input-targets.js'
 import { targetStateScript } from '../page-scripts.js'
-import { pageTextMatchInPage } from './page-waits.page.js'
+import { ISOLATED_WORLDS } from '../isolated-worlds.js'
+import { nextPageChangeInPage, pageTextMatchInPage } from './page-waits.page.js'
+
+/** How long a wait goes without looking at the page again when it sees no change in it. */
+const RECHECK_MS = 200
+/** The shortest pause between two looks, so that a page that changes all the time is not read all the time. */
+const SHORTEST_PAUSE_MS = 20
+
+/**
+ * Pauses a wait until the page changes, at most RECHECK_MS, and at least as long as the last look at the page took. It
+ * watches from a world of its own, which the page's own scripts neither see nor pay for, without a user gesture.
+ */
+async function untilPageMayHaveChanged(webContents: WebContents, lookMs: number, leftMs: number): Promise<void> {
+  const longestMs = Math.max(0, Math.min(Math.max(RECHECK_MS, lookMs), leftMs))
+  const shortestMs = Math.min(Math.max(SHORTEST_PAUSE_MS, lookMs), longestMs)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const pause = (ms: number): Promise<void> => new Promise((resolve) => { timer = setTimeout(resolve, ms) })
+  const startedAt = performance.now()
+  // A page that is left meanwhile, or whose renderer is busy, never answers, so the pause ends by itself.
+  const changed = webContents.executeJavaScriptInIsolatedWorld(ISOLATED_WORLDS.pageWait,
+    [{ code: pageScript(nextPageChangeInPage, longestMs) }], false).then(() => undefined, () => pause(longestMs))
+  await Promise.race([changed, pause(longestMs)])
+  clearTimeout(timer)
+  const restMs = shortestMs - (performance.now() - startedAt)
+  if (restMs > 0) await pause(restMs)
+}
 
 /** Waits until the tab stops loading, rejecting if it closes, loses its renderer or times out. */
 export async function waitForPage(browser: Browser, tabId?: string, timeoutMs = 30_000): Promise<void> {
@@ -112,7 +138,7 @@ export async function waitForPage(browser: Browser, tabId?: string, timeoutMs = 
   })
 }
 
-/** Polls the page text until a candidate appears (or, for hidden, none does), returning null on timeout. */
+/** Reads the page text each time the page changes until a candidate appears (or, for hidden, none does), returning null on timeout. */
 export async function waitForText(
   browser: Browser,
   text: string | readonly string[],
@@ -133,6 +159,7 @@ export async function waitForText(
     let match: string | null
     let onDestroyed: () => void = () => undefined
     let evaluationTimer: NodeJS.Timeout | undefined
+    const lookedAt = performance.now()
     try {
       // Without a user gesture, so that waiting never gives the page a person's activation.
       const evaluation = webContents.executeJavaScript(
@@ -168,12 +195,12 @@ export async function waitForText(
       return state === 'visible' ? match : (candidates[0] ?? null)
     }
     if (performance.now() >= deadline) return null
-    await new Promise((resolve) => setTimeout(resolve, 200))
+    await untilPageMayHaveChanged(webContents, performance.now() - lookedAt, deadline - performance.now())
   }
   return null
 }
 
-/** Polls a ref or selector until it reaches the requested state, returning false on timeout. */
+/** Looks at a ref or selector each time the page changes until it reaches the requested state, returning false on timeout. */
 export async function waitForElement(
   browser: Browser,
   target: { ref?: string; selector?: string },
@@ -193,6 +220,7 @@ export async function waitForElement(
     }
     let onDestroyed: () => void = () => undefined
     let evaluationTimer: NodeJS.Timeout | undefined
+    const lookedAt = performance.now()
     try {
       // Without a user gesture, so that waiting never gives the page a person's activation.
       const evaluation = webContents.executeJavaScript(expression, false) as Promise<{ matches?: boolean }>
@@ -220,7 +248,7 @@ export async function waitForElement(
       webContents.removeListener('destroyed', onDestroyed)
     }
     if (performance.now() >= deadline) return false
-    await new Promise((resolve) => setTimeout(resolve, 200))
+    await untilPageMayHaveChanged(webContents, performance.now() - lookedAt, deadline - performance.now())
   }
   return false
 }

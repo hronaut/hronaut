@@ -14,6 +14,7 @@ import { forgetTabsOpenedFrom } from '../link-tab-placement/link-tab-openers.js'
 import { findTab, getTab, orderedTabs } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
 import { browserState, publishChange } from '../browser-state/browser-state.js'
+import { watchDocumentReady } from '../page-waits/document-ready.js'
 import { waitForPage } from '../page-waits/page-waits.js'
 import { selectTabForPerson } from '../tab-selection/person-tab-switch.js'
 import { focusPageAfterQuestion } from '../trusted-chrome-focus/trusted-chrome-focus.js'
@@ -288,8 +289,9 @@ function startNavigation(webContents: WebContents, start: () => void,
 }
 
 /**
- * Loads the address in the tab and settles once the load ends, a policy denial
- * ends it, it fails or PAGE_LOAD_WAIT_MS pass while the page still loads. It
+ * Loads the address in the tab and settles once the load ends, the page's document
+ * is ready and had a moment to finish loading, a policy denial ends the load, it
+ * fails or PAGE_LOAD_WAIT_MS pass while the page still loads. It
  * returns 'asked-to-stay' when the page asked before it is left
  * and so kept itself open; with `leave`, that question is skipped, once, as the
  * person already answered it. It returns 'not-shown' when the wait passed before
@@ -343,6 +345,7 @@ async function loadAddress(browser: Browser, tab: BrowserTab, normalized: string
     webContents.removeListener('did-start-navigation', onNavigationStart)
   }
   const rendererExit = watchRendererExit(webContents)
+  const documentReady = watchDocumentReady(webContents)
   try {
     let loadWait: ReturnType<typeof setTimeout> | undefined
     let outcome: NavigationOutcome
@@ -370,9 +373,10 @@ async function loadAddress(browser: Browser, tab: BrowserTab, normalized: string
       // redirect. A policy decision is already terminal for this navigation,
       // so do not strand renderer IPC waiting for a load event that may never
       // arrive under compositor pressure.
-      outcome = await Promise.race([load, policyDenial, stillLoading])
+      outcome = await Promise.race([load, policyDenial, stillLoading, documentReady.ready.then<NavigationOutcome>(() => ({ kind: 'loaded' }))])
     } finally {
       clearTimeout(loadWait)
+      documentReady.stop()
       webContents.removeListener('will-frame-navigate', detectPolicyDenial)
       webContents.removeListener('will-redirect', detectPolicyDenial)
       webContents.removeListener('did-navigate', onShown)
@@ -513,8 +517,8 @@ export async function reloadIgnoringCache(browser: Browser, tabId?: string,
 
 /**
  * Reloads the tab's page: retries a failed load at its address, reloads a crashed page's entry in a new renderer as
- * Chrome's sad tab does, replaces an unresponsive renderer, or reloads the page, then waits for it to load. A page
- * that asks before it is left is handled as `navigate` handles it.
+ * Chrome's sad tab does, replaces an unresponsive renderer, or reloads the page, then waits for it to load, or for its
+ * document to be ready when the rest takes longer. A page that asks before it is left is handled as `navigate` handles it.
  */
 async function reloadPage(browser: Browser, tabId: string | undefined, ignoreCache: boolean,
   options: { byPerson?: boolean }): Promise<BrowserState> {
@@ -523,6 +527,17 @@ async function reloadPage(browser: Browser, tabId: string | undefined, ignoreCac
   browser.prepareDiagnosticNavigation(tab)
   // Waking can show the page from the cache, as Back does, so the woken page is reloaded too.
   if (tab.sleeping || tab.wakePromise) await wakeTabWithPage(browser, tab)
+  const documentReady = watchDocumentReady(tab.webContents)
+  try {
+    return await reloadAwakePage(browser, tab, ignoreCache, options, documentReady.ready)
+  } finally {
+    documentReady.stop()
+  }
+}
+
+/** Reloads the page of a tab that is awake, as reloadPage says; `documentReady` resolves once the new page is ready. */
+async function reloadAwakePage(browser: Browser, tab: BrowserTab, ignoreCache: boolean, options: { byPerson?: boolean },
+  documentReady: Promise<void>): Promise<BrowserState> {
   const pageProblem = tab.pageProblem
   tab.pageProblem = undefined
   publishChange(browser, false)
@@ -533,9 +548,10 @@ async function reloadPage(browser: Browser, tabId: string | undefined, ignoreCac
     else tab.webContents.reload()
   } else if (pageProblem?.kind === 'load-error') {
     // A page whose load never ends is left loading, and the caller is told.
-    const loaded = await settledWithin(tab.webContents.loadURL(pageProblem.url, ignoreCache
+    const load = tab.webContents.loadURL(pageProblem.url, ignoreCache
       ? { extraHeaders: 'Cache-Control: no-cache\r\nPragma: no-cache\r\n' }
-      : undefined).catch(() => undefined))
+      : undefined).catch(() => undefined)
+    const loaded = await settledWithin(Promise.race([load, documentReady]))
     if (!loaded) throw pageLoadTimedOut(tab.webContents)
   } else if (pageProblem?.kind === 'unresponsive') {
     const contents = tab.webContents
@@ -550,7 +566,7 @@ async function reloadPage(browser: Browser, tabId: string | undefined, ignoreCac
         // than load a replacement. Await that one intentional exit first.
         if (ignoreCache) contents.reloadIgnoringCache()
         else contents.reload()
-        await waitForPage(browser, tab.id, 30_000)
+        await Promise.race([waitForPage(browser, tab.id, 30_000), documentReady])
       })
     } catch (error) {
       if (isCurrent() && !tab.pageProblem) {
@@ -567,7 +583,7 @@ async function reloadPage(browser: Browser, tabId: string | undefined, ignoreCac
     }
     if (!await leavePage(browser, tab, start, 'reload', options)) return browserState(browser)
   }
-  await waitForPage(browser, tab.id, 30_000)
+  await Promise.race([waitForPage(browser, tab.id, 30_000), documentReady])
   return browserState(browser)
 }
 

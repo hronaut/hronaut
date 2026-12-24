@@ -13,6 +13,8 @@ const inputSchema = {
   tabId: tabIdSchema.optional(),
   annotateRefs: z.array(z.string().regex(/^e[1-9]\d{0,5}$/)).min(1).max(50).optional(),
   fullPage: z.boolean().optional(),
+  part: z.number().int().min(1).max(1_000).optional()
+    .describe('Part of a tall fullPage, from 1.'),
   ref: z.string().optional(),
   selector: z.string().optional(),
   clip: z.strictObject({
@@ -48,6 +50,7 @@ export function registerBrowserScreenshot(context: McpToolContext): void {
       annotateRefs?: string[]
       tabId?: string
       fullPage?: boolean
+      part?: number
       ref?: string
       selector?: string
       clip?: { x: number; y: number; width: number; height: number }
@@ -63,7 +66,7 @@ export function registerBrowserScreenshot(context: McpToolContext): void {
       const { trackChanges, ifChangedSince, detail, ...requested } = options
       const captureOptions = { ...requested, ...screenshotEncoding(detail ?? 'compact', requested) }
       if (trackChanges || ifChangedSince !== undefined) {
-        if (trackChanges === false || captureOptions.fullPage || captureOptions.ref !== undefined || captureOptions.selector !== undefined || captureOptions.clip || captureOptions.annotateRefs || captureOptions.omitBackground) {
+        if (trackChanges === false || captureOptions.fullPage || captureOptions.part !== undefined || captureOptions.ref !== undefined || captureOptions.selector !== undefined || captureOptions.clip || captureOptions.annotateRefs || captureOptions.omitBackground) {
           throw new TypeError('trackChanges and ifChangedSince support plain viewport screenshots only; omit fullPage, ref, selector, clip, omitBackground and annotateRefs, and do not set trackChanges to false')
         }
         const { tabId, format, quality, maxWidth, maxHeight } = captureOptions
@@ -82,10 +85,11 @@ export function registerBrowserScreenshot(context: McpToolContext): void {
         ] }
       }
       const previewBefore = cssStatePreviewMarker(manager, options.tabId)
-      const image = await screenshot(manager, captureOptions)
+      const image = await screenshot(manager, captureOptions.fullPage ? { part: 1, ...captureOptions } : captureOptions)
       const cssStatePreview = previewBefore ?? cssStatePreviewMarker(manager, options.tabId)
       return { content: [
         ...(image.annotations ? [{ type: 'text' as const, text: JSON.stringify(image.annotations) }] : []),
+        ...(image.fullPagePart ? [{ type: 'text' as const, text: JSON.stringify(image.fullPagePart) }] : []),
         ...(cssStatePreview ? [{ type: 'text' as const, text: JSON.stringify({ cssStatePreview, note: 'Captured while a forced CSS state was applied; this is not natural page state.' }) }] : []),
         { type: 'image' as const, data: image.data.toString('base64'), mimeType: image.mimeType }
       ] }

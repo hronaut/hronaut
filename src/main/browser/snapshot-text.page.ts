@@ -3,6 +3,8 @@ export interface SnapshotTextOptions {
   excludeFormControls?: boolean
   textContentFallback?: boolean
   collapseWhitespace?: boolean
+  /** How many elements one capture reads, 10,000 unless given. */
+  maxVisits?: number
 }
 
 /** One capture's text collection, sharing one visit budget and the notes of what it left out. */
@@ -25,12 +27,12 @@ export function snapshotTextInPage(options: SnapshotTextOptions, maxChars: numbe
   let editorCache = new WeakMap<Element, boolean>()
   let excluded = false
   let limited = false
-  let visits = 10000
+  let visits = options.maxVisits ?? 10000
   const reset = (): void => {
     editorCache = new WeakMap()
     excluded = false
     limited = false
-    visits = 10000
+    visits = options.maxVisits ?? 10000
   }
   const renderedText = (element: Element): string => (element as HTMLElement).innerText || (options.textContentFallback ? element.textContent || '' : '')
   const safeText = (element: Element | null | undefined, depth = 0, filtered = false): string => {

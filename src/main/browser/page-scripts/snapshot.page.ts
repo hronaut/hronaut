@@ -12,6 +12,11 @@ export interface SnapshotPageConfig {
   /** Bounds numbering for one long-lived document. */
   refLimit: number
   formatVersion: number
+  /**
+   * What a search looks for, or null for a snapshot the agent reads. A search reads every heading and control, not only
+   * the first ones, and lists past them the controls it matches, so that a match far down a long page has a ref too.
+   */
+  find: { query: string; caseSensitive: boolean } | null
 }
 
 type SnapshotScopeError = 'invalid-selector' | 'ambiguous-root' | 'missing-root' | 'unsupported-root' | 'hidden-root' | 'visibility-limit' | 'detached-root'
@@ -42,8 +47,11 @@ export function snapshotInPage(
   createRenderedVisibility: () => RenderedVisibility,
   urlWithoutDetail: (value: string) => string
 ): SnapshotPageResult {
-  const { maxChars, rootSelector } = config
-  const snapshotText = createSnapshotText({}, maxChars)
+  const { maxChars, rootSelector, find } = config
+  const maxHeadings = find ? 5000 : 80
+  // Past the first 500 controls a search lists those it matches, at most 500 of them.
+  const maxControls = 500
+  const snapshotText = createSnapshotText(find ? { maxVisits: 1_000_000 } : {}, maxChars)
   let root: Document | Element = document
   if (rootSelector !== null) {
     let matches
@@ -99,7 +107,7 @@ export function snapshotInPage(
   const page = globalThis as SnapshotPage
   const identity = page.__hronautSnapshotIdentity
     || (page.__hronautSnapshotIdentity = { next: 0, refs: new WeakMap() })
-  if (identity.next > config.refLimit - 500) { identity.next = 0; identity.refs = new WeakMap() }
+  if (identity.next > config.refLimit - 2 * maxControls) { identity.next = 0; identity.refs = new WeakMap() }
   // Open shadow roots, outermost first, at most 2,000; a ref is cleared in each and controls are read in the first 200.
   const shadowRoots: ShadowRoot[] = []
   for (let index = -1; index < shadowRoots.length && shadowRoots.length < 2000; index++) {
@@ -157,16 +165,21 @@ export function snapshotInPage(
       + (expanded === 'true' ? ' expanded' : expanded === 'false' ? ' collapsed' : '')
   }
   const omitted = { headings: false, controls: false, bodyText: false, characters: false }
+  // The length of the lines joined, kept up as each is added.
+  let shownChars = 0
   const add = (line: string): void => {
-    if (lines.join('\n').length + (lines.length ? 1 : 0) + line.length > maxChars) omitted.characters = true
-    if (lines.join('\n').length < maxChars) lines.push(line)
+    const separator = lines.length ? 1 : 0
+    if (shownChars + separator + line.length > maxChars) omitted.characters = true
+    if (shownChars >= maxChars) return
+    lines.push(line)
+    shownChars += separator + line.length
   }
   if (rootSelector !== null) add('SCOPE: component; content outside the root is omitted, including global dialogs and navigation controls')
   add(config.omitUrlDetail ? 'URL: ' + urlWithoutDetail(location.href) + ' ' + config.urlDetailNote : 'URL: ' + safeUrl(location.href))
   add('TITLE: ' + document.title)
   const visibleHeadings = select('h1,h2,h3').filter(element => visible(element) && !snapshotText.editingContext(element))
-  omitted.headings = visibleHeadings.length > 80
-  const headings = visibleHeadings.slice(0, 80)
+  omitted.headings = visibleHeadings.length > maxHeadings
+  const headings = visibleHeadings.slice(0, maxHeadings)
   for (const heading of headings) {
     const text = snapshotText.safeText(heading).replace(/\s+/g, ' ').trim()
     if (text.length > 300) omitted.headings = true
@@ -206,12 +219,11 @@ export function snapshotInPage(
     return text
   }
   const visibleElements = controlsIn(select(interactive), document).filter(element => visible(element) && !snapshotText.editingContext(element.parentElement))
-  omitted.controls ||= visibleElements.length > 500
-  const elements = visibleElements.slice(0, 500)
-  for (const element of elements) {
-    let ref = identity.refs.get(element)
-    if (!ref) { ref = 'e' + (++identity.next); identity.refs.set(element, ref) }
-    element.setAttribute('data-hronaut-ref', ref)
+  if (!find) omitted.controls ||= visibleElements.length > maxControls
+  const foundIn = (text: string): boolean => find !== null && (find.caseSensitive ? text.includes(find.query)
+    : text.toLowerCase().includes(find.query.toLowerCase()))
+  let furtherMatches = 0
+  for (const [index, element] of (find ? visibleElements : visibleElements.slice(0, maxControls)).entries()) {
     const role = element.getAttribute('role') || element.tagName.toLowerCase()
     // In a shadow root, a form field is named only by its label, never by its text or options, as a component capture.
     const inShadow = element.getRootNode() instanceof ShadowRoot
@@ -221,19 +233,27 @@ export function snapshotInPage(
     const label = element.getAttribute('aria-label') || (choices ? named.trim() + ': ' + choices : named)
       || element.getAttribute('title') || element.getAttribute('placeholder')
       || (inShadow && element.matches('input,textarea,select') ? '' : snapshotText.safeText(element) || (inShadow ? shownText(element) : ''))
-    if (String(label).replace(/\s+/g, ' ').trim().length > 300) omitted.controls = true
+    const name = String(label).replace(/\s+/g, ' ').trim()
     const href = element instanceof HTMLAnchorElement ? ' href=' + JSON.stringify(safeUrl(element.href)) : ''
-    const state = controlState(element)
+    const line = role + ' ' + JSON.stringify(name.slice(0, 300)) + href + controlState(element)
+    if (index >= maxControls) {
+      if (!foundIn(line)) continue
+      if (++furtherMatches > maxControls) { omitted.controls = true; break }
+    }
+    if (name.length > 300) omitted.controls = true
+    let ref = identity.refs.get(element)
+    if (!ref) { ref = 'e' + (++identity.next); identity.refs.set(element, ref) }
+    element.setAttribute('data-hronaut-ref', ref)
     const shown = lines.length
-    add('[' + ref + '] ' + role + ' ' + JSON.stringify(String(label).replace(/\s+/g, ' ').trim().slice(0, 300)) + href + state)
+    add('[' + ref + '] ' + line)
     if (lines.length > shown) {
-      const name = String(stepTargetName(element, label) || '').replace(/\s+/g, ' ').trim().slice(0, 120)
-      if (name) targetNames.push([ref, name])
+      const stepName = String(stepTargetName(element, label) || '').replace(/\s+/g, ' ').trim().slice(0, 120)
+      if (stepName) targetNames.push([ref, stepName])
     }
   }
   const bodyText = snapshotText.safeText(root === document ? document.body : root as Element).replace(/\s+/g, ' ').trim()
-  omitted.bodyText = bodyText.length > Math.max(0, maxChars - lines.join('\n').length - (lines.length ? 1 : 0) - 6)
-  if (bodyText) add('TEXT: ' + bodyText.slice(0, Math.max(0, maxChars - lines.join('\n').length)))
+  omitted.bodyText = bodyText.length > Math.max(0, maxChars - shownChars - (lines.length ? 1 : 0) - 6)
+  if (bodyText) add('TEXT: ' + bodyText.slice(0, Math.max(0, maxChars - shownChars)))
   if (snapshotText.limited()) omitted.characters = true
   const text = lines.join('\n').slice(0, maxChars)
   if (root !== document && !(root as Element).isConnected) return { scopeError: 'detached-root' }

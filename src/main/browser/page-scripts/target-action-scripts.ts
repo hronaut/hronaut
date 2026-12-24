@@ -1,4 +1,6 @@
 import { pageScript } from '../../../shared/page-script.js'
+import { replaceEditableTextInPage } from '../editable-region.page.js'
+import { coveringElementInPage, pressElementInPage } from '../press-target.page.js'
 import {
   clickTargetInPage,
   dialogAwareClickInPage,
@@ -24,9 +26,10 @@ export function targetActionScript(
   text?: string,
   submit?: boolean
 ): string {
-  if (action === 'click') return pageScript(clickTargetInPage, target, targetElementInPage)
+  if (action === 'click') return pageScript(clickTargetInPage, target, targetElementInPage, coveringElementInPage, pressElementInPage)
   if (action === 'select') return pageScript(selectTargetInPage, target, text ?? '', targetElementInPage, editabilityFailureInPage)
-  return pageScript(typeTargetInPage, target, text ?? '', Boolean(submit), targetElementInPage, editabilityFailureInPage, writeTypedTextInPage, heldTextInPage)
+  return pageScript(typeTargetInPage, target, text ?? '', Boolean(submit), targetElementInPage, editabilityFailureInPage,
+    writeTypedTextInPage, heldTextInPage, replaceEditableTextInPage)
 }
 
 export function dialogAwareClickScript(
@@ -34,7 +37,8 @@ export function dialogAwareClickScript(
   action: 'accept' | 'dismiss',
   promptText?: string
 ): string {
-  return pageScript(dialogAwareClickInPage, target, action === 'accept', promptText !== undefined, promptText ?? '', targetElementInPage, overrideDialogsInPage)
+  return pageScript(dialogAwareClickInPage, target, action === 'accept', promptText !== undefined, promptText ?? '',
+    targetElementInPage, overrideDialogsInPage, coveringElementInPage, pressElementInPage)
 }
 
 export function dialogAwareCoordinateClickScript(
@@ -88,7 +92,8 @@ export interface BrowserFormField {
 }
 
 export function fillFormScript(fields: BrowserFormField[]): string {
-  return pageScript(fillFormInPage, fields, targetElementInPage, editabilityFailureInPage, writeTypedTextInPage, heldTextInPage)
+  return pageScript(fillFormInPage, fields, targetElementInPage, editabilityFailureInPage, writeTypedTextInPage, heldTextInPage,
+    replaceEditableTextInPage)
 }
 
 export function targetPointScript(

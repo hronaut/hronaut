@@ -31,7 +31,11 @@ function listen(type: string, listener: (event: Event) => void, target: EventTar
   cleanups.push(() => target.removeEventListener(type, listener, true))
 }
 
-beforeEach(() => { stub(Element.prototype, 'scrollIntoView', scrollIntoView) })
+beforeEach(() => {
+  stub(Element.prototype, 'scrollIntoView', scrollIntoView)
+  // vitest's window is not the one jsdom's events accept as their view.
+  stub(document, 'defaultView', null)
+})
 afterEach(() => {
   for (const cleanup of cleanups.splice(0).reverse()) cleanup()
   scrollIntoView.mockReset()
@@ -55,6 +59,33 @@ describe('target actions in a page', () => {
     expect(run(targetActionScript('click', { selector: '#off' }))).toEqual({ nativeDisabled: true })
     expect(clicks).toEqual(['on'])
     expect(() => run(targetActionScript('click', { selector: '#missing' }))).toThrow('Element not found')
+  })
+
+  it('presses down before it clicks, so a menu that opens on pointerdown opens, and focuses unless the page keeps the focus', () => {
+    document.body.innerHTML = '<button id="menu">Menu</button><button id="keeps">Keeps</button>'
+    const seen: string[] = []
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) listen(type, event => seen.push(event.type))
+    run(targetActionScript('click', { selector: '#menu' }))
+    expect(seen).toEqual(['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'])
+    expect(document.activeElement?.id).toBe('menu')
+    listen('mousedown', event => event.preventDefault(), document.querySelector('#keeps')!)
+    run(targetActionScript('click', { selector: '#keeps' }))
+    expect(document.activeElement?.id).toBe('menu')
+  })
+
+  it('presses nothing under another element, and names what covers the target', () => {
+    document.body.innerHTML = '<button id="under">Under</button><div id="veil" role="dialog" aria-label="Cookies"></div>'
+    const under = document.querySelector('#under')!
+    stub(under, 'getBoundingClientRect', () => box(10, 10, 80, 20))
+    stub(under, 'getClientRects', () => [box(10, 10, 80, 20)])
+    const clicks = vi.fn()
+    listen('click', clicks)
+    stub(document, 'elementFromPoint', () => document.querySelector('#veil'))
+    expect(run(targetActionScript('click', { selector: '#under' }))).toEqual({ coveredBy: 'div#veil role=dialog "Cookies"' })
+    expect(clicks).not.toHaveBeenCalled()
+    stub(document, 'elementFromPoint', () => under)
+    expect(run(targetActionScript('click', { selector: '#under' }))).toEqual({ ok: true, tag: 'button' })
+    expect(clicks).toHaveBeenCalledOnce()
   })
 
   it('chooses an option by value, label or text, and refuses a disabled select', () => {
