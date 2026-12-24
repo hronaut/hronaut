@@ -29,6 +29,8 @@ interface Group { key: string; name: string; color: BrowserTabGroupColor; tabs: 
 interface Drawn { node: HTMLElement; signature: string; labelSignature?: string }
 
 const keyOf = (kind: TabResultKind, id: string): string => `${kind}:${id}`
+/** How long the view settles before it asks for pictures of the cards in view, such as while it scrolls. */
+const PICTURES_SETTLE_MS = 250
 const VALID_FRAME = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/u
 
 /** A kept frame still shows the tab: its page has not changed, and it is the frame from before sleep exactly while it sleeps. */
@@ -108,6 +110,7 @@ export function mountTabs(data: HomeBootstrap, api: HronautHomeApi, signal: Abor
   let readAgain = false
   let readingFrames = false
   let readFramesAgain = false
+  let pictureTimer: number | undefined
   let order: Result[] = []
   const frames = new Map<string, BrowserTabOverviewPreview>()
   const edits = new Map<string, LabelEdit>()
@@ -194,6 +197,7 @@ export function mountTabs(data: HomeBootstrap, api: HronautHomeApi, signal: Abor
     render()
     preview.update(next.tabs)
     void readFrames()
+    askForPictures()
   }
 
   /**
@@ -223,6 +227,24 @@ export function mountTabs(data: HomeBootstrap, api: HronautHomeApi, signal: Abor
       // Tabs read meanwhile may want frames this answer did not cover.
       if (readFramesAgain && !signal.aborted) { readFramesAgain = false; void readFrames() }
     }
+  }
+
+  /**
+   * Asks main, once the view has settled, for new pictures of the background tabs whose cards are in view: main takes
+   * only those that are missing or old. Constant tab changes do not put it off.
+   */
+  function askForPictures(): void {
+    if (!api.refreshTabPreviews || pictureTimer !== undefined) return
+    pictureTimer = window.setTimeout(() => {
+      pictureTimer = undefined
+      if (!visible || signal.aborted || preview.isOpen()) return
+      const inView = order.filter(result => {
+        if (result.kind !== 'open') return false
+        const box = drawn.get(keyOf('open', result.item.id))?.node.getBoundingClientRect()
+        return box !== undefined && box.bottom >= 0 && box.top <= window.innerHeight
+      })
+      if (inView.length) api.refreshTabPreviews!(inView.map(result => result.item.id)).catch(() => undefined)
+    }, PICTURES_SETTLE_MS)
   }
 
   const terms = (): string[] => query.toLocaleLowerCase(locale).trim().split(/\s+/u).filter(Boolean)
@@ -609,6 +631,8 @@ export function mountTabs(data: HomeBootstrap, api: HronautHomeApi, signal: Abor
   }, { signal })
   // Pointing at a result selects it, as Up and Down do; a page scrolling under a still pointer does not.
   let lastPointer = ''
+  // Scrolling brings other cards into view; the scroll of any ancestor reaches the window in the capture phase only.
+  window.addEventListener('scroll', askForPictures, { capture: true, passive: true, signal })
   results.addEventListener('pointermove', event => {
     const position = `${event.clientX},${event.clientY}`
     if (position === lastPointer) return

@@ -54,6 +54,7 @@ if (pageLocation?.protocol === 'hronaut:' && pageLocation.hostname === 'home') {
     onTabsChanged: (listener) => subscribe(HOME_IPC.tabsChanged, () => listener()),
     getTabs: () => invoke(HOME_IPC.tabs),
     getTabPreviews: (tabIds) => invoke(HOME_IPC.tabPreviews, tabIds),
+    refreshTabPreviews: (tabIds) => invoke(HOME_IPC.refreshTabPreviews, tabIds),
     getTabPagePreview: (tabId) => invoke(HOME_IPC.tabPagePreview, tabId),
     tabAction: (action) => invoke(HOME_IPC.tabAction, action),
     getWorkspaces: () => invoke(HOME_IPC.workspaces),
