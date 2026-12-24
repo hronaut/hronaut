@@ -69,7 +69,7 @@ test('serializes agent site cleanup with human workspace copies and workspace ar
         return original(...args)
       }
     }, targetUrl)
-    const pendingCopy = appWindow.evaluate(`window.hronaut.transferWorkspaceStorage(${JSON.stringify({ sourceWorkspaceId: source.id, targetWorkspaceId: target.id, mode: 'copy', origins: [origin] })})`)
+    const pendingCopy = appWindow.evaluate(`window.hronaut.transferWorkspaceStorage(${JSON.stringify({ sourceWorkspaceId: source.id, targetWorkspaceId: target.id, mode: 'copy', sites: [origin] })})`)
     try {
       await expect.poll(() => electronApp.evaluate(() => (globalThis as typeof globalThis & { __privacyCopyStarted?: boolean }).__privacyCopyStarted)).toBe(true)
       const blocked = await call('browser_site_data', { workspaceId: source.id, action: 'clear', origin, dataTypes: ['cookies-and-storage'] })

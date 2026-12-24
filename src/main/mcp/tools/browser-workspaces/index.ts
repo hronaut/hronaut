@@ -27,7 +27,7 @@ const inputSchema = {
   description: z.string().max(1_000).optional().describe('What the workspace is for, its current work and the useful browser state it stores. Returned by list and resume.'),
   color: z.enum(BROWSER_TAB_GROUP_COLORS).optional(),
   sourceWorkspaceId: workspaceIdSchema.optional().describe('Source for storage=fork-workspace, from list or list-fork-sources.'),
-  storage: z.enum(['scratch', 'fork-workspace']).optional().describe('scratch (default) starts clean; fork-workspace copies cookies and localStorage from sourceWorkspaceId.'),
+  storage: z.enum(['scratch', 'fork-workspace']).optional().describe('scratch (default) starts clean; fork-workspace copies site data from sourceWorkspaceId.'),
   origins: z.array(z.string().url()).max(100).optional().describe('For fork-workspace: copy only these HTTP(S) origins. Omit to copy all.'),
   contextClass: z.enum(['standard', 'public-observer']).default('standard').describe('public-observer: a clean, read-only workspace pinned to observerOrigin.'),
   observerOrigin: z.string().url().optional().describe('Required for public-observer; only the origin of the address is used.')
@@ -137,7 +137,8 @@ export function registerBrowserWorkspaces(context: McpToolContext): void {
             action, name, description, color, storage, sourceWorkspaceId, contextClass, observerOrigin,
             ...(scopedOrigins ? { origins: scopedOrigins } : {})
           })
-          const created = await createMcpTabGroup(manager, name, color, storage, scopedOrigins, true, observerPolicy, sourceWorkspaceId, description, contextClass)
+          const choice = scopedOrigins && { origins: scopedOrigins }
+          const created = await createMcpTabGroup(manager, name, color, storage, choice, true, observerPolicy, sourceWorkspaceId, description, contextClass)
           activeWorkspaceIds.add(created.id)
           const writeLease = workspaceLeases.claim(created.id, client.id)
           if (!await forkContextCurrent()) return await interruptedFork(created.id)

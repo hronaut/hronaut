@@ -677,7 +677,7 @@ function createEditor(archivedCount: number) {
     updateTabGroup: vi.fn(async () => state.value),
     updateWorkspaceNavigationPolicy: vi.fn(async () => state.value),
     listWorkspaceNavigationAudit: vi.fn(async () => []),
-    listWorkspaceStorageOrigins: vi.fn(async () => []),
+    onWorkspaceTransferProgress: vi.fn(() => () => {}), reload: vi.fn(async () => { throw new Error('not used') }), listWorkspaceSites: vi.fn(async () => []),
     transferWorkspaceStorage: vi.fn(async () => { throw new Error('not used') }),
     closeWorkspace: vi.fn(async (_id: string, _options?: { undoable?: boolean }) => state.value)
   }

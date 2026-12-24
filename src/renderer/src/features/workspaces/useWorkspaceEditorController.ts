@@ -6,13 +6,14 @@ import type {
   BrowserTabGroupUpdate,
   BrowserWorkspaceNavigationAuditEntry,
   BrowserWorkspaceNavigationPolicy,
+  BrowserWorkspaceSite,
   HronautApi
 } from '../../../../shared/types.js'
 import { MAX_ARCHIVED_WORKSPACES } from '../../../../shared/undo.js'
 import { splitConfirmation, type Confirmation } from '../../../../shared/confirmation.js'
 import { suggestWorkspaceName } from '../../workspace-names.js'
 import { websiteRules } from './website-rules.js'
-import { createWorkspaceOriginLoader } from './useWorkspaceOriginLoader.js'
+import { createWorkspaceSiteLoader } from './useWorkspaceSiteLoader.js'
 import { friendlyUiError } from '../../composables/useAppToastController.js'
 
 type WorkspaceEditorBrowserApi = Pick<
@@ -22,8 +23,10 @@ type WorkspaceEditorBrowserApi = Pick<
   | 'updateTabGroup'
   | 'updateWorkspaceNavigationPolicy'
   | 'listWorkspaceNavigationAudit'
-  | 'listWorkspaceStorageOrigins'
+  | 'listWorkspaceSites'
   | 'transferWorkspaceStorage'
+  | 'onWorkspaceTransferProgress'
+  | 'reload'
   | 'closeWorkspace'
 >
 
@@ -59,17 +62,22 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
   const hiddenFromSidebar = ref(false)
   const deletionProtected = ref(false)
   const agentAccess = ref(true)
-  const originOptions = ref<string[]>([])
-  const selectedOrigins = ref<string[]>([])
+  const siteOptions = ref<BrowserWorkspaceSite[]>([])
+  const selectedSites = ref<string[]>([])
   const storageState = ref<'idle' | 'loading' | 'saving' | 'saved' | 'warning' | 'error'>('idle')
   const storageMessage = ref('')
+  /** How much of the copy under way is done, from 0 to 1. */
+  const transferProgress = ref(0)
+  const stopTransferProgress = options.browser.onWorkspaceTransferProgress((done) => { transferProgress.value = done })
+  /** The last copy made here, whose websites open tabs of the destination show as they were until they load again. */
+  const lastCopy = ref<{ workspaceId: string; sites: string[] } | null>(null)
   const actionState = ref<'idle' | 'saving' | 'closing'>('idle')
   const navigationMode = ref<BrowserWorkspaceNavigationPolicy['mode']>('unrestricted')
   const websites = ref<string[]>([])
   const navigationAudit = ref<BrowserWorkspaceNavigationAuditEntry[]>([])
   const navigationAuditState = ref<'idle' | 'loading' | 'error'>('idle')
-  const originLoader = createWorkspaceOriginLoader((id) => options.browser.listWorkspaceStorageOrigins(id))
-  let suppressOriginReload = false
+  const siteLoader = createWorkspaceSiteLoader((id) => options.browser.listWorkspaceSites(id))
+  let suppressSiteReload = false
   let presentationGeneration = 0
   let lastSuggestedName = ''
   /** What main keeps, by detail, so only what changed is sent and a refused change goes back to it. */
@@ -98,25 +106,36 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
   const draft = computed(() => JSON.stringify([details(), navigationPolicy(), storageMode.value]))
   const openedWith = ref<string | null>(null)
   const dirty = computed(() => openedWith.value !== null && draft.value !== openedWith.value)
+  /** Whether there are websites to choose and none is chosen, so a copy would bring nothing. */
+  const nothingChosen = computed(() => siteOptions.value.length > 0 && selectedSites.value.length === 0)
   const saveDisabled = computed(() => (
     dismissBlocked.value
     || !name.value.trim()
     || websitesMissing.value
     || (storageMode.value !== 'scratch'
-      && (!validSource.value || storageState.value === 'loading' || storageState.value === 'error'))
+      && (!validSource.value || nothingChosen.value || storageState.value === 'loading' || storageState.value === 'error'))
   ))
 
-  const transferDisabled = computed(() => dismissBlocked.value || storageState.value === 'loading' || storageState.value === 'error'
+  const reloadableTabs = computed(() => {
+    const copy = lastCopy.value
+    if (!copy) return []
+    return options.state.value.tabs.filter((tab) => {
+      const url = tab.mcpGroupId === copy.workspaceId && !tab.sleeping ? URL.parse(tab.url) : null
+      return url !== null && copy.sites.some((site) => url.origin === site || url.hostname === site || url.hostname.endsWith(`.${site}`))
+    })
+  })
+  const transferDisabled = computed(() => dismissBlocked.value || nothingChosen.value || storageState.value === 'loading' || storageState.value === 'error'
     || !validSource.value || !validTarget.value || sourceWorkspaceId.value === targetWorkspaceId.value
     || (transferMode.value === 'move' && (!sourceArchived.value || !targetArchived.value)))
 
   function beginPresentation(): number {
     presentationGeneration += 1
+    lastCopy.value = null
     openedWith.value = null
     saved = null
     refused.clear()
     changesSaved.value = false
-    originLoader.invalidate()
+    siteLoader.invalidate()
     actionState.value = 'idle'
     return presentationGeneration
   }
@@ -155,27 +174,27 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
     return true
   }
 
-  async function loadOrigins(browserState = options.state.value): Promise<void> {
+  async function loadSites(browserState = options.state.value): Promise<void> {
     const sourceId = [...browserState.mcpTabGroups, ...browserState.savedTabGroups].find(candidate => candidate.id === sourceWorkspaceId.value)?.id
     if (!sourceId) {
-      originLoader.invalidate()
-      originOptions.value = []
-      selectedOrigins.value = []
+      siteLoader.invalidate()
+      siteOptions.value = []
+      selectedSites.value = []
       storageState.value = 'idle'
       return
     }
     storageState.value = 'loading'
     storageMessage.value = ''
-    const result = await originLoader.load(sourceId)
+    const result = await siteLoader.load(sourceId)
     if (result.status === 'stale') return
     if (result.status === 'ready') {
-      originOptions.value = result.origins
-      selectedOrigins.value = [...result.origins]
+      siteOptions.value = result.sites
+      selectedSites.value = result.sites.map(({ site }) => site)
       storageState.value = 'idle'
       return
     }
-    originOptions.value = []
-    selectedOrigins.value = []
+    siteOptions.value = []
+    selectedSites.value = []
     storageState.value = 'error'
     storageMessage.value = friendlyUiError(result.error, options.translate('runtime.toast.actionFailed'))
   }
@@ -206,11 +225,11 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
     navigationAudit.value = []
     navigationAuditState.value = 'loading'
     error.value = ''
-    suppressOriginReload = true
+    suppressSiteReload = true
     transferMode.value = 'copy'
-    sourceWorkspaceId.value = next.mcpTabGroups.find(candidate => candidate.id !== id)?.id ?? ''
+    sourceWorkspaceId.value = (next.mcpTabGroups.find(candidate => candidate.id !== id) ?? next.savedTabGroups[0])?.id ?? ''
     targetWorkspaceId.value = id
-    suppressOriginReload = false
+    suppressSiteReload = false
     storageMessage.value = ''
     const auditPromise = options.browser.listWorkspaceNavigationAudit(id)
           .then((entries) => {
@@ -221,7 +240,7 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
           .catch(() => {
             if (isPresentationCurrent(presentation)) navigationAuditState.value = 'error'
           })
-    await Promise.all([loadOrigins(next), auditPromise])
+    await Promise.all([loadSites(next), auditPromise])
   }
 
   async function openNew(): Promise<void> {
@@ -248,13 +267,13 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
     error.value = ''
     storageMode.value = 'scratch'
     openedWith.value = draft.value
-    suppressOriginReload = true
+    suppressSiteReload = true
     transferMode.value = 'copy'
     sourceWorkspaceId.value = availableWorkspaces.value[0]?.id ?? ''
     targetWorkspaceId.value = ''
-    suppressOriginReload = false
+    suppressSiteReload = false
     storageMessage.value = ''
-    await loadOrigins()
+    await loadSites()
   }
 
   async function openTransfer(preferredSourceWorkspaceId?: string): Promise<void> {
@@ -285,22 +304,20 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
     storageState.value = 'idle'
     storageMessage.value = ''
     transferMode.value = 'copy'
-    suppressOriginReload = true
+    suppressSiteReload = true
     const preferredSourceExists = availableWorkspaces.value.some(group => group.id === preferredSourceWorkspaceId)
     sourceWorkspaceId.value = preferredSourceExists ? (preferredSourceWorkspaceId ?? '') : next.savedTabGroups[0]?.id ?? availableWorkspaces.value[0]?.id ?? ''
     targetWorkspaceId.value = next.savedTabGroups.find(group => group.id !== sourceWorkspaceId.value)?.id
       ?? availableWorkspaces.value.find(group => group.id !== sourceWorkspaceId.value)?.id ?? ''
-    suppressOriginReload = false
+    suppressSiteReload = false
     options.open.value = true
-    await loadOrigins(next)
+    await loadSites(next)
   }
 
-  function transferOrigins(): string[] | undefined {
-    const available = new Set(originOptions.value)
-    const selected = [...new Set(selectedOrigins.value.filter((origin) => available.has(origin)))]
-    return selected.length === available.size && selected.every((origin) => available.has(origin))
-      ? undefined
-      : selected
+  /** The websites to copy, or none named when all are chosen, which brings every cookie of the source too. */
+  function chosenSites(): { sites?: string[] } {
+    const chosen = siteOptions.value.map(({ site }) => site).filter((site) => selectedSites.value.includes(site))
+    return chosen.length === siteOptions.value.length ? {} : { sites: chosen }
   }
 
   function navigationPolicy(): BrowserWorkspaceNavigationPolicy {
@@ -436,22 +453,17 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
     websites.value = websites.value.filter(candidate => candidate !== website)
   }
 
-  function toggleAllOrigins(): void {
-    selectedOrigins.value = selectedOrigins.value.length === originOptions.value.length
-      ? []
-      : [...originOptions.value]
-  }
-
   async function create(): Promise<void> {
     if (mode.value !== 'create' || saveDisabled.value) return
     const presentation = presentationGeneration
     actionState.value = 'saving'
+    transferProgress.value = 0
     error.value = ''
     try {
       await options.syncState(options.browser.createWorkspace({
         ...details(),
         storage: storageMode.value,
-        ...(storageMode.value === 'fork-workspace' ? { origins: transferOrigins(), sourceWorkspaceId: sourceWorkspaceId.value } : {}),
+        ...(storageMode.value === 'fork-workspace' ? { ...chosenSites(), sourceWorkspaceId: sourceWorkspaceId.value } : {}),
         navigationPolicy: navigationPolicy()
       }))
       if (!isPresentationCurrent(presentation)) return
@@ -469,7 +481,7 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
     const currentSource = sourceWorkspaceId.value
     const currentTarget = targetWorkspaceId.value
     const currentMode = transferMode.value
-    const currentOrigins = transferOrigins()
+    const currentSites = chosenSites()
     if (currentMode === 'move') {
       const confirmed = await options.confirm(splitConfirmation((parameters) => options.translate('workspaceEditor.moveConfirm', parameters), {
         source: availableWorkspaces.value.find(group => group.id === currentSource)!.name,
@@ -480,13 +492,15 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
     }
     storageState.value = 'saving'
     storageMessage.value = ''
+    transferProgress.value = 0
+    lastCopy.value = null
     let result: Awaited<ReturnType<WorkspaceEditorBrowserApi['transferWorkspaceStorage']>>
     try {
       result = await options.browser.transferWorkspaceStorage({
         sourceWorkspaceId: currentSource,
         targetWorkspaceId: currentTarget,
         mode: currentMode,
-        origins: currentOrigins
+        ...currentSites
       })
     } catch (cause) {
       if (!isPresentationCurrent(presentation)) return
@@ -504,14 +518,17 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
         : []),
       ...(result.cleanupStatus === 'incomplete'
         ? [options.translate('workspaceEditor.moveIncomplete')]
+        : []),
+      ...(result.incompleteSites.length > 0
+        ? [options.translate('workspaceEditor.dataSkipped', { sites: result.incompleteSites.join(', ') })]
         : [])
     ]
-    const successMessage = transferWarnings.length > 0
-      ? transferWarnings.join(' ')
-      : options.translate(currentMode === 'move' ? 'workspaceEditor.moved' : 'runtimeActions.workspace.copied', {
-      cookies: options.formatNumber(result.cookieCount),
-      items: options.formatNumber(result.localStorageItemCount)
-      })
+    const nothing = result.sites.length === 0
+    const done = nothing
+      ? options.translate('workspaceEditor.copiedNothing')
+      : options.translate(currentMode === 'move' ? 'workspaceEditor.movedWebsites' : 'workspaceEditor.copiedWebsites', {
+          count: options.formatNumber(result.sites.length)
+        })
     try {
       await options.syncState(options.browser.getState())
     } catch {
@@ -520,15 +537,28 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
     }
     if (!isPresentationCurrent(presentation)) return
     if (currentMode === 'move') {
-      const refreshed = await originLoader.load(currentSource)
+      const refreshed = await siteLoader.load(currentSource)
       if (!isPresentationCurrent(presentation)) return
       if (refreshed.status === 'ready') {
-        originOptions.value = refreshed.origins
-        selectedOrigins.value = [...refreshed.origins]
+        siteOptions.value = refreshed.sites
+        selectedSites.value = refreshed.sites.map(({ site }) => site)
       }
     }
-    storageState.value = transferWarnings.length > 0 ? 'warning' : 'saved'
-    storageMessage.value = successMessage
+    storageState.value = transferWarnings.length > 0 ? 'warning' : nothing ? 'idle' : 'saved'
+    storageMessage.value = transferWarnings.length > 0 ? transferWarnings.join(' ') : done
+    if (currentMode === 'copy') lastCopy.value = { workspaceId: currentTarget, sites: result.sites }
+  }
+
+  /** Loads the destination's open tabs of the copied websites again, so they show the sign-ins they now have. */
+  async function reloadTabs(): Promise<void> {
+    const presentation = presentationGeneration
+    const tabs = reloadableTabs.value.map(tab => tab.id)
+    lastCopy.value = null
+    try {
+      for (const id of tabs) await options.syncState(options.browser.reload(id))
+    } catch (cause) {
+      if (isPresentationCurrent(presentation)) error.value = friendlyUiError(cause, options.translate('runtime.toast.actionFailed'))
+    }
   }
 
   async function closeWorkspace(): Promise<void> {
@@ -560,10 +590,11 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
   }
 
   watch(sourceWorkspaceId, () => {
-    if (!suppressOriginReload && options.open.value) void loadOrigins()
+    if (!suppressSiteReload && options.open.value) void loadSites()
   }, { flush: 'sync' })
 
   function dispose(): void {
+    stopTransferProgress()
     beginPresentation()
   }
 
@@ -586,10 +617,12 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
     sourceArchived,
     targetArchived,
     transferDisabled,
-    originOptions,
-    selectedOrigins,
+    siteOptions,
+    selectedSites,
     storageState,
     storageMessage,
+    transferProgress,
+    reloadableTabs,
     actionState,
     navigationMode,
     websites,
@@ -611,9 +644,9 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
     addWebsites,
     removeWebsite,
     transferStorage,
+    reloadTabs,
     closeWorkspace,
-    toggleAllOrigins,
-    loadOrigins,
+    loadSites,
     dispose
   }
 }

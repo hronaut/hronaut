@@ -1,6 +1,6 @@
 import type { Cookie, Session } from 'electron'
 import type { BrowserImportOutcome, BrowserImportResult } from '../../shared/browser-import.js'
-import { cookieDetails, cookieIdentity, isPartitionedCookie, sameCookie } from '../browser/workspace-storage.js'
+import { cookieDetails, cookieIdentity, sameCookie } from '../browser/workspace-copy/cookies.js'
 import type { ImportSite } from './contracts.js'
 import { cookieHost, hostsOverlap } from './sites.js'
 
@@ -24,7 +24,7 @@ export async function writeImportedCookies(
   const written = new Map<string, Cookie[]>()
   let recoveryRequired = false
   const readTarget = async (): Promise<Map<string, Cookie>> =>
-    new Map((await target.cookies.get({})).filter(cookie => !isPartitionedCookie(cookie)).map(cookie => [cookieIdentity(cookie), cookie]))
+    new Map((await target.cookies.get({})).map(cookie => [cookieIdentity(cookie), cookie]))
 
   for (const site of sites) {
     const cookies = site.cookies.filter(options.allowed)
@@ -58,7 +58,7 @@ export async function writeImportedCookies(
     const wholeDomain = cookies.some(cookie => !cookie.hostOnly && cookieHost(cookie) === site.domain)
     const stale = foreign.filter(cookie => {
       const host = cookieHost(cookie)
-      return !identities.has(cookieIdentity(cookie)) && !isPartitionedCookie(cookie)
+      return !identities.has(cookieIdentity(cookie))
         && (hosts.includes(host) || (wholeDomain && host.endsWith(`.${site.domain}`)))
     })
     try {

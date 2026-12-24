@@ -39,9 +39,9 @@ workspace. Use the application History controls separately for global history.
 Hronaut cannot move a workspace to another installation. Create new workspaces
 there and sign in again.
 
-The human-only Copy and Move controls can transfer selected cookies and local
-storage between local workspaces. That operation is local profile maintenance,
-not a portable backup or secret export. Saved passwords, IndexedDB, history,
+The human-only Copy and Move controls can transfer the cookies, local
+storage and IndexedDB of selected websites between local workspaces. That operation is local profile maintenance,
+not a portable backup or secret export. Saved passwords, history,
 caches, downloads, and permissions are outside that transfer.
 
 After a trial or subscription expires, automation is blocked, but the desktop

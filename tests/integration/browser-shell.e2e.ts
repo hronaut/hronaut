@@ -4438,7 +4438,8 @@ test('pins tabs from the native menu and the Tabs view while preserving closed-t
       .map(({ id, label }) => ({ id, label })) ?? []
   })).toEqual([
     { id: 'new-tab-in-workspace', label: 'New Tab in Workspace' },
-    { id: 'import-browser-cookies', label: 'Import from browser…' },
+    ...(process.platform === 'linux' ? [{ id: 'import-browser-cookies', label: 'Import from browser…' }] : []),
+    { id: 'copy-from-workspace', label: 'Copy from Workspace…' },
     { id: 'edit-workspace', label: 'Edit Workspace…' },
     { id: 'pin-workspace', label: 'Pin Workspace to Top' },
     { id: 'copy-workspace-agent-key', label: 'Copy Key for an Agent' },
@@ -6100,7 +6101,7 @@ test('creates, renames, and permanently closes an isolated human workspace', asy
   await expect.poll(() => electronApp.evaluate(() => {
     const menu = (globalThis as typeof globalThis & { __hronautTabMenu?: Electron.Menu }).__hronautTabMenu
     return menu?.items.filter((item) => item.type !== 'separator').map(({ id }) => id) ?? []
-  })).toEqual(['new-tab-in-workspace', ...(process.platform === 'linux' ? ['import-browser-cookies'] : []), 'edit-workspace', 'pin-workspace', 'copy-workspace-agent-key', 'sleep-workspace-tabs', 'archive-workspace', 'delete-workspace'])
+  })).toEqual(['new-tab-in-workspace', ...(process.platform === 'linux' ? ['import-browser-cookies'] : []), 'copy-from-workspace', 'edit-workspace', 'pin-workspace', 'copy-workspace-agent-key', 'sleep-workspace-tabs', 'archive-workspace', 'delete-workspace'])
   await electronApp.evaluate(() => {
     const menu = (globalThis as typeof globalThis & { __hronautTabMenu?: Electron.Menu }).__hronautTabMenu
     const item = menu?.getMenuItemById('edit-workspace')
@@ -6120,7 +6121,7 @@ test('creates, renames, and permanently closes an isolated human workspace', asy
   await expect.poll(() => electronApp.evaluate(() => {
     const menu = (globalThis as typeof globalThis & { __hronautTabMenu?: Electron.Menu }).__hronautTabMenu
     return menu?.items.filter((item) => item.type !== 'separator').map(({ id }) => id) ?? []
-  })).toEqual(['new-tab-in-workspace', ...(process.platform === 'linux' ? ['import-browser-cookies'] : []), 'edit-workspace', 'pin-workspace', 'copy-workspace-agent-key', 'sleep-workspace-tabs', 'archive-workspace', 'delete-workspace'])
+  })).toEqual(['new-tab-in-workspace', ...(process.platform === 'linux' ? ['import-browser-cookies'] : []), 'copy-from-workspace', 'edit-workspace', 'pin-workspace', 'copy-workspace-agent-key', 'sleep-workspace-tabs', 'archive-workspace', 'delete-workspace'])
   await electronApp.evaluate(() => {
     const menu = (globalThis as typeof globalThis & { __hronautTabMenu?: Electron.Menu }).__hronautTabMenu
     const item = menu?.getMenuItemById('new-tab-in-workspace')

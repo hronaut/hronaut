@@ -4,8 +4,10 @@ import type { BrowserWorkspaceNavigationPolicy } from '../src/shared/types.js'
 vi.mock('electron', () => ({ session: {}, app: { getPath: () => '/tmp' } }))
 vi.mock('../src/main/browser/workspace-storage.js', async (importOriginal) => ({
   ...await importOriginal<typeof import('../src/main/browser/workspace-storage.js')>(),
-  transferWorkspaceStorage: vi.fn(async () => ({})),
   destroyWorkspaceStorage: vi.fn(async () => undefined)
+}))
+vi.mock('../src/main/browser/workspace-copy/workspace-copy.js', () => ({
+  transferWorkspaceStorage: vi.fn(async () => ({ incompleteOrigins: [] }))
 }))
 
 // The browser below stubs changed, which creating a workspace publishes through this.

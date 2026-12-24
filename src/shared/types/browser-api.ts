@@ -11,6 +11,7 @@ import type {
   BrowserWorkspaceCreateOptions,
   BrowserWorkspaceNavigationAuditEntry,
   BrowserWorkspaceNavigationPolicy,
+  BrowserWorkspaceSite,
   BrowserWorkspaceStorageTransferOptions,
   BrowserWorkspaceStorageTransferResult,
   DroppedLinkTarget,
@@ -233,8 +234,10 @@ export interface HronautWorkspacesApi {
   reconcileWorkspaceContinuity(workspaceId: string, reviewId: string, acknowledgeUnknownOutcome: boolean): Promise<import('../workspace-continuity.js').WorkspaceContinuityReport>
   updateWorkspaceNavigationPolicy(groupId: string, policy: BrowserWorkspaceNavigationPolicy): Promise<BrowserState>
   listWorkspaceNavigationAudit(groupId: string): Promise<BrowserWorkspaceNavigationAuditEntry[]>
-  listWorkspaceStorageOrigins(workspaceId: string): Promise<string[]>
+  listWorkspaceSites(workspaceId: string): Promise<BrowserWorkspaceSite[]>
   transferWorkspaceStorage(options: BrowserWorkspaceStorageTransferOptions): Promise<BrowserWorkspaceStorageTransferResult>
+  /** How much of a copy or move of workspace data is done, from 0 to 1. */
+  onWorkspaceTransferProgress(listener: (done: number) => void): () => void
   /** Closes a workspace and deletes its data. Undoable, it is archived until Undo is no longer offered. */
   closeWorkspace(workspaceId: string, options?: { undoable?: boolean }): Promise<BrowserState>
   saveAndCloseTabGroup(groupId: string): Promise<BrowserState>

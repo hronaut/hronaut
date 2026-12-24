@@ -6,11 +6,16 @@ All notable changes to Hronaut are documented in this file.
 
 ### Added
 
+- Copy from Workspace… in a workspace's right-click menu brings sign-ins from another workspace.
+- Copying, moving and forking a workspace bring its IndexedDB databases, where many websites keep their sign-in. A website with a database that cannot be copied is named.
+- After a copy, the workspace editor offers to reload the open tabs that show a copied website, which looked signed out until then.
 - Delete workspace, last in a workspace's right-click menu in the sidebar. Undo brings it back.
 - **Import from browser…** reads Brave, Microsoft Edge, Vivaldi, Opera, Zen and LibreWolf on Linux, and Chrome installed from Flatpak.
 
 ### Changed
 
+- Copying from a workspace lists whole websites, so `shop.example` brings its sign-in on `auth.shop.example` too, with a filter for a long list. The result counts websites, not cookies and storage items.
+- Copying many known websites takes about half the time, and shows how much is done.
 - The workspace editor is redone as one screen. Its name, color and note are edited in the header, allowed websites are a list you add to, and an agent's waiting decision shows at the top.
 - Changes to a workspace are saved as you make them, without Save. Creating one asks only for a name, and dropping a new one you started to fill in asks first.
 - Copying sign-ins and importing them from a browser open in the workspace editor with a way back.
@@ -29,6 +34,8 @@ All notable changes to Hronaut are documented in this file.
 
 ### Fixed
 
+- Copying, moving or forking a workspace keeps partitioned cookies, which a website sets inside another one's page, apart. They were copied as ordinary cookies and could replace the sign-in of the website that set them.
+- Copying with no website selected is off, instead of reporting that 0 cookies were copied.
 - **Import from browser…** can bring a sign-in to a site you already opened or imported in the workspace. It skipped every such site, so you stayed signed out; now choosing a site that has data here replaces its cookies, and its row says so before you import.
 - A key that does not open the other browser's cookies is reported, instead of an empty list of sites.
 - An agent's click no longer goes through a cookie notice or dialog that covers its target: nothing is clicked and the agent is told what covers it. What covers it for a moment, as a closing dialog does, is waited for.

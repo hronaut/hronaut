@@ -1,7 +1,7 @@
 import { BROWSER_IMPORT_IPC } from '../../shared/ipc/browser-import.js'
 import { WORKSPACES_IPC } from '../../shared/ipc/workspaces.js'
 import type { HronautWorkspacesApi } from '../../shared/types.js'
-import { invoke } from './ipc.js'
+import { invoke, subscribe } from './ipc.js'
 
 /** window.hronaut's workspaces, their data, navigation policy, continuity and agents' decisions, and browser import. */
 export const workspacesApi: HronautWorkspacesApi = {
@@ -16,8 +16,9 @@ export const workspacesApi: HronautWorkspacesApi = {
   reconcileWorkspaceContinuity: (workspaceId, reviewId, acknowledge) => invoke(WORKSPACES_IPC.reconcileContinuity, workspaceId, reviewId, acknowledge),
   updateWorkspaceNavigationPolicy: (groupId, policy) => invoke(WORKSPACES_IPC.updateNavigationPolicy, groupId, policy),
   listWorkspaceNavigationAudit: (groupId) => invoke(WORKSPACES_IPC.listNavigationAudit, groupId),
-  listWorkspaceStorageOrigins: (workspaceId) => invoke(WORKSPACES_IPC.listStorageOrigins, workspaceId),
+  listWorkspaceSites: (workspaceId) => invoke(WORKSPACES_IPC.listSites, workspaceId),
   transferWorkspaceStorage: (options) => invoke(WORKSPACES_IPC.transferStorage, options),
+  onWorkspaceTransferProgress: (listener) => subscribe(WORKSPACES_IPC.transferProgress, (done) => listener(done)),
   closeWorkspace: (workspaceId, options) => invoke(WORKSPACES_IPC.close, workspaceId, options),
   saveAndCloseTabGroup: (groupId) => invoke(WORKSPACES_IPC.saveAndClose, groupId),
   restoreSavedTabGroup: (savedGroupId) => invoke(WORKSPACES_IPC.restoreSaved, savedGroupId),

@@ -13,7 +13,7 @@ import {
   readLocalStorageInPage,
   removeUnchangedLocalStorageInPage,
   restoreLocalStorageInPage
-} from '../src/main/browser/workspace-storage.page.js'
+} from '../src/main/browser/workspace-copy/local-storage.page.js'
 import { pageScript } from '../src/shared/page-script.js'
 
 const cleanups: Array<() => void> = []

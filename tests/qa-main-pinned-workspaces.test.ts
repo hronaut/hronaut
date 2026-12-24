@@ -31,6 +31,7 @@ interface Internals {
 function fixture(groups: Group[], tabs: Omit<Tab, 'webContents'>[] = []) {
   const manager = Object.assign(Object.create(Browser.prototype), {
     mcpTabGroups: new Map(groups.map((group) => [group.id, group])),
+    savedTabGroups: new Map(),
     tabs: new Map(tabs.map((tab) => [tab.id, { ...tab, webContents: { isDestroyed: () => false } }])),
     activeTabId: tabs[0]?.id ?? null,
     splitView: null,

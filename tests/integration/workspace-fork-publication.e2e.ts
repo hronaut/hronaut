@@ -22,21 +22,27 @@ for (const position of ['top', 'left'] as const) {
         (await (window as unknown as TestWindow).hronaut.getState()).tabs.every(tab => !tab.loading)
       ))).toBe(true)
       await expect(appWindow.getByRole('group', { name: 'Fork source', exact: true })).toBeVisible()
-      await electronApp.evaluate(({ webContents }, fails) => {
-        const source = webContents.getAllWebContents().find(contents => contents.getURL() === 'about:blank')!
-        const cookies = source.session.cookies
-        const original = cookies.get
+      await electronApp.evaluate(({ app, webContents }, fails) => {
+        const source = webContents.getAllWebContents().find(contents => contents.getURL() === 'about:blank')!.session
         let release!: () => void
         const gate = new Promise<void>(resolve => { release = resolve })
-        const probe = { started: false, release, restore: () => { cookies.get = original; release() } }
+        const probe = { started: false, release, restore: () => { app.off('web-contents-created', holdCopy); release() } }
         ;(globalThis as ProbeGlobal).forkPublicationProbe = probe
-        cookies.get = async (...args: Parameters<Electron.Cookies['get']>) => {
-          cookies.get = original
-          probe.started = true
-          await gate
-          if (fails) throw new Error('Controlled fork copy failure')
-          return original.apply(cookies, args)
+        // The copy reads the source's cookies through a hidden page of its own.
+        function holdCopy(_event: Electron.Event, contents: Electron.WebContents): void {
+          if (contents.session !== source) return
+          const page = contents.debugger
+          const original = page.sendCommand
+          page.sendCommand = async (...args: Parameters<Electron.Debugger['sendCommand']>) => {
+            if (args[0] === 'Network.getAllCookies' && !probe.started) {
+              probe.started = true
+              await gate
+              if (fails) throw new Error('Controlled fork copy failure')
+            }
+            return original.apply(page, args) as Promise<unknown>
+          }
         }
+        app.on('web-contents-created', holdCopy)
       }, fails)
       try {
         await appWindow.evaluate(sourceWorkspaceId => {

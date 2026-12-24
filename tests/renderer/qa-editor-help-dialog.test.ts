@@ -118,7 +118,7 @@ function mountEditor(navigationPolicy: BrowserWorkspaceNavigationPolicy = { mode
       state.mcpTabGroups = state.mcpTabGroups.map(group => group.id === id ? { ...group, navigationPolicy: policy } : group)
       return state
     }),
-    listWorkspaceStorageOrigins: vi.fn(async () => []),
+    onWorkspaceTransferProgress: vi.fn(() => () => {}), listWorkspaceSites: vi.fn(async () => []),
     listWorkspaceNavigationAudit: vi.fn(async () => [])
   }
   Object.defineProperty(window, 'hronaut', { configurable: true, value: browser })

@@ -63,11 +63,11 @@ Choose **Archive** when you finish a task. Tabs and sign-ins remain saved, and *
 
 Hronaut starts on Home without creating a Default workspace. Opening your first tab creates an isolated workspace. Workspace state saved in an unsupported format stops startup instead of being upgraded.
 
-- **Fork a workspace** to reuse its cookies and local storage in an independent profile. Choose any active or archived source; the fork starts with a blank tab and keeps the source's site restrictions, or only some of its listed sites if you choose them.
+- **Fork a workspace** to reuse its cookies, local storage and databases in an independent profile. Choose any active or archived source; the fork starts with a blank tab and keeps the source's site restrictions, or only some of its listed sites if you choose them.
 - **Disable direct agent access** when a workspace should stay under your control. Agents can still fork it, but cannot browse or change its original tabs. The fork receives a copy of its site data, so this setting does not prevent agents from reusing copied sign-ins.
 - **Copy or Move site data** with explicit source and destination controls. Move requires both workspaces archived and verifies the destination before removing transferred data from the source. Profiles with background site-worker storage cannot currently be moved.
 
-Transfers include cookies and local storage, not history, saved passwords, IndexedDB, cache, or downloaded files. They are one-time copies, not ongoing synchronization. Deleting a workspace permanently removes its browser profile; archiving keeps it for later.
+Transfers include cookies, local storage and IndexedDB, not history, saved passwords, cache, or downloaded files. A choice covers a whole website, such as `shop.example` with `auth.shop.example`; a website with data that cannot be copied is named. They are one-time copies, not ongoing synchronization. Deleting a workspace permanently removes its browser profile; archiving keeps it for later.
 
 ### Works with your coding agent
 

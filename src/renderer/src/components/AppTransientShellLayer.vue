@@ -132,6 +132,7 @@ interface WorkspaceEditorSurface {
   openImport: (workspaceId: string) => void
   openTransfer: (sourceWorkspaceId?: string) => Promise<void>
   openExisting: (groupId: string) => Promise<void>
+  openCopy: (groupId: string) => Promise<void>
   openDecisions: (groupId: string) => Promise<void>
   openNew: () => Promise<void>
   close: () => void
@@ -156,6 +157,7 @@ onMounted(() => {
     if (!editor) return
     const operation = request.view === 'create' ? editor.openNew()
       : request.view === 'import' ? editor.openImport(request.workspaceId)
+      : request.view === 'copy' ? editor.openCopy(request.workspaceId)
       : request.view === 'edit' ? editor.openExisting(request.workspaceId)
       : editor.openTransfer(request.workspaceId)
     void Promise.resolve(operation).catch(error => props.showError(t('workspaceLibrary.title'), friendlyUiError(error, t('runtime.toast.actionFailed'))))
