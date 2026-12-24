@@ -1,11 +1,4 @@
 import { findDecisionAttention, type UserAttentionState } from './attention/open-attention.js'
-import type {
-  BrowserWindow,
-  OpenDialogOptions,
-  OpenDialogReturnValue,
-  SaveDialogOptions,
-  SaveDialogReturnValue
-} from 'electron'
 import type { SenderCheck, TypedIpcMain } from './typed-ipc.js'
 import type { Browser } from './browser/browser.js'
 import { normalizeWorkspaceNavigationPolicy } from './browser/workspace-navigation-policy.js'
@@ -13,18 +6,15 @@ import { LocalizedError } from './localized-error.js'
 import { agentAnswerForDecision } from './mcp/agent-presence.js'
 import type { HumanWaitingService } from './mcp/human-waiting-service.js'
 import type { McpHttpServer } from './mcp/server.js'
-import { readWorkspaceTemplateFile, writeWorkspaceTemplateFile } from './workspace-template-file.js'
 import { humanWaitingDecisionOpen, normalizeHumanWaitingNote } from '../shared/human-waiting.js'
-import type { MessageKey, MessageParameters } from '../shared/i18n.js'
 import { isBrowserTabGroupColor } from '../shared/tab-groups.js'
 import type {
   BrowserTabGroupUpdate,
   BrowserWorkspaceCreateOptions,
   BrowserWorkspaceStorageTransferOptions
 } from '../shared/types.js'
-import { parseWorkspaceTemplate, WORKSPACE_TEMPLATE_ERRORS } from '../shared/workspace-template.js'
 import { closeWorkspaceForPerson, restoreSavedTabGroup, saveAndCloseTabGroup, deleteSavedTabGroup } from './browser/workspace-archive/workspace-archive.js'
-import { createWorkspace, importWorkspaceTemplate } from './browser/workspace-creation/workspace-creation.js'
+import { createWorkspace } from './browser/workspace-creation/workspace-creation.js'
 import { transferWorkspaceStorage, listWorkspaceStorageOrigins } from './browser/workspace-data/workspace-data.js'
 import { listWorkspaceNavigationAudit, updateWorkspaceNavigationPolicy } from './browser/workspace-navigation/workspace-navigation.js'
 import { renameMcpTabGroup, updateMcpTabGroup } from './browser/mcp-tab-groups/mcp-tab-groups.js'
@@ -53,12 +43,6 @@ interface WorkspacesIpcHost {
   quietUserAttention(id: string): void
   /** Ends an open request. */
   endUserAttention(id: string): void
-  mainWindow(): BrowserWindow | null
-  /** Electron's `dialog.showOpenDialog` on the given window. */
-  showOpenDialog(window: BrowserWindow, options: OpenDialogOptions): Promise<OpenDialogReturnValue>
-  /** Electron's `dialog.showSaveDialog` on the given window. */
-  showSaveDialog(window: BrowserWindow, options: SaveDialogOptions): Promise<SaveDialogReturnValue>
-  text(key: MessageKey, parameters?: MessageParameters): string
 }
 
 /** Dependencies stay lazy because handlers are registered before the window loads. */
@@ -168,43 +152,6 @@ export function registerWorkspacesIpc(host: WorkspacesIpcHost): void {
   host.handleBrowserIpc(WORKSPACES_IPC.listNavigationAudit, host.assertTrustedSender, (_event, groupId: unknown) => {
     if (typeof groupId !== 'string') throw new TypeError('Invalid workspace ID')
     return listWorkspaceNavigationAudit(host.tabs(), groupId)
-  })
-  host.handleBrowserIpc(WORKSPACES_IPC.openTemplateFile, host.assertTrustedSender, async () => {
-    if (!host.mainWindow() || host.mainWindow()!.isDestroyed()) throw new Error(host.text('native.errors.actionFailed'))
-    const selection = await host.showOpenDialog(host.mainWindow()!, {
-      title: host.text('workspaceTemplates.openFile'),
-      filters: [{ name: 'JSON', extensions: ['json'] }],
-      properties: ['openFile', 'dontAddToRecent']
-    })
-    if (selection.canceled || !selection.filePaths[0]) return null
-    try {
-      return await readWorkspaceTemplateFile(selection.filePaths[0])
-    } catch {
-      throw new Error(host.text('workspaceTemplates.readFailed'))
-    }
-  })
-  host.handleBrowserIpc(WORKSPACES_IPC.saveTemplateFile, host.assertTrustedSender, async (_event, value: unknown) => {
-    if (typeof value !== 'string') throw new TypeError(WORKSPACE_TEMPLATE_ERRORS.invalidTemplate)
-    parseWorkspaceTemplate(value)
-    if (!host.mainWindow() || host.mainWindow()!.isDestroyed()) throw new Error(host.text('native.errors.actionFailed'))
-    const selection = await host.showSaveDialog(host.mainWindow()!, {
-      title: host.text('workspaceTemplates.saveFile'),
-      defaultPath: 'hronaut-workspace-template.json',
-      filters: [{ name: 'JSON', extensions: ['json'] }],
-      properties: ['showOverwriteConfirmation', 'dontAddToRecent']
-    })
-    if (selection.canceled || !selection.filePath) return false
-    try {
-      await writeWorkspaceTemplateFile(selection.filePath, value)
-      return true
-    } catch {
-      throw new Error(host.text('workspaceTemplates.writeFailed'))
-    }
-  })
-  host.handleBrowserIpc(WORKSPACES_IPC.importTemplate, host.assertTrustedSender, async (_event, value: unknown) => {
-    if (typeof value !== 'string') throw new TypeError(WORKSPACE_TEMPLATE_ERRORS.invalidTemplate)
-    const result = await importWorkspaceTemplate(host.tabs(), value)
-    return { ...result, state: browserState(host.tabs()) }
   })
   host.handleBrowserIpc(WORKSPACES_IPC.create, host.assertTrustedSender, async (_event, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new TypeError('Invalid workspace creation request')

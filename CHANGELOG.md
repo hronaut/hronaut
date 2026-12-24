@@ -4,14 +4,25 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Delete workspace, last in a workspace's right-click menu in the sidebar. Undo brings it back.
+
 ### Changed
 
+- The workspace editor is redone as one screen. Its name, color and note are edited in the header, allowed websites are a list you add to, and an agent's waiting decision shows at the top.
+- Changes to a workspace are saved as you make them, without Save. Creating one asks only for a name, and dropping a new one you started to fill in asks first.
+- Copying sign-ins and importing them from a browser open in the workspace editor with a way back.
 - An agent opening, reloading or waking a page goes on once its document is ready and had a second to finish, instead of waiting for every image and frame, up to 30 seconds. The result says `loading: true` while the rest loads.
 - `browser_wait` looks at the page as soon as it changes instead of every 200 ms.
 - The accessibility and quality audits work in short turns, so a page with thousands of rows goes on answering during the audit. An audit that cannot finish in 45 seconds says to audit one part of the page.
 - History and Bookmarks open at once with thousands of entries, and their search keeps up with typing.
 - `browser_find` searches the whole page instead of the part a snapshot holds, and returns refs for matching controls beyond the first 500.
 - A full-page `browser_screenshot` taller than 8000 pixels comes in parts, which `part` picks, as models refuse a larger image.
+
+### Removed
+
+- Portable workspace templates are gone from Home, the workspace dialog and the docs. To set up a new workspace from one you have, create it with a copy of that workspace's data.
 
 ### Fixed
 
@@ -20,7 +31,6 @@ All notable changes to Hronaut are documented in this file.
 - An agent typing into a rich text editor keeps the editor's paragraphs, and editors that keep their own copy of the text take the new one.
 - A full-page screenshot of a page over 65,535 pixels no longer returns an empty image.
 - Reading a same-origin iframe works in a tab just opened, after navigations and beside iframes of other sites.
-
 ## [3.14.52] - 2026-12-24
 
 ### Changed

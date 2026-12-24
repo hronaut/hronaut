@@ -57,19 +57,18 @@ async function openEditor(browser: Record<string, unknown>, mode: 'edit' | 'tran
 }
 
 describe('workspace editor focus after an action', () => {
-  // Saving, closing or copying data disabled every control of the editor, Chromium moved the focus of the one you used
-  // to the document body, and nothing gave it back while the editor stayed open: after a failed save or a finished
+  // Creating, deleting or copying data disabled every control of the editor, Chromium moved the focus of the one you used
+  // to the document body, and nothing gave it back while the editor stayed open: after a failed one or a finished
   // copy, the next Tab started outside the dialog and Enter or Space did nothing.
-  it('gives the focus back to the workspace name after Enter fails to save it', async () => {
+  it('keeps the focus in the workspace name when Enter fails to save it', async () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(true)
     const saving = deferred<BrowserState>()
     const wrapper = await openEditor({ updateTabGroup: vi.fn(() => saving.promise) })
     try {
       const name = wrapper.get<HTMLInputElement>('#tab-group-name').element
+      await wrapper.get('#tab-group-name').setValue('Taken name')
       name.focus()
       await wrapper.get('form').trigger('submit')
-      expect(name.disabled).toBe(true)
-      dropFocusLikeChromium(name)
       saving.reject(new Error('Name already in use'))
       await flushPromises()
       expect(wrapper.get('.workspace-editor-error').text()).toContain('Name already in use')
@@ -78,7 +77,7 @@ describe('workspace editor focus after an action', () => {
     } finally { wrapper.unmount() }
   })
 
-  it('gives the focus back to Copy selected data once the copy finishes', async () => {
+  it('gives the focus back to Copy once the copy finishes', async () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(true)
     const copying = deferred<{ cookieCount: number; localStorageItemCount: number }>()
     const wrapper = await openEditor({ transferWorkspaceStorage: vi.fn(() => copying.promise) }, 'transfer')
@@ -97,15 +96,15 @@ describe('workspace editor focus after an action', () => {
     } finally { wrapper.unmount() }
   })
 
-  // A failed copy keeps Copy selected data disabled. The editor itself takes the focus, not its Close button, where a
-  // held Enter would close the editor and lose an unsaved rename.
-  it('gives the focus to the editor, not its Close button, when a failed copy keeps Copy selected data disabled', async () => {
+  // A failed copy keeps Copy disabled. The editor itself takes the focus, not its Close button, where a
+  // held Enter would close the editor.
+  it('gives the focus to the editor, not its Close button, when a failed copy keeps Copy disabled', async () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(true)
     const copying = deferred<{ cookieCount: number; localStorageItemCount: number }>()
     const updateTabGroup = vi.fn(async () => state)
     const wrapper = await openEditor({ transferWorkspaceStorage: vi.fn(() => copying.promise), updateTabGroup })
     try {
-      await wrapper.get('#tab-group-name').setValue('Renamed workspace')
+      await wrapper.findAll('button').find(button => button.text() === 'From a workspace…')!.trigger('click')
       const copy = wrapper.get<HTMLButtonElement>('.workspace-transfer-button').element
       copy.focus()
       copy.click()
@@ -122,7 +121,7 @@ describe('workspace editor focus after an action', () => {
     } finally { wrapper.unmount() }
   })
 
-  it('gives the focus back to Close workspace once closing it fails', async () => {
+  it('gives the focus back to Delete workspace once deleting it fails', async () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(true)
     const closing = deferred<BrowserState>()
     const wrapper = await openEditor({ closeWorkspace: vi.fn(() => closing.promise) })
@@ -161,11 +160,12 @@ describe('workspace editor focus after an action', () => {
       copy.click()
       await flushPromises()
       dropFocusLikeChromium(copy)
-      const disclosure = wrapper.get<HTMLElement>('.workspace-data-disclosure summary').element
-      disclosure.focus()
+      const source = wrapper.get<HTMLSelectElement>('#workspace-transfer-source').element
+      source.removeAttribute('disabled')
+      source.focus()
       again.resolve({ cookieCount: 1, localStorageItemCount: 1 })
       await flushPromises()
-      expect(disclosure).toHaveFocus()
+      expect(source).toHaveFocus()
     } finally { wrapper.unmount() }
   })
 })

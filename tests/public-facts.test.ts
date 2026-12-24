@@ -176,7 +176,7 @@ describe('canonical public facts', () => {
     expect(supportGuide).toContain('https://github.com/hronaut/hronaut/issues')
     for (const platform of value.platforms) expect(supportGuide).toContain(platform.name)
     expect(supportGuide).toMatch(/local Streamable HTTP MCP/iu)
-    expect(supportGuide).toMatch(/does not export cookies,\s+credentials,\s+saved passwords, or raw private page content/iu)
+    expect(supportGuide).toMatch(/cannot move a workspace to another installation/iu)
     expect(supportGuide).toMatch(/workspace, profile,\s+account, origin, and tab/iu)
     expect(supportGuide).toMatch(/navigation and session generation/iu)
     expect(supportGuide).toMatch(/not an OAuth\/OIDC provider, identity broker,\s+enterprise access-control system, or hosted browser fleet/iu)

@@ -143,9 +143,7 @@ export const jaJPAppErrors: AppErrorMessages = {
     sourceUnavailable: 'ソース ワークスペースを利用できません。',
     sourceJustClosed: '「{name}」は閉じられたところです。コピーするには、閉じる操作を元に戻してください。',
     forkSiteAccess: '「{name}」のコピーで使用できるのは、「{name}」に記載されているサイトのアクセス ルールのみです。そのルールから選択するか、コピーを作成してからサイトのアクセスを変更してください。',
-    observerRequirements: '公開オブザーバーには、クリーンなスクラッチ ストレージと、制限された HTTP(S) オリジンが 1 つ必要です。',
-    templateCollisions: 'インポートする前に、ワークスペース名の重複を解決してください。',
-    templateRoom: 'このテンプレートを使用するための空きがありません。必要なタブ：{tabs}、空き：{freeTabs}。必要な開いているワークスペース：{workspaces}、空き：{freeWorkspaces}。タブやワークスペースを閉じるか、このテンプレートからワークスペースや開始ページを削除してください。'
+    observerRequirements: '公開オブザーバーには、クリーンなスクラッチ ストレージと、制限された HTTP(S) オリジンが 1 つ必要です。'
   },
   workspaceStorage: {
     busyArchiving: 'ワークスペースのストレージはワークスペースをアーカイブ中です。その操作が完了してから、もう一度お試しください。',

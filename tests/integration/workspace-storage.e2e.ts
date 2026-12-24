@@ -220,7 +220,7 @@ workspaceProfileTest('isolates workspace profiles and explicitly forks and copie
         ;(globalThis as typeof globalThis & { __workspaceStorageMenu?: Electron.Menu }).__workspaceStorageMenu = this
       }
     })
-    await appWindow.locator('.tab.active').click({ button: 'right' })
+    await appWindow.locator('.tab-group-label', { hasText: 'Forked default' }).click({ button: 'right' })
     await expect.poll(() => electronApp.evaluate(() => Boolean(
       (globalThis as typeof globalThis & { __workspaceStorageMenu?: Electron.Menu })
         .__workspaceStorageMenu?.getMenuItemById('edit-workspace')
@@ -231,14 +231,13 @@ workspaceProfileTest('isolates workspace profiles and explicitly forks and copie
       if (!item?.click) throw new Error('Edit Workspace context action was not found')
       ;(item.click as unknown as () => void)()
     })
-    const transferEditor = appWindow.getByRole('dialog', { name: 'Edit workspace' })
-    await transferEditor.locator('.workspace-data-disclosure > summary').click()
+    const transferEditor = appWindow.locator('.workspace-editor')
+    await transferEditor.getByRole('button', { name: 'From a workspace…', exact: true }).click()
     await expect(transferEditor.getByText(secondaryOrigin, { exact: true })).toBeVisible()
-    await transferEditor.getByLabel('Source workspace', { exact: true }).selectOption(directionWorkspace.id)
-    await transferEditor.getByLabel('Destination workspace', { exact: true }).selectOption(defaultWorkspaceId)
+    await transferEditor.getByLabel('From', { exact: true }).selectOption(directionWorkspace.id)
     await expect(transferEditor.getByText(secondaryOrigin, { exact: true })).toBeHidden()
     await expect(transferEditor.getByText(origin, { exact: true })).toBeVisible()
-    await transferEditor.getByRole('button', { name: 'Cancel' }).click()
+    await transferEditor.getByRole('button', { name: 'Close workspace editor' }).click()
     await appWindow.evaluate(`window.hronaut.closeWorkspace(${JSON.stringify(directionWorkspace.id)})`)
 
     await electronApp.evaluate(async ({ webContents }, url) => {

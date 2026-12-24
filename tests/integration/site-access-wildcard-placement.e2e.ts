@@ -4,11 +4,13 @@ import { expect, test } from './fixtures.js'
 test('refuses a Site access rule whose * could never match a site', async ({ appWindow }) => {
   await appWindow.getByRole('button', { name: 'Create workspace' }).click()
   const editor = appWindow.getByRole('dialog', { name: 'Create workspace' })
-  await editor.locator('.workspace-access-disclosure > summary').click()
   await editor.getByRole('textbox', { name: 'Workspace name' }).fill('Local subdomains')
-  await editor.getByText('Only listed sites', { exact: true }).click()
+  await editor.getByText('More options', { exact: true }).click()
+  await editor.getByRole('radio', { name: 'Only these', exact: true }).click()
   // Meant as every localhost subdomain on any port; it used to be saved as written and match nothing.
-  await editor.getByRole('textbox', { name: 'Allowed site rules' }).fill('http://*.localhost:*')
+  const website = editor.getByRole('textbox', { name: 'Add website', exact: true })
+  await website.fill('http://*.localhost:*')
+  await website.press('Enter')
   await editor.getByRole('button', { name: 'Create workspace' }).click()
 
   await expect(editor.getByText(

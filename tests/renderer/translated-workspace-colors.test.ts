@@ -1,16 +1,14 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import WorkspaceEditor from '../../src/renderer/src/features/workspaces/WorkspaceEditor.vue'
-import WorkspaceTemplatePanel from '../../src/renderer/src/features/workspaces/WorkspaceTemplatePanel.vue'
 import { createHronautI18n } from '../../src/renderer/src/i18n.js'
 import { localeMessages } from '../../src/shared/i18n.js'
 import { SUPPORTED_LOCALES } from '../../src/shared/locale.js'
 import { BROWSER_TAB_GROUP_COLORS } from '../../src/shared/tab-groups.js'
 import type { BrowserState } from '../../src/shared/types.js'
 
-// The workspace editor named its colors "Blue", "Purple" in every language, and the template editor listed the
-// color codes ("blue", "purple") and the source platform's code ("macos").
+// The workspace editor named its colors "Blue", "Purple" in every language.
 
 const state: BrowserState = { revision: 1, tabs: [], closedTabs: [], activeTabId: null, allHumanInteractionLocked: false, mcpUrl: '', profilePath: '', mcpTabGroups: [], savedTabGroups: [] }
 const german = ['Grau', 'Blau', 'Türkis', 'Grün', 'Gelb', 'Orange', 'Rot', 'Rosa', 'Violett']
@@ -39,25 +37,8 @@ describe('workspace colors in the interface language', () => {
     unmounts.push(() => wrapper.unmount())
     await (wrapper.vm as unknown as { openNew: () => Promise<void> }).openNew()
     await nextTick()
+    await wrapper.get('.workspace-color button').trigger('click')
     expect(wrapper.findAll('[role=radio][data-color]').map(radio => radio.attributes('aria-label'))).toEqual(german)
-  })
-
-  it('lists the template editor’s colors in German and names the source platform', async () => {
-    const template = JSON.stringify({ format: 'hronaut-workspace-template', version: 1, sourcePlatform: 'macos', workspaces: [{ name: 'Demo', color: 'purple', startPages: [] }] })
-    const browser = {
-      openWorkspaceTemplateFile: vi.fn(async (): Promise<string | null> => template),
-      saveWorkspaceTemplateFile: vi.fn(async () => true),
-      importWorkspaceTemplate: vi.fn(async () => ({ status: 'completed' as const, workspaceIds: [], state })),
-      closeWorkspace: vi.fn(async () => state)
-    }
-    const wrapper = mount(WorkspaceTemplatePanel, { props: { state, browser, syncState: vi.fn(async () => undefined) }, global: { plugins: [createHronautI18n('de-DE')] } })
-    unmounts.push(() => wrapper.unmount())
-    await wrapper.findAll('button').find(button => button.text() === 'Arbeitsbereichsvorlage öffnen')!.trigger('click')
-    await flushPromises()
-    const select = wrapper.get<HTMLSelectElement>('fieldset select')
-    expect(select.findAll('option').map(option => option.text())).toEqual(german)
-    expect(select.element.value).toBe('purple')
-    expect(wrapper.text()).toContain('Quellplattform: macOS')
   })
 
   it('has a name for every workspace color in every language', () => {

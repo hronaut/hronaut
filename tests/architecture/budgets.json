@@ -326,10 +326,9 @@
     "src/renderer/src/features/wallets/WalletNetworkFields.vue": 4,
     "src/renderer/src/features/wallets/WalletsSettingsPanel.vue": 44,
     "src/renderer/src/features/workspaces/HumanWaitingPanel.vue": 20,
-    "src/renderer/src/features/workspaces/WorkspaceContinuityPanel.vue": 6,
-    "src/renderer/src/features/workspaces/WorkspaceEditor.vue": 37,
+    "src/renderer/src/features/workspaces/WorkspaceContinuityPanel.vue": 5,
+    "src/renderer/src/features/workspaces/WorkspaceEditor.vue": 9,
     "src/renderer/src/features/workspaces/WorkspaceSwitcher.vue": 6,
-    "src/renderer/src/features/workspaces/WorkspaceTemplatePanel.vue": 18,
     "src/renderer/src/features/workspaces/useWorkspaceEditorController.ts": 1,
     "src/renderer/src/features/zoom/ZoomBar.vue": 2,
     "src/renderer/src/home/activity-feed.ts": 1,
@@ -378,7 +377,7 @@
     "src/shared/ipc/settings.ts": 2,
     "src/shared/ipc/shell.ts": 1,
     "src/shared/ipc/tabs.ts": 1,
-    "src/shared/ipc/workspaces.ts": 5,
+    "src/shared/ipc/workspaces.ts": 4,
     "src/shared/live-region.page.ts": 2,
     "src/shared/locale.ts": 1,
     "src/shared/logpoint.ts": 6,
@@ -407,7 +406,6 @@
     "src/shared/visual-compare.ts": 1,
     "src/shared/wallet.ts": 2,
     "src/shared/worker-evaluation.ts": 3,
-    "src/shared/workspace-names.ts": 2,
-    "src/shared/workspace-template.ts": 2
+    "src/shared/workspace-names.ts": 2
   }
 }

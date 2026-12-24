@@ -6,7 +6,7 @@ export const HOME_CARD_TAB_LIMIT = 4
 export const HOME_CARD_ICON_MAX_LENGTH = 16 * 1024
 
 export type HomeWorkspaceState = Pick<BrowserState, 'mcpTabGroups' | 'savedTabGroups' | 'activeTabId' | 'allHumanInteractionLocked'> & { tabs: Array<Pick<BrowserState['tabs'][number], 'id' | 'mcpGroupId' | 'title' | 'url' | 'faviconDataUrl'>> }
-export type HomeWorkspaceEditorRequest = { view: 'import'; workspaceId: string } | { view: 'create' } | { view: 'templates' } | { view: 'edit'; workspaceId: string } | { view: 'transfer'; workspaceId: string }
+export type HomeWorkspaceEditorRequest = { view: 'import'; workspaceId: string } | { view: 'create' } | { view: 'edit'; workspaceId: string } | { view: 'transfer'; workspaceId: string }
 export type HomeWorkspaceAction = Exclude<HomeWorkspaceEditorRequest, { view: 'import' }>
   | { view: 'open' | 'archive' | 'restore' | 'delete'; workspaceId: string }
   /** Copies the open workspace's key for an agent; main writes it to the clipboard, and Home never sees it. */
