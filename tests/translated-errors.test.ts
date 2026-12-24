@@ -57,7 +57,6 @@ const { transferWorkspaceStorage } = await import('../src/main/browser/workspace
 const { canonicalizeWorkspaceNavigationRule } = await import('../src/main/browser/workspace-navigation-policy.js')
 const { continuityOf } = await import('../src/main/browser/workspace-continuity/continuity-state.js')
 const { armWorkspaceContinuity } = await import('../src/main/browser/workspace-continuity/workspace-continuity.js')
-const { WorkspaceTemplateImporter } = await import('../src/main/browser/workspace-template-import.js')
 const { registerWorkspacesIpc } = await import('../src/main/workspaces-ipc.js')
 const { StartupLaunchManager } = await import('../src/main/startup-launch.js')
 const { createMcpRuntime } = await import('../src/main/mcp-runtime/mcp-runtime.js')
@@ -281,7 +280,6 @@ const mcpRuntimeHost = {
   state: { host: '127.0.0.1', port: 13000, status: 'ready' },
   createServer: () => busyListener('EADDRINUSE')
 }
-const templateText = JSON.stringify({ format: 'hronaut-workspace-template', version: 1, sourcePlatform: 'linux', workspaces: [{ name: 'Research', color: 'blue', startPages: [] }] })
 
 describe('main-process failures people see in page tools, workspace management and settings', () => {
   it.each([
@@ -371,9 +369,6 @@ describe('main-process failures people see in page tools, workspace management a
     ['a checkpoint while workspace actions are pending', () => armWorkspaceContinuity(browserWithPendingAction('research'), 'research'),
       'Wait for pending workspace actions before creating a checkpoint',
       'Дочекайтеся завершення дій у робочому просторі, перш ніж створювати контрольну точку.'],
-    ['importing a template whose names collide', () => new WorkspaceTemplateImporter({ existingWorkspaces: () => [research] } as never).import(templateText),
-      'Resolve workspace name collisions before importing.',
-      'Перед імпортом усуньте збіги назв робочих просторів.'],
     ['waiting decisions before the agent service starts', () => invokeRegistered((handle) => registerWorkspacesIpc({
       assertTrustedSender: () => undefined, handleBrowserIpc: handle, humanWaiting: () => null
     } as never), 'browser:list-human-waiting', 'research'),

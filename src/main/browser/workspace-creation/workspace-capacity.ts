@@ -10,8 +10,3 @@ export function assertActiveWorkspaceCapacity(browser: Browser): void {
     throw new LocalizedError('appErrors.workspace.activeLimit', { max: MAX_ACTIVE_WORKSPACES })
   }
 }
-
-/** How many more open workspaces Hronaut can keep. */
-export function openWorkspaceRoom(browser: Browser): number {
-  return MAX_ACTIVE_WORKSPACES - browser.mcpTabGroups.size
-}

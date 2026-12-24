@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { BACKGROUND_LOAD_TURN_MS, BACKGROUND_LOADS, BackgroundLoads } from '../src/main/browser/tab-sleep/background-loads.js'
 
-// Open all, a workspace template or an archived workspace opened every page at once, and 45 pages loading together on
+// Open all or an archived workspace opened every page at once, and 45 pages loading together on
 // 4 cores took the processor from Hronaut's window. They now load a few at a time.
 
 afterEach(() => {

@@ -4438,7 +4438,7 @@ test('pins tabs from the native menu and the Tabs view while preserving closed-t
       .map(({ id, label }) => ({ id, label })) ?? []
   })).toEqual([
     { id: 'new-tab-in-workspace', label: 'New Tab in Workspace' },
-    ...(process.platform === 'linux' ? [{ id: 'import-browser-cookies', label: 'Import from browser…' }] : []),
+    { id: 'import-browser-cookies', label: 'Import from browser…' },
     { id: 'edit-workspace', label: 'Edit Workspace…' },
     { id: 'pin-workspace', label: 'Pin Workspace to Top' },
     { id: 'copy-workspace-agent-key', label: 'Copy Key for an Agent' },

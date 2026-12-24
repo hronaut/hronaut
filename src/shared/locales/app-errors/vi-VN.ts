@@ -143,9 +143,7 @@ export const viVNAppErrors: AppErrorMessages = {
     sourceUnavailable: 'Không gian làm việc nguồn không khả dụng.',
     sourceJustClosed: '“{name}” vừa được đóng. Hãy hoàn tác thao tác đóng để sao chép.',
     forkSiteAccess: 'Bản sao của “{name}” chỉ có thể dùng các quy tắc Quyền truy cập trang web mà “{name}” liệt kê. Hãy chọn trong các quy tắc đó, hoặc tạo bản sao rồi thay đổi Quyền truy cập trang web của bản sao.',
-    observerRequirements: 'Người quan sát công khai cần bộ nhớ tạm sạch và một nguồn gốc HTTP(S) bị hạn chế.',
-    templateCollisions: 'Hãy giải quyết các tên không gian làm việc bị trùng trước khi nhập.',
-    templateRoom: 'Không đủ chỗ cho mẫu này. Số thẻ cần: {tabs}, còn trống: {freeTabs}. Số không gian làm việc đang mở cần: {workspaces}, còn trống: {freeWorkspaces}. Hãy đóng bớt thẻ hoặc không gian làm việc, hoặc gỡ bớt không gian làm việc hay trang khởi đầu khỏi mẫu này.'
+    observerRequirements: 'Người quan sát công khai cần bộ nhớ tạm sạch và một nguồn gốc HTTP(S) bị hạn chế.'
   },
   workspaceStorage: {
     busyArchiving: 'Bộ nhớ không gian làm việc đang bận lưu trữ không gian làm việc. Hãy thử lại sau khi thao tác đó hoàn tất.',
