@@ -17,7 +17,7 @@ All notable changes to Hronaut are documented in this file.
 - The text of a snapshot keeps its lines: a table row is one line with its cells apart, and headings are marked. A delta compares it line by line.
 - A button without text takes its name from the icon or image inside it, or shows a hint from its markup.
 - The address bar suggests the pages you visit most and lately first, instead of the last visited ones.
-- History keeps 10,000 pages instead of 2,000, and bookmarks 5,000 instead of 500. Searching them takes about half the time.
+- History keeps 10,000 pages instead of 2,000, and bookmarks 5,000 instead of 500.
 
 ### Fixed
 
