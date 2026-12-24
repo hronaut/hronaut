@@ -4,6 +4,15 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Delete workspace, last in a workspace's right-click menu in the sidebar. Undo brings it back.
+
+### Changed
+
+- The workspace editor has four tabs: General, Access, Activity and Data. Protection and deletion are together in General, and a disabled Delete or Save says why.
+- Closing the workspace editor with unsaved changes asks before dropping them.
+
 ## [3.14.52] - 2026-12-24
 
 ### Changed

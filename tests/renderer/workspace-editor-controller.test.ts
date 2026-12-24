@@ -239,7 +239,7 @@ describe('workspace editor controller', () => {
   it('shows a standalone transfer initialization error without allowing stale data operations', async () => {
     const { controller, browser, open } = createController()
     await controller.openExisting('agent')
-    controller.close()
+    void controller.close()
     browser.getState.mockRejectedValueOnce(new Error('Workspace state unavailable'))
     await controller.openTransfer()
     expect(open.value).toBe(true)
@@ -310,7 +310,7 @@ describe('workspace editor controller', () => {
       })
       await controller.openNew()
       expect(controller.name.value).toBe('Curious Otter 3')
-      controller.close()
+      void controller.close()
       await controller.openNew()
       expect(controller.name.value).toBe('Curious Otter 4')
     } finally {
@@ -325,7 +325,7 @@ describe('workspace editor controller', () => {
     browser.getState.mockReturnValueOnce(pending.promise)
     const opening = controller.openExisting('agent')
     if (action === 'create') await controller.openNew()
-    else if (action === 'close') controller.close()
+    else if (action === 'close') void controller.close()
     else if (action === 'dispose') controller.dispose()
     else canPresent.value = false
     pending.reject(new Error('Obsolete workspace lookup failed'))
@@ -389,7 +389,7 @@ describe('workspace editor controller', () => {
     browser.getState.mockReturnValueOnce(pending.promise)
 
     const opening = controller.openExisting('agent')
-    controller.close()
+    void controller.close()
     pending.resolve(state.value)
     await opening
 
@@ -433,6 +433,7 @@ describe('workspace editor controller', () => {
   it('does not close a newer editor when an older save finishes', async () => {
     const { state, open, browser, controller } = createController()
     await controller.openExisting('agent')
+    controller.name.value = 'Renamed'
     const pending = deferred<BrowserState>()
     browser.updateTabGroup.mockReturnValueOnce(pending.promise)
 
@@ -451,6 +452,7 @@ describe('workspace editor controller', () => {
   it('serializes repeated save requests from the same editor presentation', async () => {
     const { state, browser, controller } = createController()
     await controller.openExisting('agent')
+    controller.name.value = 'Renamed'
     const pending = deferred<BrowserState>()
     browser.updateTabGroup.mockReturnValueOnce(pending.promise)
 
@@ -468,11 +470,12 @@ describe('workspace editor controller', () => {
   it('keeps the editor visible while an authoritative workspace save is in flight', async () => {
     const { state, open, browser, controller } = createController()
     await controller.openExisting('agent')
+    controller.name.value = 'Renamed'
     const pending = deferred<BrowserState>()
     browser.updateTabGroup.mockReturnValueOnce(pending.promise)
 
     const saving = controller.save()
-    controller.close()
+    await controller.close()
 
     expect(controller.actionPending.value).toBe(true)
     expect(open.value).toBe(true)
@@ -589,7 +592,7 @@ describe('workspace editor controller', () => {
     browser.transferWorkspaceStorage.mockReturnValueOnce(pending.promise)
 
     const transferring = controller.transferStorage()
-    controller.close()
+    void controller.close()
 
     expect(controller.storageState.value).toBe('saving')
     expect(open.value).toBe(true)
@@ -630,7 +633,7 @@ describe('workspace editor controller', () => {
     ['protected', (context: ReturnType<typeof createController>) => {
       context.state.value = { ...context.state.value, mcpTabGroups: context.state.value.mcpTabGroups.map(group => group.id === 'agent' ? { ...group, deletionProtected: true } : group) }
     }],
-    ['closed in the editor', (context: ReturnType<typeof createController>) => { context.controller.close() }]
+    ['closed in the editor', (context: ReturnType<typeof createController>) => { void context.controller.close() }]
   ])('closes nothing after a yes when the workspace was %s while the question waited', async (_case, change) => {
     // With the archive full, closing asks first and closes for good.
     const full = browserState()
@@ -816,7 +819,7 @@ describe('workspace editor controller', () => {
     await controller.transferStorage()
     expect(controller.storageMessage.value).toBe('The destination workspace is no longer available.')
 
-    controller.close()
+    void controller.close()
     browser.getState.mockRejectedValueOnce(wrapped('browser:get-state', 'Workspace state unavailable'))
     await controller.openTransfer()
     expect(controller.error.value).toBe('Workspace state unavailable')

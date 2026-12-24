@@ -77,10 +77,22 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
   const validTarget = computed(() => targetWorkspaces.value.some(group => group.id === targetWorkspaceId.value))
   const actionPending = computed(() => actionState.value !== 'idle')
   const dismissBlocked = computed(() => actionPending.value || storageState.value === 'saving')
+  /** What the form still needs before it can be saved. */
+  const missing = computed<'name' | 'websites' | null>(() => {
+    if (!name.value.trim()) return 'name'
+    return navigationMode.value === 'restricted' && navigationRules().length === 0 ? 'websites' : null
+  })
+  /** What the person can change and save here, as one text to compare with what the editor opened with. */
+  const draft = computed(() => JSON.stringify([
+    name.value, description.value, color.value, hiddenFromSidebar.value, deletionProtected.value, agentAccess.value,
+    navigationPolicy(), mode.value === 'create' ? storageMode.value : ''
+  ]))
+  const openedWith = ref<string | null>(null)
+  const dirty = computed(() => openedWith.value !== null && draft.value !== openedWith.value)
   const saveDisabled = computed(() => (
     dismissBlocked.value
-    || !name.value.trim()
-    || (navigationMode.value === 'restricted' && navigationRules().length === 0)
+    || missing.value !== null
+    || (mode.value === 'edit' && !dirty.value)
     || (mode.value === 'create'
       && storageMode.value !== 'scratch'
       && (!validSource.value || storageState.value === 'loading' || storageState.value === 'error'))
@@ -92,6 +104,7 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
 
   function beginPresentation(): number {
     presentationGeneration += 1
+    openedWith.value = null
     originLoader.invalidate()
     actionState.value = 'idle'
     return presentationGeneration
@@ -112,9 +125,16 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
     navigationAuditState.value = 'idle'
   }
 
-  function close(): void {
-    if (dismissBlocked.value) return
+  /** Closes the editor, after asking when that loses unsaved changes. Answers whether it closed. */
+  async function close(): Promise<boolean> {
+    if (dismissBlocked.value) return false
+    if (dirty.value) {
+      const presentation = presentationGeneration
+      const confirmed = await options.confirm(splitConfirmation(() => options.translate('workspaceEditor.discardConfirm')))
+      if (!confirmed || !isPresentationCurrent(presentation) || dismissBlocked.value) return false
+    }
     finishAndClose()
+    return true
   }
 
   async function loadOrigins(browserState = options.state.value): Promise<void> {
@@ -172,6 +192,7 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
     agentAccess.value = group.agentAccess !== false
     navigationMode.value = group.navigationPolicy.mode
     navigationRulesText.value = group.navigationPolicy.rules.join('\n')
+    openedWith.value = draft.value
     navigationAudit.value = []
     navigationAuditState.value = 'loading'
     error.value = ''
@@ -216,6 +237,7 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
     navigationAuditState.value = 'idle'
     error.value = ''
     storageMode.value = 'scratch'
+    openedWith.value = draft.value
     suppressOriginReload = true
     transferMode.value = 'copy'
     sourceWorkspaceId.value = availableWorkspaces.value[0]?.id ?? ''
@@ -481,6 +503,8 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
     actionPending,
     dismissBlocked,
     saveDisabled,
+    dirty,
+    missing,
     workspace,
     openExisting,
     openNew,

@@ -57,7 +57,7 @@ function setup(initial = stateWith(), refreshed = initial) {
 describe('workspace transfer presentation ownership', () => {
   for (const phase of ['state', 'origins'] as const) {
     it.each(['success', 'failure'] as const)(`preserves a newer editor destination after stale transfer ${phase} %s`, async outcome => {
-      const { browser, wrapper, editor, destination } = setup()
+      const { browser, wrapper, editor } = setup()
       const state = deferred<BrowserState>()
       const origins = deferred<string[]>()
       if (phase === 'state') browser.getState.mockReturnValueOnce(state.promise)
@@ -67,7 +67,6 @@ describe('workspace transfer presentation ownership', () => {
         await flushPromises()
         await editor.openExisting('new')
         await flushPromises()
-        expect(destination()).toBe('new')
         if (phase === 'state') {
           if (outcome === 'success') state.resolve(stateWith())
           else state.reject(new Error('Obsolete state read'))
@@ -76,7 +75,9 @@ describe('workspace transfer presentation ownership', () => {
         await expect(older).resolves.toBeUndefined()
         await flushPromises()
         expect(wrapper.get<HTMLInputElement>('#tab-group-name').element.value).toBe('new workspace')
-        expect(destination()).toBe('new')
+        await wrapper.findAll('button').find(button => button.text() === 'Import…')!.trigger('click')
+        await flushPromises()
+        expect(wrapper.get('[data-test="import-target"]').text()).toBe('new')
       } finally { wrapper.unmount() }
     })
   }
@@ -97,6 +98,7 @@ describe('workspace transfer presentation ownership', () => {
       expect(destination()).toBe('choice')
       const importButton = wrapper.findAll('button').find(button => button.text() === 'Import from browser…')!
       await importButton.trigger('click')
+      await flushPromises()
       expect(wrapper.get('[data-test="import-target"]').text()).toBe('choice')
     } finally { wrapper.unmount() }
   })

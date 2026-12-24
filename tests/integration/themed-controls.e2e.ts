@@ -74,14 +74,6 @@ for (const theme of ['light', 'dark']) {
     await settleShellMotion(appWindow)
     await expectThemedChoice(editor.getByRole('radio', { name: 'Start from scratch' }), true)
     await expectThemedChoice(editor.getByRole('radio', { name: 'Fork a workspace' }), false)
-    const access = editor.getByRole('checkbox', { name: 'Allow direct agent access' })
-    await expectThemedChoice(access, true)
-    // The native control still owns the state, keyboard and label.
-    await access.focus()
-    await appWindow.keyboard.press('Space')
-    await expect(access).not.toBeChecked()
-    await settleShellMotion(appWindow)
-    await expectThemedChoice(access, false)
     await editor.getByRole('button', { name: 'Cancel' }).click()
     await expect(editor).toBeHidden()
 
@@ -95,5 +87,16 @@ for (const theme of ['light', 'dark']) {
     await expectThemedSelect(dockPicker)
     await dockPicker.selectOption('left')
     await expect(dockPicker).toHaveValue('left')
+
+    await appWindow.getByRole('dialog', { name: 'Page tools' }).getByRole('button', { name: 'Open network monitor' }).click()
+    const failures = appWindow.getByRole('dialog', { name: 'Network' }).getByRole('checkbox', { name: 'Failures only' })
+    await settleShellMotion(appWindow)
+    await expectThemedChoice(failures, false)
+    // The native control still owns the state, keyboard and label.
+    await failures.focus()
+    await appWindow.keyboard.press('Space')
+    await expect(failures).toBeChecked()
+    await settleShellMotion(appWindow)
+    await expectThemedChoice(failures, true)
   })
 }

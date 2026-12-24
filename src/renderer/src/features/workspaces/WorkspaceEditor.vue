@@ -8,6 +8,8 @@ import UiButton from "../../ui/UiButton.vue"
 import UiField from '../../ui/UiField.vue'
 import UiInput from '../../ui/UiInput.vue'
 import UiSelect from '../../ui/UiSelect.vue'
+import UiSwitch from '../../ui/UiSwitch.vue'
+import UiTabs, { type UiTabItem } from '../../ui/UiTabs.vue'
 import UiTextarea from '../../ui/UiTextarea.vue'
 import UiOverlayTransition from '../../ui/UiOverlayTransition.vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
@@ -17,7 +19,6 @@ import IconCheck from '~icons/material-symbols/check-rounded'
 import IconClose from '~icons/material-symbols/close-rounded'
 import IconDatabase from '~icons/material-symbols/database-rounded'
 import IconProgress from '~icons/material-symbols/progress-activity-rounded'
-import IconShield from '~icons/material-symbols/shield-lock-rounded'
 import IconSwapHoriz from '~icons/material-symbols/swap-horiz-rounded'
 import type {
   BrowserState,
@@ -52,9 +53,10 @@ const importBusy = ref(false)
 const templateView = ref(false)
 const templateBusy = ref(false)
 const templateBrowser = window.hronaut
-const activitySection = ref<HTMLDetailsElement | null>(null)
+type EditorTab = 'general' | 'access' | 'activity' | 'data'
+const tab = ref<string>('general')
 watch(open, (value) => { if (!value) { templateView.value = false; importTarget.value = null } })
-function close(): void { if (!templateBusy.value && !importBusy.value) closeEditor() }
+function close(): void { if (!templateBusy.value && !importBusy.value) void closeEditor() }
 const {
   mode,
   workspaceId,
@@ -86,6 +88,8 @@ const {
   navigationAuditState,
   dismissBlocked,
   saveDisabled,
+  dirty,
+  missing,
   openExisting: openExistingEditor,
   openNew: openNewEditor,
   openTransfer: openTransferEditor,
@@ -108,6 +112,47 @@ const {
 })
 
 const deletionBlocked = computed(() => deletionProtected.value || props.readState().mcpTabGroups.some(group => group.id === workspaceId.value && group.deletionProtected))
+
+/** Editing shows one tab at a time; creating shows the same sections on one page. */
+const tabs = computed<UiTabItem[]>(() => [
+  { id: 'general', label: t('workspaceEditor.tabs.general') },
+  { id: 'access', label: t('workspaceEditor.tabs.access') },
+  { id: 'activity', label: t('workspaceEditor.tabs.activity') },
+  { id: 'data', label: t('workspaceEditor.tabs.data') }
+])
+const tabsProps = computed(() => mode.value === 'edit'
+  ? {
+      items: tabs.value,
+      label: t('workspaceEditor.edit'),
+      modelValue: tab.value,
+      'onUpdate:modelValue': (next: string) => { tab.value = next }
+    }
+  : {})
+const form = computed(() => !importTarget.value && !templateView.value && mode.value !== 'transfer')
+const editing = computed(() => form.value && mode.value === 'edit')
+const heading = computed(() => {
+  if (importTarget.value) return t('browserImport.action')
+  if (templateView.value) return t('workspaceTemplates.title')
+  if (mode.value === 'transfer') return t('workspaceEditor.transferData')
+  if (mode.value === 'create') return t('workspaceEditor.create')
+  return name.value.trim() || t('workspaceEditor.edit')
+})
+function shows(section: EditorTab): boolean {
+  if (mode.value === 'edit') return tab.value === section
+  return mode.value === 'transfer' ? section === 'data' : section === 'general' || section === 'access'
+}
+
+const shownInSidebar = computed({ get: () => !hiddenFromSidebar.value, set: value => { hiddenFromSidebar.value = !value } })
+const deletionHelp = computed(() => {
+  if (deletionProtected.value) return t('workspaceEditor.deleteProtected')
+  return deletionBlocked.value ? t('workspaceEditor.deleteSaveFirst') : t('workspaceEditor.closeDescription')
+})
+const footerNote = computed(() => {
+  if (!form.value || dismissBlocked.value) return ''
+  if (missing.value === 'name') return t('workspaceEditor.nameNeeded')
+  if (missing.value === 'websites') return t('workspaceEditor.websitesNeeded')
+  return mode.value === 'edit' && dirty.value ? t('workspaceEditor.unsaved') : ''
+})
 
 const pendingMessage = computed(() => {
   if (actionState.value === 'closing') return t('workspaceEditor.closing')
@@ -185,30 +230,29 @@ function auditSourceLabel(source: BrowserWorkspaceNavigationAuditSource): string
   return t('workspaceNavigationAudit.sourceRestore')
 }
 
-async function openExisting(id: string): Promise<void> {
+async function openAt(id: string, section: EditorTab): Promise<void> {
   if (importBusy.value || templateBusy.value || dismissBlocked.value) return
   importTarget.value = null
   templateView.value = false
   importDestination.value = id
+  tab.value = section
   await openExistingEditor(id)
 }
+async function openExisting(id: string): Promise<void> { await openAt(id, 'general') }
 /**
- * Opens the workspace with its activity and decisions shown, as an agent card's Review the decision does.
- * They unfold as soon as this workspace's editor shows, not once its lists load, so a late load never takes
- * focus from what you did meanwhile; an open that never showed it changes nothing.
+ * Opens the workspace on its Activity tab, as an agent card's Review the decision does. The tab takes focus as soon
+ * as this workspace's editor shows, not once its lists load, so a late load never takes focus from what you did
+ * meanwhile; an open that never showed it changes nothing.
  */
 async function openDecisions(id: string): Promise<void> {
   const stop = watch([open, workspaceId], ([visible, shown]) => {
     if (!visible || shown !== id) return
     stop()
-    const section = activitySection.value
-    if (!section) return
-    section.open = true
-    if (!panel.value?.contains(document.activeElement)) section.querySelector<HTMLElement>('summary')?.focus({ preventScroll: true })
-    section.scrollIntoView?.({ block: 'nearest' })
+    if (panel.value?.contains(document.activeElement)) return
+    panel.value?.querySelector<HTMLElement>('[data-ui-tab="activity"]')?.focus({ preventScroll: true })
   }, { flush: 'post' })
   try {
-    await openExisting(id)
+    await openAt(id, 'activity')
   } finally {
     stop()
   }
@@ -231,19 +275,19 @@ async function openTransfer(sourceWorkspaceId?: string): Promise<void> {
 
 async function openLibrary(): Promise<void> {
   if (importBusy.value || templateBusy.value || dismissBlocked.value || !props.canPresent) return
-  closeEditor()
+  if (!(await closeEditor())) return
   await props.syncState(window.hronaut.openHome())
 }
-function openImport(id: string): void {
+async function openImport(id: string): Promise<void> {
   if (importBusy.value || templateBusy.value || dismissBlocked.value || !props.canPresent) return
-  closeEditor()
+  if (!(await closeEditor())) return
   templateView.value = false
   importTarget.value = id
   open.value = true
 }
-function openTemplates(): void {
+async function openTemplates(): Promise<void> {
   if (importBusy.value || templateBusy.value || dismissBlocked.value || !props.canPresent) return
-  closeEditor()
+  if (!(await closeEditor())) return
   importTarget.value = null
   templateView.value = true
   open.value = true
@@ -255,28 +299,45 @@ onBeforeUnmount(dispose)
 <template>
   <UiOverlayTransition>
     <div v-if="open" class="tab-group-editor-overlay">
-      <form ref="panel" class="tab-group-editor workspace-editor" tabindex="-1" :class="{ 'workspace-editor--import': importTarget }" role="dialog" aria-modal="true" aria-labelledby="tab-group-editor-title" :aria-busy="dismissBlocked || templateBusy || importBusy" @submit.prevent="!templateView && !importTarget && keepFocusThrough(mode === 'transfer' ? transferStorage : save)">
+      <form
+        ref="panel"
+        class="tab-group-editor workspace-editor"
+        tabindex="-1"
+        :class="{ 'workspace-editor--import': importTarget, 'workspace-editor--tabs': editing }"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="editing ? t('workspaceEditor.edit') : undefined"
+        :aria-labelledby="editing ? undefined : 'tab-group-editor-title'"
+        :aria-busy="dismissBlocked || templateBusy || importBusy"
+        @submit.prevent="!templateView && !importTarget && keepFocusThrough(mode === 'transfer' ? transferStorage : save)"
+      >
         <header>
-          <div><span class="eyebrow">{{ t('workspaceEditor.kicker') }}</span><h2 id="tab-group-editor-title">{{ importTarget ? t('browserImport.action') : templateView ? t('workspaceTemplates.title') : mode === 'transfer' ? t('workspaceEditor.transferData') : mode === 'create' ? t('workspaceEditor.create') : t('workspaceEditor.edit') }}</h2></div>
+          <div class="workspace-editor-heading">
+            <i v-if="editing" class="workspace-editor-heading__color" :style="colorStyle(color)" aria-hidden="true" />
+            <h2 id="tab-group-editor-title">{{ heading }}</h2>
+          </div>
           <div class="workspace-editor-header-actions">
             <span v-if="pendingMessage" class="workspace-editor-pending" role="status"><IconProgress class="state-spinner" aria-hidden="true" />{{ pendingMessage }}</span>
             <UiButton appearance="application" class="panel-close" type="button" :aria-label="t('workspaceEditor.close')" :disabled="dismissBlocked || templateBusy || importBusy" @click="close"><IconClose aria-hidden="true" /></UiButton>
           </div>
         </header>
-        <div class="workspace-editor-breadcrumb"><UiButton variant="ghost" size="small" :disabled="dismissBlocked || templateBusy || importBusy" @click="openLibrary"><IconArrowBack aria-hidden="true" />{{ t('workspaceLibrary.back') }}</UiButton><UiButton v-if="!importTarget && !templateView && mode !== 'transfer'" size="small" variant="ghost" :disabled="dismissBlocked" @click="openTemplates">{{ t('workspaceTemplates.title') }}</UiButton></div>
+        <div v-if="!form" class="workspace-editor-breadcrumb">
+          <UiButton variant="ghost" size="small" :disabled="dismissBlocked || templateBusy || importBusy" @click="openLibrary">
+            <IconArrowBack aria-hidden="true" />{{ t('workspaceLibrary.back') }}
+          </UiButton>
+        </div>
         <BrowserImportPanel v-if="importTarget" :key="importTarget" :workspace-id="importTarget" :state="readState()" :browser="templateBrowser" :sync-state="syncState" @busy="importBusy = $event" @close="close" />
         <WorkspaceTemplatePanel
           v-else-if="templateView" :state="readState()" :browser="templateBrowser" :sync-state="syncState" @busy="templateBusy = $event"
         />
-        <div v-else class="workspace-editor-body">
-          <p v-if="mode !== 'transfer'" class="workspace-editor-intro">{{ t(mode === 'create' ? 'workspaceLibrary.createHelp' : 'workspaceLibrary.basicsHelp') }}</p>
+        <component :is="mode === 'edit' ? UiTabs : 'div'" v-else class="workspace-editor-sections" v-bind="tabsProps">
+        <div class="workspace-editor-body">
+          <p v-if="mode === 'create'" class="workspace-editor-intro">{{ t('workspaceLibrary.createHelp') }}</p>
           <template v-if="mode !== 'transfer'">
+          <div v-show="shows('general')">
           <div class="workspace-editor-basics">
             <UiField for-id="tab-group-name" :label="t('workspaceEditor.name')" :disabled="dismissBlocked">
               <UiInput v-model="name" maxlength="80" autocomplete="off" autofocus />
-            </UiField>
-            <UiField for-id="workspace-description" :label="t('workspaceEditor.description')" :hint="t('workspaceEditor.descriptionHelp')" :disabled="dismissBlocked">
-              <UiTextarea v-model="description" maxlength="1000" rows="4" :placeholder="t('workspaceEditor.descriptionPlaceholder')" />
             </UiField>
             <div class="ui-field">
               <span id="tab-group-color-label" class="ui-field__label">{{ t('workspaceEditor.color') }}</span>
@@ -300,6 +361,9 @@ onBeforeUnmount(dispose)
                 ><IconCheck v-if="color === option" aria-hidden="true" /></UiButton>
               </div>
             </div>
+            <UiField for-id="workspace-description" :label="t('workspaceEditor.description')" :hint="t('workspaceEditor.descriptionHelp')" :disabled="dismissBlocked">
+              <UiTextarea v-model="description" maxlength="1000" rows="3" :placeholder="t('workspaceEditor.descriptionPlaceholder')" />
+            </UiField>
           </div>
           <section v-if="mode === 'create'" class="workspace-storage-section workspace-starting-data">
             <div class="workspace-storage-heading"><IconDatabase aria-hidden="true" /><div><strong>{{ t('workspaceEditor.startingData') }}</strong><span>{{ t('workspaceEditor.startingDescription') }}</span></div></div>
@@ -327,17 +391,36 @@ onBeforeUnmount(dispose)
             </div>
           </section>
           <section class="workspace-options">
-            <label class="workspace-storage-choice">
-              <input v-model="agentAccess" type="checkbox" :disabled="dismissBlocked" />
-              <span><strong>{{ t('workspaceEditor.agentAccess') }}</strong><small>{{ t('workspaceEditor.agentAccessDescription') }}</small><small>{{ t('workspaceEditor.agentForkAllowed') }}</small></span>
-            </label>
-            <label class="workspace-storage-choice"><input v-model="hiddenFromSidebar" type="checkbox" :disabled="dismissBlocked" /><span><strong>{{ t('workspaceLibrary.hideFromSidebar') }}</strong><small>{{ t('workspaceLibrary.hideDescription') }}</small></span></label>
-            <label class="workspace-storage-choice"><input v-model="deletionProtected" type="checkbox" :disabled="dismissBlocked" /><span><strong>{{ t('workspaceLibrary.protectDeletion') }}</strong><small>{{ t('workspaceLibrary.protectionDescription') }}</small></span></label>
+            <UiSwitch
+              v-model="shownInSidebar" :label="t('workspaceEditor.showInSidebar')"
+              :description="t('workspaceEditor.showInSidebarHelp')" :disabled="dismissBlocked"
+            />
+            <UiSwitch
+              v-model="deletionProtected" :label="t('workspaceLibrary.protectDeletion')"
+              :description="t('workspaceLibrary.protectionDescription')" :disabled="dismissBlocked"
+            />
+            <div v-if="mode === 'edit'" class="workspace-danger-zone">
+              <div>
+                <strong>{{ t('workspaceEditor.deleteWorkspace') }}</strong>
+                <span id="workspace-delete-help">{{ deletionHelp }}</span>
+              </div>
+              <UiButton
+                variant="danger" type="button" aria-describedby="workspace-delete-help"
+                :disabled="dismissBlocked || deletionBlocked" @click="keepFocusThrough(closeWorkspace)"
+              >{{ t('workspaceEditor.deleteWorkspace') }}</UiButton>
+            </div>
           </section>
-          <details class="workspace-editor-section workspace-access-disclosure" :open="navigationMode === 'restricted'">
-            <summary><IconShield aria-hidden="true" /><span><strong>{{ t('workspaceLibrary.accessSummary') }}</strong><small>{{ t(navigationMode === 'restricted' ? 'workspaceLibrary.restricted' : 'workspaceEditor.unrestricted') }}</small></span></summary>
-          <section class="workspace-site-access-section">
-            <div class="workspace-storage-heading"><IconShield aria-hidden="true" /><div><strong>{{ t('workspaceEditor.siteAccess') }}</strong><span>{{ t('workspaceEditor.siteAccessDescription') }}</span></div></div>
+          </div>
+          <div v-show="shows('access')" class="workspace-editor-access">
+          <h3 class="workspace-editor-group">{{ t('workspaceEditor.agents') }}</h3>
+          <section class="workspace-options">
+            <UiSwitch
+              v-model="agentAccess" :label="t('workspaceEditor.agentAccess')"
+              :description="t('workspaceEditor.agentAccessDescription')" :disabled="dismissBlocked"
+            />
+          </section>
+          <h3 id="workspace-websites" class="workspace-editor-group">{{ t('workspaceEditor.websites') }}</h3>
+          <section class="workspace-site-access-section" aria-labelledby="workspace-websites">
             <label class="workspace-storage-choice">
               <input v-model="navigationMode" type="radio" name="workspace-navigation-mode" value="unrestricted" :disabled="dismissBlocked" />
               <span><strong>{{ t('workspaceEditor.unrestricted') }}</strong><small>{{ t('workspaceEditor.unrestrictedDescription') }}</small></span>
@@ -361,17 +444,21 @@ onBeforeUnmount(dispose)
               </ol>
             </details>
           </section>
-          </details>
+          </div>
           </template>
-          <details v-if="mode === 'edit' && workspaceId" ref="activitySection" class="workspace-editor-section workspace-activity-disclosure">
-            <summary><IconShield aria-hidden="true" /><span><strong>{{ t('workspaceLibrary.activitySummary') }}</strong><small>{{ t('workspaceLibrary.activityHelp') }}</small></span></summary>
-          <WorkspaceContinuityPanel v-if="mode === 'edit' && workspaceId" :key="workspaceId" :workspace-id="workspaceId" :browser="templateBrowser" :disabled="dismissBlocked" />
-          <HumanWaitingPanel v-if="mode === 'edit' && workspaceId" :key="`waiting-${workspaceId}`" :workspace-id="workspaceId" :browser="templateBrowser" :disabled="dismissBlocked" />
-          </details>
-          <details v-if="mode !== 'create'" class="workspace-editor-section workspace-data-disclosure" :open="mode === 'transfer'">
-            <summary><IconDatabase aria-hidden="true" /><span><strong>{{ t('workspaceLibrary.dataSummary') }}</strong><small>{{ t('workspaceLibrary.dataHelp') }}</small></span></summary>
+          <div v-if="mode === 'edit' && workspaceId" v-show="shows('activity')" class="workspace-editor-activity">
+          <WorkspaceContinuityPanel :key="workspaceId" :workspace-id="workspaceId" :browser="templateBrowser" :disabled="dismissBlocked" />
+          <HumanWaitingPanel :key="`waiting-${workspaceId}`" :workspace-id="workspaceId" :browser="templateBrowser" :disabled="dismissBlocked" />
+          </div>
+          <div v-if="mode !== 'create'" v-show="shows('data')" class="workspace-editor-data">
+          <section v-if="mode === 'edit'" class="workspace-options">
+            <div class="workspace-editor-row">
+              <div><strong>{{ t('workspaceEditor.importRow') }}</strong><span>{{ t('workspaceEditor.importRowHelp') }}</span></div>
+              <UiButton :disabled="dismissBlocked || !importDestination" @click="openImport(importDestination)">{{ t('workspaceEditor.importAction') }}</UiButton>
+            </div>
+          </section>
           <section class="workspace-storage-section">
-            <div class="workspace-transfer-fields">
+            <div v-if="mode === 'transfer'" class="workspace-transfer-fields">
               <label for="browser-import-destination">{{ t('browserImport.destination') }}</label>
               <UiSelect id="browser-import-destination" v-model="importDestination" :disabled="dismissBlocked">
                 <option value="" disabled>{{ t('workspaceEditor.chooseWorkspace') }}</option>
@@ -407,13 +494,21 @@ onBeforeUnmount(dispose)
             <UiButton class="workspace-transfer-button" type="button" :disabled="transferDisabled" @click="keepFocusThrough(transferStorage)"><IconSwapHoriz aria-hidden="true" /> {{ storageState === 'saving' ? pendingMessage : t(transferMode === 'move' ? 'workspaceEditor.moveSelected' : 'workspaceEditor.copySelected') }}</UiButton>
             <UiButton v-if="storageState === 'error'" type="button" :disabled="dismissBlocked" @click="loadOrigins()">{{ t('workspaceEditor.reloadOrigins') }}</UiButton>
             <output v-if="storageMessage" :class="{ error: storageState === 'error', warning: storageState === 'warning' }" role="status">{{ storageMessage }}</output>
-
           </section>
-          </details>
-            <div v-if="mode === 'edit'" class="workspace-danger-zone"><div><strong>{{ t('workspaceEditor.closePermanently') }}</strong><span>{{ t('workspaceEditor.closeDescription') }}</span></div><UiButton variant="danger" type="button" :disabled="dismissBlocked || deletionBlocked" @click="keepFocusThrough(closeWorkspace)">{{ t('workspaceEditor.closeWorkspace') }}</UiButton></div>
-          <output v-if="error" class="workspace-editor-error" role="alert">{{ error }}</output>
+          </div>
         </div>
-        <footer v-if="!importTarget"><UiButton type="button" :disabled="dismissBlocked || templateBusy || importBusy" @click="close">{{ templateView || mode === 'transfer' ? t('common.close') : t('workspaceEditor.cancel') }}</UiButton><UiButton v-if="!importTarget && !templateView && mode !== 'transfer'" variant="primary" class="primary" type="submit" :disabled="saveDisabled"><IconProgress v-if="actionPending" class="state-spinner" aria-hidden="true" />{{ mode === 'create' ? t('workspaceEditor.create') : t('workspaceEditor.save') }}</UiButton></footer>
+        </component>
+        <output v-if="error && !importTarget && !templateView" class="workspace-editor-error" role="alert">{{ error }}</output>
+        <footer v-if="!importTarget">
+          <span v-if="footerNote" class="workspace-editor-note" role="status">{{ footerNote }}</span>
+          <UiButton type="button" :disabled="dismissBlocked || templateBusy || importBusy" @click="close">
+            {{ templateView || mode === 'transfer' ? t('common.close') : t('workspaceEditor.cancel') }}
+          </UiButton>
+          <UiButton v-if="form" variant="primary" class="primary" type="submit" :disabled="saveDisabled">
+            <IconProgress v-if="actionPending" class="state-spinner" aria-hidden="true" />
+            {{ mode === 'create' ? t('workspaceEditor.create') : t('workspaceEditor.save') }}
+          </UiButton>
+        </footer>
       </form>
     </div>
   </UiOverlayTransition>

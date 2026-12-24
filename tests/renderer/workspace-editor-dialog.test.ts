@@ -53,9 +53,17 @@ describe('workspace editor outside interaction', () => {
       await overlay.trigger('click')
       expect(wrapper.find('[role=dialog]').exists()).toBe(true)
       expect(input.element.value).toBe('My unfinished launch checks')
+      // Closing with unsaved changes asks first: Cancel keeps the draft, OK drops it.
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
       await wrapper.get('.panel-close').trigger('click')
+      await flushPromises()
+      expect(confirm).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Discard unsaved changes?'))
+      expect(input.element.value).toBe('My unfinished launch checks')
+      confirm.mockReturnValue(true)
+      await wrapper.get('.panel-close').trigger('click')
+      await flushPromises()
       expect(wrapper.find('[role=dialog]').exists()).toBe(false)
-    } finally { wrapper.unmount() }
+    } finally { vi.restoreAllMocks(); wrapper.unmount() }
   })
 })
 
@@ -88,8 +96,8 @@ describe('workspace data and agent access controls', () => {
       await flushPromises()
       expect(wrapper.get('#workspace-fork-source').text()).toContain('Saved research · Archived')
       expect(wrapper.text()).toContain('The new workspace opens a blank tab. Existing tabs are not copied.')
-      expect(wrapper.text()).toContain('Agents can still fork this workspace into an independent copy.')
-      const access = wrapper.findAll('label').find(label => label.text().includes('Allow direct agent access'))!
+      expect(wrapper.text()).toContain('When off, agents can only work in their own copy of it.')
+      const access = wrapper.findAll('label').find(label => label.text().includes('Agents can use this workspace'))!
       await access.get('input').setValue(false)
       await wrapper.get('form').trigger('submit')
       await flushPromises()
@@ -149,7 +157,8 @@ it.each(['success', 'failure'] as const)('keeps the current browser import desti
   } })
   const wrapper = mount(WorkspaceEditor, {
     global: { plugins: [createHronautI18n('en-US')], stubs: {
-      WorkspaceContinuityPanel: true, HumanWaitingPanel: true
+      WorkspaceContinuityPanel: true, HumanWaitingPanel: true,
+      BrowserImportPanel: { props: ['workspaceId'], template: '<div data-test="import-target">{{ workspaceId }}</div>' }
     } },
     props: { open: false, readState: () => state, canPresent: true, formatNumber: String, syncState: async () => undefined,
       'onUpdate:open': (open: boolean) => { void wrapper.setProps({ open }) } }
@@ -159,13 +168,14 @@ it.each(['success', 'failure'] as const)('keeps the current browser import desti
     const older = editor.openExisting('old')
     await editor.openExisting('new')
     await flushPromises()
-    expect(wrapper.get<HTMLSelectElement>('#browser-import-destination').element.value).toBe('new')
     if (outcome === 'success') resolve(state)
     else reject(new Error('Obsolete lookup failed'))
     await expect(older).resolves.toBeUndefined()
     await flushPromises()
     expect(wrapper.get<HTMLInputElement>('#tab-group-name').element.value).toBe('new workspace')
-    expect(wrapper.get<HTMLSelectElement>('#browser-import-destination').element.value).toBe('new')
+    await wrapper.findAll('button').find(button => button.text() === 'Import…')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="import-target"]').text()).toBe('new')
   } finally { wrapper.unmount() }
 })
 
@@ -302,7 +312,6 @@ it('keeps native arrow-key navigation within each workspace radio group', async 
     expect(scratch.element).toBeChecked()
     expect(scratch.element).toHaveFocus()
 
-    await user.click(wrapper.get('.workspace-access-disclosure > summary').element)
     const unrestricted = wrapper.get<HTMLInputElement>('input[value="unrestricted"]')
     const restricted = wrapper.get<HTMLInputElement>('input[value="restricted"]')
     unrestricted.element.focus()
@@ -351,16 +360,16 @@ describe('workspace editor decisions', () => {
     })
     const editor = wrapper.vm as unknown as { openExisting: (id: string) => Promise<void>; openDecisions: (id: string) => Promise<void> }
     try {
-      // Editing the workspace keeps its activity folded, as before.
+      // Editing the workspace starts on its General tab.
       await editor.openExisting('checkout')
       await flushPromises()
-      expect(wrapper.get<HTMLDetailsElement>('.workspace-activity-disclosure').element.open).toBe(false)
+      expect(wrapper.get('[role=tab][aria-selected=true]').text()).toBe('General')
       await wrapper.get('.panel-close').trigger('click')
       await editor.openDecisions('checkout')
       await flushPromises()
-      const activity = wrapper.get<HTMLDetailsElement>('.workspace-activity-disclosure').element
-      expect(activity.open).toBe(true)
-      expect(document.activeElement).toBe(activity.querySelector('summary'))
+      const selected = wrapper.get('[role=tab][aria-selected=true]')
+      expect(selected.text()).toBe('Activity')
+      expect(document.activeElement).toBe(selected.element)
     } finally { wrapper.unmount() }
   })
 
@@ -388,15 +397,16 @@ describe('workspace editor decisions', () => {
     const editor = wrapper.vm as unknown as { openDecisions: (id: string) => Promise<void> }
     try {
       const opening = editor.openDecisions('checkout')
-      await vi.waitFor(() => expect(wrapper.find<HTMLDetailsElement>('.workspace-activity-disclosure').element?.open).toBe(true))
-      expect(document.activeElement).toBe(wrapper.get('.workspace-activity-disclosure > summary').element)
+      await vi.waitFor(() => expect(wrapper.find('[role=tab][aria-selected=true]').exists()).toBe(true))
+      expect(wrapper.get('[role=tab][aria-selected=true]').text()).toBe('Activity')
+      expect(document.activeElement).toBe(wrapper.get('[role=tab][aria-selected=true]').element)
       // You move on while the workspace's history is still loading: its arrival leaves you there.
-      const name = wrapper.get<HTMLInputElement>('#tab-group-name').element
-      name.focus()
+      const close = wrapper.get<HTMLButtonElement>('.panel-close').element
+      close.focus()
       finishAudit()
       await opening
       await flushPromises()
-      expect(document.activeElement).toBe(name)
+      expect(document.activeElement).toBe(close)
     } finally { wrapper.unmount() }
   })
 })

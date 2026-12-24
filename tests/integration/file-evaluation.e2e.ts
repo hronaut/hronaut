@@ -308,7 +308,7 @@ for (const failSave of [false, true]) {
     expect(proposed.isError, text(proposed)).not.toBe(true)
     await electronApp.evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows()[0]!.webContents.send('browser:edit-tab-group', id), evaluation.source.workspaceId)
     const editor = appWindow.getByRole('dialog', { name: 'Edit workspace', exact: true })
-    await editor.locator('.workspace-activity-disclosure > summary').click()
+    await editor.getByRole('tab', { name: 'Activity', exact: true }).click()
     const continuity = editor.getByRole('region', { name: 'Workspace continuity', exact: true })
     await continuity.getByRole('button', { name: 'Read current state', exact: true }).click()
     await continuity.getByRole('checkbox').check()

@@ -4443,7 +4443,8 @@ test('pins tabs from the native menu and the Tabs view while preserving closed-t
     { id: 'pin-workspace', label: 'Pin Workspace to Top' },
     { id: 'copy-workspace-agent-key', label: 'Copy Key for an Agent' },
     { id: 'sleep-workspace-tabs', label: 'Sleep Eligible Tabs' },
-    { id: 'archive-workspace', label: 'Archive Workspace' }
+    { id: 'archive-workspace', label: 'Archive Workspace' },
+    { id: 'delete-workspace', label: 'Delete Workspace' }
   ])
   await electronApp.evaluate(() => {
     const menu = (globalThis as typeof globalThis & { __hronautTabMenu?: Electron.Menu }).__hronautTabMenu
@@ -6076,7 +6077,6 @@ test('creates, renames, and permanently closes an isolated human workspace', asy
   await expect(editor).toBeVisible()
   await expect(appWindow.getByRole('dialog', { name: 'Commands' })).toHaveCount(0)
   await expect(editor.locator('.tab-group-color-options').getByRole('radio')).toHaveCount(9)
-  await editor.locator('.workspace-access-disclosure > summary').click()
   await expect(editor.getByRole('radio', { name: 'Any safe website' })).toBeChecked()
   await expect(editor.getByRole('radio', { name: 'Only listed sites' })).not.toBeChecked()
   await editor.getByRole('radio', { name: 'Orange' }).click()
@@ -6094,7 +6094,7 @@ test('creates, renames, and permanently closes an isolated human workspace', asy
   await expect.poll(() => electronApp.evaluate(() => {
     const menu = (globalThis as typeof globalThis & { __hronautTabMenu?: Electron.Menu }).__hronautTabMenu
     return menu?.items.filter((item) => item.type !== 'separator').map(({ id }) => id) ?? []
-  })).toEqual(['new-tab-in-workspace', 'import-browser-cookies', 'edit-workspace', 'pin-workspace', 'copy-workspace-agent-key', 'sleep-workspace-tabs', 'archive-workspace'])
+  })).toEqual(['new-tab-in-workspace', 'import-browser-cookies', 'edit-workspace', 'pin-workspace', 'copy-workspace-agent-key', 'sleep-workspace-tabs', 'archive-workspace', 'delete-workspace'])
   await electronApp.evaluate(() => {
     const menu = (globalThis as typeof globalThis & { __hronautTabMenu?: Electron.Menu }).__hronautTabMenu
     const item = menu?.getMenuItemById('edit-workspace')
@@ -6114,7 +6114,7 @@ test('creates, renames, and permanently closes an isolated human workspace', asy
   await expect.poll(() => electronApp.evaluate(() => {
     const menu = (globalThis as typeof globalThis & { __hronautTabMenu?: Electron.Menu }).__hronautTabMenu
     return menu?.items.filter((item) => item.type !== 'separator').map(({ id }) => id) ?? []
-  })).toEqual(['new-tab-in-workspace', 'import-browser-cookies', 'edit-workspace', 'pin-workspace', 'copy-workspace-agent-key', 'sleep-workspace-tabs', 'archive-workspace'])
+  })).toEqual(['new-tab-in-workspace', 'import-browser-cookies', 'edit-workspace', 'pin-workspace', 'copy-workspace-agent-key', 'sleep-workspace-tabs', 'archive-workspace', 'delete-workspace'])
   await electronApp.evaluate(() => {
     const menu = (globalThis as typeof globalThis & { __hronautTabMenu?: Electron.Menu }).__hronautTabMenu
     const item = menu?.getMenuItemById('new-tab-in-workspace')
@@ -6128,8 +6128,8 @@ test('creates, renames, and permanently closes an isolated human workspace', asy
     const menu = (globalThis as typeof globalThis & { __hronautTabMenu?: Electron.Menu }).__hronautTabMenu
     ;(menu?.getMenuItemById('edit-workspace')?.click as unknown as (() => void) | undefined)?.()
   })
-  // Closing asks nothing now: the workspace waits in the archive while Undo is offered.
-  await appWindow.getByRole('dialog', { name: 'Edit workspace' }).getByRole('button', { name: 'Close workspace', exact: true }).click()
+  // Deleting asks nothing: the workspace waits in the archive while Undo is offered.
+  await appWindow.getByRole('dialog', { name: 'Edit workspace' }).getByRole('button', { name: 'Delete workspace', exact: true }).click()
   await expect(appWindow.locator('.tab-group-label', { hasText: 'Renamed debugging' })).toBeHidden()
   await expect(appWindow.getByRole('tab', { name: /^Human default tab/ })).toBeVisible()
   await expect.poll(() => appWindow.evaluate(`window.hronaut.getState().then((state) => state.mcpTabGroups.some((workspace) => workspace.name === 'Renamed debugging'))`)).toBe(false)

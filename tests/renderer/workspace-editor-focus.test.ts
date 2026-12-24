@@ -66,6 +66,7 @@ describe('workspace editor focus after an action', () => {
     const wrapper = await openEditor({ updateTabGroup: vi.fn(() => saving.promise) })
     try {
       const name = wrapper.get<HTMLInputElement>('#tab-group-name').element
+      await wrapper.get('#tab-group-name').setValue('Taken name')
       name.focus()
       await wrapper.get('form').trigger('submit')
       expect(name.disabled).toBe(true)
@@ -106,6 +107,7 @@ describe('workspace editor focus after an action', () => {
     const wrapper = await openEditor({ transferWorkspaceStorage: vi.fn(() => copying.promise), updateTabGroup })
     try {
       await wrapper.get('#tab-group-name').setValue('Renamed workspace')
+      await wrapper.get('[data-ui-tab="data"]').trigger('click')
       const copy = wrapper.get<HTMLButtonElement>('.workspace-transfer-button').element
       copy.focus()
       copy.click()
@@ -122,7 +124,7 @@ describe('workspace editor focus after an action', () => {
     } finally { wrapper.unmount() }
   })
 
-  it('gives the focus back to Close workspace once closing it fails', async () => {
+  it('gives the focus back to Delete workspace once deleting it fails', async () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(true)
     const closing = deferred<BrowserState>()
     const wrapper = await openEditor({ closeWorkspace: vi.fn(() => closing.promise) })
@@ -161,11 +163,12 @@ describe('workspace editor focus after an action', () => {
       copy.click()
       await flushPromises()
       dropFocusLikeChromium(copy)
-      const disclosure = wrapper.get<HTMLElement>('.workspace-data-disclosure summary').element
-      disclosure.focus()
+      const source = wrapper.get<HTMLSelectElement>('#workspace-transfer-source').element
+      source.removeAttribute('disabled')
+      source.focus()
       again.resolve({ cookieCount: 1, localStorageItemCount: 1 })
       await flushPromises()
-      expect(disclosure).toHaveFocus()
+      expect(source).toHaveFocus()
     } finally { wrapper.unmount() }
   })
 })

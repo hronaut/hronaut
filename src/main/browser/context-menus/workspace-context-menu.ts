@@ -3,7 +3,7 @@ import { LocalizedError } from '../../localized-error.js'
 import type { ActiveWorkspace } from '../workspace-registry/workspace-registry.js'
 import type { Browser } from '../browser.js'
 import { sleepBlockReason, sleepWorkspaceTabs } from '../tab-sleep/tab-sleep.js'
-import { archiveWorkspaceForPerson } from '../workspace-archive/workspace-archive.js'
+import { archiveWorkspaceForPerson, closeWorkspaceForPerson } from '../workspace-archive/workspace-archive.js'
 import { setWorkspacePinned } from '../mcp-tab-groups/workspace-pinning.js'
 import { copyWorkspaceAgentKey } from '../workspace-agent-key/workspace-agent-key.js'
 import { SHELL_IPC } from '../../../shared/ipc/shell.js'
@@ -12,10 +12,10 @@ import { sendTo } from '../../typed-ipc.js'
 /**
  * The workspace's context menu items: a new tab in it, importing browser
  * cookies, editing, pinning, copying its key for an agent while agents may
- * use it, sleeping its tabs and archiving it. New tab asks
- * the window to open the tab, and the window reports its own failures; any
- * other failed action is logged and reported to the manager's onActionFailed
- * option.
+ * use it, sleeping its tabs, archiving it and, last behind its own line, deleting
+ * it with Undo unless it is protected from deletion. New tab asks the window to
+ * open the tab, and the window reports its own failures; any other failed action
+ * is logged and reported to the manager's onActionFailed option.
  */
 export function workspaceContextMenuItems(browser: Browser, group: ActiveWorkspace): MenuItemConstructorOptions[] {
   const reportError = (action: string) => (error: unknown): void => {
@@ -31,6 +31,8 @@ export function workspaceContextMenuItems(browser: Browser, group: ActiveWorkspa
   }
   // The menu does what its label said when it opened.
   const pin = group.pinnedAt === undefined
+  // Archiving and deleting close the workspace's tabs, which a locked browser refuses.
+  const tabsCanClose = !browser.allHumanInteractionLocked || ![...browser.tabs.values()].some(tab => tab.mcpGroupId === group.id)
   return [
     {
       id: 'new-tab-in-workspace',
@@ -76,8 +78,16 @@ export function workspaceContextMenuItems(browser: Browser, group: ActiveWorkspa
     {
       id: 'archive-workspace',
       label: browser.text('native.context.archiveWorkspace'),
-      enabled: !browser.allHumanInteractionLocked || ![...browser.tabs.values()].some(tab => tab.mcpGroupId === group.id),
+      enabled: tabsCanClose,
       click: () => runAction('archive the workspace', () => archiveWorkspaceForPerson(browser, group.id))
+    },
+    { type: 'separator' },
+    {
+      id: 'delete-workspace',
+      label: browser.text('native.context.deleteWorkspace'),
+      // Asks nothing, as deleting it in the workspace editor: Undo brings it back until its toast closes.
+      enabled: !group.deletionProtected && tabsCanClose,
+      click: () => runAction('delete the workspace', () => closeWorkspaceForPerson(browser, group.id))
     }
   ]
 }

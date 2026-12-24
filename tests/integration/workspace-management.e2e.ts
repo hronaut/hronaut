@@ -59,7 +59,6 @@ test('uses separate native keyboard radio groups for workspace starting data and
   await expect(scratch).toBeChecked()
   await expect(scratch).toBeFocused()
 
-  await editor.locator('.workspace-access-disclosure > summary').click()
   const unrestricted = editor.locator('input[value="unrestricted"]')
   const restricted = editor.locator('input[value="restricted"]')
   await unrestricted.focus()

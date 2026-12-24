@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import type { HronautApi, HronautSettingsApi } from '../../src/shared/types.js'
 import { expect, test } from './fixtures.js'
+import { answerEveryTrustedDialog } from './trusted-dialog-fixture.js'
 
 test('workspace description stays aligned and readable across themes, sizes, and editor modes', async ({ appWindow, electronApp }, testInfo) => {
   const descriptionText = 'Investigate checkout and keep the signed-in QA session.\nNext: verify the order confirmation and saved cart.'
@@ -10,6 +11,8 @@ test('workspace description stays aligned and readable across themes, sizes, and
     return state.mcpTabGroups.find(group => group.name === 'Checkout QA')!.id
   }, descriptionText)
 
+  // The unsaved description is discarded as each editor closes.
+  await answerEveryTrustedDialog(appWindow, 'OK')
   for (const mode of ['create', 'edit']) {
     if (mode === 'create') await appWindow.getByRole('button', { name: 'Create workspace', exact: true }).click()
     else await electronApp.evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows()[0]!.webContents.send('browser:edit-tab-group', id), workspaceId)
@@ -37,7 +40,7 @@ test('workspace description stays aligned and readable across themes, sizes, and
         const layout = await editor.evaluate(element => {
           const name = element.querySelector<HTMLInputElement>('#tab-group-name')!
           const description = element.querySelector<HTMLTextAreaElement>('#workspace-description')!
-          const hint = [...element.querySelectorAll('small, p')].find(candidate => candidate.textContent?.startsWith('Stored locally with this workspace'))!
+          const hint = [...element.querySelectorAll('small, p')].find(candidate => candidate.textContent?.startsWith('Agents see this'))!
           const body = element.querySelector('.workspace-editor-body')!
           const rect = (node: Element) => {
             const { left, right, top, bottom, width, height } = node.getBoundingClientRect()
@@ -57,7 +60,7 @@ test('workspace description stays aligned and readable across themes, sizes, and
         })
         expect(Math.abs(layout.description.left - layout.name.left)).toBeLessThanOrEqual(1)
         expect(Math.abs(layout.description.width - layout.name.width)).toBeLessThanOrEqual(1)
-        expect(layout.description.height).toBeGreaterThanOrEqual(96)
+        expect(layout.description.height).toBeGreaterThanOrEqual(80)
         expect(layout.descriptionStyle).toEqual(layout.nameStyle)
         expect(layout.resize).toBe('vertical')
         expect(layout.hint.top).toBeGreaterThanOrEqual(layout.description.bottom + 4)
@@ -70,11 +73,12 @@ test('workspace description stays aligned and readable across themes, sizes, and
         await expect(editor.locator('footer').getByRole('button').last()).toBeInViewport()
       }
     }
-    await expect(description).toHaveAccessibleDescription('Stored locally with this workspace and shown to agents when they list or resume it.')
+    await expect(description).toHaveAccessibleDescription('Agents see this when they pick a workspace.')
     await description.focus()
     expect(await description.evaluate(element => getComputedStyle(element).boxShadow)).not.toBe('none')
     await description.fill('x'.repeat(1000))
     expect(await description.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1)
     await editor.getByRole('button', { name: 'Close workspace editor', exact: true }).click()
+    await expect(editor).toBeHidden()
   }
 })

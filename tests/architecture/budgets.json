@@ -328,7 +328,7 @@
     "src/renderer/src/features/wallets/WalletsSettingsPanel.vue": 44,
     "src/renderer/src/features/workspaces/HumanWaitingPanel.vue": 20,
     "src/renderer/src/features/workspaces/WorkspaceContinuityPanel.vue": 6,
-    "src/renderer/src/features/workspaces/WorkspaceEditor.vue": 37,
+    "src/renderer/src/features/workspaces/WorkspaceEditor.vue": 23,
     "src/renderer/src/features/workspaces/WorkspaceSwitcher.vue": 6,
     "src/renderer/src/features/workspaces/WorkspaceTemplatePanel.vue": 18,
     "src/renderer/src/features/workspaces/useWorkspaceEditorController.ts": 1,

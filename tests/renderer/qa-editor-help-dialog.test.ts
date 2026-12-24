@@ -124,51 +124,68 @@ function mountEditor(navigationPolicy: BrowserWorkspaceNavigationPolicy = { mode
 }
 
 describe('workspace editor cards', () => {
-  it('puts the three workspace options in one card, as checkboxes because the editor saves with a button', async () => {
+  it('sorts the sections into tabs when editing and shows one at a time', async () => {
     const { wrapper, editor } = mountEditor()
     try {
       await editor.openExisting('research')
       await flushPromises()
-      const cards = wrapper.findAll('section.workspace-options')
-      expect(cards).toHaveLength(1)
-      const rows = cards[0].findAll(':scope > label.workspace-storage-choice')
-      expect(rows.map((row) => row.get('strong').text())).toEqual(['Allow direct agent access', 'Hide from left sidebar', 'Protect from deletion'])
-      expect(cards[0].element.children).toHaveLength(3)
-      for (const row of rows) {
-        const boxes = row.findAll('input[type="checkbox"]')
-        expect(boxes).toHaveLength(1)
-        expect(boxes[0].classes()).not.toContain('ui-checkbox--switch')
+      expect(wrapper.get('#tab-group-editor-title').text()).toBe('Research')
+      expect(wrapper.get('[role=dialog]').attributes('aria-label')).toBe('Edit workspace')
+      const tabs = wrapper.findAll('[role=tab]')
+      expect(tabs.map(tab => tab.text())).toEqual(['General', 'Access', 'Activity', 'Data'])
+      const probes = ['#tab-group-name', '#workspace-websites', '.workspace-editor-activity', '#workspace-transfer-source']
+      for (const [index, tab] of tabs.entries()) {
+        await tab.trigger('click')
+        expect(probes.map(probe => (wrapper.get(probe).element as HTMLElement).closest('[style*="display: none"]') === null))
+          .toEqual(probes.map((_probe, other) => other === index))
       }
     } finally { wrapper.unmount() }
   })
 
-  it('shows Website access, Continuity and Copy or move data as collapsible cards when editing, and only Website access when creating', async () => {
+  it('creates on one page without tabs, deletion or website data transfer', async () => {
     const { wrapper, editor } = mountEditor()
     try {
-      await editor.openExisting('research')
-      await flushPromises()
-      const sections = wrapper.findAll('details.workspace-editor-section')
-      expect(sections.map((section) => section.get(':scope > summary strong').text()))
-        .toEqual(['Website access', 'Continuity & human decisions', 'Copy or move website data'])
-      for (const section of sections) {
-        expect((section.element as HTMLDetailsElement).open).toBe(false)
-        expect(section.get(':scope > summary > svg').attributes('aria-hidden')).toBe('true')
-      }
-
-      await wrapper.get('.panel-close').trigger('click')
       await editor.openNew()
       await flushPromises()
-      expect(wrapper.findAll('details.workspace-editor-section').map((section) => section.get(':scope > summary strong').text()))
-        .toEqual(['Website access'])
+      expect(wrapper.findAll('[role=tab]')).toHaveLength(0)
+      expect(wrapper.findAll('[role=switch]')).toHaveLength(3)
+      expect(wrapper.find('[style*="display: none"]').exists()).toBe(false)
+      expect(wrapper.find('.workspace-danger-zone').exists()).toBe(false)
+      expect(wrapper.find('#workspace-transfer-source').exists()).toBe(false)
     } finally { wrapper.unmount() }
   })
 
-  it('opens Website access for a restricted workspace and draws its allowed sites in the shared textarea', async () => {
+  it('saves only changes and says what a disabled Save or Delete waits for', async () => {
+    const { wrapper, editor } = mountEditor()
+    const note = (): string => wrapper.find('.workspace-editor-note').exists() ? wrapper.get('.workspace-editor-note').text() : ''
+    const save = (): boolean => !wrapper.get<HTMLButtonElement>('footer .primary').element.disabled
+    try {
+      await editor.openExisting('research')
+      await flushPromises()
+      expect([save(), note()]).toEqual([false, ''])
+      const name = wrapper.get('#tab-group-name')
+      await name.setValue('Research 2')
+      expect([save(), note()]).toEqual([true, 'Unsaved changes'])
+      await name.setValue(' ')
+      expect([save(), note()]).toEqual([false, 'Enter a workspace name.'])
+      await name.setValue('Research')
+      expect([save(), note()]).toEqual([false, ''])
+      await wrapper.get('input[value="restricted"]').setValue(true)
+      expect([save(), note()]).toEqual([false, 'Add at least one allowed website in Access.'])
+      const remove = wrapper.get<HTMLButtonElement>('.workspace-danger-zone button')
+      expect(remove.element.disabled).toBe(false)
+      const protect = wrapper.findAll('.ui-switch').find(row => row.text().includes('Protect from deletion'))!
+      await protect.get('input').setValue(true)
+      expect(remove.element.disabled).toBe(true)
+      expect(wrapper.get('#workspace-delete-help').text()).toBe('Turn off protection to delete it.')
+    } finally { wrapper.unmount() }
+  })
+
+  it('draws the allowed sites of a restricted workspace in the shared textarea', async () => {
     const { wrapper, editor } = mountEditor({ mode: 'restricted', rules: ['https://shop.example'] })
     try {
       await editor.openExisting('research')
       await flushPromises()
-      expect(wrapper.get<HTMLDetailsElement>('.workspace-access-disclosure').element.open).toBe(true)
       const rules = wrapper.get<HTMLTextAreaElement>('#workspace-navigation-rules')
       expect(rules.element.tagName).toBe('TEXTAREA')
       expect(rules.classes()).toEqual(expect.arrayContaining(['ui-control', 'ui-textarea']))
@@ -220,33 +237,13 @@ function mediaBlock(css: string, query: string): string {
 }
 
 describe('workspace editor card styles', () => {
-  it('turns the section chevron with the motion tokens as the section opens', () => {
-    const chevron = ruleBody(workspaces, '.workspace-editor-section > summary::after')
-    expect(chevron).toMatch(/rotate:\s*-45deg;/u)
-    expect(chevron).toMatch(/transition:\s*rotate var\(--motion-fast\) var\(--motion-ease-out\);/u)
-    expect(ruleBody(workspaces, '.workspace-editor-section[open] > summary::after')).toMatch(/rotate:\s*45deg;/u)
-    // The native disclosure marker is replaced by the chevron.
-    expect(ruleBody(workspaces, '.workspace-editor-section > summary')).toMatch(/list-style:\s*none;/u)
-    expect(ruleBody(workspaces, '.workspace-editor-section > summary::-webkit-details-marker')).toMatch(/display:\s*none;/u)
-  })
-
-  it('turns the chevron without a transition under reduced motion', () => {
-    const reduced = mediaBlock(workspaces, 'prefers-reduced-motion: reduce')
-    expect(ruleBody(reduced, '.workspace-editor-section > summary::after')).toMatch(/transition:\s*none;/u)
-  })
-
-  it('draws the sections and the options card as Settings cards, with a hairline between options', () => {
-    for (const selector of ['.workspace-editor-section', '.workspace-options']) {
-      const card = ruleBody(workspaces, selector)
-      expect(card, selector).toMatch(/border:\s*1px solid var\(--border-soft\);/u)
-      expect(card, selector).toMatch(/border-radius:\s*var\(--corner-3\);/u)
-      expect(card, selector).toMatch(/background:\s*var\(--surface\);/u)
-      expect(card, selector).toMatch(/box-shadow:\s*var\(--elevation-1\);/u)
-    }
-    expect(ruleBody(workspaces, '.workspace-editor-section > summary')).toMatch(/min-height:\s*56px;/u)
-    expect(ruleBody(workspaces, '.workspace-options > .workspace-storage-choice + .workspace-storage-choice'))
-      .toMatch(/border-top:\s*1px solid var\(--border-soft\);/u)
-    expect(ruleBody(workspaces, '.workspace-options > .workspace-storage-choice')).toMatch(/border:\s*0;/u)
+  it('draws the options card as a Settings card, with a hairline between options', () => {
+    const card = ruleBody(workspaces, '.workspace-options')
+    expect(card).toMatch(/border:\s*1px solid var\(--border-soft\);/u)
+    expect(card).toMatch(/border-radius:\s*var\(--corner-3\);/u)
+    expect(card).toMatch(/background:\s*var\(--surface\);/u)
+    expect(card).toMatch(/box-shadow:\s*var\(--elevation-1\);/u)
+    expect(ruleBody(workspaces, '.workspace-options > * + *')).toMatch(/border-top:\s*1px solid var\(--border-soft\);/u)
   })
 
   it('keeps a visible system focus outline on the editor\'s shared controls under forced colors', () => {

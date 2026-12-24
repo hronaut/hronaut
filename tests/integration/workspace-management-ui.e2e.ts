@@ -33,9 +33,10 @@ test('forks independent workspace data, edits agent access, and moves between ar
     await create.getByRole('radio', { name: 'Fork a workspace' }).check()
     await create.getByLabel('Source workspace', { exact: true }).selectOption(source.id)
     await expect(create.getByText(origin, { exact: true })).toBeVisible()
-    const access = create.getByRole('checkbox', { name: 'Allow direct agent access' })
-    await access.uncheck()
-    await expect(create.getByText('Agents can still fork this workspace into an independent copy.', { exact: true })).toBeVisible()
+    const access = create.getByRole('switch', { name: 'Agents can use this workspace' })
+    await create.locator('.ui-switch', { hasText: 'Agents can use this workspace' }).click()
+    await expect(access).not.toBeChecked()
+    await expect(create.getByText('When off, agents can only work in their own copy of it.', { exact: true })).toBeVisible()
     for (const width of [1200, 640]) {
       await electronApp.evaluate(({ BrowserWindow }, width) => {
         const window = BrowserWindow.getAllWindows()[0]!
@@ -63,8 +64,9 @@ test('forks independent workspace data, edits agent access, and moves between ar
 
     await electronApp.evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows()[0]!.webContents.send('browser:edit-tab-group', id), fork.id)
     const edit = appWindow.getByRole('dialog', { name: 'Edit workspace', exact: true })
-    await expect(edit.getByRole('checkbox', { name: 'Allow direct agent access' })).not.toBeChecked()
-    await edit.getByRole('checkbox', { name: 'Allow direct agent access' }).check()
+    await edit.getByRole('tab', { name: 'Access', exact: true }).click()
+    await expect(edit.getByRole('switch', { name: 'Agents can use this workspace' })).not.toBeChecked()
+    await edit.locator('.ui-switch', { hasText: 'Agents can use this workspace' }).click()
     await edit.getByRole('button', { name: 'Save changes', exact: true }).click()
     await expect(edit).toBeHidden()
     await expect.poll(() => appWindow.evaluate(`window.hronaut.getState().then(state => state.mcpTabGroups.find(group => group.id === ${JSON.stringify(fork.id)})?.agentAccess)`)).toBe(true)
