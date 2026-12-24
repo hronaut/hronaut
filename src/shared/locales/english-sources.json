@@ -2410,6 +2410,7 @@
   "runtime.downloads.recent": "9abb1952a3",
   "runtime.downloads.heading": "d5fdc1af02",
   "runtime.mcp.settling": "59bb2c8ac7",
+  "runtime.mcp.showWaitingAgent": "aca725c41b",
   "runtime.mcp.pauseGuidance": "4b19f2f582",
   "runtime.mcp.copied": "040a7637bb",
   "runtime.mcp.starting": "6000ba62f7",

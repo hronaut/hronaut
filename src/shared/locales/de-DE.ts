@@ -1271,6 +1271,7 @@ export const deDE: MessageSchema = {
     },
     mcp: {
       settling: 'Agenten pausiert · {count} laufen noch',
+      showWaitingAgent: 'Zum Agenten wechseln, der Sie braucht',
       pauseGuidance: 'Neue Befehle sind gesperrt. Eine Pause macht bereits gestartete Aktionen nicht rückgängig. Prüfen Sie die sichtbare Seite und erstellen Sie vor dem Fortfahren einen neuen Snapshot.',
       copied: 'MCP-URL kopiert',
       starting: 'MCP wird gestartet',

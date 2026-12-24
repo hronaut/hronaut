@@ -32,7 +32,7 @@ describe('explicit human attention resolution', () => {
     // Dismissed stays pending for a waiting agent, as from the tray.
     expect(owner.answer('request-2', 'dismissed')).toBe(true)
     expect(owner.status('request-2', 'workspace-1').state).toBe('dismissed')
-    owner.request({ ...request, id: 'request-3' })
+    owner.supersede('request-2')
     expect(owner.answer('request-2', 'resolved')).toBe(false)
   })
   it('ends a skipped request, so that a waiting agent goes on without the person', async () => {
@@ -48,12 +48,27 @@ describe('explicit human attention resolution', () => {
     const owner = new UserAttentionLifecycle()
     owner.request(request)
     const waiting = owner.wait(request.id, 'workspace-1', 1000, authorize)
+    owner.supersede(request.id)
     owner.request({ ...request, id: 'request-2' })
     expect((await waiting).outcome).toBe('superseded')
     expect(owner.resolve(request.id, 'tab-1', 'workspace-1')).toBe(false)
     expect(owner.resolve('request-2', 'tab-1', 'workspace-2')).toBe(false)
     expect(owner.status('request-2', 'workspace-1').state).toBe('pending')
     expect(() => owner.status('request-2', 'workspace-2')).toThrow(/unavailable/)
+  })
+  it('keeps requests that wait at the same time apart, and forgets settled ones first', async () => {
+    const owner = new UserAttentionLifecycle()
+    owner.request(request)
+    owner.request({ ...request, id: 'request-2', workspaceId: 'workspace-2', tabId: 'tab-2' })
+    owner.request({ ...request, id: 'request-3' })
+    expect(['request-1', 'request-3'].map((id) => owner.status(id, 'workspace-1').state)).toEqual(['pending', 'pending'])
+    // The tab menu answers the newest one about its tab; the others stay.
+    expect(owner.forTab('tab-1', 'workspace-1')?.id).toBe('request-3')
+    expect(owner.resolve(request.id, 'tab-1', 'workspace-1')).toBe(true)
+    expect(owner.status('request-3', 'workspace-1').state).toBe('pending')
+    for (let index = 0; index < 98; index += 1) owner.request({ ...request, id: `later-${index}` })
+    expect(() => owner.status(request.id, 'workspace-1')).toThrow(/unavailable/)
+    expect(owner.status('request-2', 'workspace-2').state).toBe('pending')
   })
   it('observes resolution before waiting and supports concurrent waiters', async () => {
     const owner = new UserAttentionLifecycle()

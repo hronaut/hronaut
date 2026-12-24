@@ -180,23 +180,25 @@ describe('take over from an agent in the toolbar', () => {
     expect(view.emitted('takeOver')).toBeUndefined()
   })
 
-  it('says you have control of a tab you took over and hands it back to its agent', async () => {
+  it('announces that you have control, leaving the way back to the live strip', async () => {
     const { view } = await renderPrompt([agent('Claude Code', { state: 'idle' })], { tabs: [{ id: 'tab-1', agentPaused: true, takenOverAt: 1 }] })
-    const group = screen.getByRole('group', { name: 'You have control' })
-    expect(group.dataset.state).toBe('control')
     expect(screen.getByRole('status').textContent).toBe('You have control')
-    const handBack = screen.getByRole('button', { name: 'Hand back to Claude Code' })
-    expect(handBack.dataset.tooltip).toBe('Resume the agent on this tab and tell it what changed')
-    await fireEvent.click(handBack)
-    expect(view.emitted('handBack')).toEqual([['tab-1']])
-    await view.setProps({ agentControlLocked: true })
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Hand back to Claude Code' }).disabled).toBe(true)
+    expect(prompt()).toBeNull()
+    expect(screen.queryByRole('button', { name: /Hand back/ })).toBeNull()
+    // The agent's avatar carries the hand.
+    expect(view.vm.badge).toEqual({ clientKey: 'key-Claude Code', kind: 'control' })
+    // A plain pause is not a take over.
+    await view.setProps({ tabs: [{ id: 'tab-1', agentPaused: true }] })
+    expect(screen.getByRole('status').textContent).toBe('')
+    expect(view.vm.badge).toBeUndefined()
   })
 
-  it('hands back without a name once the agent has left, and shows nothing for a plain pause', async () => {
-    const { view } = await renderPrompt([], { tabs: [{ id: 'tab-1', agentPaused: true, takenOverAt: 1 }] })
-    expect(screen.getByRole('button', { name: 'Hand back' })).toBeTruthy()
-    await view.setProps({ tabs: [{ id: 'tab-1', agentPaused: true }] })
+  it('does not offer again after you took over by the shortcut in the page and handed the tab back', async () => {
+    const { offer, view } = await renderPrompt([agent('Claude Code')])
+    await offer({ tabId: 'tab-1', clientKey: 'key-Claude Code' })
+    expect(prompt()).not.toBeNull()
+    await view.setProps({ tabs: [{ id: 'tab-1', agentPaused: true, takenOverAt: 1 }] })
+    await view.setProps({ tabs: [{ id: 'tab-1', agentPaused: false }] })
     expect(prompt()).toBeNull()
   })
 
@@ -264,15 +266,4 @@ describe('room for the take-over prompt', () => {
     expect(screen.getByRole('group', { name: 'Take over from Cursor?' }).dataset.fit).toBe('compact')
     expect(view.vm.badge).toBeUndefined()
   })
-
-  it('marks the avatar of the agent whose tab you have when there is no room to say so', async () => {
-    const { view } = await renderPrompt([agent('Claude Code', { state: 'idle' })], { tabs: [{ id: 'tab-1', agentPaused: true, takenOverAt: 1 }] })
-    layout({ wrapped: true, row: 500, commands: 430, full: 260, compact: 100 })
-    await view.setProps({ tabs: [{ id: 'tab-1', agentPaused: true, takenOverAt: 2 }], agentControlLocked: true })
-    expect(prompt()).toBeNull()
-    expect(view.vm.badge).toEqual({ clientKey: 'key-Claude Code', kind: 'control' })
-    // The status still says you have control.
-    expect(screen.getByRole('status').textContent).toBe('You have control')
-  })
 })
-

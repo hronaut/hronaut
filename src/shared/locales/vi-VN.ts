@@ -1271,6 +1271,7 @@ export const viVN: MessageSchema = {
     },
     mcp: {
       settling: 'Đã tạm dừng tác nhân · {count} đang hoàn tất',
+      showWaitingAgent: 'Đi tới tác nhân đang cần bạn',
       pauseGuidance: 'Các lệnh mới bị chặn và quyền ghi tạm thời của không gian làm việc bị thu hồi. Tạm dừng không hoàn tác các thao tác đã được gửi đi. Hãy kiểm tra trang đang hiển thị, tiếp tục tác nhân, rồi giành lại quyền ghi mới trước khi tiếp tục.',
       copied: 'Đã sao chép URL MCP',
       starting: 'MCP đang khởi động',

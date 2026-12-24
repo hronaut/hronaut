@@ -1269,6 +1269,7 @@ export const enUS = {
     },
     mcp: {
       settling: 'Agents paused · {count} settling',
+      showWaitingAgent: 'Go to the agent that needs you',
       pauseGuidance: 'New commands are blocked and workspace write leases are revoked. Pause does not undo actions already dispatched. Inspect the visible page, resume agents, then claim fresh write ownership before continuing.',
       copied: 'MCP URL copied',
       starting: 'MCP starting',

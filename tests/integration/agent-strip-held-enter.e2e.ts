@@ -33,7 +33,7 @@ test('a held Enter on Hand back in the live strip hands back without pausing or 
     await handBack.focus()
     await expect(handBack).toBeFocused()
     await appWindow.keyboard.down('Enter')
-    await expect.poll(() => appWindow.evaluate('window.hronaut.getUserAttention()')).toBeNull()
+    await expect.poll(() => appWindow.evaluate('window.hronaut.getUserAttentions()')).toEqual([])
     // Hand back leaves and hands its focus to the strip's next control, Take over or Pause, which each repeat of the
     // held key used to press: Take over paused the agent and took its tab, Pause flipped on every repeat.
     const focused = strip.locator('button:focus')
@@ -51,6 +51,9 @@ test('a held Enter on Hand back in the live strip hands back without pausing or 
     // A new press still runs it.
     await appWindow.keyboard.press('Enter')
     await expect.poll(paused).toBe(true)
+    // A tab you took over keeps the strip, pinned or not, until you hand it back.
+    await appWindow.evaluate(`window.hronaut.setTabAgentPaused(${JSON.stringify(tabId)}, false)`)
+    await expect.poll(paused).toBe(false)
 
     // Unpin hands its focus to the agent's avatar, which each repeat used to open the card from.
     const unpin = strip.getByRole('button', { name: 'Unpin live status', exact: true })

@@ -1,7 +1,6 @@
 import { createHmac, randomBytes } from 'node:crypto'
 import { agentDisplayName } from '../../shared/agent-status.js'
 import {
-  AGENT_AVATAR_COLORS,
   AGENT_AVATAR_INK,
   AGENT_RECENT_STEPS_LIMIT,
   AGENT_STEP_HISTORY_LIMIT,
@@ -12,6 +11,7 @@ import {
   type AgentRecentStep,
   type AgentStepHistoryEntry
 } from '../../shared/agent-presence.js'
+import { agentColorIndex, agentInitials } from '../../shared/agent-identity.js'
 import { agentStepActs, agentStepKind, type AgentStepKind } from '../../shared/agent-steps.js'
 import type { HumanWaitingDecision } from '../../shared/human-waiting.js'
 import type { HomeFeedEntry } from '../../shared/home.js'
@@ -104,24 +104,6 @@ export function sanitizeAgentStepTarget(value: string): string | undefined {
   }
   result = result.trimEnd()
   return result ? (cut ? `${result}…` : result) : undefined
-}
-
-/** The first letter or number of a name, upper case, or empty. */
-export function agentInitial(name: string): string {
-  for (const { segment } of graphemes.segment(name)) {
-    if (/^[\p{L}\p{N}]/u.test(segment)) return segment.toLocaleUpperCase()
-  }
-  return ''
-}
-
-/** A stable avatar color for a client name (FNV-1a over its lower-case form). */
-export function agentColorIndex(name: string): number {
-  let hash = 0x811c9dc5
-  for (const character of name.toLocaleLowerCase()) {
-    hash ^= character.codePointAt(0)!
-    hash = Math.imul(hash, 0x01000193) >>> 0
-  }
-  return hash % AGENT_AVATAR_COLORS.length
 }
 
 /** An agent's name tag on the page is cut to this many graphemes. */
@@ -218,10 +200,11 @@ interface ClientRecord {
   initial: string
   colorIndex: number
   firstSeenAt: number
-  /** The session closed; kept only while its attention request is current. */
+  /** The session closed; kept only while one of its attention requests is open. */
   closed: boolean
   workspaces: Map<string, WorkspaceActivity>
-  attention?: AttentionRecord
+  /** Its requests for you, oldest first; the ones that ended leave when presence is next read. */
+  attentions: AttentionRecord[]
 }
 
 export interface AgentPresenceClient {
@@ -233,7 +216,8 @@ export interface AgentPresenceClient {
 export interface AgentPresenceContext {
   /** True for an open (not archived) workspace that agents may use. */
   workspaceOpen: (workspaceId: string) => boolean
-  currentAttentionId: string | null
+  /** The requests still open for the user. */
+  openAttentionIds: ReadonlySet<string>
   tabInWorkspace: (workspaceId: string, tabId: string) => boolean
 }
 
@@ -257,10 +241,10 @@ export class AgentPresenceRegistry {
   constructor(private readonly secret: Buffer = randomBytes(32)) {}
 
   /**
-   * Records a call; calls of a closed session are ignored. Returns the id of the agent's own plain
-   * request for you in this workspace when the call finishes a step, started after the request, that
+   * Records a call; calls of a closed session are ignored. Returns the ids of the agent's own plain
+   * requests for you in this workspace when the call finishes a step, started after the request, that
    * acted on the page or tabs, and not on another tab than the one it asked about: the agent has then
-   * moved on from it. A step keeps its tab only when `tabInWorkspace` accepts it, so a step that named another
+   * moved on from them. A step keeps its tab only when `tabInWorkspace` accepts it, so a step that named another
    * workspace's tab is listed as on no tab. `now` is when the call arrived, on the monotonic clock.
    */
   track(
@@ -269,8 +253,8 @@ export class AgentPresenceRegistry {
     call: AgentCall,
     now: number,
     tabInWorkspace: (tabId: string) => boolean = () => true
-  ): string | undefined {
-    if (this.closedSessions.has(client.id)) return undefined
+  ): string[] {
+    if (this.closedSessions.has(client.id)) return []
     // A tab activity that ends past the window, as one Hronaut ends itself when its call never does, only stops
     // counting as running: it is no sign the agent is active now, nor of what it is doing.
     if (call.source !== 'call' && call.phase !== 'started') {
@@ -278,7 +262,7 @@ export class AgentPresenceRegistry {
       const pending = inFlight?.get(call.activityId)
       if (inFlight && pending && now - pending.startedAt >= AGENT_PRESENCE_WINDOW_MS) {
         inFlight.delete(call.activityId)
-        return undefined
+        return []
       }
     }
     const record = this.client(client, now)
@@ -330,11 +314,11 @@ export class AgentPresenceRegistry {
       }
     }
     this.trim()
-    const asking = record.attention
-    return call.source === 'call' && call.phase === 'finished' && asking && !asking.decision
-      && asking.workspaceId === workspaceId && agentStepActs(workspace.step)
-      && startedAt !== undefined && startedAt >= asking.requestedAt
-      && (!asking.tabId || !call.tabId || call.tabId === asking.tabId) ? asking.attentionId : undefined
+    if (call.source !== 'call' || call.phase !== 'finished' || startedAt === undefined || !agentStepActs(workspace.step)) return []
+    return record.attentions
+      .filter((asking) => !asking.decision && asking.workspaceId === workspaceId && startedAt >= asking.requestedAt
+        && (!asking.tabId || !call.tabId || call.tabId === asking.tabId))
+      .map((asking) => asking.attentionId)
   }
 
   /** Records a request for you. One that arrives after its session closed still
@@ -351,7 +335,7 @@ export class AgentPresenceRegistry {
       if (workspace) workspace.lastActivityAt = Math.max(workspace.lastActivityAt, now)
       else record.workspaces.set(workspaceId, { firstSeenAt: now, lastActivityAt: now, step: 'askYou', inFlight: new Map(), steps: [] })
     }
-    record.attention = { attentionId, workspaceId, ...(tabId ? { tabId } : {}), requestedAt: now, decision }
+    record.attentions.push({ attentionId, workspaceId, ...(tabId ? { tabId } : {}), requestedAt: now, decision })
     this.asked.delete(attentionId)
     this.asked.set(attentionId, { sessionId: client.id, workspaceId, ...(tabId ? { tabId } : {}), ...(decisionId !== undefined ? { decisionId } : {}) })
     while (this.asked.size > AGENT_ANSWERABLE_REQUESTS_LIMIT) this.asked.delete(this.asked.keys().next().value!)
@@ -413,7 +397,7 @@ export class AgentPresenceRegistry {
     this.markClosed(sessionId)
     const record = this.clients.get(sessionId)
     if (!record) return
-    if (record.attention) {
+    if (record.attentions.length) {
       record.closed = true
       record.workspaces.clear()
     } else {
@@ -431,20 +415,17 @@ export class AgentPresenceRegistry {
   derive(now: number, context: AgentPresenceContext): Record<string, AgentPresence[]> {
     const result: Record<string, (AgentPresence & { firstSeenAt: number })[]> = {}
     for (const [sessionId, record] of this.clients) {
-      const needsYou = record.attention && record.attention.attentionId === context.currentAttentionId ? record.attention : undefined
-      if (record.attention && !needsYou) {
-        record.attention = undefined
-        if (record.closed) {
-          this.clients.delete(sessionId)
-          continue
-        }
+      record.attentions = record.attentions.filter((asking) => context.openAttentionIds.has(asking.attentionId))
+      if (record.closed && !record.attentions.length) {
+        this.clients.delete(sessionId)
+        continue
       }
       const workspaceIds = new Set(record.workspaces.keys())
-      if (needsYou) workspaceIds.add(needsYou.workspaceId)
+      for (const asking of record.attentions) workspaceIds.add(asking.workspaceId)
       for (const workspaceId of workspaceIds) {
         if (!context.workspaceOpen(workspaceId)) continue
         const workspace = record.workspaces.get(workspaceId)
-        const asking = needsYou?.workspaceId === workspaceId ? needsYou : undefined
+        const asking = record.attentions.find((candidate) => candidate.workspaceId === workspaceId)
         const state = asking ? 'needs-you' : workspace ? this.activityState(workspace, now) : undefined
         if (!state) continue
         const lastTabId = workspace?.lastTabId && context.tabInWorkspace(workspaceId, workspace.lastTabId) ? workspace.lastTabId : undefined
@@ -464,6 +445,7 @@ export class AgentPresenceRegistry {
             at
           })) : [],
           ...(lastTabId ? { lastTabId } : {}),
+          ...(asking ? { attentionId: asking.attentionId } : {}),
           ...(attentionTabId ? { attentionTabId } : {}),
           firstSeenAt: workspace?.firstSeenAt ?? asking!.requestedAt
         })
@@ -633,16 +615,17 @@ export class AgentPresenceRegistry {
       record = {
         key: this.clientKey(client.id),
         name,
-        initial: agentInitial(name),
+        initial: agentInitials(name),
         colorIndex: agentColorIndex(name),
         firstSeenAt: now,
         closed: false,
-        workspaces: new Map()
+        workspaces: new Map(),
+        attentions: []
       }
       this.clients.set(client.id, record)
     } else if (record.name !== name) {
       record.name = name
-      record.initial = agentInitial(name)
+      record.initial = agentInitials(name)
       record.colorIndex = agentColorIndex(name)
     }
     return record
@@ -654,7 +637,8 @@ export class AgentPresenceRegistry {
     while (entries > AGENT_PRESENCE_MAX_ENTRIES) {
       let oldest: [string, ClientRecord, number] | undefined
       for (const [id, record] of this.clients) {
-        const lastActivityAt = Math.max(record.attention?.requestedAt ?? 0, ...[...record.workspaces.values()].map((workspace) => workspace.lastActivityAt))
+        const askedAt = record.attentions.at(-1)?.requestedAt ?? 0
+        const lastActivityAt = Math.max(askedAt, ...[...record.workspaces.values()].map((workspace) => workspace.lastActivityAt))
         if (!oldest || lastActivityAt < oldest[2]) oldest = [id, record, lastActivityAt]
       }
       if (!oldest) break

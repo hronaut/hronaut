@@ -5,13 +5,15 @@ export interface UserAttentionInput {
   notificationMessage?: string
   /** The name the asking agent's MCP client gave, for the person's webhook only; never part of the request shown or returned. */
   agentName?: string
+  /** The MCP session that asked, so that its next request about the same page replaces this one; never shown or returned. */
+  askedBy?: string
   humanWaitingDecisionId?: string
   expiresAt?: number
   workspaceId?: string
   tabId?: string
 }
 
-export interface UserAttentionRequest extends UserAttentionInput {
+export interface UserAttentionRequest extends Omit<UserAttentionInput, 'askedBy'> {
   id: string
   requestedAt: string
 }

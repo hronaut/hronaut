@@ -43,7 +43,7 @@ const { browser, browserStore, settingsStore, translate, formatters, attention, 
 const { state, initialized: browserStateInitialized, allHumanInteractionLocked } = storeToRefs(browserStore)
 const { settings, resolvedLocale, effectiveTheme } = storeToRefs(settingsStore)
 const { sync: syncState, readState, readTabs } = browserStore
-const { request: userAttention } = attention
+const { requests: attentionRequests } = attention
 const { toasts, toastsMirrored, toastHandlers } = feedback
 const { activeTab, diagnosticLogPreservationBusy } = tabRuntime
 const {
@@ -166,7 +166,7 @@ useWorkspaceShellTint({ state, settingsOpen, tabOrientation, detachedWindow: isD
 const fullPageView = useFullPageView({
   available: computed(() => !isDetachedPanelWindow && !settingsOpen.value
     && Boolean(state.value.activeTabId) && isHronautHomeUrl(activeTab.value?.url) !== true),
-  attention: computed(() => userAttention.value !== null)
+  attention: computed(() => attentionRequests.value.length > 0)
 })
 const { active: fullPageActive, concealed: fullPageConcealed } = fullPageView
 // A hidden rail gives the page its room; the tabs keep their vertical layout for when it shows again.
@@ -618,7 +618,7 @@ useAppLifecycleController({
   <AppPageBacking
     v-if="!isDetachedPanelWindow"
     :rail-width="pageRailWidth"
-    :user-attention="userAttention"
+    :attention-requests="attentionRequests"
     :read-tabs="readTabs"
     :sync-state="syncState"
     :emulation="appEmulationFeatureController"
@@ -661,7 +661,7 @@ useAppLifecycleController({
       v-model:split-menu-open="splitMenuOpen"
       v-model:page-tools-open="pageToolsOpen"
       :read-state="readState"
-      :user-attention="userAttention"
+      :attention-requests="attentionRequests"
       :workspace-switcher-open="commandPaletteOpen && commandPaletteView === 'workspaces'"
       :full-page="fullPageView"
       :hydrated="browserStateInitialized"
@@ -739,7 +739,7 @@ useAppLifecycleController({
       :agent-steps-target="agentStepsTarget"
       :read-state="readState"
       :active-tab="activeTab"
-      :user-attention="userAttention"
+      :attention-requests="attentionRequests"
       :credentials="credentials"
       :collections-controller="browserCollectionsFeatureController"
       :active-url="activeWebUrl"

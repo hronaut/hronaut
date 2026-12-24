@@ -1271,6 +1271,7 @@ export const jaJP: MessageSchema = {
     },
     mcp: {
       settling: 'エージェント一時停止中 · {count} 件が完了待ち',
+      showWaitingAgent: 'あなたを必要としているエージェントに移動',
       pauseGuidance: '新しいコマンドはブロックされ、ワークスペースの書き込みリースは取り消されます。一時停止しても、すでに送信された操作は元に戻りません。表示されているページを確認してエージェントを再開し、続行する前に新たに書き込みの所有権を取得してください。',
       copied: 'MCP の URL をコピーしました',
       starting: 'MCP を起動中',

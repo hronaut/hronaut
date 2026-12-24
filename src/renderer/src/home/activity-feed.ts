@@ -1,3 +1,4 @@
+import { agentInitials } from '../../../shared/agent-identity.js'
 import { agentAvatarColorHex } from '../../../shared/agent-presence.js'
 import { agentFinishedStepText } from '../../../shared/agent-step-text.js'
 import type { HomeBootstrap, HomeFeedEntry } from '../../../shared/home.js'
@@ -22,7 +23,6 @@ interface FeedRun {
 
 const sameStep = (a: HomeFeedEntry, b: HomeFeedEntry): boolean =>
   a.agentKey === b.agentKey && a.workspaceId === b.workspaceId && a.step === b.step && a.target === b.target && a.outcome === b.outcome
-const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
 /**
  * Home's live activity: agents' finished steps across open workspaces, newest first, in the same plain words as the
@@ -89,7 +89,7 @@ export function mountActivityFeed(data: HomeBootstrap) {
       const entry = run.newest
       const name = context.workspaceName(entry.workspaceId)
       const waiting = context.waiting(entry)
-      const initial = context.initial(entry) || ([...graphemes.segment(agentName(entry))][0]?.segment ?? '·').toLocaleUpperCase()
+      const initial = context.initial(entry) || agentInitials(agentName(entry)) || '·'
       const signature = JSON.stringify([entry.agentName, entry.colorIndex, entry.step, entry.target, entry.outcome, run.ids.length, name, waiting, initial])
       let item = rows.get(run.key)
       if (!item || item.signature !== signature) {

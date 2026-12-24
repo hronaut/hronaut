@@ -249,7 +249,7 @@
     "src/renderer/src/features/address-bar/BrowserAddressBar.vue": 4,
     "src/renderer/src/features/agents/AgentPresenceAvatars.vue": 1,
     "src/renderer/src/features/agents/AgentStepsDialog.vue": 1,
-    "src/renderer/src/features/agents/AgentTakeOverPrompt.vue": 3,
+    "src/renderer/src/features/agents/AgentTakeOverPrompt.vue": 1,
     "src/renderer/src/features/agents/useAgentCard.ts": 3,
     "src/renderer/src/features/agents/useAgentDecisionAnswers.ts": 1,
     "src/renderer/src/features/bookmarks/BookmarkCollectionsToolbar.vue": 5,

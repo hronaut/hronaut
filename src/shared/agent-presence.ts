@@ -93,7 +93,7 @@ export interface AgentPresence {
   clientKey: string
   /** The client's own name, sanitized and bounded in main. Render as text only. */
   name: string
-  /** The first letter or number of the name, upper case; empty when it has none. */
+  /** The one or two letters on its avatar, from its name; empty when that has none. */
   initial: string
   /** Index into AGENT_AVATAR_COLORS, stable for a client name. */
   colorIndex: number
@@ -106,7 +106,9 @@ export interface AgentPresence {
   recentSteps: AgentRecentStep[]
   /** A tab of this workspace its latest call used, while that tab is still in the workspace. */
   lastTabId?: string
-  /** The tab its attention request named, while it needs you. */
+  /** The request it waits for you on, while it needs you: the oldest one it still has open in this workspace. */
+  attentionId?: string
+  /** The tab that request named. */
   attentionTabId?: string
 }
 

@@ -33,11 +33,11 @@ function renderControls(initial = control(), moveToSuggestedPort: HronautMcpApi[
     onPauseError: vi.fn()
   })
   controller.accept(initial)
-  render(McpStatusControls, {
+  const view = render(McpStatusControls, {
     global: { plugins: [createHronautI18n('en-US')] },
     props: { controller }
   })
-  return { controller, copyText, setPaused, moveToSuggestedPort }
+  return { controller, copyText, setPaused, moveToSuggestedPort, view }
 }
 
 describe('McpStatusControls', () => {
@@ -60,6 +60,16 @@ describe('McpStatusControls', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Choose another port in Settings → MCP security.')
     controller.accept(control({ status: 'error', error: 'boom', errorCode: 'other', failedPort: 47812 }))
     await vi.waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    controller.dispose()
+  })
+
+  it('goes to the agent that needs you instead of opening the connection details', async () => {
+    const { controller, view } = renderControls(control({ agents: [{ key: 'a', name: 'Claude Code', state: 'needs-you' }] }))
+    const pill = screen.getByRole('button', { name: 'Needs you' })
+    expect(pill).toHaveAttribute('data-tooltip', 'Needs you. Go to the agent that needs you')
+    await userEvent.setup().click(pill)
+    expect(view.emitted('showWaitingAgent')).toHaveLength(1)
+    expect(controller.summaryOpen.value).toBe(false)
     controller.dispose()
   })
 

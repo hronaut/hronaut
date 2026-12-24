@@ -1271,6 +1271,7 @@ export const zhCN: MessageSchema = {
     },
     mcp: {
       settling: '智能体已暂停 · {count} 项正在收尾',
+      showWaitingAgent: '转到需要您的智能体',
       pauseGuidance: '新命令已被阻止，工作区写入租约已撤销。暂停不会撤消已发出的操作。请检查可见的页面，恢复智能体，然后在继续之前重新获取写入所有权。',
       copied: '已复制 MCP 网址',
       starting: 'MCP 正在启动',

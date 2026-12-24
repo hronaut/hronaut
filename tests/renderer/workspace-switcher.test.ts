@@ -94,7 +94,7 @@ async function setup(options: { state?: BrowserState; agents?: Record<string, Ag
       open: false,
       'onUpdate:open': (open: boolean) => { void mounted.setProps({ open }) },
       readState: () => current.value,
-      userAttention: options.attention ?? null,
+      attentionRequests: options.attention ? [options.attention] : [],
       browser: { newTab: calls.newTab, restoreSavedTabGroup: calls.restoreSavedTabGroup },
       syncState: calls.syncState,
       selectTab: calls.selectTab,

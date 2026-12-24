@@ -247,13 +247,11 @@ test('marks a folded workspace that needs the user until the request is answered
     await expect(workspaceGroup).toHaveClass(/needs-you/)
     await expect(groupHeader).toHaveAttribute('aria-expanded', 'true')
 
-    // Folded again, it stays folded while the request waits, and its header carries the mark. Folding it is a click
-    // in Hronaut: agents see the request as seen, but the mark stays until it is answered.
+    // Folded again, it stays folded while the request waits, and its header carries the mark. Folding a workspace
+    // that is not in view does not mean that you saw what its agent asks, so agents still see the request waiting.
     await groupHeader.click()
-    await expect.poll(async () => {
-      const status = await client.callTool({ name: 'browser_status', arguments: {} }) as CallToolResult
-      return JSON.parse(text(status)).userAttention
-    }).toBeNull()
+    const status = await client.callTool({ name: 'browser_status', arguments: {} }) as CallToolResult
+    expect(JSON.parse(text(status)).userAttention).toMatchObject({ reason: 'Choose a shipping address.' })
     await expect(groupHeader).toHaveAttribute('aria-expanded', 'false')
     await expect(workspaceGroup).toHaveClass(/needs-you/)
     await expect(groupHeader).toHaveAccessibleName(/^Expand workspace Folded attention, \d+ tabs?, Needs you$/)
@@ -533,144 +531,6 @@ test('keeps the current tab selected when presentation actions cannot wake their
         Object.defineProperty(page, 'loadURL', { configurable: true, value: wakeControl.loadUrl })
       }
       delete scope.__hronautRejectedTrayWake
-    }).catch(() => undefined)
-    await client.close()
-    await closeFixtureServer(server)
-  }
-})
-
-test('keeps newer user attention authoritative when an older tab wake finishes later', async ({
-  appWindow,
-  electronApp,
-  mcpPort,
-  mcpToken
-}) => {
-  const server = createServer((_request, response) => {
-    response.writeHead(200, { 'content-type': 'text/html' })
-    response.end('<!doctype html><title>Delayed attention request</title><main>Delayed attention fixture</main>')
-  })
-  await new Promise<void>((resolve, reject) => {
-    server.once('error', reject)
-    server.listen(0, '127.0.0.1', () => resolve())
-  })
-
-  const authorization = `Bearer ${mcpToken}`
-  const client = new Client({ name: 'hronaut-attention-authority-test', version: '1.0.0' })
-  const transport = new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${mcpPort}/mcp`), {
-    requestInit: { headers: { authorization } }
-  })
-  try {
-    const address = server.address()
-    if (!address || typeof address === 'string') throw new Error('Delayed attention fixture did not expose a port')
-    const url = `http://127.0.0.1:${address.port}/delayed-attention-request`
-    await expect.poll(async () => {
-      try {
-        return (await fetch(`http://127.0.0.1:${mcpPort}/healthz`, { headers: { authorization } })).ok
-      } catch {
-        return false
-      }
-    }).toBe(true)
-    await client.connect(transport)
-    await useMcpWorkspace(client, 'Attention authority tests')
-    const navigated = await client.callTool({ name: 'browser_navigate', arguments: { url } }) as CallToolResult
-    const targetTabId = (JSON.parse(text(navigated)) as { tabId: string }).tabId
-    await client.callTool({ name: 'browser_wait', arguments: { tabId: targetTabId } })
-    const opened = await client.callTool({
-      name: 'browser_new_tab',
-      arguments: { url: 'about:blank', active: true }
-    }) as CallToolResult
-    const fallbackTabId = (JSON.parse(text(opened)) as { activeTabId: string }).activeTabId
-    await appWindow.evaluate(`window.hronaut.setTabSleeping(${JSON.stringify(targetTabId)}, true)`)
-    await expect.poll(() => appWindow.evaluate(`window.hronaut.getState().then((state) => (
-      state.tabs.find((tab) => tab.id === ${JSON.stringify(targetTabId)})?.sleeping
-    ))`)).toBe(true)
-
-    await electronApp.evaluate(({ webContents }) => {
-      const page = webContents.getAllWebContents().find((contents) => contents.getURL().includes('%3Ctitle%3ESleeping%20tab'))
-      if (!page) throw new Error('Delayed attention WebContents was not found')
-      const originalGoToIndex = page.navigationHistory.goToIndex.bind(page.navigationHistory)
-      const control = {
-        pageId: page.id,
-        goToIndex: originalGoToIndex,
-        started: false,
-        release: undefined as (() => void) | undefined
-      }
-      ;(globalThis as typeof globalThis & { __hronautDelayedAttentionWake?: typeof control }).__hronautDelayedAttentionWake = control
-      Object.defineProperty(page.navigationHistory, 'goToIndex', {
-        configurable: true,
-        value: (...args: Parameters<typeof originalGoToIndex>) => {
-          control.started = true
-          void new Promise<void>((resolve) => { control.release = resolve }).then(() => {
-            if (!page.isDestroyed()) originalGoToIndex(...args)
-          })
-        }
-      })
-    })
-
-    await electronApp.evaluate(async (_electron, input) => {
-      const requestUserAttention = (globalThis as typeof globalThis & {
-        __hronautRequestUserAttentionForTest?: (request: { reason: string; tabId?: string }) => Promise<unknown>
-      }).__hronautRequestUserAttentionForTest
-      if (!requestUserAttention) throw new Error('Attention integration hook is unavailable')
-      const pending = requestUserAttention({
-        reason: 'Older delayed attention.',
-        tabId: input.targetTabId
-      }).then(
-        () => ({ error: null }),
-        (error: unknown) => ({ error: error instanceof Error ? error.message : String(error) })
-      )
-      ;(globalThis as typeof globalThis & {
-        __hronautPendingAttentionRequest?: Promise<{ error: string | null }>
-      }).__hronautPendingAttentionRequest = pending
-    }, { targetTabId })
-    await expect.poll(() => electronApp.evaluate(() => (
-      (globalThis as typeof globalThis & { __hronautDelayedAttentionWake?: { started: boolean } })
-        .__hronautDelayedAttentionWake?.started ?? false
-    ))).toBe(true)
-
-    await electronApp.evaluate(async (_electron, input) => {
-      const requestUserAttention = (globalThis as typeof globalThis & {
-        __hronautRequestUserAttentionForTest?: (request: { reason: string; tabId?: string }) => Promise<unknown>
-      }).__hronautRequestUserAttentionForTest
-      if (!requestUserAttention) throw new Error('Attention integration hook is unavailable')
-      await requestUserAttention({
-        reason: 'Newer authoritative attention.',
-        tabId: input.fallbackTabId
-      })
-      const control = (globalThis as typeof globalThis & {
-        __hronautDelayedAttentionWake?: { release?: () => void }
-      }).__hronautDelayedAttentionWake
-      if (!control?.release) throw new Error('Delayed attention wake was not waiting')
-      control.release()
-    }, { fallbackTabId })
-
-    const olderResult = await electronApp.evaluate(async () => {
-      const pending = (globalThis as typeof globalThis & {
-        __hronautPendingAttentionRequest?: Promise<{ error: string | null }>
-      }).__hronautPendingAttentionRequest
-      if (!pending) throw new Error('Delayed attention request was not captured')
-      return pending
-    })
-    expect(olderResult.error).toBe('User attention request was superseded by a newer request.')
-    const status = await client.callTool({ name: 'browser_status', arguments: {} }) as CallToolResult
-    expect(JSON.parse(text(status)).userAttention).toMatchObject({
-      reason: 'Newer authoritative attention.',
-      tabId: fallbackTabId
-    })
-  } finally {
-    await electronApp.evaluate(({ webContents }) => {
-      const scope = globalThis as typeof globalThis & {
-        __hronautDelayedAttentionWake?: { pageId: number; goToIndex: Electron.NavigationHistory['goToIndex']; release?: () => void }
-        __hronautPendingAttentionRequest?: Promise<unknown>
-      }
-      scope.__hronautDelayedAttentionWake?.release?.()
-      const control = scope.__hronautDelayedAttentionWake
-      const page = control ? webContents.fromId(control.pageId) : undefined
-      if (control && page) {
-        Object.defineProperty(page.navigationHistory, 'goToIndex', { configurable: true, value: control.goToIndex })
-      }
-      delete scope.__hronautDelayedAttentionWake
-      delete scope.__hronautPendingAttentionRequest
     }).catch(() => undefined)
     await client.close()
     await closeFixtureServer(server)

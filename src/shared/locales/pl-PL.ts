@@ -1271,6 +1271,7 @@ export const plPL: MessageSchema = {
     },
     mcp: {
       settling: 'Agenci wstrzymani · w toku: {count}',
+      showWaitingAgent: 'Przejdź do agenta, który cię potrzebuje',
       pauseGuidance: 'Nowe polecenia są zablokowane. Pauza nie cofa już rozpoczętych działań. Sprawdź widoczną stronę i pobierz nową migawkę przed kontynuowaniem.',
       copied: 'Skopiowano URL MCP',
       starting: 'Uruchamianie MCP',

@@ -282,7 +282,7 @@ test('Skip on the card ends the request, and a waiting agent learns to go on wit
     await expect.poll(async () => (await cardView(electronApp))?.answers).toEqual(['hand-back', 'skip', 'dismiss'])
     await clickInCard(electronApp, '[data-action="skip"]')
     expect(parsed(await waiting as CallToolResult).outcome).toBe('skipped')
-    await expect.poll(() => appWindow.evaluate('window.hronaut.getUserAttention()')).toBeNull()
+    await expect.poll(() => appWindow.evaluate('window.hronaut.getUserAttentions()')).toEqual([])
     await expect(group.getByRole('button', { name: /^Claude Code, (working|idle)$/ })).toBeVisible()
   } finally {
     await client.close()
@@ -326,7 +326,7 @@ test('keeps needs you after a click until the agent that asked acts again', asyn
     await navigate('Carried on')
     await expect(group.getByRole('button', { name: /^Claude Code, (working|idle)$/ })).toBeVisible()
     await expect(lit).toHaveCount(0)
-    await expect.poll(() => appWindow.evaluate('window.hronaut.getUserAttention()')).toBeNull()
+    await expect.poll(() => appWindow.evaluate('window.hronaut.getUserAttentions()')).toEqual([])
     expect(parsed(await client.callTool({ name: 'browser_user_attention', arguments: { workspaceId: workspace.workspaceId, requestId: request.id, action: 'status' } }) as CallToolResult).state).toBe('acknowledged')
 
     // A seen request whose avatar goes away, here because agent access was turned off, has no card left to answer it, so it ends.
@@ -338,7 +338,7 @@ test('keeps needs you after a click until the agent that asked acts again', asyn
     await expect.poll(async () => parsed(await client.callTool({ name: 'browser_status', arguments: {} }) as CallToolResult).userAttention).toBeNull()
     await expect(asking).toBeVisible()
     await appWindow.evaluate(`window.hronaut.updateTabGroup(${JSON.stringify(workspace.workspaceId)}, { agentAccess: false })`)
-    await expect.poll(() => appWindow.evaluate('window.hronaut.getUserAttention()')).toBeNull()
+    await expect.poll(() => appWindow.evaluate('window.hronaut.getUserAttentions()')).toEqual([])
     await expect(lit).toHaveCount(0)
   } finally {
     await client.close()
@@ -381,14 +381,14 @@ test('answers a decision from its agent\'s card: Review the decision shows it, a
     // Acknowledging keeps the decision open, and with it needs you.
     await panel.getByRole('button', { name: 'Acknowledge', exact: true }).click()
     await expect(panel.getByText('Acknowledged; review pending', { exact: true })).toBeVisible()
-    expect(await appWindow.evaluate('window.hronaut.getUserAttention().then(request => request?.humanWaitingDecisionId)')).toBe(decision.id)
+    expect(await appWindow.evaluate('window.hronaut.getUserAttentions().then(([request]) => request?.humanWaitingDecisionId)')).toBe(decision.id)
     // A card answer cannot end a decision's request.
-    const request = await appWindow.evaluate('window.hronaut.getUserAttention()') as { id: string }
+    const request = await appWindow.evaluate('window.hronaut.getUserAttentions().then(([open]) => open)') as { id: string }
     expect(await appWindow.evaluate(`window.hronaut.answerUserAttention(${JSON.stringify(request.id)}, 'resolved')`)).toBe(false)
     // Cancelling the decision ends it.
     await panel.getByRole('button', { name: 'Cancel decision', exact: true }).click()
     await expect(panel.getByText('Cancelled', { exact: true })).toBeVisible()
-    await expect.poll(() => appWindow.evaluate('window.hronaut.getUserAttention()')).toBeNull()
+    await expect.poll(() => appWindow.evaluate('window.hronaut.getUserAttentions()')).toEqual([])
   } finally {
     await client.close()
   }
@@ -482,7 +482,7 @@ test('answers a page review, an input request and an approval in the agent\'s ca
     await expect.poll(async () => (await decisionState(review.id as string))?.state).toBe('RESOLVED')
     expect(typeof (await decisionState(review.id as string))?.answeredAt).toBe('number')
     await expect(avatar).not.toHaveAccessibleName('Claude Code, needs you')
-    await expect.poll(() => appWindow.evaluate('window.hronaut.getUserAttention()')).toBeNull()
+    await expect.poll(() => appWindow.evaluate('window.hronaut.getUserAttentions()')).toEqual([])
 
     // Input: what you type goes to the agent with Ctrl or Cmd and Enter, once the page is confirmed.
     const input = await request('provide-input')

@@ -173,7 +173,7 @@ export interface BrowserMcpServerOptions {
   taskRuns?: TaskRunService
   userAttentionLifecycle?: UserAttentionLifecycle
   showWindowInactive(): void
-  getUserAttention(): UserAttentionRequest | null
+  getUserAttentions(): UserAttentionRequest[]
   requestUserAttention(request: UserAttentionInput): Promise<UserAttentionRequest>
   /** Whether the person paused every agent. */
   getPaused(): boolean
@@ -194,7 +194,7 @@ export interface BrowserMcpServerOptions {
 export function createBrowserMcpServer(options: BrowserMcpServerOptions): { server: McpServer } {
   const {
     manager, version, toolSet, client, capability, bookmarks, history, siteData, wallets, walletSessions, workspaceLeases,
-    actionTracker, auditReceipts, humanWaiting, taskRuns, userAttentionLifecycle, showWindowInactive, getUserAttention,
+    actionTracker, auditReceipts, humanWaiting, taskRuns, userAttentionLifecycle, showWindowInactive, getUserAttentions,
     requestUserAttention, getPaused, authorizeAutomation, assertAutomationAccess, onTabActivity, onAgentCall
   } = options
   const server = new McpServer(
@@ -526,7 +526,7 @@ export function createBrowserMcpServer(options: BrowserMcpServerOptions): { serv
     client,
     forkOnlySource,
     getPaused,
-    getUserAttention,
+    getUserAttentions,
     history,
     humanReviewSessionBinding,
     humanWaiting,
