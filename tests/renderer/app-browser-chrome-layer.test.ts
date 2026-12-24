@@ -384,6 +384,7 @@ function createHarness(home = false, options: { attach?: boolean; onUpdated?: ()
     shellController: {
       overlayEnabled: customTitleBar,
       tabOrientation: orientation,
+      tabRailWidth: tabRailResize.width,
       compactVerticalTabRail: compact,
       verticalTabRailCollapsed: collapsed,
       verticalTabRailPinned: ref(false),
