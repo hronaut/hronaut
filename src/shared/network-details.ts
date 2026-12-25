@@ -40,7 +40,8 @@ export interface SanitizedNetworkBody {
   redacted: boolean
 }
 
-function isSensitiveName(name: string): boolean {
+/** Whether a field, header or property with this name can hold a secret, such as a token or password. */
+export function isSensitiveName(name: string): boolean {
   return SENSITIVE_NAME.test(name) || PASSWORD_FIELD.test(name)
 }
 

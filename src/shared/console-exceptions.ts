@@ -1,4 +1,5 @@
 import { redactDiagnosticText } from './debug-report.js'
+import { consoleObjectText, isExpandableConsoleObject, type CdpObjectPreview } from './console-object-text.js'
 import { redactNetworkUrl } from './network-details.js'
 import type { BrowserConsoleMessage, BrowserConsoleStackFrame } from './types.js'
 
@@ -35,6 +36,7 @@ export interface CdpRuntimeRemoteObject {
   value?: unknown
   unserializableValue?: string
   description?: string
+  preview?: CdpObjectPreview
 }
 
 export interface CdpRuntimeConsoleCall {
@@ -178,23 +180,39 @@ function runtimeConsoleLevel(type: string): string | undefined {
   return undefined
 }
 
-/** Presentation only: matching continues to use the original sanitized argument join. */
+function unnamedFrame(stack: CdpRuntimeStackTrace | undefined): { lineNumber: number; url?: undefined } | undefined {
+  const frame = stack?.callFrames?.[0]
+  return frame && !frame.url ? { lineNumber: sourcePosition(frame.lineNumber) ?? 1 } : undefined
+}
+
+const PRESENTED_CONSOLE_TYPES = ['log', 'warning', 'error', 'info', 'debug', 'dir', 'dirxml', 'table', 'startGroup', 'startGroupCollapsed']
+
+/**
+ * The text to show for a console call with a format template or with objects, which Chromium's own text shows as
+ * `[object Object]`. An object is shown by the preview Chromium already sent with the call, so no property is read and
+ * no getter of the page runs. Matching continues to use the original sanitized argument join, or with objects, whose
+ * text in Chromium's message a page can define, only the texts around them.
+ */
 export function normalizeRuntimeConsolePresentation(input: CdpRuntimeConsoleCall): {
   match: BrowserConsoleMessage
+  matchTexts?: string[]
   presentation: string
 } | undefined {
   const args = input.args ?? []
-  if (args.length < 2 || args.length > 100 || args[0]?.type !== 'string'
-    || typeof args[0].value !== 'string') return undefined
-  if (/%[oO]/.test(args[0].value)) return undefined
-  // Never coerce remote objects, retrieve properties, or guess their Chromium text.
-  if (args.some(arg => !['string', 'number', 'boolean', 'undefined'].includes(arg.type ?? '')
-    && arg.subtype !== 'null')) return undefined
-  const values = args.map(runtimeConsoleArgument)
+  if (!args.length || args.length > 100) return undefined
+  const objects = args.some(isExpandableConsoleObject)
+  const template = args[0]?.type === 'string' && typeof args[0].value === 'string'
+  if (!objects) {
+    if (args.length < 2 || !template || /%[oO]/.test(args[0]!.value as string)) return undefined
+    // Never guess the Chromium text of what came without a preview.
+    if (args.some(arg => !['string', 'number', 'boolean', 'undefined'].includes(arg.type ?? '')
+      && arg.subtype !== 'null')) return undefined
+  }
+  const values = args.map(arg => isExpandableConsoleObject(arg) ? consoleObjectText(arg) : runtimeConsoleArgument(arg))
   if (values.reduce((size, value) => size + value.length, 0) > 64_000) return undefined
   let next = 1
   let substituted = false
-  const rendered = values[0]!.replace(/%[%sdifc]/g, token => {
+  const rendered = !template ? values[0]! : values[0]!.replace(objects ? /%[%sdifcoO]/g : /%[%sdifc]/g, token => {
     if (token === '%%') return '%'
     if (next >= values.length) return token
     substituted = true
@@ -204,11 +222,12 @@ export function normalizeRuntimeConsolePresentation(input: CdpRuntimeConsoleCall
     if (token === '%f') return String(Number.parseFloat(value))
     return value
   })
-  if (!substituted) return undefined
+  if (!substituted && !objects) return undefined
   const type = input.type ?? ''
   const stacked = normalizeRuntimeConsoleCall(input)
-  const top = normalizeConsoleStack(input.stackTrace).frames[0]
-  if (!stacked && (!top || !['log', 'info', 'debug'].includes(type))) return undefined
+  // Code evaluated without a name or address, such as an agent's own script, has no frame to show, only a line.
+  const top = normalizeConsoleStack(input.stackTrace).frames[0] ?? unnamedFrame(input.stackTrace)
+  if (!stacked && (!top || !PRESENTED_CONSOLE_TYPES.includes(type))) return undefined
   const clean = (value: string) => redactDiagnosticText(value)
     .replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()
     .slice(0, MAX_CONSOLE_EXCEPTION_CHARS)
@@ -216,12 +235,15 @@ export function normalizeRuntimeConsolePresentation(input: CdpRuntimeConsoleCall
   return {
     match: stacked ?? {
       timestamp: new Date(Number.isFinite(input.timestamp) ? input.timestamp! : Date.now()).toISOString(),
-      level: type === 'debug' ? 'verbose' : 'info',
+      level: runtimeConsoleLevel(type) ?? (type === 'debug' ? 'verbose' : 'info'),
       message: clean(values.join(' ')),
       lineNumber: top!.lineNumber,
       sourceId: top!.url ?? '',
       kind: 'console'
     },
+    ...(objects ? {
+      matchTexts: args.filter(arg => arg.type !== 'object' && arg.type !== 'function').map(arg => clean(runtimeConsoleArgument(arg))).filter(Boolean)
+    } : {}),
     // Redact after substitution, before either queue or history retains the presentation.
     presentation: clean(type === 'assert' ? `Assertion failed${text ? `: ${text}` : ''}` : text)
   }

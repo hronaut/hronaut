@@ -205,6 +205,7 @@ describe('workspace write leases', () => {
         requireMcpTabGroup: vi.fn(() => workspace),
         requireTabInMcpGroup: vi.fn(() => tabId),
         tabBelongsToMcpGroup: vi.fn(() => true),
+        tabs: new Map([[tabId, {}]]),
         wakeTab: vi.fn(async () => undefined),
         click: vi.fn(async () => 'Clicked'),
         closeMcpTabGroup: vi.fn(async () => undefined),

@@ -466,7 +466,10 @@ export function createWorkspaceToolRegistrar(scope: WorkspaceToolScope): McpTool
               const outcome = {
                 status: readOnly ? 'STALE_OBSERVATION' : 'OUTCOME_UNKNOWN',
                 retrySafe: false,
-                nextAction: 'The workspace context changed while this tool was running. Its result was discarded. Inspect the visible page and obtain fresh state before deciding what to do next; do not automatically repeat a possible side effect.'
+                nextAction: !readOnly && resolvedTabId && !manager.tabs.has(resolvedTabId)
+                  ? 'The tab closed while this tool was running, as a sign-in window closes itself once it is done. '
+                    + 'Do not repeat the action. Use browser_tabs and go on from the page that opened it.'
+                  : 'The workspace context changed while this tool was running. Its result was discarded. Inspect the visible page and obtain fresh state before deciding what to do next; do not automatically repeat a possible side effect.'
               }
               await finishReviewedAttempt('unknown')
               return { ...textResult(outcome), structuredContent: outcome, isError: true }

@@ -36,6 +36,24 @@ it.each([undefined, '#target'])('reports inherited native disabled state in snap
   }
   expect(control(enabled, 'Own disabled action')).toMatch(/ disabled$/)
 })
+it('does not measure what a closed section holds, which costs a layout for each element', () => {
+  fixture()
+  document.body.insertAdjacentHTML('beforeend', '<div id="closed"><button>Closed away</button></div>')
+  const measured: Element[] = []
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    measured.push(this)
+    return { width: 10, height: 10 } as DOMRect
+  })
+  Object.defineProperty(Element.prototype, 'checkVisibility', { configurable: true, value(this: Element) { return !this.closest('#closed') } })
+  try {
+    const { text } = capture()
+    expect(text).toContain('button "Save"')
+    expect(text).not.toContain('button "Closed away"')
+    expect(measured.some(element => element.closest('#closed'))).toBe(false)
+  } finally {
+    Reflect.deleteProperty(Element.prototype, 'checkVisibility')
+  }
+})
 it('returns only root and descendant semantics with explicit outside-scope omission', () => {
   fixture()
   const result = capture('#target')

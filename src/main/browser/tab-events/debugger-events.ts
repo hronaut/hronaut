@@ -56,7 +56,7 @@ export function attachDebuggerEvents(browser: Browser, tab: BrowserTab, webConte
       const formatted = normalizeRuntimeConsolePresentation(call)
       const message = formatted?.match ?? normalizeRuntimeConsoleCall(call)
       if (message) retainRuntimeConsoleMessage(tab, { ...message,
-        ...(formatted ? { presentation: formatted.presentation } : {})
+        ...(formatted ? { presentation: formatted.presentation, matchTexts: formatted.matchTexts } : {})
       })
     } else if (method === 'Runtime.exceptionRevoked') {
       const exceptionId = (params as { exceptionId?: number }).exceptionId
