@@ -610,8 +610,23 @@ export function playwrightLocatorInPage(
   const uniqueElements = (predicate: (candidate: Element) => boolean): boolean => [...document.querySelectorAll('*')].filter(predicate).length === 1
   const role = tools.role(element)
   const name = tools.accessibleName(element)
+  // Rendered text is slow to read on a page with many controls, so an element whose raw text does not hold the words,
+  // whatever their case and spacing, is ruled out first: rendering leaves text out and changes its case, no more.
+  const squashed = (text: string | null): string => String(text || '').normalize('NFKC').toUpperCase().replace(/\s+/g, '')
+  const mayShow = (sources: Element[], text: string): boolean =>
+    sources.map(source => squashed(source.textContent)).join('').includes(squashed(text))
+  // Chromium searches the whole document each time an element is asked for its labels, so they are gathered once.
+  const labelsOf = new Map<Element, Element[]>()
+  for (const label of document.querySelectorAll('label')) {
+    if (label.control) labelsOf.set(label.control, [...labelsOf.get(label.control) ?? [], label])
+  }
+  const mayBeNamed = (candidate: Element): boolean => {
+    if (['aria-label', 'aria-labelledby', 'alt', 'title', 'placeholder'].some(attribute => candidate.hasAttribute(attribute))) return true
+    return mayShow(labelsOf.get(candidate) ?? [candidate], name)
+  }
   const playwrightRoles = new Set(['alert', 'button', 'checkbox', 'combobox', 'dialog', 'heading', 'img', 'link', 'listbox', 'menuitem', 'option', 'progressbar', 'radio', 'row', 'searchbox', 'slider', 'spinbutton', 'switch', 'tab', 'textbox', 'treeitem'])
-  if (name && playwrightRoles.has(role) && uniqueElements((candidate) => tools.role(candidate) === role && tools.accessibleName(candidate) === name)) {
+  if (name && playwrightRoles.has(role) && uniqueElements((candidate) => tools.role(candidate) === role
+    && mayBeNamed(candidate) && tools.accessibleName(candidate) === name)) {
     candidates.push({ strategy: 'role', role, value: name })
   }
   const fieldLabels = 'labels' in element ? (element as HTMLInputElement).labels : null
@@ -619,10 +634,8 @@ export function playwrightLocatorInPage(
     ? [...fieldLabels].map((label) => tools.compact(tools.snapshotText.safeText(label), 500)).filter(Boolean)
     : []
   for (const label of labels) {
-    if (uniqueElements((candidate) => {
-      const candidateLabels = 'labels' in candidate ? (candidate as HTMLInputElement).labels : null
-      return Boolean(candidateLabels) && [...candidateLabels!].some((item) => tools.compact(tools.snapshotText.safeText(item), 500) === label)
-    })) {
+    if (uniqueElements((candidate) => (labelsOf.get(candidate) ?? [])
+      .some((item) => mayShow([item], label) && tools.compact(tools.snapshotText.safeText(item), 500) === label))) {
       candidates.push({ strategy: 'label', value: label })
       break
     }

@@ -114,6 +114,7 @@ describe('MCP workspace fork sources and direct access', () => {
       requireMcpTabGroup: vi.fn(() => workspace),
       requireTabInMcpGroup: vi.fn(() => targetId),
       tabBelongsToMcpGroup: vi.fn(() => true),
+      tabs: new Map([[targetId, {}]]),
       wakeTab: vi.fn(async () => undefined),
       reactInspectionController: { run: vi.fn(async () => ({ status: 'disabled' })) },
       click: vi.fn(async () => 'Clicked'),

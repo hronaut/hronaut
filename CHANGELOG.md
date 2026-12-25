@@ -8,6 +8,9 @@ All notable changes to Hronaut are documented in this file.
 
 - **Protect from Deletion** in a workspace's right-click menu, which shows why **Delete Workspace** is off and turns it on.
 - **Put Tabs to Sleep** and **Wake Tabs** in the right-click menu of several selected tabs.
+- Console, `browser_console` and debug reports show what a page logs in objects, such as `{status: 500, body: Object}`, where they said `[object Object]`. Values under names such as `token` or `password` are left out.
+- `browser_snapshot`, `browser_find` and `browser_wait` read the headings and text of web components with an open shadow root, not only their controls.
+- Snapshots mark controls that the page made `inert`.
 
 ### Changed
 
@@ -24,6 +27,12 @@ All notable changes to Hronaut are documented in this file.
 - Opening Developer Tools on a locked tab says to unlock its input first, instead of doing nothing.
 - A card's menu on Home that opened past the bottom of the window scrolls into view, so its last actions show.
 - An ampersand in a workspace's name, a tab's title or an agent's request shows in native menus.
+- Snapshots of a page with many closed `<details>` sections take a fraction of the time, where 3,000 of them took 5 seconds and 12,000 timed out, and no longer list what is closed as buttons without a name.
+- `browser_find` and `browser_generate_locator` no longer take seconds on a page with thousands of fields and buttons.
+- `browser_type` with `submit` presses Enter as a keyboard does: search fields that listen for it work, a page that handles Enter itself is not submitted a second time, and the form's submit button gets its click. When the form was not submitted, the result says why.
+- `browser_select` and `browser_fill_form` choose the right option when several share a value or one's text is another's value, and refuse an option the page disabled.
+- `browser_wait` no longer takes the content of a closed `<details>` for visible.
+- An action whose page closed its own tab, as a sign-in window does, says so instead of only that the workspace changed.
 
 ## [3.14.54] - 2026-12-24
 

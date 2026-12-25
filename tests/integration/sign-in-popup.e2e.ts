@@ -89,7 +89,7 @@ test('a sign-in popup answers the page that opened it and closes its tab', async
 
     // The popup closes its tab during the click, so the click may report that it cannot tell the outcome.
     const signIn = await client.callTool({ name: 'browser_click', arguments: { workspaceId, tabId: popupTabId, selector: '#continue' } }) as CallToolResult
-    if (signIn.isError) expect(JSON.stringify(signIn.content)).toContain('OUTCOME_UNKNOWN')
+    if (signIn.isError) expect(JSON.stringify(signIn.content)).toMatch(/OUTCOME_UNKNOWN.*The tab closed while this tool was running/s)
     await expect.poll(() => evaluate(appTabId, 'document.title')).toBe('Signed in as ada')
     await expect.poll(async () => (await call<Array<{ id: string }>>('browser_tabs', { workspaceId })).map(tab => tab.id))
       .toEqual([appTabId])
@@ -100,7 +100,7 @@ test('a sign-in popup answers the page that opened it and closes its tab', async
     const doneTabId = (await call<{ activeTabId: string }>('browser_new_tab', { workspaceId, url: `http://127.0.0.1:${address.port}/done` })).activeTabId
     await text('browser_wait', { workspaceId, tabId: doneTabId, selector: '#close', state: 'visible' })
     const closed = await client.callTool({ name: 'browser_click', arguments: { workspaceId, tabId: doneTabId, selector: '#close' } }) as CallToolResult
-    if (closed.isError) expect(JSON.stringify(closed.content)).toContain('OUTCOME_UNKNOWN')
+    if (closed.isError) expect(JSON.stringify(closed.content)).toMatch(/OUTCOME_UNKNOWN.*The tab closed while this tool was running/s)
     await expect.poll(async () => (await call<Array<{ id: string }>>('browser_tabs', { workspaceId })).map(tab => tab.id))
       .toEqual([appTabId])
   } finally {

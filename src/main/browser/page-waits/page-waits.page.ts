@@ -1,7 +1,19 @@
-/** Runs in the page: the first of these texts the page's body shows, or null. */
+/** Runs in the page: the first of these texts the page's body or an open shadow root in it shows, or null. */
 export function pageTextMatchInPage(candidates: string[]): string | null {
-  const pageText = document.body?.innerText ?? ''
-  return candidates.find((candidate) => pageText.includes(candidate)) ?? null
+  const texts = [document.body?.innerText ?? '']
+  // The body's rendered text leaves out what its shadow roots show.
+  const scopes: Array<Document | ShadowRoot> = [document]
+  for (let index = 0; index < scopes.length && index <= 2000; index++) {
+    for (const element of scopes[index]!.querySelectorAll('*')) {
+      if (!element.shadowRoot) continue
+      scopes.push(element.shadowRoot)
+      if (!element.checkVisibility()) continue
+      for (const child of element.shadowRoot.children) {
+        if (child instanceof HTMLElement && child.checkVisibility()) texts.push(child.innerText)
+      }
+    }
+  }
+  return candidates.find((candidate) => texts.some((text) => text.includes(candidate))) ?? null
 }
 
 /**

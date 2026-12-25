@@ -4,12 +4,16 @@ import type { BrowserConsoleMessage } from '../../../shared/types.js'
 import type { Browser } from '../browser.js'
 import { getTab } from '../browser-core.js'
 
+const MAX_CONSOLE_MESSAGES = 500
+
 /** The capture paths that can report a console message; one message can arrive through several. */
 export type BrowserConsoleCaptureSource = 'electron' | 'runtime-console' | 'runtime' | 'log' | 'preload' | 'lifecycle'
 
 /** A captured console message, with the runtime's formatted presentation when it has one. */
 export interface ConsoleCapture extends BrowserConsoleMessage {
   presentation?: string
+  /** With objects logged, the texts around them: all that is known of the text Chromium's own message has. */
+  matchTexts?: string[]
 }
 
 /** A retained console message, with the capture paths that reported it and its observation generation. */
@@ -39,7 +43,7 @@ export function consoleMessages(browser: Browser, tabId?: string, clear = false)
   const messages = tab.consoleMessages
     .filter(message => message.observationGeneration === tab.observationGeneration)
     .map((message) => {
-      const { captureSources: _captureSources, presentation, ...publicMessage } = message
+      const { captureSources: _captureSources, presentation, matchTexts: _matchTexts, ...publicMessage } = message
       return {
         ...sanitizeConsoleMessage({
           ...publicMessage,
@@ -65,16 +69,47 @@ function consoleDedupeKey(message: string): string {
     .toLocaleLowerCase()
 }
 
-function consoleCapturesMatch(left: BrowserConsoleMessage, right: BrowserConsoleMessage): boolean {
-  const leftTime = Date.parse(left.timestamp)
-  const rightTime = Date.parse(right.timestamp)
-  return Number.isFinite(leftTime)
-    && Number.isFinite(rightTime)
-    && Math.abs(leftTime - rightTime) <= 1_500
-    && browserConsoleLevel(left.level) === browserConsoleLevel(right.level)
-    && left.sourceId === right.sourceId
-    && Math.abs(left.lineNumber - right.lineNumber) <= 1
-    && consoleDedupeKey(left.message) === consoleDedupeKey(right.message)
+const dedupeKeys = new WeakMap<BrowserConsoleMessage, { message: string; key: string }>()
+
+/** The message's dedupe key, kept while its text stays, as a page that logs a lot has each message compared with many. */
+function retainedDedupeKey(record: BrowserConsoleMessage): string {
+  const retained = dedupeKeys.get(record)
+  if (retained?.message === record.message) return retained.key
+  const key = consoleDedupeKey(record.message)
+  dedupeKeys.set(record, { message: record.message, key })
+  return key
+}
+
+function containsInOrder(message: string, texts: string[]): boolean {
+  const spaced = /[^\S ]| {2}/.test(message) ? message.replace(/\s+/g, ' ') : message
+  let from = 0
+  return texts.every((text) => {
+    const at = spaced.indexOf(text, from)
+    from = at + text.length
+    return at >= 0
+  })
+}
+
+/** Whether Chromium's console message and the runtime's capture are of one console call. */
+function consoleCapturesMatch(runtime: ConsoleCapture, electron: BrowserConsoleMessage): boolean {
+  // The cheap comparisons first, as each message is compared with up to all retained ones.
+  return Math.abs(runtime.lineNumber - electron.lineNumber) <= 1
+    && runtime.sourceId === electron.sourceId
+    && browserConsoleLevel(runtime.level) === browserConsoleLevel(electron.level)
+    && (runtime.matchTexts
+      ? containsInOrder(electron.message, runtime.matchTexts)
+      : retainedDedupeKey(runtime) === retainedDedupeKey(electron))
+    && Math.abs(Date.parse(runtime.timestamp) - Date.parse(electron.timestamp)) <= 1_500
+}
+
+/**
+ * The previous message counting this one too when they are repeats. Two calls that logged different objects can have the
+ * same Chromium text, so one whose objects are not known yet is kept apart until the runtime's capture tells them.
+ */
+function repeatedConsoleMessage(previous: ConsoleCapture | undefined, incoming: ConsoleCapture): BrowserConsoleMessage | undefined {
+  if (previous?.presentation !== incoming.presentation) return undefined
+  if (incoming.presentation === undefined && incoming.message.includes('[object ')) return undefined
+  return mergeRepeatedConsoleMessage(previous, incoming)
 }
 
 function coalesceConsoleMessageWithPrevious(tab: ConsoleMessagesTab, message: BrowserConsoleMessageRecord): void {
@@ -82,7 +117,7 @@ function coalesceConsoleMessageWithPrevious(tab: ConsoleMessagesTab, message: Br
   if (index <= 0) return
   const previous = tab.consoleMessages[index - 1]
   if (previous?.observationGeneration !== message.observationGeneration) return
-  const grouped = mergeRepeatedConsoleMessage(previous, message)
+  const grouped = repeatedConsoleMessage(previous, message)
   if (!previous || !grouped) return
   Object.assign(previous, grouped)
   for (const source of message.captureSources) previous.captureSources.add(source)
@@ -95,12 +130,13 @@ function coalesceConsoleMessageWithPrevious(tab: ConsoleMessagesTab, message: Br
  * matching Electron console event.
  */
 export function retainRuntimeConsoleMessage(tab: ConsoleMessagesTab, input: ConsoleCapture): void {
-  const message = sanitizeConsoleMessage(input)
-  const existing = [...tab.consoleMessages].reverse().slice(0, 8).find((candidate) => (
+  const message: ConsoleCapture = sanitizeConsoleMessage(input)
+  // The oldest one first, as both captures report the calls in their order and the texts of objects can be the same.
+  const existing = tab.consoleMessages.find((candidate) => (
     candidate.observationGeneration === tab.observationGeneration
     && candidate.kind === 'console'
     && !candidate.captureSources.has('runtime-console')
-    && consoleCapturesMatch(candidate, message)
+    && consoleCapturesMatch(message, candidate)
   ))
   if (existing) {
     Object.assign(existing, {
@@ -114,13 +150,13 @@ export function retainRuntimeConsoleMessage(tab: ConsoleMessagesTab, input: Cons
     return
   }
 
+  // A script that logs a lot at once has all its calls reported by one capture before the other reports the first.
+  const pending = tab.pendingRuntimeConsoleMessages
   const cutoff = Date.now() - 2_000
-  tab.pendingRuntimeConsoleMessages = tab.pendingRuntimeConsoleMessages
-    .filter((candidate) => Date.parse(candidate.timestamp) >= cutoff)
-  tab.pendingRuntimeConsoleMessages.push(message)
-  if (tab.pendingRuntimeConsoleMessages.length > 24) {
-    tab.pendingRuntimeConsoleMessages.splice(0, tab.pendingRuntimeConsoleMessages.length - 24)
-  }
+  const expired = pending.findIndex((candidate) => Date.parse(candidate.timestamp) >= cutoff)
+  pending.splice(0, expired < 0 ? pending.length : expired)
+  pending.push(message)
+  if (pending.length > MAX_CONSOLE_MESSAGES) pending.shift()
 }
 
 /**
@@ -188,7 +224,7 @@ export function appendConsoleMessage(
 
   const previous = tab.consoleMessages.at(-1)
   const grouped = source === 'electron' && previous?.observationGeneration === tab.observationGeneration
-    ? mergeRepeatedConsoleMessage(previous, message)
+    ? repeatedConsoleMessage(previous, message)
     : undefined
   if (grouped && previous) {
     Object.assign(previous, grouped)
@@ -201,5 +237,5 @@ export function appendConsoleMessage(
     observationGeneration: tab.observationGeneration,
     captureSources: new Set([source])
   })
-  if (tab.consoleMessages.length > 500) tab.consoleMessages.splice(0, tab.consoleMessages.length - 500)
+  if (tab.consoleMessages.length > MAX_CONSOLE_MESSAGES) tab.consoleMessages.splice(0, tab.consoleMessages.length - MAX_CONSOLE_MESSAGES)
 }

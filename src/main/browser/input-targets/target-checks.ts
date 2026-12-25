@@ -82,9 +82,9 @@ export function assertFormFieldWritten(result: unknown): void {
   if (result.formField === 'missing') {
     throw new Error(`Form field ${index ?? '?'} was not found. Take a fresh browser_snapshot and use its ref, or provide a CSS selector.${filledBefore(index)}`)
   }
-  if (result.formField === 'option-not-found') {
+  if (result.formField === 'option-not-found' || result.formField === 'option-disabled') {
     const option = 'option' in result && typeof result.option === 'string' ? `: ${result.option}` : ''
-    throw new Error(`Select option not found for ${field}${option}.${filledBefore(index)}`)
+    throw new Error(`Select option ${result.formField === 'option-disabled' ? 'is disabled' : 'not found'} for ${field}${option}.${filledBefore(index)}`)
   }
   throw new Error(`Form field ${index ?? '?'} is not editable.${filledBefore(index)}`)
 }

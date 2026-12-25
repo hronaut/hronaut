@@ -53,7 +53,8 @@ type SnapshotPage = typeof globalThis & { __hronautSnapshotIdentity?: { next: nu
  * Runs in the snapshot's isolated world: the page's URL, title, visible headings and controls, each control with a ref
  * the agent can act on, and the rendered text, within `maxChars`. Editor content and form field values are never read.
  * Controls inside open shadow roots get refs too, named by the text they show, and so do elements the page lets a
- * person press without marking them as controls. The text keeps its lines, with a table row on one. With a root
+ * person press without marking them as controls. The headings and text of open shadow roots are read where a person sees
+ * them. The text keeps its lines, with a table row on one. With a root
  * selector, only that one visible light-DOM component is captured.
  */
 export function snapshotInPage(
@@ -66,7 +67,8 @@ export function snapshotInPage(
   const maxHeadings = find ? 5000 : 80
   // Past the first 500 controls a search lists those it matches, at most 500 of them.
   const maxControls = 500
-  const snapshotText = createSnapshotText({ keepLines: true, ...(find ? { maxVisits: 1_000_000 } : {}) }, maxChars)
+  const maxVisits = find ? 1_000_000 : rootSelector === null ? 30_000 : 10_000
+  const snapshotText = createSnapshotText({ keepLines: true, maxVisits }, maxChars)
   let root: Document | Element = document
   if (rootSelector !== null) {
     let matches
@@ -102,6 +104,8 @@ export function snapshotInPage(
     }
   }
   const visible = (element: Element): boolean => {
+    // First, as measuring what a closed <details> holds has Chromium lay it out for every single element.
+    if (typeof element.checkVisibility === 'function' && !element.checkVisibility()) return false
     const style = getComputedStyle(element)
     const rect = element.getBoundingClientRect()
     return style.visibility !== 'hidden' && style.display !== 'none' && rect.width > 0 && rect.height > 0
@@ -130,8 +134,13 @@ export function snapshotInPage(
     const scope: Document | ShadowRoot = index < 0 ? document : shadowRoots[index]!
     for (const element of scope.querySelectorAll('*')) if (element.shadowRoot && shadowRoots.length < 2000) shadowRoots.push(element.shadowRoot)
   }
+  // Chromium searches the whole document each time a field is asked for its labels, so they are gathered once.
+  const labelsOf = new Map<Element, Element[]>()
   for (const scope of [document, ...shadowRoots]) {
     for (const element of scope.querySelectorAll('[data-hronaut-ref]')) element.removeAttribute('data-hronaut-ref')
+    for (const label of scope.querySelectorAll('label')) {
+      if (label.control) labelsOf.set(label.control, [...labelsOf.get(label.control) ?? [], label])
+    }
   }
   const lines: string[] = []
   // The name of each control the agent was shown, for the shell's plain-words steps such as Clicking "Review order".
@@ -160,8 +169,7 @@ export function snapshotInPage(
       .map((id) => (element.getRootNode() as Document | ShadowRoot).getElementById(id))
       .filter((labelElement): labelElement is HTMLElement => Boolean(labelElement)).map(stepLabelText).join(' ')
     if (labelledBy.trim()) return labelledBy
-    const fieldLabels = (element as HTMLInputElement).labels
-    const labels = fieldLabels ? [...fieldLabels].slice(0, 2).map(stepLabelText).join(' ') : ''
+    const labels = (labelsOf.get(element) ?? []).slice(0, 2).map(stepLabelText).join(' ')
     if (labels.trim()) return labels
     return element.getAttribute('title') || element.getAttribute('placeholder') || ''
   }
@@ -175,7 +183,8 @@ export function snapshotInPage(
       ? ' type=' + type : ''
     const expanded = element.matches('details > summary')
       ? String((element.parentElement as HTMLDetailsElement).open) : element.getAttribute('aria-expanded')
-    return kind + (element.matches(':disabled') ? ' disabled' : is('aria-disabled') ? ' aria-disabled' : '')
+    return kind + (element.closest('[inert]') ? ' inert' : '')
+      + (element.matches(':disabled') ? ' disabled' : is('aria-disabled') ? ' aria-disabled' : '')
       + ((element as HTMLInputElement).checked || is('aria-checked') ? ' checked' : '')
       + (is('aria-pressed') ? ' pressed' : '') + (is('aria-selected') ? ' selected' : '')
       + (expanded === 'true' ? ' expanded' : expanded === 'false' ? ' collapsed' : '')
@@ -193,7 +202,31 @@ export function snapshotInPage(
   if (rootSelector !== null) add('SCOPE: component; content outside the root is omitted, including global dialogs and navigation controls')
   add(config.omitUrlDetail ? 'URL: ' + urlWithoutDetail(location.href) + ' ' + config.urlDetailNote : 'URL: ' + safeUrl(location.href))
   add('TITLE: ' + document.title)
-  const visibleHeadings = select('h1,h2,h3').filter(element => visible(element) && !snapshotText.editingContext(element))
+  // Controls, headings and text in open shadow roots, such as those of a web component wallet modal, are read in their
+  // host's place. Closed roots stay unread, and so do the text and options of a form field in a shadow root.
+  const readRoots = new Set(root === document ? shadowRoots.slice(0, 1000) : shadowRoots.slice(0, 200))
+  if (root === document) snapshotText.readShadowRoots(readRoots)
+  if (shadowRoots.length > readRoots.size) omitted.controls = omitted.bodyText = true
+  // The elements found in a document or root, with those `inside` finds in each shadow root in the place of its host.
+  const placed = (light: Element[], scope: Document | ShadowRoot, inside: (shadow: ShadowRoot) => Element[]): Element[] => {
+    if (!readRoots.size) return light
+    const hosts = (scope === document ? select('*') : [...scope.querySelectorAll('*')])
+      .filter(element => element.shadowRoot && readRoots.has(element.shadowRoot))
+    if (!hosts.length) return light
+    const found = new Set(light)
+    const ordered = [...new Set([...light, ...hosts])]
+      .sort((left, right) => left === right ? 0 : left.compareDocumentPosition(right) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)
+    return ordered.flatMap(element => [
+      ...(found.has(element) ? [element] : []),
+      ...(element.shadowRoot && readRoots.has(element.shadowRoot) ? inside(element.shadowRoot) : [])
+    ])
+  }
+  // A component capture is of light DOM, whose headings and text alone it reads.
+  const headingsIn = (selector: string, scope: Document | ShadowRoot = document): Element[] => {
+    const light = scope === document ? select(selector) : [...scope.querySelectorAll(selector)]
+    return root === document ? placed(light, scope, shadow => headingsIn(selector, shadow)) : light
+  }
+  const visibleHeadings = headingsIn('h1,h2,h3').filter(element => visible(element) && !snapshotText.editingContext(element))
   omitted.headings = visibleHeadings.length > maxHeadings
   const headings = visibleHeadings.slice(0, maxHeadings)
   for (const heading of headings) {
@@ -201,10 +234,6 @@ export function snapshotInPage(
     if (text.length > 300) omitted.headings = true
     if (text) add(heading.tagName.toLowerCase() + ': ' + text.slice(0, 300))
   }
-  // Controls in open shadow roots, such as the buttons of a web component wallet modal, get refs in their host's place.
-  // Closed roots and frames stay unread, and so does text in a shadow root other than a control's name.
-  const readRoots = new Set(shadowRoots.slice(0, 200))
-  if (shadowRoots.length > 200) omitted.controls = true
   // Elements that show the pointer cursor from themselves on, or have an onclick attribute, and are not part of a
   // control: a page that styles a row or an icon to be pressed often marks it no other way.
   const clickables = new Set<Element>()
@@ -224,6 +253,7 @@ export function snapshotInPage(
       if (element.localName === 'html' || element.localName === 'body') return false
       if (--clickableVisits < 0) { omitted.controls = true; return false }
       if (!(element instanceof HTMLElement) && element.localName !== 'svg') return false
+      if (typeof element.checkVisibility === 'function' && !element.checkVisibility()) return false
       const style = getComputedStyle(element)
       const points = style.cursor === 'pointer' && style.pointerEvents !== 'none'
       if (points) pointing.add(element)
@@ -236,19 +266,7 @@ export function snapshotInPage(
   }
   const shadowControls = (scope: ShadowRoot): Element[] =>
     controlsIn(withClickables([...scope.querySelectorAll(interactive)], [...scope.querySelectorAll('*')]), scope)
-  const controlsIn = (light: Element[], scope: Document | ShadowRoot): Element[] => {
-    const hosts = (scope === document ? select('*') : [...scope.querySelectorAll('*')])
-      .filter(element => element.shadowRoot && readRoots.has(element.shadowRoot))
-    if (!hosts.length) return light
-    const controls = new Set(light)
-    const ordered = [...new Set([...light, ...hosts])]
-      .sort((left, right) => left === right ? 0 : left.compareDocumentPosition(right) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)
-    return ordered.flatMap(element => [
-      ...(controls.has(element) ? [element] : []),
-      ...(element.shadowRoot && readRoots.has(element.shadowRoot)
-        ? shadowControls(element.shadowRoot) : [])
-    ])
-  }
+  const controlsIn = (light: Element[], scope: Document | ShadowRoot): Element[] => placed(light, scope, shadowControls)
   // A control in a shadow root is often named by text a slot shows, which its own text leaves out.
   const shownText = (element: Element): string => {
     let text = ''
@@ -346,7 +364,7 @@ export function snapshotInPage(
     return rows.split('\n').map(line => line.split('\t').map(cell => cell.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' | ')).filter(Boolean)
   }
   const shownLines = textLines(snapshotText.safeText(root === document ? document.body : root as Element))
-  const titles = select('h1,h2,h3,h4,h5,h6').slice(0, 500).filter(element => visible(element) && !snapshotText.editingContext(element))
+  const titles = headingsIn('h1,h2,h3,h4,h5,h6').slice(0, 500).filter(element => visible(element) && !snapshotText.editingContext(element))
     .map(element => ({ mark: '#'.repeat(Number(element.tagName[1])) + ' ', line: textLines(snapshotText.safeText(element))[0] ?? '' }))
     .filter(title => title.line)
   for (let line = 0, next = 0; line < shownLines.length && next < titles.length; line++) {

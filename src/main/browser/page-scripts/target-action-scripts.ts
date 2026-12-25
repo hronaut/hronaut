@@ -2,6 +2,7 @@ import { pageScript } from '../../../shared/page-script.js'
 import { replaceEditableTextInPage } from '../editable-region.page.js'
 import { coveringElementInPage, pressElementInPage } from '../press-target.page.js'
 import {
+  chooseOptionInPage,
   clickTargetInPage,
   dialogAwareClickInPage,
   dialogAwareCoordinateClickInPage,
@@ -11,6 +12,7 @@ import {
   fillFormInPage,
   heldTextInPage,
   overrideDialogsInPage,
+  pressEnterInPage,
   releaseEvaluationDialogsInPage,
   selectTargetInPage,
   targetElementInPage,
@@ -27,9 +29,9 @@ export function targetActionScript(
   submit?: boolean
 ): string {
   if (action === 'click') return pageScript(clickTargetInPage, target, targetElementInPage, coveringElementInPage, pressElementInPage)
-  if (action === 'select') return pageScript(selectTargetInPage, target, text ?? '', targetElementInPage, editabilityFailureInPage)
+  if (action === 'select') return pageScript(selectTargetInPage, target, text ?? '', targetElementInPage, editabilityFailureInPage, chooseOptionInPage)
   return pageScript(typeTargetInPage, target, text ?? '', Boolean(submit), targetElementInPage, editabilityFailureInPage,
-    writeTypedTextInPage, heldTextInPage, replaceEditableTextInPage)
+    writeTypedTextInPage, heldTextInPage, replaceEditableTextInPage, pressEnterInPage)
 }
 
 export function dialogAwareClickScript(
@@ -93,7 +95,7 @@ export interface BrowserFormField {
 
 export function fillFormScript(fields: BrowserFormField[]): string {
   return pageScript(fillFormInPage, fields, targetElementInPage, editabilityFailureInPage, writeTypedTextInPage, heldTextInPage,
-    replaceEditableTextInPage)
+    replaceEditableTextInPage, chooseOptionInPage)
 }
 
 export function targetPointScript(

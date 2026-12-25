@@ -16,11 +16,25 @@ export type HeldText = { value: string } | { heldDiffers: true }
 /** A field to fill: its target and the text, or for a checkbox or radio button whether it is checked. */
 export interface FormFieldInPage extends ActionTarget { value: string | boolean }
 
+/** What typing did: the tag and the text the field holds, and why its form was not submitted when it was asked to be. */
+export type TypedResult = { ok: true; tag: string } & HeldText & EnterOutcome
+
+/** Why Enter left the field's form unsubmitted, when it did. */
+export interface EnterOutcome { notSubmitted?: string }
+
+/** The option a select element now shows. */
+export interface ChosenOption { value: string; label: string }
+
+/** Why a select element kept its option. */
+export interface OptionRefusal { refused: 'missing' | 'disabled' }
+
 type ElementOf = (target: ActionTarget) => Element | null
 type EditabilityFailure = (element: Element) => NativeEditabilityFailure | null
 type ValueSetter = ((this: Element, value: string) => void) | undefined
 type WriteTypedText = (element: HTMLInputElement | HTMLTextAreaElement, value: string, setter: ValueSetter) => TypedTextRefusal | null
 type HeldTextOf = (element: Element, value: string) => HeldText
+type PressEnter = (element: HTMLElement) => Promise<EnterOutcome>
+type ChooseOption = (element: HTMLSelectElement, value: string) => ChosenOption | OptionRefusal
 type ReleaseDialogs = (id: string) => void
 
 type DialogName = 'alert' | 'confirm' | 'prompt'
@@ -119,8 +133,52 @@ export function clickTargetInPage(
 }
 
 /**
+ * Runs in the page: presses Enter in the field as a keyboard does, and submits its form unless the page handled the key
+ * itself. The form is submitted through its first submit button, so the button's own click handlers run and its name is
+ * sent, and not at all while that button is disabled. Frameworks enable the button a few microtasks after the text
+ * arrived, so those run first.
+ */
+export async function pressEnterInPage(element: HTMLElement): Promise<EnterOutcome> {
+  for (let turn = 0; turn < 10; turn++) await null
+  const key = (type: string, charCode: number): boolean => element.dispatchEvent(new KeyboardEvent(type, {
+    key: 'Enter', code: 'Enter', keyCode: 13, which: 13, charCode, bubbles: true, cancelable: true, composed: true
+  } as KeyboardEventInit))
+  const submit = (): EnterOutcome => {
+    if (!key('keydown', 0) || !key('keypress', 13)) return { notSubmitted: 'The page handled Enter itself, so its form was not submitted.' }
+    const form = (element as Partial<HTMLInputElement>).form ?? element.closest('form')
+    if (!form) return {}
+    const button = [...(form.getRootNode() as Document | ShadowRoot).querySelectorAll<HTMLButtonElement | HTMLInputElement>('button,input')]
+      .find((candidate) => candidate.form === form && (candidate.type === 'submit' || candidate.type === 'image'))
+    if (button?.matches(':disabled')) return { notSubmitted: "The form's submit button is disabled, so the form was not submitted." }
+    if (button) button.click()
+    else form.requestSubmit()
+    return {}
+  }
+  const outcome = submit()
+  key('keyup', 0)
+  return outcome
+}
+
+/**
+ * Runs in the page: chooses the option with the given value, or else the given label or text, as input and change
+ * events. The option is chosen by its position, as several can share a value. An enabled option goes before a disabled
+ * one, and a disabled one is refused, as a person cannot choose it.
+ */
+export function chooseOptionInPage(element: HTMLSelectElement, value: string): ChosenOption | OptionRefusal {
+  const options = [...element.options]
+  const named = options.filter((option) => option.value === value)
+    .concat(options.filter((option) => option.value !== value && (option.label === value || option.text === value)))
+  const option = named.find((candidate) => !candidate.matches(':disabled'))
+  if (!option) return { refused: named.length ? 'disabled' : 'missing' }
+  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'selectedIndex')?.set?.call(element, options.indexOf(option))
+  element.dispatchEvent(new Event('input', { bubbles: true }))
+  element.dispatchEvent(new Event('change', { bubbles: true }))
+  return { value: option.value, label: option.label || option.text }
+}
+
+/**
  * Runs in the page: types the text into the field or editable region the target names, as input and change events,
- * and submits its form when asked. Native editability is checked before and after scrolling and focusing, and again
+ * and presses Enter to submit its form when asked. Native editability is checked before and after scrolling and focusing, and again
  * right before the write.
  */
 export function typeTargetInPage(
@@ -131,8 +189,9 @@ export function typeTargetInPage(
   editabilityFailure: EditabilityFailure,
   writeTypedText: WriteTypedText,
   heldText: HeldTextOf,
-  replaceEditableText: ReplaceEditableText
-): ({ ok: true; tag: string } & HeldText) | NativeEditabilityFailure | TypedTextRefusal {
+  replaceEditableText: ReplaceEditableText,
+  pressEnter: PressEnter
+): TypedResult | Promise<TypedResult> | NativeEditabilityFailure | TypedTextRefusal {
   const element = elementOf(target) as HTMLElement | null
   if (!element) throw new Error('Element not found. Take a fresh browser_snapshot and use its ref, or provide a CSS selector.')
   { const failure = editabilityFailure(element); if (failure) return failure }
@@ -157,24 +216,20 @@ export function typeTargetInPage(
   element.dispatchEvent(new Event('change', { bubbles: true }))
   // What the field holds once the page's own input and change handlers that run at once have formatted it.
   const held = heldText(element, value)
-  if (submit) {
-    const form = element.closest('form')
-    if (form && typeof form.requestSubmit === 'function') form.requestSubmit()
-    else element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }))
-  }
-  return { ok: true, tag: element.tagName.toLowerCase(), ...held }
+  const result = { ok: true as const, tag: element.tagName.toLowerCase(), ...held }
+  return submit ? pressEnter(element).then((outcome) => ({ ...result, ...outcome })) : result
 }
 
 /**
  * Runs in the page: chooses the option of the select element the target names whose value, label or text is the given
- * text, as input and change events. Native editability is checked before and after scrolling and focusing, and again
- * right before the write.
+ * text. Native editability is checked before and after scrolling and focusing.
  */
 export function selectTargetInPage(
   target: ActionTarget,
   value: string,
   elementOf: ElementOf,
-  editabilityFailure: EditabilityFailure
+  editabilityFailure: EditabilityFailure,
+  chooseOption: ChooseOption
 ): { ok: true; tag: 'select'; value: string; label: string } | NativeEditabilityFailure {
   const element = elementOf(target) as HTMLElement | null
   if (!element) throw new Error('Element not found. Take a fresh browser_snapshot and use its ref, or provide a CSS selector.')
@@ -183,14 +238,9 @@ export function selectTargetInPage(
   element.focus()
   { const failure = editabilityFailure(element); if (failure) return failure }
   if (!(element instanceof HTMLSelectElement)) throw new Error('Target is not a select element.')
-  const option = [...element.options].find((candidate) => candidate.value === value || candidate.label === value || candidate.text === value)
-  if (!option) throw new Error('Select option not found: ' + value)
-  const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set
-  { const failure = editabilityFailure(element); if (failure) return failure }
-  setter?.call(element, option.value)
-  element.dispatchEvent(new Event('input', { bubbles: true }))
-  element.dispatchEvent(new Event('change', { bubbles: true }))
-  return { ok: true, tag: 'select', value: option.value, label: option.label || option.text }
+  const chosen = chooseOption(element, value)
+  if ('refused' in chosen) throw new Error((chosen.refused === 'disabled' ? 'Select option is disabled: ' : 'Select option not found: ') + value)
+  return { ok: true, tag: 'select', ...chosen }
 }
 
 /**
@@ -356,7 +406,9 @@ export function targetStateInPage(target: ActionTarget, state: 'attached' | 'det
   if (attached) {
     const style = getComputedStyle(element)
     const rect = element.getBoundingClientRect()
-    visible = style.display !== 'none'
+    // Content of a closed details element still has a size.
+    visible = (typeof element.checkVisibility !== 'function' || element.checkVisibility())
+      && style.display !== 'none'
       && style.visibility !== 'hidden'
       && style.visibility !== 'collapse'
       && rect.width > 0
@@ -381,7 +433,8 @@ export function fillFormInPage(
   editabilityFailure: EditabilityFailure,
   writeTypedText: WriteTypedText,
   heldText: HeldTextOf,
-  replaceEditableText: ReplaceEditableText
+  replaceEditableText: ReplaceEditableText,
+  chooseOption: ChooseOption
 ): Record<string, unknown>[] | Record<string, unknown> {
   const results: Record<string, unknown>[] = []
   for (const [index, field] of fields.entries()) {
@@ -394,14 +447,9 @@ export function fillFormInPage(
       { const failure = editabilityFailure(element); if (failure) return failure }
       if (element instanceof HTMLSelectElement) {
         const value = String(field.value)
-        const option = [...element.options].find((candidate) => candidate.value === value || candidate.label === value || candidate.text === value)
-        if (!option) return { formField: 'option-not-found', option: value }
-        const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set
-        { const failure = editabilityFailure(element); if (failure) return failure }
-        setter?.call(element, option.value)
-        element.dispatchEvent(new Event('input', { bubbles: true }))
-        element.dispatchEvent(new Event('change', { bubbles: true }))
-        return { index, tag: 'select', value: option.value, label: option.label || option.text }
+        const chosen = chooseOption(element, value)
+        if ('refused' in chosen) return { formField: chosen.refused === 'disabled' ? 'option-disabled' : 'option-not-found', option: value }
+        return { index, tag: 'select', ...chosen }
       }
       if (element instanceof HTMLInputElement && (element.type === 'checkbox' || element.type === 'radio')) {
         const checked = typeof field.value === 'boolean' ? field.value : field.value === 'true'
