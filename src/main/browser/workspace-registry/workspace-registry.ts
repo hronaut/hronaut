@@ -1,4 +1,5 @@
 import type { BrowserSavedTabGroupState, BrowserSavedTabGroupTab, BrowserTabGroupColor, BrowserTabGroupState, BrowserWorkspaceContextClass, BrowserWorkspaceNavigationAuditEntry, BrowserWorkspaceNavigationPolicy } from '../../../shared/types.js'
+import { copyNavigationPolicy } from '../../../shared/workspace-navigation-policy.js'
 import { LocalizedError } from '../../localized-error.js'
 import type { OpenWorkspaceOperationAction, WorkspaceOperationAction } from '../workspace-operations/workspace-operations.js'
 
@@ -84,7 +85,7 @@ export class WorkspaceRegistry {
       savedAt: group.savedAt, hiddenFromSidebar: group.hiddenFromSidebar === true,
       deletionProtected: group.deletionProtected === true, agentAccess: group.agentAccess !== false,
       contextClass: group.contextClass, storageOriginCount: group.origins.length,
-      navigationPolicy: { mode: group.navigationPolicy.mode, rules: [...group.navigationPolicy.rules] },
+      navigationPolicy: copyNavigationPolicy(group.navigationPolicy),
       tabs: group.tabs.map(tab => ({ title: tab.title, url: tab.url, pinned: tab.pinned, ...(tab.label ? { label: tab.label } : {}) })) }
   }
   listArchived(): BrowserSavedTabGroupState[] {
@@ -181,7 +182,7 @@ export class WorkspaceRegistry {
     return { id: group.id, name: group.name, description: group.description, color: group.color,
       hiddenFromSidebar: group.hiddenFromSidebar === true, deletionProtected: group.deletionProtected === true,
       agentAccess: group.agentAccess !== false, contextClass: group.contextClass,
-      navigationPolicy: { mode: group.navigationPolicy.mode, rules: [...group.navigationPolicy.rules] } }
+      navigationPolicy: copyNavigationPolicy(group.navigationPolicy) }
   }
   /** Called after the host drains workspace operations and closes its tabs. */
   dispose(): void { this.active.clear(); this.archived.clear() }

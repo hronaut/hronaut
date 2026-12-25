@@ -733,7 +733,8 @@ export const zhCN: MessageSchema = {
     sourcePopup: '弹出式窗口',
     sourceHistory: '后退或前进',
     sourcePolicyChange: '策略更改',
-    sourceRestore: '会话恢复'
+    sourceRestore: '会话恢复',
+    sourceRequest: '页面请求'
   },
   workspaceEditor: {
     websitesListedHelp: '其他网站对你和智能体都会被阻止。',
@@ -816,7 +817,13 @@ export const zhCN: MessageSchema = {
     description: '说明',
     descriptionPlaceholder: '添加备注。智能体选择工作区时会读取。',
     color: '颜色',
-    blockedAttempts: '已阻止的访问（{count}）',
+    blockedAttempts: '已阻止的访问和请求 ({count})',
+    blockRequests: '阻止向其他网站发送请求',
+    blockRequestsHelp: '页面仍可从任何网站加载数据，也可向任何网站发送数据。',
+    blockRequestsOnHelp: '页面只能与列表中的网站交换数据。请重新加载已打开的页面，使其完全生效。',
+    allowRequestsTo: '另外允许请求',
+    allowRequests: '允许',
+    allowRequestsToWebsite: '允许向 {website} 发送请求',
     auditError: '无法加载本地导航日志。',
     websites: '网站',
     selectAll: '全选',

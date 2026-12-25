@@ -1,33 +1,40 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import IconClose from '~icons/material-symbols/close-rounded'
 import type {
   BrowserWorkspaceNavigationAuditEntry,
-  BrowserWorkspaceNavigationAuditSource,
   BrowserWorkspaceNavigationPolicy,
   SupportedLocale
 } from '../../../../shared/types.js'
 import { formatDateTime } from '../../../../shared/format.js'
 import UiButton from '../../ui/UiButton.vue'
-import UiInput from '../../ui/UiInput.vue'
 import UiSegmentedControl from '../../ui/UiSegmentedControl.vue'
-import { vTooltip } from '../../ui/tooltip.js'
+import UiSwitch from '../../ui/UiSwitch.vue'
+import WorkspaceWebsiteList from './WorkspaceWebsiteList.vue'
 import { websiteLabel } from './website-rules.js'
 
-/** Which websites a workspace opens: any, or the ones on its list. */
+/** Which websites a workspace opens: any, or the ones on its list, and what their pages may request besides. */
 const props = defineProps<{
   mode: BrowserWorkspaceNavigationPolicy['mode']
   websites: string[]
+  /** Whether pages may only request from listed websites, and the ones they may request from besides `websites`. */
+  requestsBlocked: boolean
+  requestWebsites: string[]
   disabled: boolean
-  /** Visits the list stopped; none for a workspace that is not created yet. */
+  /** Visits and requests the list stopped; none for a workspace that is not created yet. */
   blocked: BrowserWorkspaceNavigationAuditEntry[]
   blockedFailed: boolean
 }>()
-const emit = defineEmits<{ any: []; limit: []; add: [text: string]; remove: [website: string] }>()
+const emit = defineEmits<{
+  any: []
+  limit: []
+  add: [text: string]
+  remove: [website: string]
+  blockRequests: [blocked: boolean]
+  addRequest: [text: string]
+  removeRequest: [website: string]
+}>()
 const { t, locale } = useI18n({ useScope: 'global' })
-const typed = ref('')
-const list = ref<HTMLElement | null>(null)
 const limited = computed(() => props.mode === 'restricted')
 const help = computed(() => {
   if (!limited.value) return t('workspaceEditor.websitesAnyHelp')
@@ -40,25 +47,10 @@ function choose(value: string): void {
   else emit('any')
 }
 
-/** A pasted list has a website per line; the field would join its lines into one. */
-function paste(event: ClipboardEvent): void {
-  const text = event.clipboardData?.getData('text/plain') ?? ''
-  if (!/[\r\n]/.test(text.trim())) return
-  event.preventDefault()
-  emit('add', text)
-}
-
-function add(): void {
-  if (!typed.value.trim()) return
-  emit('add', typed.value)
-  typed.value = ''
-}
-
-/** Removing a website removes its button too, so the focus moves on to the field beside the list. */
-async function remove(website: string): Promise<void> {
-  emit('remove', website)
-  await nextTick()
-  list.value?.querySelector<HTMLInputElement>('#workspace-add-website')?.focus()
+/** A blocked request can be allowed from here, unless its website is listed since. */
+function canAllow(entry: BrowserWorkspaceNavigationAuditEntry): boolean {
+  return entry.source === 'request' && props.requestsBlocked && !props.requestWebsites.includes(entry.targetOrigin)
+    && !props.websites.includes(entry.targetOrigin)
 }
 
 function reasonLabel(reason: BrowserWorkspaceNavigationAuditEntry['reason']): string {
@@ -68,13 +60,14 @@ function reasonLabel(reason: BrowserWorkspaceNavigationAuditEntry['reason']): st
   return t('workspaceNavigationAudit.reasonNoMatch')
 }
 
-function sourceLabel(source: BrowserWorkspaceNavigationAuditSource): string {
+function sourceLabel(source: BrowserWorkspaceNavigationAuditEntry['source']): string {
   if (source === 'direct') return t('workspaceNavigationAudit.sourceDirect')
   if (source === 'page') return t('workspaceNavigationAudit.sourcePage')
   if (source === 'redirect') return t('workspaceNavigationAudit.sourceRedirect')
   if (source === 'popup') return t('workspaceNavigationAudit.sourcePopup')
   if (source === 'history') return t('workspaceNavigationAudit.sourceHistory')
   if (source === 'policy-change') return t('workspaceNavigationAudit.sourcePolicyChange')
+  if (source === 'request') return t('workspaceNavigationAudit.sourceRequest')
   return t('workspaceNavigationAudit.sourceRestore')
 }
 </script>
@@ -87,21 +80,22 @@ function sourceLabel(source: BrowserWorkspaceNavigationAuditSource): string {
       :options="[{ value: 'unrestricted', label: t('workspaceEditor.websitesAny') }, { value: 'restricted', label: t('workspaceEditor.websitesListed') }]"
       @update:model-value="choose"
     />
-    <div v-if="limited" ref="list" class="workspace-websites__list">
-      <span v-for="website in websites" :key="website" class="workspace-website">
-        {{ websiteLabel(website) }}
-        <UiButton
-          appearance="application" :disabled="disabled || websites.length === 1"
-          :aria-label="t('workspaceEditor.removeWebsite', { website: websiteLabel(website) })"
-          v-tooltip="websites.length === 1 ? t('workspaceEditor.lastWebsite') : undefined" @click="remove(website)"
-        ><IconClose aria-hidden="true" /></UiButton>
-      </span>
-      <UiInput
-        id="workspace-add-website" v-model="typed" autocomplete="off" spellcheck="false" :disabled="disabled"
-        :aria-label="t('workspaceEditor.addWebsite')" :placeholder="t('workspaceEditor.addWebsite')"
-        v-tooltip="t('workspaceEditor.addWebsiteHelp')" @paste="paste" @keydown.enter.prevent="add" @change="add"
+    <WorkspaceWebsiteList
+      v-if="limited" :websites="websites" :disabled="disabled" field-id="workspace-add-website"
+      :add-label="t('workspaceEditor.addWebsite')" :last-stays="t('workspaceEditor.lastWebsite')"
+      @add="emit('add', $event)" @remove="emit('remove', $event)"
+    />
+    <template v-if="limited && websites.length">
+      <UiSwitch
+        class="workspace-websites__requests" :model-value="requestsBlocked" :label="t('workspaceEditor.blockRequests')"
+        :description="t(requestsBlocked ? 'workspaceEditor.blockRequestsOnHelp' : 'workspaceEditor.blockRequestsHelp')" :disabled="disabled"
+        @update:model-value="emit('blockRequests', $event)"
       />
-    </div>
+      <WorkspaceWebsiteList
+        v-if="requestsBlocked" :websites="requestWebsites" :disabled="disabled" field-id="workspace-add-request-website"
+        :add-label="t('workspaceEditor.allowRequestsTo')" @add="emit('addRequest', $event)" @remove="emit('removeRequest', $event)"
+      />
+    </template>
     <p v-if="blockedFailed" class="workspace-websites__failed">{{ t('workspaceEditor.auditError') }}</p>
     <details v-else-if="blocked.length" class="workspace-navigation-audit">
       <summary>{{ t('workspaceEditor.blockedAttempts', { count: blocked.length }) }}</summary>
@@ -109,6 +103,10 @@ function sourceLabel(source: BrowserWorkspaceNavigationAuditSource): string {
         <li v-for="entry in blocked" :key="entry.id">
           <strong>{{ entry.targetOrigin }}</strong>
           <span>{{ formatDateTime(locale as SupportedLocale, entry.timestamp) }} · {{ reasonLabel(entry.reason) }} · {{ sourceLabel(entry.source) }}</span>
+          <UiButton
+            v-if="canAllow(entry)" :disabled="disabled" :aria-label="t('workspaceEditor.allowRequestsToWebsite', { website: websiteLabel(entry.targetOrigin) })"
+            @click="emit('addRequest', entry.targetOrigin)"
+          >{{ t('workspaceEditor.allowRequests') }}</UiButton>
         </li>
       </ol>
     </details>

@@ -7,6 +7,7 @@ import type { Browser } from '../browser.js'
 import { getTab } from '../browser-core.js'
 import { closeTabLeftEmptyByDownload } from '../download-tab-close/download-tab-close.js'
 import { installSessionHooks } from '../session-hooks/session-hooks.js'
+import { applyWorkspaceRequestBlock } from '../workspace-request-block/workspace-request-block.js'
 import { workspaceObservationGeneration } from '../workspace-continuity/workspace-continuity.js'
 import { workspaceSession } from '../workspace-data/workspace-data.js'
 import { workspaceNavigationAllowed } from '../workspace-navigation/workspace-navigation.js'
@@ -64,6 +65,7 @@ export function createDownloadsController(browser: Browser): BrowserDownloadsCon
       const browserSession = workspaceSession(browser, workspaceId)
       // A workspace whose pages are all asleep may not have hooked its session yet, so its downloads are tracked first.
       installSessionHooks(browser, browserSession)
+      applyWorkspaceRequestBlock(browser, workspaceId, browserSession)
       return browserSession
     },
     allowsAddress: (workspaceId, url, source) => browser.mcpTabGroups.has(workspaceId) && workspaceNavigationAllowed(browser, workspaceId, url, source),

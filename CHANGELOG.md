@@ -6,6 +6,7 @@ All notable changes to Hronaut are documented in this file.
 
 ### Added
 
+- **Block requests to other websites** in a workspace limited to **Only these** websites: its pages can no longer load from or send to any other website in the background. You can allow more websites for requests alone, and see and allow what was blocked.
 - **Protect from Deletion** in a workspace's right-click menu, which shows why **Delete Workspace** is off and turns it on.
 - **Put Tabs to Sleep** and **Wake Tabs** in the right-click menu of several selected tabs.
 - Console, `browser_console` and debug reports show what a page logs in objects, such as `{status: 500, body: Object}`, where they said `[object Object]`. Values under names such as `token` or `password` are left out.

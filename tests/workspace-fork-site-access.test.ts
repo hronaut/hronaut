@@ -72,6 +72,22 @@ describe('Site access of a workspace copy', () => {
   })
 })
 
+describe('request blocking of a workspace copy', () => {
+  const source = { ...listed('https://app.example', 'https://docs.example'), requests: ['https://cdn.example'] }
+
+  it('stays on, with the source\'s allowed requests unless fewer are chosen', async () => {
+    await expect(copyWorkspace(source, listed('https://app.example')))
+      .resolves.toMatchObject({ policy: { ...listed('https://app.example'), requests: ['https://cdn.example'] } })
+    const fewer = { ...listed('https://app.example'), requests: ['https://docs.example'] }
+    await expect(copyWorkspace(source, fewer)).resolves.toMatchObject({ policy: fewer })
+  })
+
+  it('refuses a website the source\'s pages may not request from', async () => {
+    const outcome = await copyWorkspace(source, { ...listed('https://app.example'), requests: ['https://other.example'] })
+    expect((outcome.refused as InstanceType<typeof LocalizedError>).key).toBe('appErrors.workspace.forkSiteAccess')
+  })
+})
+
 describe('Site access of a public observer', () => {
   it('refuses a subdomain wildcard as the one origin of a public observer', async () => {
     const workspaces = new Map<string, unknown>()

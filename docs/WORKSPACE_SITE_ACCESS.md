@@ -19,6 +19,25 @@ The main process applies the same parsed policy to direct toolbar and MCP naviga
 
 Blocked direct requests return an origin-only error. Page-driven attempts remain on the current page. Hronaut keeps at most 50 local audit entries per workspace with the target origin, decision reason, source, and time; it never stores the denied path, query, fragment, or embedded credential. The log is available only through trusted Hronaut chrome and follows the workspace through archive, restore, and restart.
 
+## Blocking requests to other websites
+
+**Only these** alone limits which pages open: an open page can still load from, and send to, any website. Turn on **Block requests to other websites** under the list to stop that too. Then the workspace's pages, frames, workers and service workers reach only the listed websites and those added under **Also allow requests to**, which takes the same rules. Those extra websites serve requests, such as fonts, scripts or a sign-in frame; the workspace still does not open them as pages.
+
+- Hronaut's main process checks every HTTP and WebSocket request before it is sent, and again for each address a redirect goes on to. A refused request fails with `ERR_BLOCKED_BY_CLIENT`, which agents see in the page's network requests.
+- WebRTC and WebTransport do not pass that check. Hronaut adds a `Connection-Allowlist` header to every document, by which Chromium refuses WebRTC altogether and WebTransport to websites that are not listed. The header is a draft standard, and it applies once a page is loaded, so reload pages that were open when you turned the block on. A connection that was already open stays until then.
+- **Blocked visits and requests** names each website once, with **Allow** to add it to the list. In a full log, requests never push out a blocked visit.
+- A copy of the workspace keeps the block, and its pages can reach no website that the source's pages cannot.
+- Each request of such a workspace waits for the main process, so pages can load a little slower. Other workspaces are not affected.
+
 ## Security boundary
 
-Site access is a navigation guard, not a network firewall. An allowed page can still fetch resources from other origins, submit background requests, load subresources and frames, or communicate with services permitted by the operating system and network. Use operating-system, container, proxy, or network controls when an agent requires transport-level isolation. Review allowed pages and wildcard scope before reusing an authenticated workspace.
+Without **Block requests to other websites**, Site access is a navigation guard: an allowed page can still fetch resources from other origins, submit background requests, and load subresources and frames.
+
+With it, the limit is held by the browser, not by the operating system. Know what remains:
+
+- A listed website can pass data on to any other, so list only the ones you trust with what the workspace is signed in to.
+- Looking up a host name is not a request. A page may still cause DNS lookups of other names.
+- A page that a website's service worker makes up by itself has no response of its own to carry the header, so WebRTC can work there.
+- Hronaut itself, such as its update check, is not part of the workspace and is not limited by it.
+
+Use operating-system, container, proxy, or network controls when an agent requires transport-level isolation. Review allowed pages and wildcard scope before reusing an authenticated workspace.

@@ -733,7 +733,8 @@ export const plPL: MessageSchema = {
     sourcePopup: 'wyskakujące okno',
     sourceHistory: 'wstecz lub dalej',
     sourcePolicyChange: 'zmiana zasad',
-    sourceRestore: 'przywrócenie sesji'
+    sourceRestore: 'przywrócenie sesji',
+    sourceRequest: 'żądanie ze strony'
   },
   workspaceEditor: {
     websitesListedHelp: 'Wszystko inne jest zablokowane, dla Ciebie i dla agentów.',
@@ -816,7 +817,13 @@ export const plPL: MessageSchema = {
     description: 'Opis',
     descriptionPlaceholder: 'Dodaj notatkę. Agenci czytają ją, gdy wybierają obszar roboczy.',
     color: 'Kolor',
-    blockedAttempts: 'Zablokowane wejścia ({count})',
+    blockedAttempts: 'Zablokowane wizyty i żądania ({count})',
+    blockRequests: 'Blokuj żądania do innych witryn',
+    blockRequestsHelp: 'Strony nadal mogą pobierać dane z dowolnej witryny i je tam wysyłać.',
+    blockRequestsOnHelp: 'Strony wymieniają dane tylko z witrynami z listy. Odśwież otwarte strony, aby blokada działała w pełni.',
+    allowRequestsTo: 'Zezwól też na żądania do',
+    allowRequests: 'Zezwól',
+    allowRequestsToWebsite: 'Zezwól na żądania do {website}',
     auditError: 'Nie udało się załadować lokalnego dziennika nawigacji.',
     websites: 'Witryny',
     selectAll: 'Zaznacz wszystko',

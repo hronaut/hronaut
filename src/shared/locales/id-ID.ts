@@ -733,7 +733,8 @@ export const idID: MessageSchema = {
     sourcePopup: 'pop-up',
     sourceHistory: 'kembali atau maju',
     sourcePolicyChange: 'perubahan kebijakan',
-    sourceRestore: 'pemulihan sesi'
+    sourceRestore: 'pemulihan sesi',
+    sourceRequest: 'permintaan dari halaman'
   },
   workspaceEditor: {
     websitesListedHelp: 'Selain itu diblokir, untuk Anda dan untuk agen.',
@@ -816,7 +817,13 @@ export const idID: MessageSchema = {
     description: 'Deskripsi',
     descriptionPlaceholder: 'Tambahkan catatan. Agen membacanya saat memilih ruang kerja.',
     color: 'Warna',
-    blockedAttempts: 'Kunjungan yang diblokir ({count})',
+    blockedAttempts: 'Kunjungan dan permintaan yang diblokir ({count})',
+    blockRequests: 'Blokir permintaan ke situs web lain',
+    blockRequestsHelp: 'Halaman masih dapat memuat data dari dan mengirim data ke situs web mana pun.',
+    blockRequestsOnHelp: 'Halaman hanya bertukar data dengan situs web dalam daftar. Muat ulang halaman yang terbuka agar berlaku sepenuhnya.',
+    allowRequestsTo: 'Izinkan juga permintaan ke',
+    allowRequests: 'Izinkan',
+    allowRequestsToWebsite: 'Izinkan permintaan ke {website}',
     auditError: 'Log navigasi lokal tidak dapat dimuat.',
     websites: 'Situs',
     selectAll: 'Pilih semua',

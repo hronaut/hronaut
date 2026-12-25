@@ -221,7 +221,8 @@ function persistedWorkspaceNavigationAudit(value: unknown): BrowserWorkspaceNavi
         && candidate.source !== 'popup'
         && candidate.source !== 'history'
         && candidate.source !== 'policy-change'
-        && candidate.source !== 'restore')) {
+        && candidate.source !== 'restore'
+        && candidate.source !== 'request')) {
       throw new TypeError('Workspace navigation audit entry is invalid.')
     }
     const targetOrigin = candidate.targetOrigin

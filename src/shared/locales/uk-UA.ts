@@ -733,7 +733,8 @@ export const ukUA: MessageSchema = {
     sourcePopup: 'спливне вікно',
     sourceHistory: 'назад або вперед',
     sourcePolicyChange: 'зміна політики',
-    sourceRestore: 'відновлення сесії'
+    sourceRestore: 'відновлення сесії',
+    sourceRequest: 'запит зі сторінки'
   },
   workspaceEditor: {
     websitesListedHelp: 'Усе інше заблоковано і для вас, і для агентів.',
@@ -816,7 +817,13 @@ export const ukUA: MessageSchema = {
     description: 'Опис',
     descriptionPlaceholder: 'Додайте нотатку. Агенти читають її, коли вибирають простір.',
     color: 'Колір',
-    blockedAttempts: 'Заблоковані переходи ({count})',
+    blockedAttempts: 'Заблоковані переходи та запити ({count})',
+    blockRequests: 'Блокувати запити до інших сайтів',
+    blockRequestsHelp: 'Сторінки поки що можуть завантажувати дані з будь-яких сайтів і надсилати їх туди.',
+    blockRequestsOnHelp: 'Сторінки обмінюються даними лише з сайтами зі списку. Щоб заборона діяла повністю, оновіть відкриті сторінки.',
+    allowRequestsTo: 'Дозволити запити ще й до',
+    allowRequests: 'Дозволити',
+    allowRequestsToWebsite: 'Дозволити запити до {website}',
     auditError: 'Не вдалося завантажити локальний журнал переходів.',
     websites: 'Вебсайти',
     selectAll: 'Вибрати всі',

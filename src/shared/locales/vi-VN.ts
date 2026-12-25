@@ -733,7 +733,8 @@ export const viVN: MessageSchema = {
     sourcePopup: 'cửa sổ bật lên',
     sourceHistory: 'quay lại hoặc tiến tới',
     sourcePolicyChange: 'thay đổi chính sách',
-    sourceRestore: 'khôi phục phiên'
+    sourceRestore: 'khôi phục phiên',
+    sourceRequest: 'yêu cầu từ trang'
   },
   workspaceEditor: {
     websitesListedHelp: 'Mọi trang khác đều bị chặn, với cả bạn và tác nhân.',
@@ -816,7 +817,13 @@ export const viVN: MessageSchema = {
     description: 'Mô tả',
     descriptionPlaceholder: 'Thêm ghi chú. Tác nhân đọc nó khi chọn không gian làm việc.',
     color: 'Màu',
-    blockedAttempts: 'Lượt truy cập bị chặn ({count})',
+    blockedAttempts: 'Lượt truy cập và yêu cầu bị chặn ({count})',
+    blockRequests: 'Chặn yêu cầu đến các trang web khác',
+    blockRequestsHelp: 'Các trang vẫn có thể tải dữ liệu từ và gửi dữ liệu đến mọi trang web.',
+    blockRequestsOnHelp: 'Các trang chỉ trao đổi dữ liệu với những trang web trong danh sách. Hãy tải lại các trang đang mở để áp dụng đầy đủ.',
+    allowRequestsTo: 'Cho phép cả yêu cầu đến',
+    allowRequests: 'Cho phép',
+    allowRequestsToWebsite: 'Cho phép yêu cầu đến {website}',
     auditError: 'Không thể tải nhật ký điều hướng cục bộ.',
     websites: 'Trang web',
     selectAll: 'Chọn tất cả',
