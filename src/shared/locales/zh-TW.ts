@@ -733,7 +733,8 @@ export const zhTW: MessageSchema = {
     sourcePopup: '彈出式視窗',
     sourceHistory: '上一頁或下一頁',
     sourcePolicyChange: '政策變更',
-    sourceRestore: '工作階段還原'
+    sourceRestore: '工作階段還原',
+    sourceRequest: '頁面要求'
   },
   workspaceEditor: {
     websitesListedHelp: '其他網站對你和代理程式都會被封鎖。',
@@ -816,7 +817,13 @@ export const zhTW: MessageSchema = {
     description: '說明',
     descriptionPlaceholder: '新增備註。代理程式選擇工作區時會讀取。',
     color: '顏色',
-    blockedAttempts: '已封鎖的造訪（{count}）',
+    blockedAttempts: '已封鎖的造訪和要求 ({count})',
+    blockRequests: '封鎖對其他網站的要求',
+    blockRequestsHelp: '頁面仍可從任何網站載入資料，也可將資料傳送到任何網站。',
+    blockRequestsOnHelp: '頁面只能與清單中的網站交換資料。請重新載入已開啟的頁面，使其完全生效。',
+    allowRequestsTo: '另外允許要求',
+    allowRequests: '允許',
+    allowRequestsToWebsite: '允許對 {website} 的要求',
     auditError: '無法載入本機導覽記錄。',
     websites: '網站',
     selectAll: '全選',

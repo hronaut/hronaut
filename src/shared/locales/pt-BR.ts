@@ -733,7 +733,8 @@ export const ptBR: MessageSchema = {
     sourcePopup: 'pop-up',
     sourceHistory: 'voltar ou avançar',
     sourcePolicyChange: 'mudança de política',
-    sourceRestore: 'restauração de sessão'
+    sourceRestore: 'restauração de sessão',
+    sourceRequest: 'solicitação de uma página'
   },
   workspaceEditor: {
     websitesListedHelp: 'Todo o resto é bloqueado, para você e para os agentes.',
@@ -816,7 +817,13 @@ export const ptBR: MessageSchema = {
     description: 'Descrição',
     descriptionPlaceholder: 'Adicione uma nota. Os agentes a leem ao escolher um espaço de trabalho.',
     color: 'Cor',
-    blockedAttempts: 'Visitas bloqueadas ({count})',
+    blockedAttempts: 'Visitas e solicitações bloqueadas ({count})',
+    blockRequests: 'Bloquear solicitações a outros sites',
+    blockRequestsHelp: 'As páginas ainda podem carregar dados de qualquer site e enviá-los a qualquer um.',
+    blockRequestsOnHelp: 'As páginas só trocam dados com os sites da lista. Recarregue as páginas abertas para aplicar isso por completo.',
+    allowRequestsTo: 'Permitir também solicitações a',
+    allowRequests: 'Permitir',
+    allowRequestsToWebsite: 'Permitir solicitações a {website}',
     auditError: 'Não foi possível carregar o registro local de navegação.',
     websites: 'Sites',
     selectAll: 'Selecionar tudo',

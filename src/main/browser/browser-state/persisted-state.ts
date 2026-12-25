@@ -1,6 +1,7 @@
 import { continuityOf } from '../workspace-continuity/continuity-state.js'
 import type { BrowserPageProblem } from '../../../shared/types.js'
 import type { BrowserElementComment } from '../../../shared/types/element-comments.js'
+import { copyNavigationPolicy } from '../../../shared/workspace-navigation-policy.js'
 import type { Browser } from '../browser.js'
 import { orderedTabs } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
@@ -130,10 +131,7 @@ export function persistedState(browser: Browser): PersistedBrowserState {
       contextClass: group.contextClass,
       storageId: group.storageId,
       origins: [...group.origins],
-      navigationPolicy: {
-        mode: group.navigationPolicy.mode,
-        rules: [...group.navigationPolicy.rules]
-      },
+      navigationPolicy: copyNavigationPolicy(group.navigationPolicy),
       navigationAudit: group.navigationAudit.map((entry) => ({ ...entry })),
       tabs: group.tabs.map((tab) => ({ ...tab })),
       ...(group.shownTabIndex !== undefined ? { shownTabIndex: group.shownTabIndex } : {})

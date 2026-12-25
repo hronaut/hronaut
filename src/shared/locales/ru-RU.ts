@@ -733,7 +733,8 @@ export const ruRU: MessageSchema = {
     sourcePopup: 'всплывающее окно',
     sourceHistory: 'назад или вперёд',
     sourcePolicyChange: 'изменение политики',
-    sourceRestore: 'восстановление сеанса'
+    sourceRestore: 'восстановление сеанса',
+    sourceRequest: 'запрос со страницы'
   },
   workspaceEditor: {
     websitesListedHelp: 'Всё остальное заблокировано и для вас, и для агентов.',
@@ -816,7 +817,13 @@ export const ruRU: MessageSchema = {
     description: 'Описание',
     descriptionPlaceholder: 'Добавьте заметку. Агенты читают её, когда выбирают пространство.',
     color: 'Цвет',
-    blockedAttempts: 'Заблокированные переходы ({count})',
+    blockedAttempts: 'Заблокированные переходы и запросы ({count})',
+    blockRequests: 'Блокировать запросы к другим сайтам',
+    blockRequestsHelp: 'Страницы пока могут загружать данные с любых сайтов и отправлять их туда.',
+    blockRequestsOnHelp: 'Страницы обмениваются данными только с сайтами из списка. Чтобы запрет действовал полностью, обновите открытые страницы.',
+    allowRequestsTo: 'Разрешить запросы ещё и к',
+    allowRequests: 'Разрешить',
+    allowRequestsToWebsite: 'Разрешить запросы к {website}',
     auditError: 'Не удалось загрузить локальный журнал переходов.',
     websites: 'Веб-сайты',
     selectAll: 'Выбрать все',

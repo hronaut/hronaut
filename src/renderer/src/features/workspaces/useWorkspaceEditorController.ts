@@ -12,6 +12,7 @@ import type {
 import { MAX_ARCHIVED_WORKSPACES } from '../../../../shared/undo.js'
 import { splitConfirmation, type Confirmation } from '../../../../shared/confirmation.js'
 import { suggestWorkspaceName } from '../../workspace-names.js'
+import { copyNavigationPolicy } from '../../../../shared/workspace-navigation-policy.js'
 import { websiteRules } from './website-rules.js'
 import { createWorkspaceSiteLoader } from './useWorkspaceSiteLoader.js'
 import { friendlyUiError } from '../../composables/useAppToastController.js'
@@ -74,6 +75,8 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
   const actionState = ref<'idle' | 'saving' | 'closing'>('idle')
   const navigationMode = ref<BrowserWorkspaceNavigationPolicy['mode']>('unrestricted')
   const websites = ref<string[]>([])
+  const requestsBlocked = ref(false)
+  const requestWebsites = ref<string[]>([])
   const navigationAudit = ref<BrowserWorkspaceNavigationAuditEntry[]>([])
   const navigationAuditState = ref<'idle' | 'loading' | 'error'>('idle')
   const siteLoader = createWorkspaceSiteLoader((id) => options.browser.listWorkspaceSites(id))
@@ -262,6 +265,8 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
     agentAccess.value = true
     navigationMode.value = 'unrestricted'
     websites.value = []
+    requestsBlocked.value = false
+    requestWebsites.value = []
     navigationAudit.value = []
     navigationAuditState.value = 'idle'
     error.value = ''
@@ -322,7 +327,7 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
 
   function navigationPolicy(): BrowserWorkspaceNavigationPolicy {
     return navigationMode.value === 'restricted'
-      ? { mode: 'restricted', rules: [...websites.value] }
+      ? { mode: 'restricted', rules: [...websites.value], ...(requestsBlocked.value ? { requests: [...requestWebsites.value] } : {}) }
       : { mode: 'unrestricted', rules: [] }
   }
 
@@ -346,9 +351,12 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
     agentAccess.value = next.agentAccess
   }
 
-  function showPolicy(policy: BrowserWorkspaceNavigationPolicy): void {
+  /** Shows a saved policy. A list of allowed requests turned off just now can stay, so turning it on again brings it back. */
+  function showPolicy(policy: BrowserWorkspaceNavigationPolicy, keepRequestWebsites = false): void {
     navigationMode.value = policy.mode
     websites.value = [...policy.rules]
+    requestsBlocked.value = policy.requests !== undefined
+    if (policy.requests || !keepRequestWebsites) requestWebsites.value = [...policy.requests ?? []]
   }
 
   function showSaved(group: BrowserTabGroupState): void {
@@ -360,7 +368,7 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
       deletionProtected: group.deletionProtected === true,
       agentAccess: group.agentAccess !== false
     }
-    savedPolicy = { mode: group.navigationPolicy.mode, rules: [...group.navigationPolicy.rules] }
+    savedPolicy = copyNavigationPolicy(group.navigationPolicy)
     showDetails(saved)
     showPolicy(savedPolicy)
   }
@@ -412,9 +420,9 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
     const changedMeanwhile = JSON.stringify(navigationPolicy()) !== JSON.stringify(policy)
     if (taken) {
       const now = taken.mcpTabGroups.find(group => group.id === id)?.navigationPolicy ?? policy
-      savedPolicy = { mode: now.mode, rules: [...now.rules] }
+      savedPolicy = copyNavigationPolicy(now)
       // The list stays in the editor while any website can open, so choosing it again brings it back.
-      if (!changedMeanwhile && now.mode === 'restricted') showPolicy(savedPolicy)
+      if (!changedMeanwhile && now.mode === 'restricted') showPolicy(savedPolicy, true)
       return accepted
     }
     if (!changedMeanwhile) showPolicy(savedPolicy)
@@ -451,6 +459,18 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
 
   function removeWebsite(website: string): void {
     websites.value = websites.value.filter(candidate => candidate !== website)
+  }
+
+  function blockRequests(blocked: boolean): void {
+    requestsBlocked.value = blocked
+  }
+
+  function addRequestWebsites(text: string): void {
+    requestWebsites.value = [...new Set([...requestWebsites.value, ...websiteRules(text)])]
+  }
+
+  function removeRequestWebsite(website: string): void {
+    requestWebsites.value = requestWebsites.value.filter(candidate => candidate !== website)
   }
 
   async function create(): Promise<void> {
@@ -626,6 +646,8 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
     actionState,
     navigationMode,
     websites,
+    requestsBlocked,
+    requestWebsites,
     websitesMissing,
     changesSaved,
     navigationAudit,
@@ -643,6 +665,9 @@ export function useWorkspaceEditorController(options: WorkspaceEditorControllerO
     limitWebsites,
     addWebsites,
     removeWebsite,
+    blockRequests,
+    addRequestWebsites,
+    removeRequestWebsite,
     transferStorage,
     reloadTabs,
     closeWorkspace,

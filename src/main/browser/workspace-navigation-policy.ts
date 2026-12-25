@@ -129,6 +129,17 @@ export function canonicalizeWorkspaceNavigationRule(input: string): string {
   return url.origin
 }
 
+function assertRuleList(value: unknown): asserts value is string[] {
+  if (!Array.isArray(value) || value.length > MAX_RULES || value.some((rule) => typeof rule !== 'string')) {
+    throw new LocalizedError('appErrors.siteAccess.tooManyRules', { max: MAX_RULES })
+  }
+}
+
+function canonicalRules(value: unknown): string[] {
+  assertRuleList(value)
+  return [...new Set(value.map(canonicalizeWorkspaceNavigationRule))]
+}
+
 export function normalizeWorkspaceNavigationPolicy(value: unknown): BrowserWorkspaceNavigationPolicy {
   if (value === undefined) return { ...DEFAULT_POLICY }
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -138,12 +149,12 @@ export function normalizeWorkspaceNavigationPolicy(value: unknown): BrowserWorks
   if (candidate.mode !== 'unrestricted' && candidate.mode !== 'restricted') {
     throw new TypeError('Workspace navigation policy mode is invalid.')
   }
-  if (!Array.isArray(candidate.rules) || candidate.rules.length > MAX_RULES || candidate.rules.some((rule) => typeof rule !== 'string')) {
-    throw new LocalizedError('appErrors.siteAccess.tooManyRules', { max: MAX_RULES })
+  if (candidate.mode === 'unrestricted') {
+    assertRuleList(candidate.rules)
+    return { mode: 'unrestricted', rules: [] }
   }
-  if (candidate.mode === 'unrestricted') return { mode: 'unrestricted', rules: [] }
-  const rules = [...new Set(candidate.rules.map((rule) => canonicalizeWorkspaceNavigationRule(rule as string)))]
-  return { mode: 'restricted', rules }
+  const rules = canonicalRules(candidate.rules)
+  return { mode: 'restricted', rules, ...(candidate.requests === undefined ? {} : { requests: canonicalRules(candidate.requests) }) }
 }
 
 function parseNavigationTarget(value: string): NavigationTarget | null {
@@ -196,6 +207,25 @@ function wildcardRuleMatches(rule: string, target: NavigationTarget): boolean {
     && target.port === expectedPort
 }
 
+function matchingRule(rules: readonly string[], target: NavigationTarget): string | undefined {
+  return rules.find((rule) => rule === target.origin || wildcardRuleMatches(rule, target))
+}
+
+/**
+ * The website a network request goes to, as an HTTP(S) origin: a WebSocket's is the one its page would have. Undefined
+ * for an address that reaches no website, such as `blob:` or `data:`.
+ */
+export function workspaceRequestOrigin(url: string): string | undefined {
+  const parsed = URL.parse(url.replace(/^ws(?=s?:)/i, 'http'))
+  return parsed?.protocol === 'http:' || parsed?.protocol === 'https:' ? parsed.origin : undefined
+}
+
+/** Whether canonical rules list the website. Unlike a navigation's check, it reads no rule again, as pages request a lot. */
+export function workspaceRulesMatch(rules: readonly string[], origin: string): boolean {
+  const target = parseNavigationTarget(origin)
+  return target !== null && matchingRule(rules, target) !== undefined
+}
+
 export function evaluateWorkspaceNavigation(
   policyValue: BrowserWorkspaceNavigationPolicy,
   value: string
@@ -218,7 +248,7 @@ export function evaluateWorkspaceNavigation(
   if (policy.mode === 'unrestricted') {
     return { allowed: true, targetOrigin: target.origin, reason: 'unrestricted' }
   }
-  const matchedRule = policy.rules.find((rule) => rule === target.origin || wildcardRuleMatches(rule, target))
+  const matchedRule = matchingRule(policy.rules, target)
   return matchedRule
     ? { allowed: true, targetOrigin: target.origin, matchedRule, reason: 'matched' }
     : { allowed: false, targetOrigin: target.origin, reason: 'no-match' }

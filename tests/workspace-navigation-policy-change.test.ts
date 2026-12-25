@@ -21,6 +21,11 @@ vi.mock('../src/main/browser/tab-reopening/tab-reopening.js', async (importOrigi
     matches: (url: string) => boolean
   ) => browser.forgetWorkspaceClosedTabs(workspaceId, matches)
 }))
+// The workspace's session, on which a policy change also turns the request block on or off.
+vi.mock('../src/main/browser/workspace-data/workspace-data.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../src/main/browser/workspace-data/workspace-data.js')>(),
+  workspaceSession: () => ({ webRequest: { onBeforeRequest: () => undefined, onHeadersReceived: () => undefined } })
+}))
 
 const ALLOWED = 'https://allowed.example'
 const BLOCKED = 'https://blocked.example'

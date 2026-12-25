@@ -733,7 +733,8 @@ export const hiIN: MessageSchema = {
     sourcePopup: 'पॉप-अप',
     sourceHistory: 'पीछे या आगे',
     sourcePolicyChange: 'नीति में बदलाव',
-    sourceRestore: 'सेशन वापस लाना'
+    sourceRestore: 'सेशन वापस लाना',
+    sourceRequest: 'पेज का अनुरोध'
   },
   workspaceEditor: {
     websitesListedHelp: 'बाकी सब आपके और एजेंटों के लिए ब्लॉक है।',
@@ -816,7 +817,13 @@ export const hiIN: MessageSchema = {
     description: 'ब्यौरा',
     descriptionPlaceholder: 'नोट जोड़ें। वर्कस्पेस चुनते समय एजेंट इसे पढ़ते हैं।',
     color: 'रंग',
-    blockedAttempts: 'ब्लॉक की गई विज़िट ({count})',
+    blockedAttempts: 'ब्लॉक किए गए विज़िट और अनुरोध ({count})',
+    blockRequests: 'दूसरी वेबसाइटों के अनुरोध ब्लॉक करें',
+    blockRequestsHelp: 'पेज अब भी किसी भी वेबसाइट से डेटा लोड कर सकते हैं और उसे भेज सकते हैं।',
+    blockRequestsOnHelp: 'पेज सिर्फ़ सूची की वेबसाइटों से डेटा लेते और उन्हें भेजते हैं। इसे पूरी तरह लागू करने के लिए खुले पेज फिर से लोड करें।',
+    allowRequestsTo: 'इन्हें भी अनुरोध की अनुमति दें',
+    allowRequests: 'अनुमति दें',
+    allowRequestsToWebsite: '{website} के अनुरोधों को अनुमति दें',
     auditError: 'लोकल नेविगेशन लॉग लोड नहीं हो सका।',
     websites: 'वेबसाइटें',
     selectAll: 'सभी चुनें',

@@ -130,6 +130,11 @@ export interface BrowserPageLifecycleResult {
 export interface BrowserWorkspaceNavigationPolicy {
   mode: 'unrestricted' | 'restricted'
   rules: string[]
+  /**
+   * Present when a restricted workspace also blocks what its pages request from websites not listed: the websites they
+   * may request from besides `rules`. Absent, only navigation is limited.
+   */
+  requests?: string[]
 }
 
 export type BrowserWorkspaceContextClass = 'standard' | 'public-observer'
@@ -148,7 +153,8 @@ export interface BrowserWorkspaceNavigationAuditEntry {
   timestamp: string
   targetOrigin: string
   reason: 'credentials' | 'malformed' | 'unsupported-scheme' | 'no-match'
-  source: BrowserWorkspaceNavigationAuditSource
+  /** What led to the denial: a navigation, or `request` for one a page made to load or send something. */
+  source: BrowserWorkspaceNavigationAuditSource | 'request'
 }
 
 export interface BrowserTabGroupState {

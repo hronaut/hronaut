@@ -733,7 +733,8 @@ export const trTR: MessageSchema = {
     sourcePopup: 'pop-up',
     sourceHistory: 'geri veya ileri',
     sourcePolicyChange: 'politika değişikliği',
-    sourceRestore: 'oturum geri yükleme'
+    sourceRestore: 'oturum geri yükleme',
+    sourceRequest: 'bir sayfanın isteği'
   },
   workspaceEditor: {
     websitesListedHelp: 'Geri kalan her şey hem sizin hem aracılar için engellenir.',
@@ -816,7 +817,13 @@ export const trTR: MessageSchema = {
     description: 'Açıklama',
     descriptionPlaceholder: 'Not ekleyin. Aracılar çalışma alanı seçerken bunu okur.',
     color: 'Renk',
-    blockedAttempts: 'Engellenen ziyaretler ({count})',
+    blockedAttempts: 'Engellenen ziyaretler ve istekler ({count})',
+    blockRequests: 'Diğer web sitelerine istekleri engelle',
+    blockRequestsHelp: 'Sayfalar hâlâ her web sitesinden veri yükleyebilir ve her siteye veri gönderebilir.',
+    blockRequestsOnHelp: 'Sayfalar yalnızca listedeki web siteleriyle veri alışverişi yapar. Tam olarak uygulanması için açık sayfaları yeniden yükleyin.',
+    allowRequestsTo: 'Şuraya isteklere de izin ver',
+    allowRequests: 'İzin ver',
+    allowRequestsToWebsite: '{website} için isteklere izin ver',
     auditError: 'Yerel gezinme günlüğü yüklenemedi.',
     websites: 'Web siteleri',
     selectAll: 'Tümünü seç',

@@ -19,6 +19,8 @@ import { forgetWorkspaceClosedTabs } from '../tab-reopening/tab-reopening.js'
 import { findTab } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
 import { browserState, publishChange } from '../browser-state/browser-state.js'
+import { workspaceSession } from '../workspace-data/workspace-data.js'
+import { applyWorkspaceRequestBlock } from '../workspace-request-block/workspace-request-block.js'
 
 /** How many navigation denials one workspace's audit keeps; the oldest is dropped first. */
 const MAX_WORKSPACE_NAVIGATION_AUDIT_ENTRIES = 50
@@ -83,6 +85,7 @@ export async function updateWorkspaceNavigationPolicy(
   const policyChanged = JSON.stringify(policy) !== JSON.stringify(group.navigationPolicy)
   if (policyChanged) browser.inspectionPermissions.set(group, (browser.inspectionPermissions.get(group) ?? 0) + 1)
   group.navigationPolicy = policy
+  applyWorkspaceRequestBlock(browser, groupId, workspaceSession(browser, groupId))
   group.lastUsedAt = new Date().toISOString()
   forgetDeniedClosedTabs(browser, groupId)
   const failures: unknown[] = []

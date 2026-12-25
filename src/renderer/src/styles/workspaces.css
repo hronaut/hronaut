@@ -81,6 +81,7 @@
 .workspace-website svg { width: 15px; height: 15px; }
 .workspace-websites__list > .ui-control { width: 190px; min-height: 32px; padding: 4px 13px; border-style: dashed; border-color: var(--border); border-radius: var(--corner-pill); background: transparent; font-size: var(--type-small-size); }
 .workspace-websites__list > .ui-control:focus-visible { border-style: solid; border-color: var(--accent); }
+.workspace-websites__requests { position: relative; flex: 1 0 100%; }
 .workspace-websites__failed { flex: 1 0 100%; margin: 0; color: var(--muted); font-size: var(--type-small-size); }
 .workspace-navigation-audit { flex: 1 0 100%; color: var(--muted); font-size: var(--type-small-size); }
 .workspace-navigation-audit > summary { cursor: pointer; }

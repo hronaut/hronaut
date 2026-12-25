@@ -2,6 +2,7 @@ import type { BrowserTabGroupState } from '../../../shared/types.js'
 import type { BrowserTabGroupColor } from '../../../shared/tab-groups.js'
 import { normalizeWorkspaceDescription } from '../../../shared/workspace-description.js'
 import { givenWorkspaceName } from '../../../shared/plain-workspace-name.js'
+import { copyNavigationPolicy } from '../../../shared/workspace-navigation-policy.js'
 import { LocalizedError } from '../../localized-error.js'
 import { retireNetworkPriorityObservations } from '../network-recording.js'
 import type { Browser } from '../browser.js'
@@ -47,10 +48,7 @@ export function listMcpTabGroups(browser: Browser): BrowserTabGroupState[] {
     agentAccess: group.agentAccess !== false,
     contextClass: group.contextClass,
     storageOriginCount: group.origins.length,
-    navigationPolicy: {
-      mode: group.navigationPolicy.mode,
-      rules: [...group.navigationPolicy.rules]
-    },
+    navigationPolicy: copyNavigationPolicy(group.navigationPolicy),
     ...(group.pinnedAt ? { pinnedAt: group.pinnedAt } : {})
   }))
 }
@@ -119,10 +117,7 @@ export function requireMcpTabGroup(browser: Browser, groupId: string): BrowserTa
     agentAccess: group.agentAccess !== false,
     contextClass: group.contextClass,
     storageOriginCount: group.origins.length,
-    navigationPolicy: {
-      mode: group.navigationPolicy.mode,
-      rules: [...group.navigationPolicy.rules]
-    },
+    navigationPolicy: copyNavigationPolicy(group.navigationPolicy),
     ...(group.pinnedAt ? { pinnedAt: group.pinnedAt } : {})
   }
 }

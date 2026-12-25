@@ -733,7 +733,8 @@ export const koKR: MessageSchema = {
     sourcePopup: '팝업',
     sourceHistory: '뒤로 또는 앞으로',
     sourcePolicyChange: '정책 변경',
-    sourceRestore: '세션 복원'
+    sourceRestore: '세션 복원',
+    sourceRequest: '페이지의 요청'
   },
   workspaceEditor: {
     websitesListedHelp: '나머지는 나와 에이전트 모두에게 차단됩니다.',
@@ -816,7 +817,13 @@ export const koKR: MessageSchema = {
     description: '설명',
     descriptionPlaceholder: '메모를 추가하세요. 에이전트가 작업 공간을 고를 때 읽습니다.',
     color: '색상',
-    blockedAttempts: '차단된 방문 ({count})',
+    blockedAttempts: '차단된 방문 및 요청 ({count})',
+    blockRequests: '다른 웹사이트로 보내는 요청 차단',
+    blockRequestsHelp: '페이지가 여전히 모든 웹사이트와 데이터를 주고받을 수 있습니다.',
+    blockRequestsOnHelp: '페이지가 목록에 있는 웹사이트와만 데이터를 주고받습니다. 완전히 적용하려면 열린 페이지를 새로고침하세요.',
+    allowRequestsTo: '요청을 허용할 사이트 추가',
+    allowRequests: '허용',
+    allowRequestsToWebsite: '{website}에 대한 요청 허용',
     auditError: '로컬 탐색 로그를 불러올 수 없습니다.',
     websites: '웹사이트',
     selectAll: '모두 선택',

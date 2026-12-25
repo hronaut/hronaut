@@ -733,7 +733,8 @@ export const deDE: MessageSchema = {
     sourcePopup: 'Pop-up',
     sourceHistory: 'Zurück oder Vor',
     sourcePolicyChange: 'Richtlinienänderung',
-    sourceRestore: 'Sitzungswiederherstellung'
+    sourceRestore: 'Sitzungswiederherstellung',
+    sourceRequest: 'Anfrage einer Seite'
   },
   workspaceEditor: {
     websitesListedHelp: 'Alles andere ist blockiert, für Sie und für Agenten.',
@@ -816,7 +817,13 @@ export const deDE: MessageSchema = {
     description: 'Beschreibung',
     descriptionPlaceholder: 'Notiz hinzufügen. Agenten lesen sie bei der Wahl eines Arbeitsbereichs.',
     color: 'Farbe',
-    blockedAttempts: 'Blockierte Aufrufe ({count})',
+    blockedAttempts: 'Blockierte Aufrufe und Anfragen ({count})',
+    blockRequests: 'Anfragen an andere Websites blockieren',
+    blockRequestsHelp: 'Seiten können weiterhin Daten von jeder Website laden und an jede senden.',
+    blockRequestsOnHelp: 'Seiten laden und senden Daten nur über die aufgeführten Websites. Laden Sie offene Seiten neu, damit dies vollständig gilt.',
+    allowRequestsTo: 'Anfragen auch erlauben an',
+    allowRequests: 'Erlauben',
+    allowRequestsToWebsite: 'Anfragen an {website} erlauben',
     auditError: 'Das lokale Navigationsprotokoll konnte nicht geladen werden.',
     websites: 'Websites',
     selectAll: 'Alle auswählen',

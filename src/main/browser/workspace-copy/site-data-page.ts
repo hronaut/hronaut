@@ -17,6 +17,14 @@ async function withDeadline<T>(operation: Promise<T>, stage: string, timeoutMs =
   } finally { if (timer) clearTimeout(timer) }
 }
 
+/** The hidden pages open now, by the id of their contents. */
+const siteDataPages = new Set<number>()
+
+/** Whether these contents are a hidden page of Hronaut's own, whose requests are all answered here and reach no website. */
+export function isSiteDataPage(webContentsId: number | undefined): boolean {
+  return webContentsId !== undefined && siteDataPages.has(webContentsId)
+}
+
 /**
  * A hidden page of a workspace that stands in for its websites, to read and write what they keep. It answers every
  * address itself with an empty document, so no website is contacted and none of its scripts run.
@@ -24,6 +32,8 @@ async function withDeadline<T>(operation: Promise<T>, stage: string, timeoutMs =
 export class SiteDataPage {
   private readonly view: WebContentsView
   private readonly webContents: WebContents
+  /** Kept here, as destroyed contents no longer tell theirs. */
+  private readonly id: number
   private pendingRequest: { resolve: () => void; reject: (error: Error) => void; timer: NodeJS.Timeout } | null = null
 
   constructor(partition: string) {
@@ -39,6 +49,8 @@ export class SiteDataPage {
       }
     })
     this.webContents = this.view.webContents
+    this.id = this.webContents.id
+    siteDataPages.add(this.id)
     this.webContents.debugger.on('message', (_event, method, params) => {
       if (method !== 'Fetch.requestPaused') return
       const request = params as { requestId?: string }
@@ -105,6 +117,7 @@ export class SiteDataPage {
   }
 
   close(): void {
+    siteDataPages.delete(this.id)
     if (this.pendingRequest) {
       clearTimeout(this.pendingRequest.timer)
       this.pendingRequest.reject(new Error('Workspace storage transfer was canceled'))

@@ -733,7 +733,8 @@ export const jaJP: MessageSchema = {
     sourcePopup: 'ポップアップ',
     sourceHistory: '戻るまたは進む',
     sourcePolicyChange: 'ポリシーの変更',
-    sourceRestore: 'セッションの復元'
+    sourceRestore: 'セッションの復元',
+    sourceRequest: 'ページからのリクエスト'
   },
   workspaceEditor: {
     websitesListedHelp: 'それ以外は、あなたにもエージェントにもブロックされます。',
@@ -816,7 +817,13 @@ export const jaJP: MessageSchema = {
     description: '説明',
     descriptionPlaceholder: 'メモを追加します。エージェントがワークスペースを選ぶときに読みます。',
     color: '色',
-    blockedAttempts: 'ブロックしたアクセス ({count})',
+    blockedAttempts: 'ブロックしたアクセスとリクエスト ({count})',
+    blockRequests: 'ほかのウェブサイトへのリクエストをブロック',
+    blockRequestsHelp: 'ページは引き続き、どのウェブサイトともデータを送受信できます。',
+    blockRequestsOnHelp: 'ページは一覧のウェブサイトとだけデータを送受信します。完全に適用するには、開いているページを再読み込みしてください。',
+    allowRequestsTo: 'リクエストを許可するサイトを追加',
+    allowRequests: '許可',
+    allowRequestsToWebsite: '{website} へのリクエストを許可',
     auditError: 'ローカルのナビゲーション ログを読み込めませんでした。',
     websites: 'ウェブサイト',
     selectAll: 'すべて選択',

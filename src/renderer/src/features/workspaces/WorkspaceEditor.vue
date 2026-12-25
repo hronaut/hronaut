@@ -76,6 +76,8 @@ const {
   actionPending,
   navigationMode,
   websites,
+  requestsBlocked,
+  requestWebsites,
   navigationAudit,
   navigationAuditState,
   dismissBlocked,
@@ -90,6 +92,9 @@ const {
   limitWebsites,
   addWebsites,
   removeWebsite,
+  blockRequests,
+  addRequestWebsites,
+  removeRequestWebsite,
   transferStorage,
   reloadTabs,
   closeWorkspace,
@@ -363,9 +368,11 @@ onBeforeUnmount(dispose)
               />
             </section>
             <WorkspaceWebsites
-              :mode="navigationMode" :websites="websites" :disabled="dismissBlocked"
+              :mode="navigationMode" :websites="websites" :requests-blocked="requestsBlocked" :request-websites="requestWebsites" :disabled="dismissBlocked"
               :blocked="navigationAudit" :blocked-failed="navigationAuditState === 'error'"
               @any="chooseAnyWebsite" @limit="limitWebsites(); changed()" @add="addWebsites($event); changed()" @remove="removeWebsite($event); changed()"
+              @block-requests="blockRequests($event); changed()" @add-request="addRequestWebsites($event); changed()"
+              @remove-request="removeRequestWebsite($event); changed()"
             />
             <section v-if="mode === 'edit'" class="workspace-row" :aria-label="t('workspaceEditor.signIns')">
               <div class="workspace-row__copy"><strong>{{ t('workspaceEditor.signIns') }}</strong><small>{{ t('workspaceEditor.signInsHelp') }}</small></div>

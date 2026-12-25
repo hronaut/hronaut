@@ -48,7 +48,14 @@ function forkNavigationPolicy(
 ): BrowserWorkspaceNavigationPolicy {
   const inherited = normalizeWorkspaceNavigationPolicy(source.navigationPolicy)
   if (requested.mode === 'unrestricted') return inherited
-  if (inherited.mode === 'unrestricted' || requested.rules.every((rule) => inherited.rules.includes(rule))) return requested
+  if (inherited.mode === 'unrestricted') return requested
+  if (requested.rules.every((rule) => inherited.rules.includes(rule))) {
+    // A source that blocks requests keeps blocking them in the copy, for at most the websites it lets pages reach.
+    if (!inherited.requests) return requested
+    if (!requested.requests) return { ...requested, requests: inherited.requests }
+    const reachable = [...inherited.rules, ...inherited.requests]
+    if (requested.requests.every((rule) => reachable.includes(rule))) return requested
+  }
   throw new LocalizedError('appErrors.workspace.forkSiteAccess', { name: source.name })
 }
 

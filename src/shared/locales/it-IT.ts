@@ -733,7 +733,8 @@ export const itIT: MessageSchema = {
     sourcePopup: 'popup',
     sourceHistory: 'indietro o avanti',
     sourcePolicyChange: 'modifica dei criteri',
-    sourceRestore: 'ripristino della sessione'
+    sourceRestore: 'ripristino della sessione',
+    sourceRequest: 'richiesta di una pagina'
   },
   workspaceEditor: {
     websitesListedHelp: 'Tutto il resto è bloccato, per te e per gli agenti.',
@@ -816,7 +817,13 @@ export const itIT: MessageSchema = {
     description: 'Descrizione',
     descriptionPlaceholder: 'Aggiungi una nota. Gli agenti la leggono quando scelgono uno spazio di lavoro.',
     color: 'Colore',
-    blockedAttempts: 'Visite bloccate ({count})',
+    blockedAttempts: 'Visite e richieste bloccate ({count})',
+    blockRequests: 'Blocca le richieste ad altri siti web',
+    blockRequestsHelp: 'Le pagine possono ancora caricare dati da qualsiasi sito web e inviarli a qualsiasi sito.',
+    blockRequestsOnHelp: 'Le pagine scambiano dati solo con i siti web elencati. Ricarica le pagine aperte per applicarlo del tutto.',
+    allowRequestsTo: 'Consenti anche richieste a',
+    allowRequests: 'Consenti',
+    allowRequestsToWebsite: 'Consenti richieste a {website}',
     auditError: 'Impossibile caricare il registro di navigazione locale.',
     websites: 'Siti web',
     selectAll: 'Seleziona tutto',

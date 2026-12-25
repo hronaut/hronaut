@@ -733,7 +733,8 @@ export const frFR: MessageSchema = {
     sourcePopup: 'fenêtre contextuelle',
     sourceHistory: 'précédent ou suivant',
     sourcePolicyChange: 'changement de politique',
-    sourceRestore: 'restauration de session'
+    sourceRestore: 'restauration de session',
+    sourceRequest: 'requête d’une page'
   },
   workspaceEditor: {
     websitesListedHelp: 'Tout le reste est bloqué, pour vous et pour les agents.',
@@ -816,7 +817,13 @@ export const frFR: MessageSchema = {
     description: 'Description',
     descriptionPlaceholder: 'Ajoutez une note. Les agents la lisent pour choisir un espace de travail.',
     color: 'Couleur',
-    blockedAttempts: 'Visites bloquées ({count})',
+    blockedAttempts: 'Visites et requêtes bloquées ({count})',
+    blockRequests: 'Bloquer les requêtes vers d’autres sites web',
+    blockRequestsHelp: 'Les pages peuvent encore charger des données de n’importe quel site web et lui en envoyer.',
+    blockRequestsOnHelp: 'Les pages n’échangent des données qu’avec les sites web de la liste. Rechargez les pages ouvertes pour l’appliquer entièrement.',
+    allowRequestsTo: 'Autoriser aussi les requêtes vers',
+    allowRequests: 'Autoriser',
+    allowRequestsToWebsite: 'Autoriser les requêtes vers {website}',
     auditError: 'Le journal de navigation local n’a pas pu être chargé.',
     websites: 'Sites web',
     selectAll: 'Tout sélectionner',

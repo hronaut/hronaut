@@ -16,6 +16,7 @@ import { nextPageLoadTurn } from '../page-load-turns/page-load-turns.js'
 import { holdUntilFirstLoad } from '../renderer-exit-guard.js'
 import { keepSessionCookies } from '../session-cookies/saved-session-cookies.js'
 import { installSessionHooks } from '../session-hooks/session-hooks.js'
+import { applyWorkspaceRequestBlock } from '../workspace-request-block/workspace-request-block.js'
 import { applySiteMuting } from '../site-muting/site-muting.js'
 import { TabDiscoveryTitle } from '../tab-discovery-title.js'
 import { attachTabEvents } from '../tab-events/attach-tab-events.js'
@@ -258,6 +259,7 @@ export async function createTab(browser: Browser, options: {
   browser.webContentsToTab.set(view.webContents.id, id)
   browser.options.configureSession?.(view.webContents.session, isHronautHomeUrl(url) ? undefined : workspace?.id)
   installSessionHooks(browser, view.webContents.session)
+  if (workspace && !isHronautHomeUrl(url)) applyWorkspaceRequestBlock(browser, workspace.id, view.webContents.session)
   // A tab created asleep loads nothing, so it has no renderer to answer the page's calls until it wakes.
   if (asleep) holdUntilFirstLoad(view.webContents)
   const openedBy = options.adopt && options.openedFrom ? browser.tabs.get(options.openedFrom.tabId) : undefined

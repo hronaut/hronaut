@@ -731,7 +731,8 @@ export const enUS = {
     sourcePopup: 'popup',
     sourceHistory: 'back or forward',
     sourcePolicyChange: 'policy change',
-    sourceRestore: 'session restore'
+    sourceRestore: 'session restore',
+    sourceRequest: 'request from a page'
   },
   workspaceEditor: {
     websitesListedHelp: 'Everything else is blocked, for you and for agents.',
@@ -814,7 +815,13 @@ export const enUS = {
     description: 'Description',
     descriptionPlaceholder: 'Add a note. Agents read it when they pick a workspace.',
     color: 'Color',
-    blockedAttempts: 'Blocked visits ({count})',
+    blockedAttempts: 'Blocked visits and requests ({count})',
+    blockRequests: 'Block requests to other websites',
+    blockRequestsHelp: 'Pages can still load from and send to any website.',
+    blockRequestsOnHelp: 'Pages load from and send to listed websites only. Reload open pages to apply this fully.',
+    allowRequestsTo: 'Also allow requests to',
+    allowRequests: 'Allow',
+    allowRequestsToWebsite: 'Allow requests to {website}',
     auditError: 'The local navigation log could not be loaded.',
     websites: 'Websites',
     selectAll: 'Select all',
