@@ -84,6 +84,10 @@ export function snapshotTextInPage(options: SnapshotTextOptions, maxChars: numbe
       if (child.nodeType === 3 && visibleText) {
         text = child.textContent || ''
         if (options.keepLines && !/^(?:pre|break-spaces)/.test(style.whiteSpace)) text = text.replace(/\s+/g, ' ')
+        // As a person sees it, and as Chromium's own rendered text has it.
+        if (style.textTransform === 'uppercase') text = text.toUpperCase()
+        else if (style.textTransform === 'lowercase') text = text.toLowerCase()
+        else if (style.textTransform === 'capitalize') text = text.replace(/(^|\s)\S/g, start => start.toUpperCase())
       }
       else if (child.nodeType === 1) {
         const childElement = child as Element

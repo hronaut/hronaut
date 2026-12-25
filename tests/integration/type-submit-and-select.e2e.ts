@@ -28,8 +28,9 @@ test('submits as Enter does and selects the option a person could', async ({ cap
     document.addEventListener('submit', event => { event.preventDefault(); log.push(event.target.id + ' by ' + (event.submitter?.value ?? 'none')) });
     at('plan').addEventListener('change', event => log.push('plan ' + event.target.selectedIndex));
     const shadow = at('host').attachShadow({ mode: 'open' });
-    shadow.innerHTML = '<h2>Shadow title</h2><p>Shadow words</p><slot></slot>';
+    shadow.innerHTML = '<h2>Shadow title</h2><p>Shadow words</p><slot></slot><button>Wallet <b style="text-transform:uppercase"><slot name="tag"></slot></b></button>';
     at('host').append('slotted words');
+    at('host').insertAdjacentHTML('beforeend', '<i slot="tag">installed</i>');
     return true;
   })()`)
   const type = async (selector: string): Promise<{ notSubmitted?: string }> => {
@@ -56,6 +57,8 @@ test('submits as Enter does and selects the option a person could', async ({ cap
 
   const snapshot = text(await client.callTool({ name: 'browser_snapshot', arguments: { tabId } }) as CallToolResult)
   expect(snapshot).toContain('h2: Shadow title')
+  // Text shows in the case the page gives it, as in a wallet's list.
+  expect(snapshot).toContain('button "Wallet INSTALLED"')
   expect(snapshot).toMatch(/Shadow words\s+slotted words/)
   expect(snapshot).not.toContain('Closed')
   const waited = await client.callTool({ name: 'browser_wait', arguments: { tabId, text: 'Shadow words', timeoutMs: 3000 } }) as CallToolResult
