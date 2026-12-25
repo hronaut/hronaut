@@ -12,6 +12,14 @@ files:
   - NOTICE
   - THIRD_PARTY_NOTICES.md
   - node_modules/**
+  # Nothing reads these in a packaged app: source maps and TypeScript sources of the packages, and the packages Vite
+  # already built into out/renderer, of which only the licence stays. tests/packaged-files.test.ts checks that main and
+  # preload never load one of them.
+  - '!node_modules/**/*.{map,ts,mts,cts}'
+  - '!node_modules/{vue,vue-i18n,pinia,mediabunny}/**'
+  - '!node_modules/{@vue,@vueuse,@intlify,@babel}/**'
+  - node_modules/{vue,vue-i18n,pinia,mediabunny}/LICENSE*
+  - node_modules/{@vue,@vueuse,@intlify,@babel}/*/LICENSE*
 
 asar: true
 npmRebuild: false

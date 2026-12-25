@@ -1,6 +1,7 @@
 import type { WebContents } from 'electron'
 import type { BrowserTab } from '../browser-tab.js'
 import type { Browser } from '../browser.js'
+import { captureInPixels } from '../capture-pixels.js'
 import { attachConsoleMessageEvents } from '../console-messages/console-message-events.js'
 import { attachPageContextMenuEvents } from '../context-menus/page-context-menu-events.js'
 import { attachDevToolsEvents } from '../devtools/devtools-events.js'
@@ -41,6 +42,7 @@ export function attachTabEvents(browser: Browser, tab: BrowserTab, openedBy?: We
   followSignIns(webContents, openedBy)
   keepPageScriptErrorsFromPage(webContents)
   refusePageScriptsInSourceView(webContents)
+  captureInPixels(webContents)
   guardPageCallsAcrossRendererExit(webContents)
   guardPageCallsDuringPrintDialog(webContents)
   // Hronaut turns a dialog down at once while its own screens cover the pages, and an agent's action answers its own.

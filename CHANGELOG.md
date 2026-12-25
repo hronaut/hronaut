@@ -15,6 +15,7 @@ All notable changes to Hronaut are documented in this file.
 ### Changed
 
 - The workspace menus use the same words: **Manage** is now **Edit…** and **Clear…** is **Delete** on Home, as the workspace is deleted. **Sleep Eligible Tabs** is **Put Inactive Tabs to Sleep**. Editing, pinning and copying the key come first in the right-click menu.
+- The installed app is about 100 MB smaller: source maps, TypeScript sources and libraries already built into the interface are no longer packed a second time.
 
 ### Fixed
 
