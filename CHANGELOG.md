@@ -4,6 +4,8 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+## [3.14.55] - 2026-12-25
+
 ### Added
 
 - **Block requests to other websites** in a workspace limited to **Only these** websites: its pages can no longer load from or send to any other website in the background. You can allow more websites for requests alone, and see and allow what was blocked.
