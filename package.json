@@ -1,6 +1,6 @@
 {
   "name": "hronaut",
-  "version": "3.14.55",
+  "version": "3.14.56",
   "description": "A visible desktop browser for coding agents, with a separate workspace for each project.",
   "desktopName": "Hronaut",
   "author": "Hronaut",
@@ -94,7 +94,7 @@
     "smoke:profile:cleanup": "node scripts/profile-smoke.ts cleanup"
   },
   "dependencies": {
-    "@foleyjs/core": "^2.9.0",
+    "@foleyjs/core": "^2.10.0",
     "@jridgewell/trace-mapping": "^0.3.31",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@noble/ciphers": "^2.5.0",
@@ -112,9 +112,9 @@
     "micro-key-producer": "^0.11.0",
     "pinia": "^4.1.1",
     "tronweb": "^6.5.3",
-    "viem": "^2.58.15",
+    "viem": "^2.58.18",
     "vue": "^3.5.48",
-    "vue-i18n": "^11.5.3",
+    "vue-i18n": "^11.7.3",
     "web-vitals": "6.2.3",
     "zod": "^4.6.7"
   },
@@ -124,8 +124,8 @@
     "@intlify/eslint-plugin-vue-i18n": "^4.5.1",
     "@pinia/testing": "^2.0.3",
     "@playwright/test": "^1.66.1",
-    "@storybook/addon-a11y": "^11.1.0",
-    "@storybook/vue3-vite": "^11.1.0",
+    "@storybook/addon-a11y": "^11.1.2",
+    "@storybook/vue3-vite": "^11.1.2",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/user-event": "^14.6.15",
@@ -134,9 +134,9 @@
     "@types/node": "^26.6.12",
     "@vitejs/plugin-vue": "^6.1.2",
     "@vue/test-utils": "^2.6.0",
-    "ajv": "^8.20.0",
+    "ajv": "^8.21.0",
     "ajv-formats": "^3.0.1",
-    "electron": "45.8.2",
+    "electron": "45.8.3",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "eslint": "^10.17.0",
@@ -147,15 +147,15 @@
     "react-dom-fixture": "npm:react-dom@19.2.4",
     "react-fixture": "npm:react@19.2.4",
     "scheduler-fixture": "npm:scheduler@0.27.0",
-    "storybook": "^11.1.0",
+    "storybook": "^11.1.2",
     "stylelint": "^18.3.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.77.0",
+    "typescript-eslint": "^8.79.0",
     "unplugin-icons": "^24.0.1",
-    "vite": "^8.4.5",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2",
-    "vue-tsc": "^3.4.4",
+    "vue-tsc": "^3.4.5",
     "yaml": "^2.9.1"
   },
   "overrides": {
@@ -163,6 +163,9 @@
       "axios": "1.23.0"
     },
     "ethers": {
+      "ws": "8.23.4"
+    },
+    "viem": {
       "ws": "8.23.4"
     }
   }

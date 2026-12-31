@@ -4,6 +4,17 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+## [3.14.56] - 2026-12-31
+
+### Security
+
+- Updated Electron to 45.8.3, which backports further upstream Chromium fixes; Chromium stays at 156.0.8078.159.
+- The wallet's Ethereum library now uses ws 8.23.4, which fixes high-severity denial-of-service advisories (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w and GHSA-25qv-j4h4-x525) in the older copy it brought in.
+
+### Changed
+
+- Updated the interface translation, wallet and build libraries to their latest versions.
+
 ## [3.14.55] - 2026-12-25
 
 ### Added
