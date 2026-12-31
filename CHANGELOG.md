@@ -4,6 +4,13 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+## [3.14.57] - 2026-12-31
+
+### Security
+
+- Updated Electron to 45.8.3, which backports further upstream Chromium fixes; Chromium stays at 156.0.8078.159.
+- The wallet's Ethereum library now uses ws 8.23.4, which fixes high-severity denial-of-service advisories (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w and GHSA-25qv-j4h4-x525) in the older copy it brought in.
+
 ### Added
 
 - **Comments for the agent** can be about a network request, from its details in the Network panel, and about CSS rules you changed in Developer Tools: when you close them, Hronaut offers to send the changes to the agent, which gets each declaration before and after.
@@ -18,21 +25,11 @@ All notable changes to Hronaut are documented in this file.
 ### Changed
 
 - `browser_network_request` leaves out headers nearly every request has, such as `sec-ch-ua` and `user-agent`, and names them. `includeAllHeaders` returns them.
+- Updated the interface translation, wallet and build libraries to their latest versions.
 
 ### Fixed
 
 - An agent's call that only reads, such as listing the console, requests or stored values, is no longer recorded as a change when its tool can also change things. If the workspace changes while it runs, the agent is told that its reading is out of date, not that it may have had side effects.
-
-## [3.14.56] - 2026-12-31
-
-### Security
-
-- Updated Electron to 45.8.3, which backports further upstream Chromium fixes; Chromium stays at 156.0.8078.159.
-- The wallet's Ethereum library now uses ws 8.23.4, which fixes high-severity denial-of-service advisories (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w and GHSA-25qv-j4h4-x525) in the older copy it brought in.
-
-### Changed
-
-- Updated the interface translation, wallet and build libraries to their latest versions.
 
 ## [3.14.55] - 2026-12-25
 
