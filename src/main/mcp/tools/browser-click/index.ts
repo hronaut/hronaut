@@ -6,15 +6,21 @@ import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { type ClickSettlement, clickSettlement } from './click-settlement.js'
 import { browserClickInputShape } from './input-shape.js'
 import { requestsFromNowOn } from '../../../browser/network-inspection/requests-after-action.js'
+import { pageChangesFromNowOn } from '../../../browser/page-snapshots/changes-after-action.js'
 import { click } from '../../../browser/agent-page-actions/click.js'
 
-export function browserClickPageInput<T extends object>(input: T & { postcondition?: unknown; reconciliation?: unknown; waitForRequestsMs?: unknown }): Omit<T, 'postcondition' | 'reconciliation' | 'waitForRequestsMs'> {
-  const { postcondition: _postcondition, reconciliation: _reconciliation, waitForRequestsMs: _waitForRequestsMs, ...pageInput } = input
+type NotForThePage = 'postcondition' | 'reconciliation' | 'waitForRequestsMs' | 'reportChanges'
+
+export function browserClickPageInput<T extends object>(input: T & Partial<Record<NotForThePage, unknown>>): Omit<T, NotForThePage> {
+  const {
+    postcondition: _postcondition, reconciliation: _reconciliation, waitForRequestsMs: _waitForRequestsMs, reportChanges: _reportChanges,
+    ...pageInput
+  } = input
   return pageInput
 }
 
 export function registerBrowserClick(context: McpToolContext): void {
-  const { client, manager, registerWorkspaceTool, tabTool } = context
+  const { client, manager, registerWorkspaceTool, requireActiveCapabilityDispatch, tabTool } = context
   registerWorkspaceTool(
     'browser_click',
     { inputSchema: browserClickInputShape },
@@ -31,6 +37,7 @@ export function registerBrowserClick(context: McpToolContext): void {
       dialogAction?: 'accept' | 'dismiss'
       promptText?: string
       waitForRequestsMs?: number
+      reportChanges?: boolean
       postcondition?: PostWriteRequest
       reconciliation?: PreWriteReconciliationRequest
     }, call: WorkspaceToolCall<ClickSettlement>) => {
@@ -50,14 +57,22 @@ export function registerBrowserClick(context: McpToolContext): void {
           throw error
         }
       }
+      let pageChanged: Awaited<ReturnType<typeof pageChangesFromNowOn>> | undefined
+      if (input.reportChanges && call.tabId) {
+        // The report is what a snapshot shows, so the agent must be allowed to take one; if not, nothing is clicked.
+        const scope = { workspaceId: call.workspaceId, tabId: call.tabId }
+        requireActiveCapabilityDispatch('browser_snapshot', scope, scope)
+        pageChanged = await pageChangesFromNowOn(manager, call.tabId)
+      }
       const requestsSettled = input.waitForRequestsMs && call.tabId ? await requestsFromNowOn(manager, call.tabId) : undefined
       const result = await click(manager, browserClickPageInput(input), validateNativeInput,
         call.settlement.recordProgress, call.settlement.retainAuthority, agentCursorIdentity(client.name))
-      if (!requestsSettled || !result || typeof result !== 'object') return textResult(result)
-      const requestsAfterClick = await requestsSettled(input.waitForRequestsMs!, call.signal)
+      if ((!requestsSettled && !pageChanged) || !result || typeof result !== 'object') return textResult(result)
+      const requestsAfterClick = await requestsSettled?.(input.waitForRequestsMs!, call.signal)
+      const changesAfterClick = await pageChanged?.()
       // The responses may have set cookies or opened another page, which the click itself led to.
       call.acceptOwnEffects('page')
-      return textResult({ ...result, requestsAfterClick })
+      return textResult({ ...result, ...(requestsAfterClick ? { requestsAfterClick } : {}), ...(changesAfterClick ? { changesAfterClick } : {}) })
     }),
     {
       settlement: input => clickSettlement(manager, input.button === 'right'),

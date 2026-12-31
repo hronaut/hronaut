@@ -19,6 +19,7 @@ import type { Browser } from '../browser.js'
 import { findTab, getTab } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
 import { forgetPageFrames } from '../page-frames/page-frames.js'
+import { clickListenerPlaces } from './click-listeners.js'
 import { frameSections, type FrameSections } from './frame-sections.js'
 import { perBrowser } from '../per-browser.js'
 
@@ -60,10 +61,11 @@ export async function snapshot(browser: Browser, tabId?: string, maxChars = 30_0
  * Captures a snapshot of the tab's page, or of one component of it, in the
  * snapshot's isolated world, and keeps the names of the controls it showed
  * for the shell. It throws when the tab or its observation context changed
- * during the capture.
+ * during the capture. With `keepRefs`, for a capture the agent did not ask
+ * for, the refs and names it already has stay.
  */
 export async function snapshotDetails(
-  browser: Browser, tabId?: string, maxChars = 30_000, rootSelector?: string, find?: SnapshotFind
+  browser: Browser, tabId?: string, maxChars = 30_000, rootSelector?: string, find?: SnapshotFind, keepRefs = false
 ): Promise<BrowserSnapshot> {
   const tab = getTab(browser, tabId)
   if (rootSelector !== undefined && (!rootSelector.trim() || rootSelector.length > 512)) {
@@ -72,12 +74,13 @@ export async function snapshotDetails(
   const context = browser.snapshotDeltaContext(tab)
   const omitUrlDetail = browser.options.getOmitAgentUrlDetail?.() === true
   const maxText = find ? MAX_SEARCH_SOURCE_CHARS : Math.min(Math.max(maxChars, 1_000), 100_000)
-  forgetPageFrames(tab.webContents)
+  if (!keepRefs) forgetPageFrames(tab.webContents)
+  const listeners = await clickListenerPlaces(tab.webContents)
   // The isolated world retains control identity across captures of one
   // document without exposing it to, or accepting it from, page JavaScript.
   const snapshot = await tab.webContents.executeJavaScriptInIsolatedWorld(
     SNAPSHOT_WORLD_ID,
-    [{ code: snapshotScript(maxText, rootSelector, omitUrlDetail, find) }],
+    [{ code: snapshotScript(maxText, rootSelector, omitUrlDetail, find, { listeners, keepRefs }) }],
     false
   ) as BrowserSnapshot & { scopeError?: string; targetNames?: unknown; textAt?: number; frames?: unknown[] }
   if (snapshot.scopeError) {
@@ -97,7 +100,7 @@ export async function snapshotDetails(
   }
   // The frames take at most a part of the budget, and only what they show of it.
   const frames = snapshot.frames?.length ? await frameSections(tab.webContents, snapshot.frames, {
-    maxChars: Math.floor(maxText * FRAME_TEXT_SHARE), omitUrlDetail, script: limit => snapshotScript(limit, undefined, omitUrlDetail, find)
+    maxChars: Math.floor(maxText * FRAME_TEXT_SHARE), omitUrlDetail, script: limit => snapshotScript(limit, undefined, omitUrlDetail, find, { keepRefs })
   }) : undefined
   const current = findTab(browser, tab.id)
   if (!current || current !== tab || current.webContents.isDestroyed()) {
@@ -112,7 +115,7 @@ export async function snapshotDetails(
   }
   const { targetNames, textAt, frames: _frames, ...page } = snapshot
   const captured = frames ? withFrames(page, frames, textAt ?? -1) : page
-  rememberAgentStepNames(current, [...Array.isArray(targetNames) ? targetNames : [], ...frames?.targetNames ?? []])
+  rememberAgentStepNames(current, [...Array.isArray(targetNames) ? targetNames : [], ...frames?.targetNames ?? []], keepRefs)
   const published = omitUrlDetail ? { ...captured, urlDetail: 'omitted' as const } : captured
   return rootSelector === undefined ? published : { ...published, captureId: randomUUID() }
 }
@@ -132,8 +135,9 @@ function withFrames(page: BrowserSnapshot, frames: FrameSections, textAt: number
  * for a later click on that ref. Each capture replaces them: it also takes the refs of earlier captures off
  * the page. They never go back to agents.
  */
-function rememberAgentStepNames(tab: BrowserTab, targetNames: unknown): void {
-  const names = new Map<string, string>()
+function rememberAgentStepNames(tab: BrowserTab, targetNames: unknown, keepEarlier: boolean): void {
+  const earlier = tab.agentStepNames
+  const names = new Map(keepEarlier && earlier?.documentGeneration === tab.walletNavigationGeneration ? earlier.names : [])
   if (Array.isArray(targetNames)) {
     for (const entry of targetNames.slice(0, AGENT_STEP_NAMES_LIMIT)) {
       if (!Array.isArray(entry) || typeof entry[0] !== 'string' || typeof entry[1] !== 'string' || !/^e\d{1,7}(?:\.e\d{1,7}){0,6}$/.test(entry[0])) continue

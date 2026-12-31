@@ -8,5 +8,6 @@ export const browserSiteData = defineTool({
   access: 'site-data',
   actionAccess: { inspect: 'read' },
   destructive: true,
-  description: 'Inspect or clear selected cookies, storage, cache, or history for one explicit website origin inside the selected workspace.'
+  description: 'Inspect or clear selected cookies, storage, cache, or history for one explicit website origin inside the selected workspace. '
+    + 'load-state signs in with a file saved by Playwright storageState: it loads the cookies and local storage the origin has in it.'
 })

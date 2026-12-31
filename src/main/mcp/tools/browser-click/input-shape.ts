@@ -22,6 +22,8 @@ export const browserClickInputShape = {
   promptText: z.string().max(4096).optional(),
   waitForRequestsMs: z.number().int().min(100).max(30_000).optional()
     .describe('After the click, wait at most this long until the requests that started since have ended, and return them as requestsAfterClick.'),
+  reportChanges: z.boolean().optional()
+    .describe('Return what a snapshot shows differently after the click as changesAfterClick, with refs for new controls. Not with button right.'),
   postcondition: z.object({
     expectedOrigin: z.string().max(2048).describe('Exact HTTP(S) origin after the click.'),
     accountSelector: z.string().trim().min(1).max(256).describe('Unique selector of the account marker.'),

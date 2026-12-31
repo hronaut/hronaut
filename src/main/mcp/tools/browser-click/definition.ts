@@ -11,5 +11,5 @@ export const browserClick = defineTool({
     + 'The default is an exact-element click; set native=true only when a control needs trusted pointer events. Native clicks are rejected on '
     + 'covered targets. After a partial failure read the page; do not repeat the click blindly. With an active audit run, postcondition reads the '
     + 'result back without clicking again. tabsOpenedDuringClick lists tabs that opened while the click ran, not later popups. waitForRequestsMs '
-    + 'waits for the requests that start after the click and returns them.'
+    + 'waits for the requests that start after the click and returns them. reportChanges returns what changed on the page, instead of another snapshot.'
 })

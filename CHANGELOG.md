@@ -16,6 +16,9 @@ All notable changes to Hronaut are documented in this file.
 - **Comments for the agent** can be about a network request, from its details in the Network panel, and about CSS rules you changed in Developer Tools: when you close them, Hronaut offers to send the changes to the agent, which gets each declaration before and after.
 - `browser_element_inspect` with `cssProperties` says which declaration wins and why each of the others loses, such as a later layer, higher specificity or `!important`. It also takes 26 more properties, such as `flex-grow`, `gap` and `transform`.
 - `browser_click` with `waitForRequestsMs` waits for the requests that start after the click and returns them.
+- `browser_click` with `reportChanges` returns what changed on the page after the click, with refs for new controls, so the agent needs no new snapshot.
+- Snapshots list elements that respond to clicks only through JavaScript, without a pointer cursor or an `onclick` attribute, as `clickable`.
+- `browser_site_data` with `load-state` signs a workspace in from a file saved by Playwright's `storageState`: it loads one website's cookies and local storage.
 - `browser_console` entries have a `sequence`; `since` returns only what was logged after it, and `limit` the newest entries.
 - The performance report says when the largest image loads late because its preload lacks `fetchpriority="high"`, or because it has `loading="lazy"`.
 
