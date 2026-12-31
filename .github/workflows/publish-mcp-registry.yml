@@ -31,8 +31,8 @@ jobs:
       contents: read
       id-token: write
     env:
-      MCP_PUBLISHER_VERSION: v1.8.41
-      MCP_PUBLISHER_LINUX_AMD64_SHA256: 19c312e8ca959461cdcd66dd64439a0cbfba0ba0ad546faf9ab2b69d66955821
+      MCP_PUBLISHER_VERSION: v1.8.63
+      MCP_PUBLISHER_LINUX_AMD64_SHA256: f941fe70294f400d98705b584c889d68172409eca22b392cc1e0a59eaf2ae043
       REGISTRY_URL: https://registry.modelcontextprotocol.io
     steps:
       - name: Checkout immutable release source
