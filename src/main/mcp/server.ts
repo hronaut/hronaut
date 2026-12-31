@@ -13,7 +13,6 @@ export { classifyMcpActivityResult, closedTabWaitResult } from './tool-results.j
 export { auditEvidenceExpiredReason } from './tools/browser-audit-receipts/index.js'
 export { browserClickPageInput } from './tools/browser-click/index.js'
 export { MCP_FAILED_AUTH_LIMIT, McpHttpServer } from './http-server.js'
-export { mcpRequestAuthorized } from './request-authorization.js'
 export type { McpClientActivity, McpDashboardState, McpHttpServerOptions } from './http-server.js'
 export { assertMcpToolRegistrationContract } from './tool-registration-contract.js'
 export { mcpCapabilityProfileInputFromPreset } from './capability-presets.js'

@@ -77,8 +77,6 @@ export interface McpReadinessInput {
   clients: readonly McpReadinessClientInput[]
 }
 
-const SAFE_TOOL_NAME = /^(?:browser|wallet)_[a-z0-9_]{1,80}$/
-const MAX_MISSING_TOOLS = 12
 
 function check(
   state: McpReadinessState,
@@ -122,34 +120,6 @@ export function buildMcpReadinessDiagnostic(input: McpReadinessInput): McpReadin
               completedAt: probe.completedAt
             })
         : check(recentInitialized ? 'unknown' : 'blocked', recentInitialized ? 'run_read_only_probe' : 'connect_client')
-    }
-  }
-}
-
-export function applyClientVisibleToolEvidence(
-  report: McpReadinessDiagnostic,
-  advertisedToolNames: readonly string[],
-  observedToolNames: readonly string[]
-): McpReadinessDiagnostic {
-  const advertised = [...new Set(advertisedToolNames.filter((name) => SAFE_TOOL_NAME.test(name)))].sort()
-  const observed = new Set(observedToolNames.filter((name) => SAFE_TOOL_NAME.test(name)))
-  const observedToolCount = advertised.filter((name) => observed.has(name)).length
-  const missing = advertised.filter((name) => !observed.has(name))
-  const complete = advertised.length > 0 && missing.length === 0
-
-  return {
-    ...report,
-    checks: {
-      ...report.checks,
-      clientVisibility: check(
-        complete ? 'client_tools_verified' : 'partial_tool_inventory',
-        complete ? 'none' : 'list_tools_in_active_client',
-        {
-          observedToolCount,
-          missingToolCount: missing.length,
-          ...(missing.length ? { missingTools: missing.slice(0, MAX_MISSING_TOOLS) } : {})
-        }
-      )
     }
   }
 }

@@ -8,12 +8,6 @@ export type McpRequestAuthorization =
 export const MCP_REQUEST_AUTHORIZATION = Symbol('mcp-request-authorization')
 export type AuthorizedMcpRequest = Request & { [MCP_REQUEST_AUTHORIZATION]?: McpRequestAuthorization }
 
-export function mcpRequestAuthorized(configuredToken: string | undefined, authorization: string | undefined): boolean {
-  if (configuredToken === undefined) return true
-  const bearer = authorization?.match(/^Bearer +(\S+)$/i)
-  return bearer?.[1] === configuredToken
-}
-
 /** Whether two requests came with the same authority, so a session is never continued with another one. */
 export function sameAuthorization(left: McpRequestAuthorization, right: McpRequestAuthorization): boolean {
   if (left.kind !== right.kind) return false
