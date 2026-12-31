@@ -45,6 +45,12 @@ test('inspects explicit CSS candidates without changing the page or disrupting d
     expect(candidates.some(candidate => candidate.inheritanceDepth === 1 && candidate.property === 'font-size' && candidate.value === '22px')).toBe(true)
     expect(candidates.some(candidate => candidate.conditions.some(condition => condition.type === 'media' && condition.text?.includes('min-width')))).toBe(true)
     expect(candidates.some(candidate => candidate.conditions.some(condition => condition.type === 'layers' && condition.text === 'base'))).toBe(true)
+    expect(candidates.filter(candidate => candidate.property === 'display' && candidate.source).map(({ value, outcome, lostBy }) => ({ value, outcome, lostBy }))).toEqual([
+      { value: 'block', outcome: 'overridden', lostBy: 'importance' }, { value: 'none !important', outcome: 'wins', lostBy: undefined },
+      { value: 'block', outcome: 'overridden', lostBy: 'importance' }
+    ])
+    expect(candidates.find(candidate => candidate.kind === 'inline' && candidate.property === 'opacity')).toMatchObject({ outcome: 'wins' })
+    expect(candidates.find(candidate => candidate.property === 'opacity' && candidate.value === '0.75')).toMatchObject({ outcome: 'overridden', lostBy: 'inline-style' })
     // A value that uses var() comes with what the variable computes to on the element.
     expect(candidates.find(candidate => candidate.property === 'color' && candidate.variables)).toMatchObject({
       value: 'var(--toast-ink)', variables: [{ name: '--toast-ink', value: 'red' }]

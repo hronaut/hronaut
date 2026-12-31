@@ -27,5 +27,9 @@ export const koKRElementComments = {
   cancel: '취소',
   remove: '댓글 삭제',
   listAria: '이 탭의 댓글',
-  failed: '댓글을 저장하지 못했습니다'
+  failed: '댓글을 저장하지 못했습니다',
+  styleChanges: '스타일 변경: {count}',
+  stylesFound: '개발자 도구에서 스타일을 변경했습니다',
+  stylesFoundDescription: '변경 사항을 에이전트에게 보내 코드에 반영하게 하세요.',
+  stylesDraft: '이 스타일 변경을 코드에 적용해 주세요.'
 }

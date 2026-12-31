@@ -53,14 +53,17 @@ export function registerBrowserElementComments(context: McpToolContext): void {
           return tab.elementComments!.comments.map(comment => ({ tabId: tab.id, comment }))
         })
       }
+      const shownUrl = (url: string): string => urlDetailOmitted(manager) ? urlWithoutDetail(url) : url
       const shown = ({ tabId, comment }: FoundComment) => {
         workspaceNotices.heardComment(comment)
         return {
           id: comment.id,
           number: comment.number,
           tabId,
-          url: urlDetailOmitted(manager) ? urlWithoutDetail(comment.url) : comment.url,
-          element: comment.element,
+          url: shownUrl(comment.url),
+          ...(comment.element ? { element: comment.element } : {}),
+          ...(comment.request ? { request: { ...comment.request, url: shownUrl(comment.request.url) } } : {}),
+          ...(comment.styles ? { styles: comment.styles } : {}),
           state: comment.resolved ? 'resolved' : commentWaitsForAgent(comment) ? 'waits-for-you' : 'answered',
           messages: comment.messages.map(message => ({ from: message.from, text: message.text, at: new Date(message.at).toISOString() }))
         }

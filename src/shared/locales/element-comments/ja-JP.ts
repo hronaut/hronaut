@@ -27,5 +27,9 @@ export const jaJPElementComments = {
   cancel: 'キャンセル',
   remove: 'コメントを削除',
   listAria: 'このタブのコメント',
-  failed: 'コメントを保存できませんでした'
+  failed: 'コメントを保存できませんでした',
+  styleChanges: 'スタイルの変更: {count}',
+  stylesFound: 'デベロッパー ツールでスタイルを変更しました',
+  stylesFoundDescription: '変更をエージェントに送ると、コードに反映してもらえます。',
+  stylesDraft: 'これらのスタイルの変更をコードに反映してください。'
 }

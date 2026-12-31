@@ -34,7 +34,7 @@ function marksFor(browser: Browser, tab: BrowserTab): PageCommentMark[] {
   if (![...marks.shownBy.values()].includes(tab.id) || marks.captures.has(tab.webContents)) return []
   return (tab.elementComments?.comments ?? [])
     .filter(comment => !comment.resolved && pagePath(comment.url) === pagePath(tab.url))
-    .map(({ number, element }) => ({ number, selector: element.selector, tag: element.tag }))
+    .flatMap(({ number, element }) => element ? [{ number, selector: element.selector, tag: element.tag }] : [])
 }
 
 async function draw(browser: Browser, tab: BrowserTab): Promise<void> {

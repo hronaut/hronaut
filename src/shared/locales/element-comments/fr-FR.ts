@@ -27,5 +27,9 @@ export const frFRElementComments = {
   cancel: 'Annuler',
   remove: 'Supprimer le commentaire',
   listAria: 'Commentaires de cet onglet',
-  failed: 'Le commentaire n’a pas été enregistré'
+  failed: 'Le commentaire n’a pas été enregistré',
+  styleChanges: 'Changements de style : {count}',
+  stylesFound: 'Vous avez modifié des styles dans les outils de développement',
+  stylesFoundDescription: 'Envoyez les changements à l’agent pour qu’il les reporte dans le code.',
+  stylesDraft: 'Reporte ces changements de style dans le code.'
 }

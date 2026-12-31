@@ -295,6 +295,7 @@ export const zhTWAppErrors: AppErrorMessages = {
     pageNotAnswering: '頁面在 {seconds} 秒內沒有回應，因此 Hronaut 重設了與它的連線。請再試一次；如果頁面仍然卡住，請重新載入。',
     pickOnHome: '選取元素前，請先開啟網站分頁',
     commentTargetGone: '頁面已變更，請重新選取元素',
+    commentRequestGone: '頁面中已沒有此要求，請選擇其他要求',
     tooManyComments: '此分頁已有 {count} 則未解決的留言。請先刪除一則。',
     areaOnHome: '擷取區域前，請先開啟網站分頁',
     areaIncomplete: '所選的螢幕截圖區域不完整，請重新選取',

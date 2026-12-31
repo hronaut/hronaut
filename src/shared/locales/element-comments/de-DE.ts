@@ -27,5 +27,9 @@ export const deDEElementComments = {
   cancel: 'Abbrechen',
   remove: 'Kommentar löschen',
   listAria: 'Kommentare zu diesem Tab',
-  failed: 'Der Kommentar wurde nicht gespeichert'
+  failed: 'Der Kommentar wurde nicht gespeichert',
+  styleChanges: 'Stiländerungen: {count}',
+  stylesFound: 'Sie haben in den Entwicklertools Stile geändert',
+  stylesFoundDescription: 'Senden Sie die Änderungen an den Agenten, damit sie in den Code kommen.',
+  stylesDraft: 'Übernimm diese Stiländerungen in den Code.'
 }

@@ -14,5 +14,7 @@ export const zhTWLcpAttribution = {
   'missing-resource': '缺少資源計時；不會假設載入時間為零。',
   'restricted-timing': '計時精確度受到限制。',
   'inconsistent-timing': '計時證據與同一個候選元素不符。',
-  'unsupported-navigation': '這個導覽情境無法進行階段歸因。'
+  'unsupported-navigation': '這個導覽情境無法進行階段歸因。',
+  'preload-lowers-priority': '圖片設定了 fetchpriority="high"，但載入它的預先載入沒有設定，因此以低優先順序載入。請為預先載入加上 fetchpriority="high"。',
+  lazy: '圖片設定了 loading="lazy"，因此較晚開始載入。請從此圖片移除該屬性。'
 }

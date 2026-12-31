@@ -24,6 +24,7 @@ export function sanitizeLcpAttribution(value: BrowserPerformanceLcpAttribution):
     resourceLoadDurationMs: finite(value.resourceLoadDurationMs),
     elementRenderDelayMs: finite(value.elementRenderDelayMs),
     ...(target ? { target } : {}),
-    ...(resourceUrl ? { resourceUrl } : {})
+    ...(resourceUrl ? { resourceUrl } : {}),
+    ...(value.priorityProblem ? { priorityProblem: value.priorityProblem } : {})
   }
 }

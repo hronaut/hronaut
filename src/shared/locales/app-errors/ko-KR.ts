@@ -295,6 +295,7 @@ export const koKRAppErrors: AppErrorMessages = {
     pageNotAnswering: '페이지가 {seconds}초 동안 응답하지 않아 Hronaut가 페이지와의 연결을 재설정했습니다. 다시 시도하세요. 페이지가 계속 멈춰 있으면 새로고침하세요.',
     pickOnHome: '요소를 선택하기 전에 웹사이트 탭을 여세요',
     commentTargetGone: '그사이 페이지가 바뀌었습니다. 요소를 다시 선택하세요',
+    commentRequestGone: '페이지에 이 요청이 더 이상 없습니다. 다른 요청을 선택하세요',
     tooManyComments: '이 탭에는 이미 열린 댓글이 {count}개 있습니다. 먼저 하나를 삭제하세요.',
     areaOnHome: '영역을 캡처하기 전에 웹사이트 탭을 여세요',
     areaIncomplete: '선택한 스크린샷 영역이 불완전합니다. 다시 선택하세요',

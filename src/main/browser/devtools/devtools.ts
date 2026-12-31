@@ -4,6 +4,7 @@ import { LocalizedError } from '../../localized-error.js'
 import { isHronautHomeUrl } from '../url.js'
 import type { Browser } from '../browser.js'
 import { applyNetworkRoutes, requireNetworkConditionsKnown } from '../network-conditions/network-conditions.js'
+import { noteStylesBeforeDevTools } from '../element-comments/style-edits.js'
 import { findTab, getTab } from '../browser-core.js'
 import type { BrowserTab } from '../browser-tab.js'
 
@@ -132,6 +133,7 @@ export async function openDevTools(browser: Browser, tab: BrowserTab): Promise<v
     await browser.dialogMonitorAttachPromises.get(webContents.id)
     const pendingDebugger = browser.debuggerQueue.pending(webContents.id)
     if (pendingDebugger) await pendingDebugger
+    await noteStylesBeforeDevTools(tab)
     // The queue tail settles even after failure. Check current health and the
     // original owner at the handoff itself, with no await before detachment.
     requireConfirmed()

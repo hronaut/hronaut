@@ -4,6 +4,7 @@ import { type BrowserNetworkRequestCopyFormat, formatNetworkRequestCopy } from '
 import { textResult, toolDescription } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
+import { withoutRoutineHeaders } from './routine-headers.js'
 import { networkRequestDetails } from '../../../browser/network-inspection/network-inspection.js'
 
 // Keeps the retained request's check until the call settles, so the detail is published only if it still holds.
@@ -24,7 +25,9 @@ const inputSchema = {
   requestId: z.string().min(1),
   tabId: tabIdSchema.optional(),
   maxChars: z.number().int().min(1_000).max(100_000).optional(),
-  copyAs: z.enum(['json', 'curl', 'powershell', 'fetch']).optional()
+  copyAs: z.enum(['json', 'curl', 'powershell', 'fetch']).optional(),
+  includeAllHeaders: z.boolean().optional()
+    .describe('Also the headers every browser or CDN sends, such as sec-ch-ua, user-agent and nel.')
 }
 
 export function registerBrowserNetworkRequest(context: McpToolContext): void {
@@ -35,16 +38,18 @@ export function registerBrowserNetworkRequest(context: McpToolContext): void {
       description: toolDescription('browser_network_request'),
       inputSchema
     },
-    tabTool('browser_network_request', async ({ requestId, tabId, maxChars, copyAs }: {
+    tabTool('browser_network_request', async ({ requestId, tabId, maxChars, copyAs, includeAllHeaders }: {
       requestId: string
       tabId?: string
       maxChars?: number
       copyAs?: 'json' | BrowserNetworkRequestCopyFormat
+      includeAllHeaders?: boolean
     }, call: WorkspaceToolCall<ReturnType<typeof networkDetailSettlement>>) => {
       const details = await networkRequestDetails(manager, tabId, requestId, maxChars, true, assertCurrent => {
         call.settlement.retain(() => { call.requireCurrentTarget(); assertCurrent() })
       })
-      return textResult(copyAs && copyAs !== 'json' ? formatNetworkRequestCopy(details, copyAs) : details)
+      if (copyAs && copyAs !== 'json') return textResult(formatNetworkRequestCopy(details, copyAs))
+      return textResult(includeAllHeaders ? details : withoutRoutineHeaders(details))
     }),
     { settlement: networkDetailSettlement }
   )

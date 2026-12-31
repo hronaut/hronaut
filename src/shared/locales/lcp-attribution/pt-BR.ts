@@ -14,5 +14,7 @@ export const ptBRLcpAttribution = {
   'missing-resource': 'Tempo do recurso ausente; não se presume tempo de carregamento zero.',
   'restricted-timing': 'A precisão de tempo é restrita.',
   'inconsistent-timing': 'As evidências de tempo não correspondem ao mesmo candidato.',
-  'unsupported-navigation': 'A atribuição de fases não está disponível para este contexto de navegação.'
+  'unsupported-navigation': 'A atribuição de fases não está disponível para este contexto de navegação.',
+  'preload-lowers-priority': 'A imagem tem fetchpriority="high", mas o pré-carregamento que a carrega não tem, então ela é carregada com prioridade baixa. Adicione fetchpriority="high" ao pré-carregamento.',
+  lazy: 'A imagem tem loading="lazy", então começa a carregar tarde. Remova o atributo desta imagem.'
 }

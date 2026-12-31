@@ -6,7 +6,7 @@ const selectElement = vi.fn<() => Promise<Partial<BrowserElementInspection> | nu
 vi.mock('../src/main/browser/element-picker/element-picker.js', () => ({ selectElement: () => selectElement() }))
 vi.mock('../src/main/browser/browser-state/browser-state.js', () => ({ publishChange: vi.fn() }))
 
-const { addElementComment, answerElementComment, dropCommentTarget, pickCommentTarget, removeElementComment, replyToAgent } =
+const { addElementComment, answerElementComment, commentOnRequest, dropCommentTarget, pickCommentTarget, removeElementComment, replyToAgent } =
   await import('../src/main/browser/element-comments/element-comments.js')
 const { elementCommentsState } = await import('../src/main/browser/element-comments/element-comments-state.js')
 
@@ -35,7 +35,7 @@ describe('comments for the agent on page elements', () => {
     expect(elementCommentsState(tab)).toBeUndefined()
     expect(await pickCommentTarget(browser)).toEqual({ canceled: false })
     const element = { selector: '#pay', tag: 'button', role: 'button', name: 'Pay now' }
-    expect(elementCommentsState(tab)).toEqual({ target: element, comments: [] })
+    expect(elementCommentsState(tab)).toEqual({ target: { element }, comments: [] })
     addElementComment(browser, '  Make it green \n')
     expect(elementCommentsState(tab)).toEqual({ comments: [{
       id: expect.any(String), number: 1, url: picked.url, element, resolved: false, messages: [{ from: 'person', text: 'Make it green', at: expect.any(Number) }]
@@ -101,6 +101,22 @@ describe('comments for the agent on page elements', () => {
     await comment('Now it fits')
     expect(comments()).toHaveLength(ELEMENT_COMMENT_LIMITS.commentsPerTab)
     expect(comments().some(({ id }) => id === first.id)).toBe(false)
+  })
+
+  it('comments on a recorded request, with its address redacted, and refuses one the tab no longer has', () => {
+    const { tab, browser, comments } = fixture()
+    const request = {
+      id: 'r1', captureSequence: 1, observationGeneration: 1, url: 'https://user:secret@shop.example/api?token=private&page=2', method: 'POST',
+      resourceType: 'fetch', startedAt: '2026-12-31T10:00:00.000Z', status: 500, detailsAvailable: true
+    }
+    Object.assign(tab, { observationGeneration: 1, networkRequests: [request] })
+    commentOnRequest(browser, 'r1')
+    addElementComment(browser, 'Why does it fail?')
+    expect(comments()[0]).toMatchObject({ request: { id: 'r1', method: 'POST', status: 500, resourceType: 'fetch' }, messages: [{ text: 'Why does it fail?' }] })
+    expect(comments()[0]!.request!.url).toContain('page=2')
+    expect(JSON.stringify(comments())).not.toMatch(/secret|private/)
+    expect(comments()[0]).not.toHaveProperty('element')
+    expect(() => commentOnRequest(browser, 'gone')).toThrow(/no longer has this request/)
   })
 
   it('drops a picked element and deletes a comment, which the agent then cannot answer', async () => {

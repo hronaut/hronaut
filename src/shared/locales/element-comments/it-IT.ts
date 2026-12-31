@@ -27,5 +27,9 @@ export const itITElementComments = {
   cancel: 'Annulla',
   remove: 'Elimina commento',
   listAria: 'Commenti di questa scheda',
-  failed: 'Il commento non è stato salvato'
+  failed: 'Il commento non è stato salvato',
+  styleChanges: 'Modifiche di stile: {count}',
+  stylesFound: 'Hai modificato gli stili negli Strumenti per sviluppatori',
+  stylesFoundDescription: 'Invia le modifiche all’agente perché le riporti nel codice.',
+  stylesDraft: 'Applica queste modifiche di stile nel codice.'
 }

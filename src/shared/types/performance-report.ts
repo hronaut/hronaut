@@ -22,6 +22,11 @@ export interface BrowserPerformanceLcpAttribution {
   elementRenderDelayMs: number | null
   target?: string
   resourceUrl?: string
+  /**
+   * What makes Chromium load the LCP image late. preload-lowers-priority: the image asks for a high priority, but the
+   * preload that fetches it does not, and the preload's counts. lazy: loading="lazy" waits for the layout.
+   */
+  priorityProblem?: 'preload-lowers-priority' | 'lazy'
 }
 
 export interface BrowserPerformanceMetric {

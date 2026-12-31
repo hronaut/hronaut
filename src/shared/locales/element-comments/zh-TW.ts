@@ -27,5 +27,9 @@ export const zhTWElementComments = {
   cancel: '取消',
   remove: '刪除留言',
   listAria: '此分頁的留言',
-  failed: '留言未儲存'
+  failed: '留言未儲存',
+  styleChanges: '樣式變更：{count}',
+  stylesFound: '您在開發人員工具中變更了樣式',
+  stylesFoundDescription: '將變更傳送給代理程式，讓它寫入程式碼。',
+  stylesDraft: '請在程式碼中套用這些樣式變更。'
 }

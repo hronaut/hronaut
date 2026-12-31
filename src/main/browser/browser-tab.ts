@@ -165,6 +165,7 @@ export interface BrowserTab extends BrowserProfilingState, BrowserNetworkRecordi
   browserSession: Session
   consoleMessages: BrowserConsoleMessageRecord[]
   pendingRuntimeConsoleMessages: ConsoleCapture[]
+  consoleSequence: number
   networkRoutes: BrowserNetworkRouteRecord[]
   networkConditionApplication: 'confirmed' | 'pending' | 'unknown'
   networkConditionEpoch: number

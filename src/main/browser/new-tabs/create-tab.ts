@@ -203,6 +203,7 @@ export async function createTab(browser: Browser, options: {
     browserSession: view.webContents.session,
     consoleMessages: [],
     pendingRuntimeConsoleMessages: [],
+    consoleSequence: 0,
     networkRequests: [],
     networkCaptureSequence: 0,
     networkRoutes: [],

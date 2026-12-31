@@ -37,6 +37,16 @@ export function lcpAttributionInPage(metric: LcpAttributionMetric): BrowserPerfo
       result.resourceUrl = url.href.slice(0, 2048)
     }
   } catch { /* Non-network and missing URLs are not exported. */ }
+  const image = entry?.element
+  if (image?.localName === 'img' && entry?.url) {
+    const { loading, fetchPriority } = image as HTMLImageElement
+    const preloads = [...document.querySelectorAll<HTMLLinkElement>('link[rel~="preload" i][as="image" i]')].filter(link => link.href === entry.url
+      || link.imageSrcset.split(/\s+/).some(part => {
+        try { return new URL(part.replace(/,$/, ''), document.baseURI).href === entry.url } catch { return false }
+      }))
+    if (fetchPriority === 'high' && preloads.length && !preloads.some(link => link.fetchPriority === 'high')) result.priorityProblem = 'preload-lowers-priority'
+    else if (loading === 'lazy' && !preloads.length) result.priorityProblem = 'lazy'
+  }
   if (!['navigate', 'reload'].includes(metric.navigationType)) {
     return { ...result, status: 'unsupported', reason: 'unsupported-navigation' }
   }

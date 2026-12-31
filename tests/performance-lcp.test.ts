@@ -17,8 +17,11 @@ function fixture() {
     }
   }
 }
-function summarize(metric: unknown): BrowserPerformanceLcpAttribution {
-  return runInNewContext(`${pageFunctionExpression(lcpAttributionInPage)}(metric)`, { metric, URL }) as BrowserPerformanceLcpAttribution
+interface Preload { href: string; imageSrcset: string; fetchPriority: string }
+function summarize(metric: unknown, preloads: Preload[] = []): BrowserPerformanceLcpAttribution {
+  return runInNewContext(`${pageFunctionExpression(lcpAttributionInPage)}(metric)`, {
+    metric, URL, document: { baseURI: 'https://example.test/', querySelectorAll: () => preloads }
+  }) as BrowserPerformanceLcpAttribution
 }
 
 describe('bounded LCP phase attribution', () => {
@@ -28,6 +31,21 @@ describe('bounded LCP phase attribution', () => {
       timeToFirstByteMs: 100, resourceLoadDelayMs: 200, resourceLoadDurationMs: 300, elementRenderDelayMs: 400,
       target: '#hero', resourceUrl: 'https://example.test/hero.png' })
     expect(JSON.stringify(value)).not.toMatch(/private|pass|ignored|lcpEntry|localName|navigationEntry/)
+  })
+  it('says when a preload without a high priority loads an image that asks for one, or the image is lazy', () => {
+    const image = (loading: string, fetchPriority: string) => {
+      const metric = fixture()
+      Object.assign(metric.attribution.lcpEntry.element, { loading, fetchPriority })
+      return metric
+    }
+    const { url } = fixture().attribution.lcpEntry
+    const preload = (extras: Partial<Preload> = {}): Preload => ({ href: url, imageSrcset: '', fetchPriority: 'auto', ...extras })
+    expect(summarize(image('auto', 'high'), [preload()]).priorityProblem).toBe('preload-lowers-priority')
+    expect(summarize(image('auto', 'high'), [preload({ href: '', imageSrcset: `/small.png 1x, ${url} 2x` })]).priorityProblem).toBe('preload-lowers-priority')
+    expect(sanitizeLcpAttribution(summarize(image('lazy', 'auto'))).priorityProblem).toBe('lazy')
+    expect(summarize(image('auto', 'high'), [preload(), preload({ fetchPriority: 'high' })])).not.toHaveProperty('priorityProblem')
+    expect(summarize(image('auto', 'high'), [preload({ href: 'https://example.test/other.png' })])).not.toHaveProperty('priorityProblem')
+    expect(summarize(image('auto', 'auto'), [preload()])).not.toHaveProperty('priorityProblem')
   })
   it('marks text resource phases as not applicable', () => {
     const metric = fixture()

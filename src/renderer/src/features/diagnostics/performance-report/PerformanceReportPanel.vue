@@ -226,6 +226,9 @@ function performanceContributorSource(contributor: BrowserPerformanceScriptContr
           <p v-if="lcpAttribution.resourceTiming === 'not-applicable'" class="performance-attribution-note">{{ t('lcpAttribution.text') }}</p>
           <p v-if="lcpAttribution.target" class="performance-lcp-source"><code>{{ lcpAttribution.target }}</code></p>
           <p v-if="lcpAttribution.resourceUrl" class="performance-lcp-source">{{ lcpAttribution.resourceUrl }}</p>
+          <p v-if="lcpAttribution.priorityProblem" class="performance-attribution-note" data-testid="lcp-priority-problem">
+            {{ t(`lcpAttribution.${lcpAttribution.priorityProblem}`) }}
+          </p>
           <p class="performance-attribution-note">{{ t('lcpAttribution.note') }}</p>
         </section>
         <section>

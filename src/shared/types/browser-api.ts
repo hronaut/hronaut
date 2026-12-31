@@ -293,9 +293,10 @@ export interface HronautPageStorageApi {
   storageChanges(options?: BrowserStorageChangesOptions): Promise<BrowserStorageChangesReport>
 }
 
-/** A person's comments for the agent on elements of a tab's page, which the tab's state lists. */
+/** A person's comments for the agent on a tab's elements, requests and changed styles, which the tab's state lists. */
 export interface HronautElementCommentsApi {
   pickCommentTarget(tabId?: string): Promise<{ canceled: boolean }>
+  commentOnRequest(options: { tabId?: string; requestId: string }): Promise<void>
   dropCommentTarget(tabId?: string): Promise<void>
   showCommentMarks(tabId: string | null): Promise<void>
   addElementComment(options: { tabId?: string; text: string }): Promise<void>

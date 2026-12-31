@@ -295,6 +295,7 @@ export const plPLAppErrors: AppErrorMessages = {
     pageNotAnswering: 'Strona nie odpowiadała przez {seconds} s, więc Hronaut zresetował połączenie z nią. Spróbuj ponownie; jeśli strona nadal się zawiesza, załaduj ją ponownie.',
     pickOnHome: 'Otwórz kartę z witryną, zanim wybierzesz element.',
     commentTargetGone: 'Wybierz element ponownie: strona się zmieniła',
+    commentRequestGone: 'Strona nie ma już tego żądania. Wybierz inne',
     tooManyComments: 'Liczba otwartych komentarzy na tej karcie: {count}. Najpierw usuń jeden.',
     areaOnHome: 'Otwórz kartę z witryną, zanim przechwycisz obszar.',
     areaIncomplete: 'Wybrany obszar zrzutu był niepełny; spróbuj zaznaczyć go ponownie.',

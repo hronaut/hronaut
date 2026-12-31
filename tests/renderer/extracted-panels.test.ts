@@ -208,7 +208,7 @@ describe('extracted diagnostic panels', () => {
       props: {
         open: true, dock: 'right', activeTab: activeTab(), locale: 'en-US', copyText,
         syncState: vi.fn(async (operation: Promise<unknown>) => { await operation }),
-        preservationBusy: false, updatePreservation: vi.fn(), keepsSeparatePanelOpen: () => false
+        preservationBusy: false, updatePreservation: vi.fn(), keepsSeparatePanelOpen: () => false, commentOnRequest: vi.fn()
       }
     })
     try {
@@ -245,7 +245,7 @@ describe('extracted diagnostic panels', () => {
       props: {
         open: true, dock: 'right', activeTab: activeTab(), locale: 'en-US', copyText: vi.fn(async () => true),
         syncState: vi.fn(async (operation: Promise<unknown>) => { await operation }),
-        preservationBusy: false, updatePreservation: vi.fn(), keepsSeparatePanelOpen: () => false
+        preservationBusy: false, updatePreservation: vi.fn(), keepsSeparatePanelOpen: () => false, commentOnRequest: vi.fn()
       }
     })
     try {
@@ -284,7 +284,7 @@ describe('extracted diagnostic panels', () => {
         syncState: vi.fn(async (operation: Promise<unknown>) => { await operation }),
         preservationBusy: false,
         updatePreservation: vi.fn(),
-        keepsSeparatePanelOpen: () => false
+        keepsSeparatePanelOpen: () => false, commentOnRequest: vi.fn()
       }
     })
     const user = userEvent.setup()
