@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { accessibilityAudit } from '../../../browser/page-audits/accessibility-audit.js'
@@ -18,10 +18,7 @@ export function registerBrowserAccessibilityAudit(context: McpToolContext): void
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_accessibility_audit',
-    {
-      description: toolDescription('browser_accessibility_audit'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_accessibility_audit', async ({
       tabId,
       action,

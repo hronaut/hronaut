@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { BrowserState } from '../../../../shared/types.js'
 import { McpActionTracker } from '../../action-tracker.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { uuidArgumentSchema, workspaceIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { getMcpGroupState } from '../../../browser/workspace-scope/workspace-scope.js'
@@ -40,10 +40,7 @@ export function registerBrowserAuditReceipts(context: McpToolContext): void {
   } = context
   registerTool(
     'browser_audit_receipts',
-    {
-      description: toolDescription('browser_audit_receipts'),
-      inputSchema
-    },
+    { inputSchema },
     tool(async ({ workspaceId, action, runId, evidenceId }: {
       workspaceId: string
       action: 'start' | 'stop' | 'list' | 'read' | 'evidence'

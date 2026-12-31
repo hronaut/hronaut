@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { CSS_INSPECTION_PROPERTIES, type CssInspectionProperty } from '../../../../shared/css-provenance.js'
 import { MAX_COMPARED_TEXT_VALUE_LENGTH } from '../../../../shared/value-comparison.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import { type ElementInspectionSettlement, elementInspectionSettlement } from '../element-inspection-settlement.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
@@ -27,10 +27,7 @@ export function registerBrowserElementInspect(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_element_inspect',
-    {
-      description: toolDescription('browser_element_inspect'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_element_inspect', async (options: {
       tabId?: string
       ref?: string

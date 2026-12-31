@@ -1,6 +1,26 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { BrowserState } from '../src/shared/types.js'
 import { requireTabAgentControl } from '../src/main/mcp/tab-agent-control.js'
+import type { McpToolContext, ToolOptions } from '../src/main/mcp/tools/tool-context.js'
+import { registerBrowserElementComments } from '../src/main/mcp/tools/browser-element-comments/index.js'
+import { registerBrowserNewTab } from '../src/main/mcp/tools/browser-new-tab/index.js'
+import { registerBrowserSavedWorkspaces } from '../src/main/mcp/tools/browser-saved-workspaces/index.js'
+import { registerBrowserSiteData } from '../src/main/mcp/tools/browser-site-data/index.js'
+import { registerBrowserTabs } from '../src/main/mcp/tools/browser-tabs/index.js'
+import { registerBrowserTaskRuns } from '../src/main/mcp/tools/browser-task-runs/index.js'
+import { registerBrowserUserAttention } from '../src/main/mcp/tools/browser-user-attention/index.js'
+import { registerBrowserWorkspaces } from '../src/main/mcp/tools/browser-workspaces/index.js'
+
+const TOOLS: Record<string, (context: McpToolContext) => void> = {
+  browser_element_comments: registerBrowserElementComments,
+  browser_new_tab: registerBrowserNewTab,
+  browser_saved_workspaces: registerBrowserSavedWorkspaces,
+  browser_site_data: registerBrowserSiteData,
+  browser_tabs: registerBrowserTabs,
+  browser_task_runs: registerBrowserTaskRuns,
+  browser_user_attention: registerBrowserUserAttention,
+  browser_workspaces: registerBrowserWorkspaces
+}
 
 // The fake browsers below stub the functions the check goes through; these reach their stubs.
 vi.mock('../src/main/browser/agent-pause/agent-pause.js', async (importOriginal) => ({
@@ -16,6 +36,16 @@ vi.mock('../src/main/browser/workspace-scope/workspace-scope.js', async (importO
     browser.getMcpGroupState(groupId).tabs.find((tab) => tab.id === tabId)
 }))
 
+/** What the tool itself declares its call may do while agents are paused. */
+function whilePaused(name: string, input: Record<string, unknown>) {
+  let declared: ToolOptions<undefined>['whilePaused']
+  const register = (_name: string, _config: unknown, _handler: unknown, options?: ToolOptions<undefined>) => { declared = options?.whilePaused }
+  const passed = (handler: unknown) => handler
+  const context = { registerTool: register, registerWorkspaceTool: register, tool: passed, tabTool: passed, withResolvedTargetWakePolicy: passed }
+  TOOLS[name]?.(context as unknown as McpToolContext)
+  return declared?.(input)
+}
+
 function fixture(global = true) {
   const paused = new Set(['blocked'])
   const state = { activeTabId: 'allowed', tabs: [{ id: 'allowed' }, { id: 'blocked' }] } as BrowserState
@@ -29,7 +59,7 @@ function fixture(global = true) {
     isTabTakenOver: () => false
   }
   return { paused, state, check: (name: string, input: Record<string, unknown>, targeted = false, resolved?: string) =>
-    requireTabAgentControl(manager as never, global, name, input, targeted, resolved) }
+    requireTabAgentControl(manager as never, global, whilePaused(name, input), input, targeted, resolved) }
 }
 
 describe('per-tab agent authorization', () => {
@@ -83,7 +113,7 @@ describe('a tab the person took over', () => {
       isTabAgentPaused: (id: string) => paused.has(id),
       isTabTakenOver: (id: string) => id === 'taken'
     }
-    return (input: Record<string, unknown>) => requireTabAgentControl(manager as never, global, 'browser_click', input, true)
+    return (input: Record<string, unknown>) => requireTabAgentControl(manager as never, global, undefined, input, true)
   }
 
   it('tells the agent the person has control and how it hears of the hand back', () => {

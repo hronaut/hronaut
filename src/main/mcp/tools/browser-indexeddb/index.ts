@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { StorageInspectionHooks } from '../../../browser/storage-inspection-operation.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import { type StorageInspectionSettlement, storageInspectionSettlement } from '../storage-inspection-settlement.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
@@ -22,10 +22,7 @@ export function registerBrowserIndexeddb(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_indexeddb',
-    {
-      description: toolDescription('browser_indexeddb'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_indexeddb', async ({ tabId, database, objectStore, offset, limit, includeValues }: {
       tabId?: string
       database?: string

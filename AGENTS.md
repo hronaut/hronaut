@@ -11,14 +11,17 @@ connected coding agents. Read `README.md` for the product overview and
 
 - `src/main/` owns Electron, browser contents, persistence, native dialogs,
   operating-system integration, licensing, updates, and the MCP server.
-- `src/main/mcp/tools/<tool-name>/` holds each MCP tool's input schema,
-  handler, registration options and, when it needs one, its settlement.
+- `src/main/mcp/tools/<tool-name>/` holds each MCP tool: `definition.ts` says
+  what the tool is (name, title, description, tool set, and what its calls
+  touch), and `index.ts` has its input schema, handler, registration options
+  and, when it needs one, its settlement.
   `src/main/mcp/browser-mcp-server.ts` (with `workspace-tool-call.ts` for
   workspace tools) admits, guards and settles every call the same way and
   registers the tools in order. Those call wrappers never name a tool: a tool
   declares what differs about its calls in its options and settlement (see
   `tools/tool-context.ts`). `server.ts` is the public entry other modules and
-  tests import. Add a new tool as its own folder.
+  tests import. Add a new tool as its own folder and list its definition in
+  `src/main/mcp/tool-catalog.ts`, which only orders them.
 - `src/preload/` exposes the narrow typed bridge used by trusted renderer code.
 - `src/renderer/` owns Vue UI state. Renderer stores mirror main-process state;
   they do not become the authority for browser or operating-system behavior.
@@ -52,6 +55,10 @@ tab access.
   split it by feature, not by technical layer.
 - Do not branch on MCP tool names in shared code. Behavior that one tool needs
   belongs in that tool's own module, even if another tool repeats it.
+- Whether a call only reads comes from `access` and `actionAccess` in the
+  tool's definition and from nowhere else: leases, capability profiles, audit
+  receipts and interrupted results all ask `mcpCapabilityOperationClass`. A
+  tool with actions names each one that only reads in `actionAccess`.
 - Keep `src/renderer/src/App.vue` focused on composition. Move cohesive state
   transitions or reusable UI into a focused composable or component, with a
   targeted test.

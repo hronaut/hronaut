@@ -1,6 +1,6 @@
 import { agentCursorIdentity } from '../../agent-presence.js'
 import { browserClickSchema } from '../../browser-click-input.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import type { PostWriteRequest, PreWriteReconciliationRequest } from '../../tool-schemas.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { type ClickSettlement, clickSettlement } from './click-settlement.js'
@@ -16,10 +16,7 @@ export function registerBrowserClick(context: McpToolContext): void {
   const { client, manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_click',
-    {
-      description: toolDescription('browser_click'),
-      inputSchema: browserClickInputShape
-    },
+    { inputSchema: browserClickInputShape },
     tabTool('browser_click', async (input: {
       tabId?: string
       ref?: string

@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { toolDescription } from '../../tool-results.js'
 import { tabIdSchema, uuidArgumentSchema } from '../../tool-schemas.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { ScreenshotObservations } from './screenshot-observations.js'
@@ -42,10 +41,7 @@ export function registerBrowserScreenshot(context: McpToolContext): void {
   const observations = new ScreenshotObservations()
   registerWorkspaceTool(
     'browser_screenshot',
-    {
-      description: toolDescription('browser_screenshot'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_screenshot', async (options: {
       annotateRefs?: string[]
       tabId?: string

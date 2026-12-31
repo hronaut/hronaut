@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { WorkerEvaluationStoppedError } from '../../../browser/worker-evaluation/worker-evaluation.js'
 import { WORKER_EVALUATION_ACTIONS, WORKER_EVALUATION_LIMITS, type WorkerEvaluationAction } from '../../../../shared/worker-evaluation.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext, ToolActivityClassification, WorkspaceToolCall } from '../tool-context.js'
 import { evaluateInWorker, listWorkers } from '../../../browser/worker-evaluation/browser-worker-evaluations.js'
@@ -37,10 +37,7 @@ export function registerBrowserWorkers(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_workers',
-    {
-      description: toolDescription('browser_workers'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_workers', async ({ tabId, action, worker, script, timeoutMs }: {
       tabId: string
       action: WorkerEvaluationAction
@@ -70,6 +67,6 @@ export function registerBrowserWorkers(context: McpToolContext): void {
         return { ...textResult(outcome), structuredContent: outcome, isError: true }
       }
     }),
-    { readOnly: input => input.action === 'list', settlement: workerEvaluationSettlement }
+    { settlement: workerEvaluationSettlement }
   )
 }

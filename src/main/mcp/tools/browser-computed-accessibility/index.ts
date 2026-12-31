@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { COMPUTED_ACCESSIBILITY_LIMITS } from '../../../../shared/computed-accessibility.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { computedAccessibility } from '../../../browser/computed-accessibility/browser-computed-accessibility.js'
@@ -26,10 +26,7 @@ export function registerBrowserComputedAccessibility(context: McpToolContext): v
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_computed_accessibility',
-    {
-      description: toolDescription('browser_computed_accessibility'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_computed_accessibility', async ({ tabId, ref, selector }: {
       tabId: string
       ref?: string

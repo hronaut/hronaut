@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { reproCheckpointSchema } from '../../../../shared/repro-checkpoint.js'
 import { formatReproAsPlaywright } from '../../../../shared/repro-export.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { reproRecording } from '../../../browser/repro-recorder/browser-repro-recorder.js'
@@ -17,10 +17,7 @@ export function registerBrowserRepro(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_repro',
-    {
-      description: toolDescription('browser_repro'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_repro', async ({
       tabId,
       action,

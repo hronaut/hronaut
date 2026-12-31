@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { toolDescription } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { newAgentTab } from '../../../browser/new-tabs/open-new-tab.js'
@@ -12,10 +11,7 @@ export function registerBrowserNavigate(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_navigate',
-    {
-      description: toolDescription('browser_navigate'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_navigate', async ({ url, tabId, read, maxChars }: { url: string; tabId?: string; read?: PageRead; maxChars?: number },
       call: WorkspaceToolCall<unknown>) => {
       await navigatePage(manager, url, tabId)

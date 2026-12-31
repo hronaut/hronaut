@@ -2,7 +2,7 @@ import { z } from 'zod'
 import {
   VIRTUAL_PASSKEY_ACTIONS, VIRTUAL_PASSKEY_KINDS, VIRTUAL_PASSKEY_LIMITS, type VirtualPasskeyAction, type VirtualPasskeyKind
 } from '../../../../shared/virtual-passkey.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { type VirtualPasskeySettlement, virtualPasskeySettlement } from './virtual-passkey-settlement.js'
@@ -26,10 +26,7 @@ export function registerBrowserVirtualPasskey(context: McpToolContext): void {
   const { capability, manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_virtual_passkey',
-    {
-      description: toolDescription('browser_virtual_passkey'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_virtual_passkey', async ({ tabId, action, origin, kind, userVerified, durationMs }: {
       tabId: string; action: VirtualPasskeyAction; origin: string; kind?: VirtualPasskeyKind; userVerified?: boolean; durationMs?: number
     }, call: WorkspaceToolCall<VirtualPasskeySettlement>) => textResult(await virtualPasskey(manager, tabId, action, {
@@ -38,6 +35,6 @@ export function registerBrowserVirtualPasskey(context: McpToolContext): void {
       // Checked on every navigation in the page and four times a second, without renewing write ownership.
       assertCurrent: () => call.validateLifecycle(origin)
     }))),
-    { readOnly: input => input.action === 'status', settlement: () => virtualPasskeySettlement(capability !== undefined) }
+    { settlement: () => virtualPasskeySettlement(capability !== undefined) }
   )
 }

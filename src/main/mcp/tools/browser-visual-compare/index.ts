@@ -3,7 +3,7 @@ import type {
   BrowserSavedVisualBaseline, BrowserSavedVisualCompareReport, BrowserVisualCompareReport, BrowserVisualSnapshot
 } from '../../../../shared/types.js'
 import { titleWithoutUrlDetail, urlWithoutDetail } from '../../../../shared/url-detail.js'
-import { toolDescription, urlDetailOmitted } from '../../tool-results.js'
+import { urlDetailOmitted } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { savedVisualCompare } from '../../../browser/visual-compare/saved-visual-compare.js'
@@ -28,10 +28,7 @@ export function registerBrowserVisualCompare(context: McpToolContext): void {
   const { client, manager, registerWorkspaceTool, requireActiveCapabilityDispatch, requireAgentWorkspace, tabTool, workspaceAuthorizationError, workspaceLeases } = context
   registerWorkspaceTool(
     'browser_visual_compare',
-    {
-      description: toolDescription('browser_visual_compare'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_visual_compare', async ({
       tabId,
       action,

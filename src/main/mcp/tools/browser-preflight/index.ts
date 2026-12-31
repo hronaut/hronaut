@@ -1,6 +1,6 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { uuidArgumentSchema, workspaceIdSchema } from '../../tool-schemas.js'
 import { workspacePreflight } from '../../workspace-preflight.js'
 import type { McpToolContext } from '../tool-context.js'
@@ -26,10 +26,7 @@ export function registerBrowserPreflight(context: McpToolContext): void {
   } = context
   registerTool(
     'browser_preflight',
-    {
-      description: toolDescription('browser_preflight'),
-      inputSchema
-    },
+    { inputSchema },
     tool(async ({ workspaceId, tabId, expectedOrigin }: { workspaceId: string; tabId?: string; expectedOrigin?: string }, extra) => {
       const unavailable = (): CallToolResult => textResult(workspacePreflight({
         authorized: false, tab: null, policy: { mode: 'unrestricted', rules: [] }, paused: false, attentionRequired: false

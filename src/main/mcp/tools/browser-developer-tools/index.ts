@@ -1,7 +1,6 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import { callDeveloperTool, listDeveloperTools } from '../../../browser/developer-tools/developer-tools.js'
-import { toolDescription } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 
@@ -29,10 +28,7 @@ export function registerBrowserDeveloperTools(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_developer_tools',
-    {
-      description: toolDescription('browser_developer_tools'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_developer_tools', async ({ action, tabId, toolName, group, arguments: toolArguments, timeoutMs }: {
       action: 'list' | 'call'
       tabId?: string

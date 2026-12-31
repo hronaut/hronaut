@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import { type ElementInspectionSettlement, elementInspectionSettlement } from '../element-inspection-settlement.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
@@ -15,10 +15,7 @@ export function registerBrowserMediaState(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_media_state',
-    {
-      description: toolDescription('browser_media_state'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_media_state', async (options: { tabId?: string; ref?: never; selector: string }, call: WorkspaceToolCall<ElementInspectionSettlement>) =>
       textResult(await mediaState(manager, options, call.requireCurrentTarget, pending => { call.settlement.retain(pending) }))),
     { settlement: () => elementInspectionSettlement(false), preservesPresentation: () => true }

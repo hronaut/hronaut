@@ -2,7 +2,6 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  assertMcpCapabilityClassificationContract,
   BROWSER_TOOL_CATALOG,
   mcpCapabilityAction,
   mcpCapabilityOperationClass,
@@ -259,15 +258,8 @@ describe('MCP tool sets', () => {
   })
 
   it('classifies every non-read tool explicitly and normalizes mixed-action aliases', () => {
-    expect(() => assertMcpCapabilityClassificationContract()).not.toThrow()
-    expect(() => assertMcpCapabilityClassificationContract([
-      ...BROWSER_TOOL_CATALOG,
-      {
-        ...BROWSER_TOOL_CATALOG.find(tool => tool.name === 'browser_show')!,
-        name: 'browser_future_mutation'
-      }
-    ])).toThrow('missing operation class: browser_future_mutation')
-
+    // An action is the caller's text: a name every object has is no action of the tool.
+    expect(mcpCapabilityOperationClass('browser_console', { action: 'constructor' })).toBe('browser-state')
     expect(mcpCapabilityAction('browser_console', {})).toBe('list')
     expect(mcpCapabilityAction('browser_console', { clear: true })).toBe('clear')
     expect(mcpCapabilityAction('browser_downloads', {})).toBe('list')

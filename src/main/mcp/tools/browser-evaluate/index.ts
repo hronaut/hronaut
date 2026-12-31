@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { EvaluationStoppedError } from '../../../browser/page-evaluation/evaluation-stopped-error.js'
-import { safeValue, textResult, toolDescription } from '../../tool-results.js'
+import { safeValue, textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext, ToolActivityClassification, WorkspaceToolCall } from '../tool-context.js'
 import { evaluate } from '../../../browser/page-evaluation/evaluate.js'
@@ -31,10 +31,7 @@ export function registerBrowserEvaluate(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_evaluate',
-    {
-      description: toolDescription('browser_evaluate'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_evaluate', async ({ script, tabId, dialogAction, timeoutMs }: {
       script: string
       tabId?: string

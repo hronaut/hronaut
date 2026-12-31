@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { type NativeWheelInput, nativeWheelFields } from '../../../browser/native-wheel.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { type WheelSettlement, wheelSettlement } from './wheel-settlement.js'
@@ -12,10 +12,7 @@ export function registerBrowserWheel(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_wheel',
-    {
-      description: toolDescription('browser_wheel'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_wheel', async ({ tabId, x, y, deltaX, deltaY }: NativeWheelInput, call: WorkspaceToolCall<WheelSettlement>) => {
       // Re-checks the call before each native input event.
       const validateNativeInput = (validateContext: () => void): void => {

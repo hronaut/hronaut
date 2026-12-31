@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { normalizeSelectValues } from '../../../browser/semantic-multi-select.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { type SelectionSettlement, selectionSettlement } from './selection-settlement.js'
@@ -19,10 +19,7 @@ export function registerBrowserSelect(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_select',
-    {
-      description: toolDescription('browser_select'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_select', async (input: { tabId?: string; ref?: string; selector?: string; value?: string; values?: string[] }, call: WorkspaceToolCall<SelectionSettlement | undefined>) => {
       // Only a multi-value selection is guarded and tracked by submission.
       const multiple = call.settlement

@@ -1,7 +1,6 @@
 /** The MCP server's public entry: the HTTP server, the tool catalog and the contracts other modules and tests import. */
 export { BROWSER_SERVER_INSTRUCTIONS } from './tool-instructions.js'
 export { BROWSER_TOOL_CATALOG, mcpToolCatalogForSet } from './tool-catalog.js'
-export type { BrowserToolDefinition } from './tool-catalog.js'
 export type { McpToolActivity, McpToolMetric } from './activity-history.js'
 export {
   WorkspaceWriteLeaseError,
@@ -9,7 +8,7 @@ export {
   type WorkspaceWriteLeaseStatus
 } from './workspace-write-leases.js'
 export type { UserAttentionInput, UserAttentionRequest } from '../../shared/types.js'
-export { assertMcpCapabilityClassificationContract, mcpCapabilityAction, mcpCapabilityOperationClass, READ_ONLY_MULTI_ACTIONS } from './capability-classification.js'
+export { mcpCapabilityAction, mcpCapabilityOperationClass } from './capability-classification.js'
 export { classifyMcpActivityResult, closedTabWaitResult } from './tool-results.js'
 export { auditEvidenceExpiredReason } from './tools/browser-audit-receipts/index.js'
 export { browserClickPageInput } from './tools/browser-click/index.js'

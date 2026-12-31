@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { FIXED_DATE_ACTIONS, FIXED_DATE_MAX_EPOCH_MS, type FixedDateAction } from '../../../../shared/fixed-date.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { fixedDate } from '../../../browser/fixed-date/browser-fixed-date.js'
@@ -45,16 +45,12 @@ export function registerBrowserFixedDate(context: McpToolContext): void {
   const { registerWorkspaceTool, tabTool, manager } = context
   registerWorkspaceTool(
     'browser_fixed_date',
-    {
-      description: toolDescription('browser_fixed_date'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_fixed_date', async ({ tabId, action, at, epochMs }: { tabId: string; action: FixedDateAction; at?: string; epochMs?: number }, call) => {
       const instant = action === 'stage' ? stagedEpochMs(at, epochMs) : undefined
       if (action !== 'stage' && (at !== undefined || epochMs !== undefined)) throw new Error('at and epochMs are only for action stage')
       // Checked again at each installation and status, without renewing the agent's write ownership.
       return textResult(fixedDate(manager, tabId, action, instant, { assertCurrent: origin => call.validateLifecycle(origin) }))
-    }, 'never'),
-    { readOnly: input => input.action === 'status' }
+    }, 'never')
   )
 }

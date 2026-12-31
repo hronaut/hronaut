@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { toolDescription } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { back, forward, reload, reloadIgnoringCache, stop } from '../../../browser/page-navigation/page-navigation.js'
@@ -17,10 +16,7 @@ export function registerBrowserHistory(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_history',
-    {
-      description: toolDescription('browser_history'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_history', async ({ action, tabId, read, maxChars }: { action: HistoryAction; tabId?: string; read?: PageRead; maxChars?: number },
       call: WorkspaceToolCall<unknown>) => {
       if (action === 'back') await back(manager, tabId)

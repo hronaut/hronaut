@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { codeCoverage } from '../../../browser/profiling/browser-profiling.js'
@@ -15,10 +15,7 @@ export function registerBrowserCodeCoverage(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_code_coverage',
-    {
-      description: toolDescription('browser_code_coverage'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_code_coverage', async ({
       tabId,
       action,

@@ -16,7 +16,7 @@
  *    createWorkspaceToolRegistrar (workspace-tool-call.ts) inside tool(), which turns what the wrapper throws into
  *    errorResult, except native-input errors and the emulation and storage input errors.
  * 6. The workspace wrapper requires workspaceId and both review fields or neither, strips the review fields, applies
- *    `normalizeArguments`, reads `readOnly` and `continuityInspection`, then checks the capability for dispatch, the
+ *    `normalizeArguments`, asks the tool's definition whether the call reads, reads `continuityInspection`, then checks the capability for dispatch, the
  *    caller's own workspace, the write lease when the call needs one, `publicObserverAllowed`, no pending human
  *    decision (HumanWaitingService.requireDispatch) and continuity; `continuityInspection` skips the last two.
  * 7. It resolves the tab by `tabTarget` (without selecting it when `preservesPresentation`; `openMissingTab` opens one
@@ -48,7 +48,7 @@
  */
 import type { RegisteredTool, ToolCallback } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { AnySchema, ZodRawShapeCompat } from '@modelcontextprotocol/sdk/server/zod-compat.js'
-import type { CallToolResult, ToolAnnotations } from '@modelcontextprotocol/sdk/types.js'
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import type { McpTabActivity, UserAttentionInput, UserAttentionRequest } from '../../../shared/types.js'
 import type { Browser } from '../../browser/browser.js'
@@ -66,6 +66,8 @@ import type { WorkspaceNotices } from '../workspace-notices.js'
 import type { BookmarkOperations, HistoryOperations, SiteDataOperations } from '../browser-data-operations.js'
 import type { McpClientActivity } from '../http-server.js'
 import type { WalletAgentOperations, WalletAgentSessionRegistry, WalletAgentToolTarget } from '../wallet-agent-sessions.js'
+
+export type PausedCallPermission = 'allowed' | 'allowed-unless-all-paused' | 'needs-running-tab'
 
 export type ResolvedTargetWakePolicy = 'before-handler' | 'handler-owned' | 'never'
 
@@ -197,6 +199,13 @@ export interface ToolOptions<S extends ToolCallSettlement | undefined> {
    * 'all-tabs': every tab in its workspace. Omitted: its target tab, or the workspace's selected tab.
    */
   pageOrigins?: 'none' | 'all-tabs'
+  /**
+   * What the call may do while the person paused agents or has a tab of its workspace. 'allowed': go on, since it reads
+   * no page, such as resuming a workspace after a reconnect. 'allowed-unless-all-paused': go on unless every agent is
+   * paused, such as waiting for the person who took a tab over. 'needs-running-tab': go on while the workspace has a
+   * tab that is not paused. Omitted: only on a tab that is not paused.
+   */
+  whilePaused?: (input: Record<string, unknown>) => PausedCallPermission | undefined
   /** Agent control is checked for the call's tab, not the whole browser. Workspace tools with a tab target get this. */
   singleTabControl?: boolean
   /**
@@ -221,8 +230,6 @@ export interface ToolOptions<S extends ToolCallSettlement | undefined> {
 
 /** What a workspace tool may also declare about its calls, for the workspace wrapper in workspace-tool-call.ts. */
 export interface WorkspaceToolOptions<S extends ToolCallSettlement | undefined> extends ToolOptions<S> {
-  /** Whether a call with this input only reads, for a tool not annotated read-only. */
-  readOnly?: (input: Record<string, unknown>) => boolean
   /**
    * A read-only public observer workspace still allows this tool, although it is not annotated read-only.
    * Only browser_* tools can use this; wallet tools stay denied to public observers whatever they declare.
@@ -233,6 +240,8 @@ export interface WorkspaceToolOptions<S extends ToolCallSettlement | undefined> 
    * activity does not make the window follow it.
    */
   preservesPresentation?: (input: Record<string, unknown>) => boolean
+  /** The window never follows the tool's calls to their tab, which they do not show or wake. */
+  neverFollowed?: boolean
   /** The bounded read-only checks this call asks for after its write, for a tool that offers them. */
   postcondition?: (input: Record<string, unknown>) => PostWriteRequest | undefined
   /** The lookup this call asks to repeat immediately before its write, for a tool that offers it. */
@@ -305,15 +314,11 @@ export interface McpToolContext {
   requestUserAttention: (request: UserAttentionInput) => Promise<UserAttentionRequest>
   onTabActivity: ((activity: McpTabActivity, workspaceId: string) => void) | undefined
   registerTool: <OutputArgs extends ZodRawShapeCompat | AnySchema, InputArgs extends undefined | ZodRawShapeCompat | AnySchema = undefined>(name: string, config: {
-    title?: string
-    description?: string
     inputSchema?: InputArgs
     outputSchema?: OutputArgs
-    annotations?: ToolAnnotations
     _meta?: Record<string, unknown>
   }, cb: ToolCallback<InputArgs>, options?: ToolOptions<ToolCallSettlement | undefined>) => RegisteredTool
   registerWorkspaceTool: <T extends object, S extends ToolCallSettlement | undefined = undefined>(name: string, config: {
-    description?: string
     inputSchema?: Record<string, z.ZodType>
   }, handler: WorkspaceToolHandler<T, S>, options?: WorkspaceToolOptions<S>) => void
   tool: <T, E = { signal?: AbortSignal }>(handler: (input: T, extra: E) => Promise<CallToolResult> | CallToolResult) => (input: T, extra: E) => Promise<CallToolResult>

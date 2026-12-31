@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { PwaLifecycleOptions } from '../../../../shared/pwa-lifecycle.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { pwaLifecycle } from '../../../browser/pwa-inspection/browser-pwa-lifecycle.js'
@@ -15,12 +15,8 @@ export function registerBrowserPwaLifecycle(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_pwa_lifecycle',
-    {
-      description: toolDescription('browser_pwa_lifecycle'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_pwa_lifecycle', async (options: PwaLifecycleOptions, call) =>
-      textResult(await pwaLifecycle(manager, options, call.validateLifecycle)), 'never'),
-    { readOnly: input => input.action === undefined || input.action === 'get' }
+      textResult(await pwaLifecycle(manager, options, call.validateLifecycle)), 'never')
   )
 }

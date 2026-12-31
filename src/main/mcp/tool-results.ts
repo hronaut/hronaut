@@ -11,18 +11,7 @@ import { NativeInputCleanupError } from '../browser/native-input-cleanup.js'
 import { NativeKeyHoldOutcomeUnknownError, type NativeKeyHoldProgress } from '../browser/native-key-hold.js'
 import { NativeWheelOutcomeUnknownError } from '../browser/native-wheel.js'
 import { McpCapabilityAuthorizationError } from './capability-profile-store.js'
-import { type AdvertisedBrowserToolDefinition, BROWSER_TOOL_CATALOG } from './tool-catalog.js'
 import { WorkspaceWriteLeaseError } from './workspace-write-leases.js'
-
-export function toolDefinition(name: string): AdvertisedBrowserToolDefinition {
-  const tool = BROWSER_TOOL_CATALOG.find((candidate) => candidate.name === name)
-  if (!tool) throw new Error(`Unknown browser tool: ${name}`)
-  return tool
-}
-
-export function toolDescription(name: string): string {
-  return toolDefinition(name).description
-}
 
 export const textResult = (value: unknown): CallToolResult => ({
   content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }]

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { BrowserBookmark } from '../../../../shared/types.js'
 import type { McpCapabilityProfile } from '../../capability-profile-store.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import type { McpToolContext } from '../tool-context.js'
 import { newAgentTab } from '../../../browser/new-tabs/open-new-tab.js'
 
@@ -24,10 +24,7 @@ export function registerBrowserBookmarks(context: McpToolContext): void {
   } = context
   registerWorkspaceTool(
     'browser_bookmarks',
-    {
-      description: toolDescription('browser_bookmarks'),
-      inputSchema
-    },
+    { inputSchema },
     tool(async ({ workspaceId, action, id, url, title, active }: {
       workspaceId?: string
       action: 'list' | 'add' | 'rename' | 'remove' | 'open'

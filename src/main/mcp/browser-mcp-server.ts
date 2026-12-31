@@ -7,7 +7,7 @@ import type { UserAttentionLifecycle } from '../attention/user-attention-lifecyc
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { requireTabAgentControl } from './tab-agent-control.js'
 import { BROWSER_SERVER_INSTRUCTIONS } from './tool-instructions.js'
-import { BROWSER_TOOL_CATALOG, mcpToolCatalogForSet, REVIEW_TOOL_NAME } from './tool-catalog.js'
+import { BROWSER_TOOL_CATALOG, mcpToolCatalogForSet, REVIEW_TOOL_NAME, toolDefinition } from './tool-catalog.js'
 import { assertMcpToolRegistrationContract } from './tool-registration-contract.js'
 import { createHash, randomBytes } from 'node:crypto'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -24,7 +24,7 @@ import type { AgentCall } from './agent-presence.js'
 import type { Browser } from '../browser/browser.js'
 import type { McpTabActivity, UserAttentionInput, UserAttentionRequest } from '../../shared/types.js'
 import type { McpToolSet } from '../../shared/mcp-tool-sets.js'
-import { errorResult, textResult, toolDefinition } from './tool-results.js'
+import { errorResult, textResult } from './tool-results.js'
 import { pageDialogInterrupted } from './website-dialog-calls.js'
 import { mcpCapabilityOperationClass } from './capability-classification.js'
 import { createAgentCallTracker } from './agent-call-tracker.js'
@@ -244,7 +244,7 @@ export function createBrowserMcpServer(options: BrowserMcpServerOptions): { serv
   const singleTabControlTools = new Set<string>()
   const toolOptions = new Map<string, ToolOptions<ToolCallSettlement | undefined>>()
   const requireAgentControl = (name: string, input: Record<string, unknown>, tabId?: string): void => {
-    requireTabAgentControl(manager, getPaused(), name, input, singleTabControlTools.has(name), tabId)
+    requireTabAgentControl(manager, getPaused(), toolOptions.get(name)?.whilePaused?.(input), input, singleTabControlTools.has(name), tabId)
   }
   const implementedToolNames: string[] = []
   const registeredToolNames: string[] = []
@@ -298,6 +298,7 @@ export function createBrowserMcpServer(options: BrowserMcpServerOptions): { serv
     const registered = baseRegisterTool(name, {
       ...(config as Record<string, unknown>),
       title: definition.title,
+      description: definition.description,
       annotations: definition.annotations
     } as never, (async (...args: unknown[]) => hidePersonTypedText(manager, args[0],
       () => trackAgentCall(name, args[0], () => frameRequests.run({}, async () => {

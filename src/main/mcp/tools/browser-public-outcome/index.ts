@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto'
 import { z } from 'zod'
 import { type PublicObservationOutcome, classifyPublicObservationOutcome, classifyWriterContextOutcome, summarizePublicOutcomeAssessment } from '../../../../shared/public-outcome.js'
 import type { BrowserTabState } from '../../../../shared/types.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema, workspaceIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { observationQuality } from '../../../browser/page-snapshots/page-snapshots.js'
@@ -48,10 +48,7 @@ export function registerBrowserPublicOutcome(context: McpToolContext): void {
   } = context
   registerWorkspaceTool(
     'browser_public_outcome',
-    {
-      description: toolDescription('browser_public_outcome'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_public_outcome', async (input: {
       workspaceId: string
       tabId: string

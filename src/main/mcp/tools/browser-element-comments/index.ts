@@ -4,7 +4,7 @@ import { commentWaitsForAgent, ELEMENT_COMMENT_LIMITS } from '../../../../shared
 import type { BrowserElementComment } from '../../../../shared/types/element-comments.js'
 import { answerElementComment } from '../../../browser/element-comments/element-comments.js'
 import { getMcpGroupState } from '../../../browser/workspace-scope/workspace-scope.js'
-import { textResult, toolDescription, urlDetailOmitted } from '../../tool-results.js'
+import { textResult, urlDetailOmitted } from '../../tool-results.js'
 import { tabIdSchema, uuidArgumentSchema, workspaceIdSchema } from '../../tool-schemas.js'
 import { urlWithoutDetail } from '../../../../shared/url-detail.js'
 import type { McpToolContext } from '../tool-context.js'
@@ -28,10 +28,7 @@ export function registerBrowserElementComments(context: McpToolContext): void {
   const { manager, registerTool, requireActiveCapabilityDispatch, requireAgentWorkspace, tool, workspaceNotices } = context
   registerTool(
     'browser_element_comments',
-    {
-      description: toolDescription('browser_element_comments'),
-      inputSchema
-    },
+    { inputSchema },
     tool(async (input: {
       workspaceId: string
       action: 'list' | 'wait' | 'reply' | 'resolve'
@@ -86,6 +83,7 @@ export function registerBrowserElementComments(context: McpToolContext): void {
         await delay(Math.min(RECHECK_MS, left), undefined, extra?.signal ? { signal: extra.signal } : undefined)
       }
     }),
-    { pageOrigins: 'none', leaseExempt: () => true }
+    // The person may write comments while they have the tab, so reading and answering them goes on then.
+    { pageOrigins: 'none', leaseExempt: () => true, whilePaused: () => 'allowed-unless-all-paused' }
   )
 }

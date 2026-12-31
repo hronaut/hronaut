@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { resizeViewport } from '../../../browser/emulation/resize-viewport.js'
@@ -16,10 +16,7 @@ export function registerBrowserResize(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_resize',
-    {
-      description: toolDescription('browser_resize'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_resize', async ({ tabId, width, height, reset }: { tabId?: string; width?: number; height?: number; reset?: boolean }) =>
       textResult(await resizeViewport(manager, width, height, reset ?? false, tabId))
     )

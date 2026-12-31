@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { BrowserEmulationOptions } from '../../../../shared/types.js'
 import { BROWSER_VIEWPORT_PRESET_IDS } from '../../../../shared/viewport-presets.js'
 import { MAX_OS_TEXT_SCALE, MAX_SAFE_AREA_INSET, MAX_SMALL_VIEWPORT_HEIGHT_DIFFERENCE, MIN_OS_TEXT_SCALE, SAFE_AREA_INSET_FIELDS } from '../../../browser/emulation-state.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import { type RequestConditionsSettlement, requestConditionsSettlement } from '../request-conditions-settlement.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
@@ -77,10 +77,7 @@ export function registerBrowserEmulate(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_emulate',
-    {
-      description: toolDescription('browser_emulate'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_emulate', async (options: BrowserEmulationOptions, call: WorkspaceToolCall<RequestConditionsSettlement>) => {
       const validateConditions = (): void => {
         if (call.signal?.aborted) throw new Error('Request-condition operation cancelled')

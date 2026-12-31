@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { MAX_BROWSER_KEY_PRESS_LENGTH, parseBrowserKeyPress } from '../../../../shared/keyboard-input.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { PASTE_KEY_REFUSAL, pastesClipboard, press } from '../../../browser/agent-keys/agent-keys.js'
@@ -17,10 +17,7 @@ export function registerBrowserPress(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_press',
-    {
-      description: toolDescription('browser_press'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_press', async ({ key, tabId }: { key: string; tabId?: string }, call) => {
       // Re-checks the call before each native input event.
       const validateNativeInput = (validateContext: () => void): void => {

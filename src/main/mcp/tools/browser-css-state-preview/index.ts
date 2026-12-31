@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { CSS_STATE_PREVIEW_LIMITS, CSS_STATE_PREVIEW_STATES, type CssStatePreviewState } from '../../../../shared/css-state-preview.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { cssStatePreviewAction } from '../../../browser/css-state-preview/browser-css-state-preview.js'
@@ -21,10 +21,7 @@ export function registerBrowserCssStatePreview(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_css_state_preview',
-    {
-      description: toolDescription('browser_css_state_preview'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_css_state_preview', async ({
       tabId,
       action,

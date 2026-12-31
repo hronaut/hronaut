@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { clearDiagnosticLogs, diagnosticLogState, setDiagnosticLogPreservation } from '../../../browser/debug-report/debug-report.js'
@@ -14,10 +14,7 @@ export function registerBrowserDiagnosticLogs(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_diagnostic_logs',
-    {
-      description: toolDescription('browser_diagnostic_logs'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_diagnostic_logs', async ({ tabId, action, preserveAcrossNavigation }: {
       tabId?: string
       action: 'get' | 'set' | 'clear'

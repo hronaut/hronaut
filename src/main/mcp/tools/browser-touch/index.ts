@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { type NativeTouchInput, nativeTouchFields, refineNativeTouch } from '../../../browser/agent-touch/touch-input.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { type TouchSettlement, touchSettlement } from './touch-settlement.js'
@@ -12,10 +12,7 @@ export function registerBrowserTouch(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_touch',
-    {
-      description: toolDescription('browser_touch'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_touch', async ({ tabId, gesture, x, y, endX, endY, durationMs }: NativeTouchInput, call: WorkspaceToolCall<TouchSettlement>) => {
       // Re-checks the call before each touch event and while a swipe waits between moves.
       const validateNativeInput = (validateContext: () => void): void => {

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { SiteDataType } from '../../server.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import type { McpToolContext } from '../tool-context.js'
 
 const inputSchema = {
@@ -14,10 +14,7 @@ export function registerBrowserSiteData(context: McpToolContext): void {
   const { registerWorkspaceTool, siteData, tool } = context
   registerWorkspaceTool(
     'browser_site_data',
-    {
-      description: toolDescription('browser_site_data'),
-      inputSchema
-    },
+    { inputSchema },
     tool(async ({ workspaceId, action, origin, dataTypes }: {
       workspaceId?: string
       action: 'inspect' | 'clear'

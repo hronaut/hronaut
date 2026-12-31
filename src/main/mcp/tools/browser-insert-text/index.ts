@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { MAX_INSERTED_TEXT_LENGTH } from '../../../browser/text-insertion/inserted-text.js'
 import type { TextInsertionProgress } from '../../../browser/text-insertion/text-insertion.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { insertText } from '../../../browser/text-insertion/text-insertion.js'
@@ -18,10 +18,7 @@ export function registerBrowserInsertText(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_insert_text',
-    {
-      description: toolDescription('browser_insert_text'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_insert_text', async ({ text, ...target }: { tabId?: string; ref?: string; selector?: string; text: string }, call) => {
       const progress: TextInsertionProgress = { sent: false }
       // Re-checks the call before the text is sent and before its result is published.

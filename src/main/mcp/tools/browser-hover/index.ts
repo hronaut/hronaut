@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { agentCursorIdentity } from '../../agent-presence.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { hover } from '../../../browser/agent-page-actions/hover-and-drag.js'
@@ -17,10 +17,7 @@ export function registerBrowserHover(context: McpToolContext): void {
   const { client, manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_hover',
-    {
-      description: toolDescription('browser_hover'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_hover', async (input: {
       tabId?: string
       ref?: string

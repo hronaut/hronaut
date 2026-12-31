@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { inspectPwa } from '../../../browser/pwa-inspection/pwa-inspection.js'
@@ -20,10 +20,7 @@ export function registerBrowserPwa(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_pwa',
-    {
-      description: toolDescription('browser_pwa'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_pwa', async ({ tabId, cacheName, query, offset, limit, includeHeaders }: {
       tabId?: string
       cacheName?: string
