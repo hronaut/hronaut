@@ -1,6 +1,7 @@
 import type { Session } from 'electron'
 import { cookieAvailableToOrigin } from './browsing-data-websites.js'
 import { keepSessionCookies } from '../browser/session-cookies/saved-session-cookies.js'
+import { loadSavedSignIn } from '../browser/saved-sign-in/load-saved-sign-in.js'
 import type { Browser } from '../browser/browser.js'
 import type { BrowserTab } from '../browser/browser-tab.js'
 import { isWebUrl } from '../browser/url.js'
@@ -175,7 +176,8 @@ export function createSiteData(host: SiteDataHost): {
       await keepSessionCookies(browserSession)
       return currentBrowsingDataSiteSummary(origin, browserSession)
     },
-    clear: (workspaceId, origin, dataTypes: SiteDataType[]) => clearWorkspaceSiteData(workspaceId, origin, dataTypes)
+    clear: (workspaceId, origin, dataTypes: SiteDataType[]) => clearWorkspaceSiteData(workspaceId, origin, dataTypes),
+    loadState: (workspaceId, origin, path) => loadSavedSignIn(host.tabs(), workspaceId, origin, path)
   }
 
   return { currentBrowsingDataSiteSummary, clearWebsiteData, clearAllWebsiteData, agentSiteData }

@@ -12,8 +12,8 @@ export function browserClickSchema(shape: Record<string, z.ZodType>): z.ZodObjec
     if (input.button === 'right') {
       if (typeof input.tabId !== 'string' || input.native !== true
         || Boolean(input.ref) === Boolean(input.selector) || input.x !== undefined || input.y !== undefined
-        || input.doubleClick === true || input.dialogAction !== undefined || input.promptText !== undefined) {
-        context.addIssue({ code: 'custom', message: 'Right-click requires native=true, explicit tabId and exactly one ref or selector; coordinates, double-click and dialogs are unsupported.' })
+        || input.doubleClick === true || input.dialogAction !== undefined || input.promptText !== undefined || input.reportChanges === true) {
+        context.addIssue({ code: 'custom', message: 'Right-click requires native=true, explicit tabId and exactly one ref or selector; coordinates, double-click, dialogs and reportChanges are unsupported.' })
       }
     }
     if (input.modifiers !== undefined) {
