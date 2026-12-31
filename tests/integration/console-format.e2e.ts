@@ -61,7 +61,9 @@ test('presents primitive Console templates consistently without changing stacks 
   await panel.getByRole('button', { name: 'Copy all', exact: true }).click()
   await expect(panel.getByRole('button', { name: 'Copied all', exact: true })).toBeVisible()
   const copied = JSON.parse(await electronApp.evaluate(({ clipboard }) => clipboard.readText()))
-  expect(copied.messages.filter((message: { message: string }) => message.message.includes('fmt-'))).toEqual([...messages].reverse())
+  // Only an agent's entries have a sequence, for the next read's since.
+  const logged = messages.map(message => ({ ...message, sequence: undefined })).reverse()
+  expect(copied.messages.filter((message: { message: string }) => message.message.includes('fmt-'))).toEqual(logged)
   const report = await appWindow.evaluate(tabId => (window as unknown as { hronaut: HronautApi }).hronaut.createDebugReport({ tabId }), tabId)
   expect(JSON.stringify(report)).toContain('fmt-style Banner ready')
   expect(JSON.stringify(report)).not.toContain('private-')
