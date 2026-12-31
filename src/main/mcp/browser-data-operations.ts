@@ -1,3 +1,4 @@
+import type { SavedSignInResult } from '../browser/saved-sign-in/load-saved-sign-in.js'
 import type { BrowserBookmark, BrowserHistoryEntry, BrowsingDataSiteSummary } from '../../shared/types.js'
 
 /** What the MCP server needs from the browser's bookmarks, history and site data, supplied by the main process. */
@@ -23,4 +24,6 @@ export interface SiteDataOperations {
     cleared: SiteDataType[]
     remaining: BrowsingDataSiteSummary
   }>
+  /** Loads the origin's part of a Playwright storage state file. */
+  loadState: (workspaceId: string, origin: string, path: string) => Promise<SavedSignInResult>
 }

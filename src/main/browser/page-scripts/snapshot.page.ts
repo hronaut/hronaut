@@ -1,4 +1,5 @@
 import type { RenderedVisibility } from '../rendered-visibility.page.js'
+import type { ClickListenerPlaces } from '../page-snapshots/click-listeners.page.js'
 import type { SnapshotText, SnapshotTextOptions } from '../snapshot-text.page.js'
 
 /** What one snapshot captures, as the page gets it. */
@@ -17,6 +18,10 @@ export interface SnapshotPageConfig {
    * the first ones, and lists past them the controls it matches, so that a match far down a long page has a ref too.
    */
   find: { query: string; caseSensitive: boolean } | null
+  /** The elements that listen for a press, as the page's own world tells them, or null when unknown. */
+  listeners: ClickListenerPlaces | null
+  /** The refs an agent already has stay usable, as it did not ask for this capture. */
+  keepRefs: boolean
 }
 
 type SnapshotScopeError = 'invalid-selector' | 'ambiguous-root' | 'missing-root' | 'unsupported-root' | 'hidden-root' | 'visibility-limit' | 'detached-root'
@@ -137,7 +142,11 @@ export function snapshotInPage(
   // Chromium searches the whole document each time a field is asked for its labels, so they are gathered once.
   const labelsOf = new Map<Element, Element[]>()
   for (const scope of [document, ...shadowRoots]) {
-    for (const element of scope.querySelectorAll('[data-hronaut-ref]')) element.removeAttribute('data-hronaut-ref')
+    for (const element of scope.querySelectorAll('[data-hronaut-ref]')) {
+      // A copy the page made of an element took its ref along, which names only the original.
+      if (config.keepRefs && identity.refs.get(element) === element.getAttribute('data-hronaut-ref')) continue
+      element.removeAttribute('data-hronaut-ref')
+    }
     for (const label of scope.querySelectorAll('label')) {
       if (label.control) labelsOf.set(label.control, [...labelsOf.get(label.control) ?? [], label])
     }
@@ -234,9 +243,25 @@ export function snapshotInPage(
     if (text.length > 300) omitted.headings = true
     if (text) add(heading.tagName.toLowerCase() + ': ' + text.slice(0, 300))
   }
-  // Elements that show the pointer cursor from themselves on, or have an onclick attribute, and are not part of a
-  // control: a page that styles a row or an icon to be pressed often marks it no other way.
+  // Elements that show the pointer cursor from themselves on, have an onclick attribute or listen for a press, and are
+  // not part of a control: a page that lets a row or an icon be pressed often marks it no other way.
   const clickables = new Set<Element>()
+  // Those only a listener tells. The page may have changed since they were listed, and then their places mean nothing.
+  const listening = new Set<Element>()
+  if (config.listeners) {
+    const places = new Set(config.listeners.places)
+    let place = 0
+    for (const scope of [document, ...shadowRoots]) {
+      for (const element of scope.querySelectorAll('*')) if (places.has(place++)) listening.add(element)
+    }
+    if (place !== config.listeners.count) listening.clear()
+  }
+  // A listener on a wrapper often serves what is inside it, such as a list for its rows or an app's root for all of it.
+  const wrapsWhatIsPressed = (element: Element): boolean => {
+    if (element.querySelector(interactive)) return true
+    const { width, height } = element.getBoundingClientRect()
+    return width * height > innerWidth * innerHeight / 2
+  }
   let clickableVisits = find ? 200_000 : 20_000
   const pressedAs = (element: Element): boolean => {
     if (element.closest(interactive)) return true
@@ -248,7 +273,8 @@ export function snapshotInPage(
   const withClickables = (controls: Element[], elements: Element[]): Element[] => {
     const known = new Set(controls)
     const pointing = new Set<Element>()
-    return elements.filter(element => {
+    const onlyListening = new Set<Element>()
+    const found = elements.filter(element => {
       if (known.has(element)) return true
       if (element.localName === 'html' || element.localName === 'body') return false
       if (--clickableVisits < 0) { omitted.controls = true; return false }
@@ -257,12 +283,21 @@ export function snapshotInPage(
       const style = getComputedStyle(element)
       const points = style.cursor === 'pointer' && style.pointerEvents !== 'none'
       if (points) pointing.add(element)
-      if (!(points && !(element.parentElement && pointing.has(element.parentElement))) && !element.hasAttribute('onclick')) return false
+      const marked = (points && !(element.parentElement && pointing.has(element.parentElement))) || element.hasAttribute('onclick')
+      if (!marked && !(listening.has(element) && !wrapsWhatIsPressed(element))) return false
       // A wrapper around many controls is not itself what a person presses.
       if (pressedAs(element) || element.querySelectorAll(interactive).length > 10) return false
       clickables.add(element)
+      if (!marked) onlyListening.add(element)
       return true
     })
+    if (!onlyListening.size) return found
+    for (const element of found) {
+      for (let around = element.parentElement; around; around = around.parentElement) {
+        if (onlyListening.delete(around)) clickables.delete(around)
+      }
+    }
+    return found.filter(element => known.has(element) || clickables.has(element))
   }
   const shadowControls = (scope: ShadowRoot): Element[] =>
     controlsIn(withClickables([...scope.querySelectorAll(interactive)], [...scope.querySelectorAll('*')]), scope)

@@ -151,7 +151,7 @@
     "src/main/mcp/tool-results.ts": 11,
     "src/main/mcp/tool-schemas.ts": 1,
     "src/main/mcp/tools/browser-bookmarks/index.ts": 1,
-    "src/main/mcp/tools/browser-click/index.ts": 2,
+    "src/main/mcp/tools/browser-click/index.ts": 1,
     "src/main/mcp/tools/browser-click/input-shape.ts": 3,
     "src/main/mcp/tools/browser-continuity/index.ts": 2,
     "src/main/mcp/tools/browser-diagnostic-logs/index.ts": 1,
