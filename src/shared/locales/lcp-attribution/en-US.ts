@@ -14,5 +14,7 @@ export const enUSLcpAttribution = {
   'missing-resource': 'Resource timing missing; zero load time is not assumed.',
   'restricted-timing': 'Timing precision is restricted.',
   'inconsistent-timing': 'Timing evidence does not match the same candidate.',
-  'unsupported-navigation': 'Phase attribution is unavailable for this navigation context.'
+  'unsupported-navigation': 'Phase attribution is unavailable for this navigation context.',
+  'preload-lowers-priority': 'The image has fetchpriority="high", but the preload that loads it does not, so it loads at low priority. Add fetchpriority="high" to the preload.',
+  lazy: 'The image has loading="lazy", so it starts to load late. Remove the attribute from this image.'
 }

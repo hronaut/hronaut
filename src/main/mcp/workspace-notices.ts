@@ -1,10 +1,11 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
-import { commentWaitsForAgent } from '../../shared/element-comments.js'
+import { commentWaitsForAgent, commentedRequestLine } from '../../shared/element-comments.js'
 import type { BrowserElementComment, BrowserState } from '../../shared/types.js'
+import { urlWithoutDetail } from '../../shared/url-detail.js'
 import { mcpWorkspaceTab } from './tool-results.js'
 
 // An agent working in one tab of its workspace does not see what happens in the others: a page there may show a
-// dialog that holds it, its renderer may crash or hang, or the person may hand a tab back or comment on an element. The next result of a call
+// dialog that holds it, its renderer may crash or hang, or the person may hand a tab back or leave a comment. The next result of a call
 // in that workspace tells the agent, once for each such event.
 
 type WorkspaceTab = BrowserState['tabs'][number]
@@ -16,6 +17,13 @@ const REPORTED_LIMIT = 1_000
 const NOTICE_COMMENT_CHARS = 500
 
 const commentKey = (comment: BrowserElementComment): string => `comment:${comment.id}:${comment.messages.at(-1)!.at}`
+
+/** What a comment is about, in a few words. The request's address never has its query here. */
+function commentSubject({ element, request, styles }: BrowserElementComment): string {
+  if (request) return `the request ${commentedRequestLine({ ...request, url: urlWithoutDetail(request.url) })}`
+  if (styles) return `${styles.length} style change${styles.length === 1 ? '' : 's'} they made in Developer Tools`
+  return element!.name ? `${JSON.stringify(element!.name)} (${element!.selector})` : element!.selector
+}
 
 /** The event a tab shows now that an agent should hear about, with the key it is reported once under. */
 function tabNotices(
@@ -42,10 +50,9 @@ function tabNotices(
   }
   for (const comment of comments) {
     if (!commentWaitsForAgent(comment)) continue
-    const { selector, name: elementName } = comment.element
     const text = comment.messages.at(-1)!.text
     notices.push({ key: commentKey(comment),
-      text: `${name}: the person commented on ${elementName ? `${JSON.stringify(elementName)} (${selector})` : selector}: `
+      text: `${name}: the person commented on ${commentSubject(comment)}: `
         + `${JSON.stringify(text.length > NOTICE_COMMENT_CHARS ? `${text.slice(0, NOTICE_COMMENT_CHARS)}…` : text)}. `
         + `Answer or resolve it with browser_element_comments and commentId "${comment.id}".` })
   }

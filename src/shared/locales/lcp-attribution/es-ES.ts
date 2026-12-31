@@ -14,5 +14,7 @@ export const esESLcpAttribution = {
   'missing-resource': 'Faltan tiempos del recurso; no se supone una carga instantánea.',
   'restricted-timing': 'La precisión temporal está limitada.',
   'inconsistent-timing': 'Los tiempos no corresponden al mismo candidato.',
-  'unsupported-navigation': 'La atribución de fases no está disponible para este contexto de navegación.'
+  'unsupported-navigation': 'La atribución de fases no está disponible para este contexto de navegación.',
+  'preload-lowers-priority': 'La imagen tiene fetchpriority="high", pero la precarga que la descarga no, así que se carga con prioridad baja. Añade fetchpriority="high" a la precarga.',
+  lazy: 'La imagen tiene loading="lazy", por lo que empieza a cargarse tarde. Quita el atributo de esta imagen.'
 }

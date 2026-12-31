@@ -27,5 +27,9 @@ export const idIDElementComments = {
   cancel: 'Batal',
   remove: 'Hapus komentar',
   listAria: 'Komentar di tab ini',
-  failed: 'Komentar tidak tersimpan'
+  failed: 'Komentar tidak tersimpan',
+  styleChanges: 'Perubahan gaya: {count}',
+  stylesFound: 'Anda mengubah gaya di Alat Developer',
+  stylesFoundDescription: 'Kirim perubahan itu ke agen agar masuk ke kode.',
+  stylesDraft: 'Terapkan perubahan gaya ini di kode.'
 }

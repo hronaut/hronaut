@@ -75,6 +75,11 @@ describe('workspace notices', () => {
     const shown = notes(notices.withNotices(result(), withComment(comment), options))
     expect(shown).toContain('the person commented on "Pay" (#pay): "Make it green". Answer or resolve it with browser_element_comments and commentId "c1".')
     expect(shown).not.toContain('query-canary')
+    const { element: _element, ...thread } = comment
+    const about = (subject: object) => notes(notices.withNotices(result(), withComment({ ...thread, id: JSON.stringify(subject), ...subject } as never), options))
+    expect(about({ request: { id: 'r1', method: 'POST', url: 'https://shop.example/api?q=query-canary', resourceType: 'fetch', status: 500 } }))
+      .toContain('commented on the request POST https://shop.example/api (500): ')
+    expect(about({ styles: [{ selector: 'p', property: 'top', after: '0' }] })).toContain('commented on 1 style change they made in Developer Tools: ')
     expect(notices.withNotices(result(), withComment(comment), options).content).toHaveLength(1)
     const again = { ...comment, messages: [...comment.messages, { from: 'person' as const, text: 'Darker', at: 2 }] }
     notices.heardComment(again)

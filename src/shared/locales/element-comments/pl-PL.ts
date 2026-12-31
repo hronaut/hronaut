@@ -27,5 +27,9 @@ export const plPLElementComments = {
   cancel: 'Anuluj',
   remove: 'Usuń komentarz',
   listAria: 'Komentarze na tej karcie',
-  failed: 'Komentarz nie został zapisany'
+  failed: 'Komentarz nie został zapisany',
+  styleChanges: 'Zmiany stylów: {count}',
+  stylesFound: 'Zmieniono style w narzędziach deweloperskich',
+  stylesFoundDescription: 'Wyślij zmiany agentowi, aby trafiły do kodu.',
+  stylesDraft: 'Wprowadź te zmiany stylów w kodzie.'
 }

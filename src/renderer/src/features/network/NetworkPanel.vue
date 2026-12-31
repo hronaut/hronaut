@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 import IconCheck from '~icons/material-symbols/check-rounded'
 import IconClose from '~icons/material-symbols/close-rounded'
 import IconCode from '~icons/material-symbols/code-rounded'
+import IconComment from '~icons/material-symbols/add-comment-outline-rounded'
 import IconCopy from '~icons/material-symbols/content-copy-rounded'
 import IconDelete from '~icons/material-symbols/delete-outline-rounded'
 import IconDownload from '~icons/material-symbols/download-rounded'
@@ -50,6 +51,7 @@ const props = defineProps<{
   preservationBusy: boolean
   updatePreservation: (event: Event) => unknown
   keepsSeparatePanelOpen: () => boolean
+  commentOnRequest: (requestId: string) => unknown
 }>()
 const open = defineModel<boolean>('open', { required: true })
 const dock = defineModel<PanelDock>('dock', { required: true })
@@ -481,6 +483,9 @@ onBeforeUnmount(dispose)
                         : networkReplayState === 'replayed'
                           ? t('network.details.replayed')
                           : t('network.details.replay') }}
+                  </UiButton>
+                  <UiButton appearance="application" type="button" @click="commentOnRequest(networkRequestDetails.id)">
+                    <IconComment aria-hidden="true" /> {{ t('panels.elementComments') }}
                   </UiButton>
                   <UiButton appearance="application" type="button" @click="copySanitizedNetworkDetails('url')">
                     <IconCheck v-if="networkDetailsCopied === 'url'" aria-hidden="true" />

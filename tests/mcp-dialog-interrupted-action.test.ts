@@ -28,7 +28,7 @@ vi.mock('../src/main/browser/page-snapshots/page-snapshots.js', async (importOri
 }))
 vi.mock('../src/main/browser/console-messages/console-messages.js', async (importOriginal) => ({
   ...await importOriginal<typeof import('../src/main/browser/console-messages/console-messages.js')>(),
-  consoleMessages: (browser: { consoleMessages: (...args: unknown[]) => unknown }, ...args: unknown[]) => browser.consoleMessages(...args)
+  sequencedConsoleMessages: (browser: { consoleMessages: (...args: unknown[]) => unknown }, ...args: unknown[]) => browser.consoleMessages(...args)
 }))
 vi.mock('../src/main/browser/live-region-recorder/browser-live-region-recorder.js', async (importOriginal) => ({
   ...await importOriginal<typeof import('../src/main/browser/live-region-recorder/browser-live-region-recorder.js')>(),
@@ -95,7 +95,7 @@ async function callStoppedBy(error: Error, tool: keyof typeof TOOL_CALLS, dialog
     tabs: new Map([[tabId, {}]]),
     consoleMessages: vi.fn((_tabId: string, clear?: boolean) => {
       if (loseAccess) manager.isWorkspaceAgentAccessible.mockReturnValue(false)
-      return clear ? [] : [{ level: 'info', message: 'Ready' }]
+      return clear ? [] : [{ level: 'info', message: 'Ready', sequence: 1 }]
     }),
     getMcpGroupState: vi.fn(() => ({
       activeTabId: tabId,

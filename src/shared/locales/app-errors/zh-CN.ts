@@ -295,6 +295,7 @@ export const zhCNAppErrors: AppErrorMessages = {
     pageNotAnswering: '页面 {seconds} 秒内没有响应，因此 Hronaut 重置了与它的连接。请重试；如果页面仍然卡住，请重新加载。',
     pickOnHome: '请先打开一个网站标签页，再选择元素',
     commentTargetGone: '页面已发生变化，请重新选取元素',
+    commentRequestGone: '页面中已没有此请求，请选择其他请求',
     tooManyComments: '此标签页已有 {count} 条未解决的评论。请先删除一条。',
     areaOnHome: '请先打开一个网站标签页，再截取区域',
     areaIncomplete: '所选的截图区域不完整；请重新选择',

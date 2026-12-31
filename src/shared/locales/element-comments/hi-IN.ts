@@ -27,5 +27,9 @@ export const hiINElementComments = {
   cancel: 'रद्द करें',
   remove: 'टिप्पणी हटाएँ',
   listAria: 'इस टैब की टिप्पणियाँ',
-  failed: 'टिप्पणी सहेजी नहीं गई'
+  failed: 'टिप्पणी सहेजी नहीं गई',
+  styleChanges: 'स्टाइल के बदलाव: {count}',
+  stylesFound: 'आपने डेवलपर टूल में स्टाइल बदले हैं',
+  stylesFoundDescription: 'बदलाव एजेंट को भेजें ताकि वे कोड में आ जाएँ।',
+  stylesDraft: 'स्टाइल के ये बदलाव कोड में करें।'
 }

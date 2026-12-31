@@ -28,7 +28,7 @@ it('reads the page’s requests when the panel docks back from its window', asyn
   const props = (dock: PanelDock) => ({
     open: true, dock, activeTab, locale: 'en-US' as const, copyText: vi.fn(async () => true),
     syncState: vi.fn(async (operation: Promise<unknown>) => { await operation }),
-    preservationBusy: false, updatePreservation: vi.fn(), keepsSeparatePanelOpen: () => false
+    preservationBusy: false, updatePreservation: vi.fn(), keepsSeparatePanelOpen: () => false, commentOnRequest: vi.fn()
   })
   const view = render(NetworkPanel, { global, props: props('window') })
   try {
@@ -50,7 +50,7 @@ it('reads nothing in the panel window as it docks back and closes', async () => 
   const props = (dock: PanelDock) => ({
     open: true, dock, activeTab, locale: 'en-US' as const, copyText: vi.fn(async () => true),
     syncState: vi.fn(async (operation: Promise<unknown>) => { await operation }),
-    preservationBusy: false, updatePreservation: vi.fn(), keepsSeparatePanelOpen: () => true
+    preservationBusy: false, updatePreservation: vi.fn(), keepsSeparatePanelOpen: () => true, commentOnRequest: vi.fn()
   })
   const view = render(NetworkPanel, { global, props: props('window') })
   try {

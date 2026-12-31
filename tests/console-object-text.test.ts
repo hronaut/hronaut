@@ -38,12 +38,14 @@ describe('objects in console messages', () => {
   })
 
   it.each(['electron', 'runtime'] as const)('gives each of many same-worded calls its own object when %s reports them all first', (first) => {
-    const tab: ConsoleMessagesTab = { observationGeneration: 0, consoleMessages: [], pendingRuntimeConsoleMessages: [] }
+    const tab: ConsoleMessagesTab = { observationGeneration: 0, consoleMessages: [], pendingRuntimeConsoleMessages: [], consoleSequence: 0 }
     const calls = [0, 1, 1, ...Array.from({ length: 60 }, (_, i) => i + 2)].map(i => call(tab, i))
     for (const each of calls) each[first]()
     for (const each of calls) each[first === 'electron' ? 'runtime' : 'electron']()
     expect(tab.consoleMessages.map(({ presentation }) => presentation)).toEqual(Array.from({ length: 62 }, (_, i) => `tick {i: ${i}}`))
     expect(tab.consoleMessages[1]!.repeatCount).toBe(2)
+    const sequences = tab.consoleMessages.map(({ sequence }) => sequence)
+    expect(sequences).toEqual([...new Set(sequences)].sort((one, other) => one - other))
     expect(tab.pendingRuntimeConsoleMessages).toEqual([])
   })
 })

@@ -115,6 +115,7 @@ function createHarness(websiteAvailable = true) {
       } as never,
       pageToolsController: {
         diagnosticsController: {},
+        elementCommentsController: { commentOnRequest: vi.fn() },
         elementPickerState: ref('idle'),
         elementPickerMode: ref('context'),
         areaCaptureState: ref('idle'),

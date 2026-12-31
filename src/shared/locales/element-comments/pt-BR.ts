@@ -27,5 +27,9 @@ export const ptBRElementComments = {
   cancel: 'Cancelar',
   remove: 'Excluir comentário',
   listAria: 'Comentários desta aba',
-  failed: 'O comentário não foi salvo'
+  failed: 'O comentário não foi salvo',
+  styleChanges: 'Mudanças de estilo: {count}',
+  stylesFound: 'Você mudou estilos nas Ferramentas do desenvolvedor',
+  stylesFoundDescription: 'Envie as mudanças ao agente para que ele as leve ao código.',
+  stylesDraft: 'Aplique estas mudanças de estilo no código.'
 }

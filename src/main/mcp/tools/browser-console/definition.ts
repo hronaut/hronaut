@@ -9,5 +9,6 @@ export const browserConsole = defineTool({
   actionAccess: { list: 'read' },
   actionWithoutName: input => input.clear === true ? 'clear' : 'list',
   destructive: true,
-  description: 'Read or clear bounded sanitized console entries with repeat counts, distinct uncaught exceptions, and structured call stacks from a tab.'
+  description: 'Read or clear bounded sanitized console entries with repeat counts, distinct uncaught exceptions, and structured call stacks from a tab. '
+    + 'Pass the highest sequence you have read as since to get only what was logged after it.'
 })

@@ -14,5 +14,7 @@ export const trTRLcpAttribution = {
   'missing-resource': 'Kaynak zamanlaması eksik; yükleme süresinin sıfır olduğu varsayılmaz.',
   'restricted-timing': 'Zamanlama hassasiyeti kısıtlı.',
   'inconsistent-timing': 'Zamanlama kanıtı aynı adayla eşleşmiyor.',
-  'unsupported-navigation': 'Bu gezinme bağlamı için aşama ilişkilendirmesi kullanılamıyor.'
+  'unsupported-navigation': 'Bu gezinme bağlamı için aşama ilişkilendirmesi kullanılamıyor.',
+  'preload-lowers-priority': 'Görselde fetchpriority="high" var, ancak onu yükleyen ön yüklemede yok; bu yüzden düşük öncelikle yükleniyor. Ön yüklemeye fetchpriority="high" ekleyin.',
+  lazy: 'Görselde loading="lazy" var, bu yüzden geç yüklenmeye başlıyor. Bu görselden özniteliği kaldırın.'
 }

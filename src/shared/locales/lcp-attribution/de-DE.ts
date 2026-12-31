@@ -14,5 +14,7 @@ export const deDELcpAttribution = {
   'missing-resource': 'Ressourcenzeitdaten fehlen; es wird keine Ladezeit von null angenommen.',
   'restricted-timing': 'Die Zeitauflösung ist eingeschränkt.',
   'inconsistent-timing': 'Die Zeitdaten gehören nicht zum selben Kandidaten.',
-  'unsupported-navigation': 'Für diesen Navigationskontext ist keine Phasenzuordnung verfügbar.'
+  'unsupported-navigation': 'Für diesen Navigationskontext ist keine Phasenzuordnung verfügbar.',
+  'preload-lowers-priority': 'Das Bild hat fetchpriority="high", der Preload, der es lädt, aber nicht. Es wird daher mit niedriger Priorität geladen. Ergänzen Sie fetchpriority="high" beim Preload.',
+  lazy: 'Das Bild hat loading="lazy" und wird deshalb spät geladen. Entfernen Sie das Attribut bei diesem Bild.'
 }

@@ -14,5 +14,7 @@ export const koKRLcpAttribution = {
   'missing-resource': '리소스 타이밍이 없습니다. 로드 시간을 0으로 가정하지 않습니다.',
   'restricted-timing': '타이밍 정밀도가 제한되어 있습니다.',
   'inconsistent-timing': '타이밍 증거가 같은 후보와 일치하지 않습니다.',
-  'unsupported-navigation': '이 탐색 컨텍스트에서는 단계 분석을 사용할 수 없습니다.'
+  'unsupported-navigation': '이 탐색 컨텍스트에서는 단계 분석을 사용할 수 없습니다.',
+  'preload-lowers-priority': '이미지에는 fetchpriority="high"가 있지만 이미지를 불러오는 preload에는 없어 낮은 우선순위로 로드됩니다. preload에 fetchpriority="high"를 추가하세요.',
+  lazy: '이미지에 loading="lazy"가 있어 로드가 늦게 시작됩니다. 이 이미지에서 해당 속성을 제거하세요.'
 }

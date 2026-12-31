@@ -59,7 +59,7 @@ async function renderPanel(api: Record<string, unknown>) {
     props: {
       open: true, dock: 'right', activeTab: activeTab(), locale: 'en-US', copyText: vi.fn(async () => true),
       syncState: vi.fn(async (operation: Promise<unknown>) => { await operation }),
-      preservationBusy: false, updatePreservation: vi.fn(), keepsSeparatePanelOpen: () => false
+      preservationBusy: false, updatePreservation: vi.fn(), keepsSeparatePanelOpen: () => false, commentOnRequest: vi.fn()
     }
   })
   await view.rerender({ activeTab: activeTab(2) })

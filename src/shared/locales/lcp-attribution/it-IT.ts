@@ -14,5 +14,7 @@ export const itITLcpAttribution = {
   'missing-resource': 'Tempi della risorsa mancanti; non si presume un tempo di caricamento pari a zero.',
   'restricted-timing': 'La precisione dei tempi è limitata.',
   'inconsistent-timing': 'Le prove di temporizzazione non corrispondono allo stesso candidato.',
-  'unsupported-navigation': 'L’attribuzione delle fasi non è disponibile per questo contesto di navigazione.'
+  'unsupported-navigation': 'L’attribuzione delle fasi non è disponibile per questo contesto di navigazione.',
+  'preload-lowers-priority': 'L’immagine ha fetchpriority="high", ma il precaricamento che la carica no, quindi viene caricata con priorità bassa. Aggiungi fetchpriority="high" al precaricamento.',
+  lazy: 'L’immagine ha loading="lazy", quindi inizia a caricarsi tardi. Rimuovi l’attributo da questa immagine.'
 }

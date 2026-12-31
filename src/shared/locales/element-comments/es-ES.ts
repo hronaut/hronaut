@@ -27,5 +27,9 @@ export const esESElementComments = {
   cancel: 'Cancelar',
   remove: 'Eliminar comentario',
   listAria: 'Comentarios de esta pestaña',
-  failed: 'No se guardó el comentario'
+  failed: 'No se guardó el comentario',
+  styleChanges: 'Cambios de estilo: {count}',
+  stylesFound: 'Has cambiado estilos en las herramientas de desarrollo',
+  stylesFoundDescription: 'Envía los cambios al agente para que los lleve al código.',
+  stylesDraft: 'Aplica estos cambios de estilo en el código.'
 }

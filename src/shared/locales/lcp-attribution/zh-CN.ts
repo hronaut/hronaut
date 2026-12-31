@@ -14,5 +14,7 @@ export const zhCNLcpAttribution = {
   'missing-resource': '缺少资源计时；不会假定加载时间为零。',
   'restricted-timing': '计时精度受到限制。',
   'inconsistent-timing': '计时证据与同一候选元素不匹配。',
-  'unsupported-navigation': '此导航上下文无法进行阶段归因。'
+  'unsupported-navigation': '此导航上下文无法进行阶段归因。',
+  'preload-lowers-priority': '图片设置了 fetchpriority="high"，但加载它的预加载没有设置，因此以低优先级加载。请为预加载添加 fetchpriority="high"。',
+  lazy: '图片设置了 loading="lazy"，因此开始加载较晚。请从此图片移除该属性。'
 }

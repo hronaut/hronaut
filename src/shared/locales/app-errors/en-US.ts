@@ -299,6 +299,7 @@ export const enUSAppErrors = {
     pageNotAnswering: 'The page did not respond for {seconds} s, so Hronaut reset its connection to it. Try again; if the page stays stuck, reload it.',
     pickOnHome: 'Open a website tab before selecting an element',
     commentTargetGone: 'Pick the element again: the page has changed since',
+    commentRequestGone: 'The page no longer has this request. Pick another one',
     tooManyComments: 'This tab already has {count} open comments. Delete one first.',
     areaOnHome: 'Open a website tab before capturing an area',
     areaIncomplete: 'The selected screenshot area was incomplete; try selecting it again',

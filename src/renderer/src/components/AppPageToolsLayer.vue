@@ -211,6 +211,7 @@ function setSiteStoragePanel(value: unknown): void {
     :preservation-busy="preservationBusy"
     :update-preservation="updatePreservation"
     :keeps-separate-panel-open="keepsSeparatePanelOpen"
+    :comment-on-request="elementCommentsController.commentOnRequest"
   />
   <SiteStoragePanel
     :ref="setSiteStoragePanel"

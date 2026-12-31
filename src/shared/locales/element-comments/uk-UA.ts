@@ -27,5 +27,9 @@ export const ukUAElementComments = {
   cancel: 'Скасувати',
   remove: 'Видалити коментар',
   listAria: 'Коментарі на цій вкладці',
-  failed: 'Коментар не збережено'
+  failed: 'Коментар не збережено',
+  styleChanges: 'Зміни стилів: {count}',
+  stylesFound: 'Ви змінили стилі в інструментах розробника',
+  stylesFoundDescription: 'Надішліть зміни агенту, щоб він вніс їх у код.',
+  stylesDraft: 'Внеси ці зміни стилів у код.'
 }

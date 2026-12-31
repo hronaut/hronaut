@@ -14,5 +14,7 @@ export const idIDLcpAttribution = {
   'missing-resource': 'Waktu resource tidak ada; waktu muat nol tidak diasumsikan.',
   'restricted-timing': 'Presisi waktu dibatasi.',
   'inconsistent-timing': 'Bukti waktu tidak cocok dengan kandidat yang sama.',
-  'unsupported-navigation': 'Atribusi fase tidak tersedia untuk konteks navigasi ini.'
+  'unsupported-navigation': 'Atribusi fase tidak tersedia untuk konteks navigasi ini.',
+  'preload-lowers-priority': 'Gambar memiliki fetchpriority="high", tetapi preload yang memuatnya tidak, sehingga gambar dimuat dengan prioritas rendah. Tambahkan fetchpriority="high" ke preload.',
+  lazy: 'Gambar memiliki loading="lazy", sehingga terlambat mulai dimuat. Hapus atribut itu dari gambar ini.'
 }

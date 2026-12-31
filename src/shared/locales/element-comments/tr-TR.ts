@@ -27,5 +27,9 @@ export const trTRElementComments = {
   cancel: 'İptal',
   remove: 'Yorumu sil',
   listAria: 'Bu sekmedeki yorumlar',
-  failed: 'Yorum kaydedilmedi'
+  failed: 'Yorum kaydedilmedi',
+  styleChanges: 'Stil değişiklikleri: {count}',
+  stylesFound: 'Geliştirici araçlarında stilleri değiştirdiniz',
+  stylesFoundDescription: 'Koda eklenmesi için değişiklikleri ajana gönderin.',
+  stylesDraft: 'Bu stil değişikliklerini kodda yap.'
 }

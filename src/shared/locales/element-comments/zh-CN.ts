@@ -27,5 +27,9 @@ export const zhCNElementComments = {
   cancel: '取消',
   remove: '删除评论',
   listAria: '此标签页的评论',
-  failed: '评论未保存'
+  failed: '评论未保存',
+  styleChanges: '样式更改：{count}',
+  stylesFound: '您在开发者工具中更改了样式',
+  stylesFoundDescription: '将更改发送给智能体，让它写入代码。',
+  stylesDraft: '请在代码中进行这些样式更改。'
 }

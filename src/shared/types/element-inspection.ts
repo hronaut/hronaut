@@ -23,6 +23,14 @@ export interface BrowserElementBoxEdges {
   left: number
 }
 
+/**
+ * What the cascade makes of one declaration: it wins, another one wins over it, it takes no part as it is turned off or
+ * not valid, or it is an ancestor's and the property is not inherited. Unresolved when the report cannot tell.
+ */
+export type BrowserCssCandidateOutcome = 'wins' | 'overridden' | 'inactive' | 'not-inherited' | 'unresolved'
+/** What a declaration lost by, as the step of the cascade that decided. */
+export type BrowserCssLossReason = 'importance' | 'origin' | 'inline-style' | 'layer' | 'specificity' | 'order' | 'nearer-element'
+
 export interface BrowserCssProvenance {
   status: 'candidates' | 'unavailable'
   reason?: string
@@ -38,6 +46,8 @@ export interface BrowserCssProvenance {
     inheritanceDepth: number
     important: boolean
     disabled: boolean
+    outcome: BrowserCssCandidateOutcome
+    lostBy?: BrowserCssLossReason
     selector?: string
     origin: string
     conditions: Array<{ type: string; text: string | null }>

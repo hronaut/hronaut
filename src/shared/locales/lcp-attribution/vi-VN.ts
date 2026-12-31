@@ -14,5 +14,7 @@ export const viVNLcpAttribution = {
   'missing-resource': 'Thiếu thời gian tài nguyên; không giả định thời gian tải bằng 0.',
   'restricted-timing': 'Độ chính xác thời gian bị hạn chế.',
   'inconsistent-timing': 'Bằng chứng thời gian không khớp với cùng một phần tử ứng viên.',
-  'unsupported-navigation': 'Không thể phân bổ giai đoạn cho ngữ cảnh điều hướng này.'
+  'unsupported-navigation': 'Không thể phân bổ giai đoạn cho ngữ cảnh điều hướng này.',
+  'preload-lowers-priority': 'Hình ảnh có fetchpriority="high" nhưng preload tải hình ảnh đó thì không, nên hình ảnh được tải với mức ưu tiên thấp. Hãy thêm fetchpriority="high" vào preload.',
+  lazy: 'Hình ảnh có loading="lazy" nên bắt đầu tải muộn. Hãy xóa thuộc tính này khỏi hình ảnh.'
 }

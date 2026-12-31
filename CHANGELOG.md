@@ -4,6 +4,18 @@ All notable changes to Hronaut are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Comments for the agent** can be about a network request, from its details in the Network panel, and about CSS rules you changed in Developer Tools: when you close them, Hronaut offers to send the changes to the agent, which gets each declaration before and after.
+- `browser_element_inspect` with `cssProperties` says which declaration wins and why each of the others loses, such as a later layer, higher specificity or `!important`. It also takes 26 more properties, such as `flex-grow`, `gap` and `transform`.
+- `browser_click` with `waitForRequestsMs` waits for the requests that start after the click and returns them.
+- `browser_console` entries have a `sequence`; `since` returns only what was logged after it, and `limit` the newest entries.
+- The performance report says when the largest image loads late because its preload lacks `fetchpriority="high"`, or because it has `loading="lazy"`.
+
+### Changed
+
+- `browser_network_request` leaves out headers nearly every request has, such as `sec-ch-ua` and `user-agent`, and names them. `includeAllHeaders` returns them.
+
 ### Fixed
 
 - An agent's call that only reads, such as listing the console, requests or stored values, is no longer recorded as a change when its tool can also change things. If the workspace changes while it runs, the agent is told that its reading is out of date, not that it may have had side effects.

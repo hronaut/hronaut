@@ -5,6 +5,7 @@ import {
   useDiagnosticsController,
   type DiagnosticsControllerOptions
 } from '../features/diagnostics/useDiagnosticsController.js'
+import { commentSubjectName } from '../features/element-comments/comment-subject.js'
 import { useElementComments, type ElementCommentsOptions } from '../features/element-comments/useElementComments.js'
 import {
   usePageCaptureController,
@@ -102,7 +103,7 @@ export function useAppPageToolsFeatureController(options: AppPageToolsFeatureCon
     onAgentAnswered: (tab, comment) => options.showToast(
       'info',
       options.translate(comment.resolved ? 'elementComments.agentResolved' : 'elementComments.answered'),
-      [comment.element.name || comment.element.selector, comment.messages.filter(message => message.from === 'agent').at(-1)?.text]
+      [commentSubjectName(comment, options.translate), comment.messages.filter(message => message.from === 'agent').at(-1)?.text]
         .filter(Boolean).join(': '),
       {
         duration: 8_000,
@@ -110,6 +111,13 @@ export function useAppPageToolsFeatureController(options: AppPageToolsFeatureCon
         ...(tab.id === options.activeTab.value?.id
           ? { action: { label: options.translate('elementComments.showAnswer'), run: () => elementCommentsController.open() } } : {})
       }
+    ),
+    stylesDraft: () => options.translate('elementComments.stylesDraft'),
+    onStylesChanged: () => options.showToast(
+      'info',
+      options.translate('elementComments.stylesFound'),
+      options.translate('elementComments.stylesFoundDescription'),
+      { duration: 12_000, action: { label: options.translate('elementComments.showAnswer'), run: () => elementCommentsController.open() } }
     )
   })
   const pageExportController = usePageExportController({
