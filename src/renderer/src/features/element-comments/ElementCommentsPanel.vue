@@ -6,9 +6,11 @@ import IconClose from '~icons/material-symbols/close-rounded'
 import IconComment from '~icons/material-symbols/add-comment-outline-rounded'
 import IconDelete from '~icons/material-symbols/delete-outline-rounded'
 import { ELEMENT_COMMENT_LIMITS } from '../../../../shared/element-comments.js'
-import type { BrowserCommentedElement, BrowserElementComment, BrowserTabState, PanelDock } from '../../../../shared/types'
+import type { BrowserCommentSubject, BrowserElementComment, BrowserTabState, PanelDock } from '../../../../shared/types'
 import UiButton from '../../ui/UiButton.vue'
 import PanelDockPicker from '../panels/PanelDockPicker.vue'
+import CommentStyleChanges from './CommentStyleChanges.vue'
+import { commentSubjectName } from './comment-subject.js'
 import type { ElementCommentsController } from './useElementComments'
 
 const props = defineProps<{
@@ -22,11 +24,12 @@ const { panelOpen, picking, draft, replyingTo, replyDraft, busy, target, comment
 const commentField = useTemplateRef<HTMLTextAreaElement>('commentField')
 const maxChars = ELEMENT_COMMENT_LIMITS.textChars
 
-const elementName = (element: BrowserCommentedElement): string => element.name || element.selector
+const subjectName = (subject: BrowserCommentSubject): string => commentSubjectName(subject, t)
+const subjectTitle = (subject: BrowserCommentSubject): string => subject.element?.selector ?? subjectName(subject)
 const status = (comment: BrowserElementComment): string => comment.resolved ? 'resolved' : waitsForAgent(comment) ? 'waiting' : 'answered'
 
-watch([target, panelOpen], async ([element, open]) => {
-  if (!element || !open) return
+watch([target, panelOpen], async ([subject, open]) => {
+  if (!subject || !open) return
   await nextTick()
   commentField.value?.focus()
 }, { immediate: true })
@@ -66,12 +69,13 @@ async function reply(id: string, event: Event): Promise<void> {
       <article v-for="comment in comments" :key="comment.id" :class="{ resolved: comment.resolved }">
         <header>
           <span class="element-comment-number">{{ comment.number }}</span>
-          <strong :title="comment.element.selector">{{ elementName(comment.element) }}</strong>
+          <strong :title="subjectTitle(comment)">{{ subjectName(comment) }}</strong>
           <span class="element-comment-status" :class="status(comment)">{{ t(`elementComments.${status(comment)}`) }}</span>
           <UiButton appearance="application" type="button" :aria-label="t('elementComments.remove')" :disabled="busy" @click="remove(comment.id)">
             <IconDelete aria-hidden="true" />
           </UiButton>
         </header>
+        <CommentStyleChanges v-if="comment.styles" :styles="comment.styles" />
         <p v-for="(message, index) in comment.messages" :key="index" :class="message.from">
           <small>{{ message.from === 'person' ? t('elementComments.you') : t('elementComments.agent') }}</small>{{ message.text }}
         </p>
@@ -94,7 +98,8 @@ async function reply(id: string, event: Event): Promise<void> {
         <UiButton v-else appearance="application" type="button" @click="reply(comment.id, $event)">{{ t('elementComments.reply') }}</UiButton>
       </article>
       <form v-if="target" class="element-comment-new" @submit.prevent="send">
-        <strong :title="target.selector">{{ elementName(target) }}</strong>
+        <strong :title="subjectTitle(target)">{{ subjectName(target) }}</strong>
+        <CommentStyleChanges v-if="target.styles" :styles="target.styles" />
         <textarea
           ref="commentField"
           v-model="draft"

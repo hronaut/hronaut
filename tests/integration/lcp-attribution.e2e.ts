@@ -21,8 +21,8 @@ test('reports bounded LCP phases and incomplete evidence on real Electron pages'
     }
     if (mode === 'ttfb') await new Promise(resolve => setTimeout(resolve, 700))
     response.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'no-store' })
-    response.end(`<!doctype html><html lang="en"><title>LCP ${mode}</title><style>body{margin:0}img{width:450px;height:450px}p{font-size:48px}</style>
-      ${['text', 'late'].includes(mode!) ? '<p id="text">Synthetic text LCP</p>' : `<img id="hero" alt="" ${mode === 'render' ? 'style="visibility:hidden" onload="setTimeout(()=>this.style.visibility=\'visible\',700)"' : ''} ${mode !== 'discovery' ? `src="${mode === 'restricted' ? 'http://' + request.headers.host!.replace('127.0.0.1', 'localhost') : ''}/hero.png?mode=${mode}&token=synthetic-private"` : ''}>
+    response.end(`<!doctype html><html lang="en"><title>LCP ${mode}</title>${mode === 'preload' ? '<link rel="preload" as="image" href="/hero.png?mode=preload&token=synthetic-private">' : ''}<style>body{margin:0}img{width:450px;height:450px}p{font-size:48px}</style>
+      ${['text', 'late'].includes(mode!) ? '<p id="text">Synthetic text LCP</p>' : `<img id="hero" alt="" ${mode === 'preload' ? 'fetchpriority="high"' : ''} ${mode === 'render' ? 'style="visibility:hidden" onload="setTimeout(()=>this.style.visibility=\'visible\',700)"' : ''} ${mode !== 'discovery' ? `src="${mode === 'restricted' ? 'http://' + request.headers.host!.replace('127.0.0.1', 'localhost') : ''}/hero.png?mode=${mode}&token=synthetic-private"` : ''}>
       ${mode === 'discovery' ? '<script>setTimeout(()=>document.querySelector("#hero").src="/hero.png?mode=discovery",700)</script>' : ''}`}</html>`)
   })
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
@@ -40,7 +40,7 @@ test('reports bounded LCP phases and incomplete evidence on real Electron pages'
     await expect.poll(async () => { try { return (await fetch(`http://127.0.0.1:${mcpPort}/healthz`)).ok } catch { return false } }).toBe(true)
     await client.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${mcpPort}/mcp`), { requestInit: { headers: { authorization: `Bearer ${mcpToken}` } } }))
     const workspace = await call('browser_workspaces', { action: 'create', name: 'LCP fixture', storage: 'scratch' })
-    for (const mode of ['ttfb', 'discovery', 'transfer', 'render', 'text', 'missing', 'restricted', 'late']) {
+    for (const mode of ['ttfb', 'discovery', 'transfer', 'render', 'text', 'missing', 'restricted', 'late', 'preload']) {
       const url = `http://127.0.0.1:${address.port}/?mode=${mode}`
       const state = await call('browser_new_tab', { workspaceId: workspace.id, url, active: true })
       await appWindow.evaluate(`window.hronaut.selectTab(${JSON.stringify(state.activeTabId)})`)
@@ -69,6 +69,7 @@ test('reports bounded LCP phases and incomplete evidence on real Electron pages'
       }
       observations.push({ mode, value: report!.metrics.LCP!.value, ...result })
       console.log(JSON.stringify(observations.at(-1)))
+      expect(result.priorityProblem).toBe(mode === 'preload' ? 'preload-lowers-priority' : undefined)
       if (mode === 'missing' || mode === 'restricted') {
         expect(result.status).toBe('incomplete')
         expect(result.reason).toBe(mode === 'missing' ? 'missing-resource' : 'restricted-timing')

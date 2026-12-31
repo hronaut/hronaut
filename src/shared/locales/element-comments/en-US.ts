@@ -27,5 +27,9 @@ export const enUSElementComments = {
   cancel: 'Cancel',
   remove: 'Delete comment',
   listAria: 'Comments on this tab',
-  failed: 'The comment was not saved'
+  failed: 'The comment was not saved',
+  styleChanges: 'Style changes: {count}',
+  stylesFound: 'You changed styles in Developer Tools',
+  stylesFoundDescription: 'Send the changes to the agent so they end up in the code.',
+  stylesDraft: 'Make these style changes in the code.'
 }

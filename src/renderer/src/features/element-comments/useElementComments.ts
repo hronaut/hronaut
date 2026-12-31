@@ -5,7 +5,7 @@ import type { BrowserElementComment, BrowserTabState, HronautElementCommentsApi 
 
 type ElementCommentsBrowserApi = Pick<
   HronautElementCommentsApi,
-  'dropCommentTarget' | 'showCommentMarks' | 'addElementComment' | 'replyToElementComment' | 'removeElementComment'
+  'commentOnRequest' | 'dropCommentTarget' | 'showCommentMarks' | 'addElementComment' | 'replyToElementComment' | 'removeElementComment'
 >
 
 export interface ElementCommentsOptions {
@@ -21,9 +21,13 @@ export interface ElementCommentsOptions {
   reportFailure: (error: unknown) => void
   /** An agent answered or resolved a comment the person does not see now. */
   onAgentAnswered: (tab: BrowserTabState, comment: BrowserElementComment) => void
+  /** Developer Tools closed with styles the person changed, which wait as the next comment while the panel is closed. */
+  onStylesChanged: () => void
+  /** What a comment on changed styles says until the person writes something else. */
+  stylesDraft: () => string
 }
 
-/** The panel of the person's comments for the agent on elements of the tab's page, which the tab's state lists. */
+/** The panel of the person's comments for the agent on the tab's page, which the tab's state lists. */
 export function useElementComments(options: ElementCommentsOptions) {
   const panelOpen = ref(false)
   const draft = ref('')
@@ -67,6 +71,10 @@ export function useElementComments(options: ElementCommentsOptions) {
     if (text && await change(tabId => options.browser.addElementComment({ tabId, text }))) draft.value = ''
   }
 
+  async function commentOnRequest(requestId: string): Promise<void> {
+    if (await change(tabId => options.browser.commentOnRequest({ tabId, requestId }))) open()
+  }
+
   async function discard(): Promise<void> {
     if (await change(tabId => options.browser.dropCommentTarget(tabId))) draft.value = ''
   }
@@ -99,6 +107,20 @@ export function useElementComments(options: ElementCommentsOptions) {
     if (!options.keepsSeparatePanelOpen()) panelOpen.value = false
   })
 
+  // Changed styles come as a comment ready to send, announced once for each tab.
+  const announcedStyles = new Map<string, string>()
+  const changedStyles = computed(() => target.value?.styles && JSON.stringify(target.value.styles))
+  const stopStylesWatcher = watch([() => options.activeTab.value?.id, changedStyles], ([tabId, styles]) => {
+    if (!styles) {
+      if (draft.value === options.stylesDraft()) draft.value = ''
+      return
+    }
+    if (!draft.value.trim()) draft.value = options.stylesDraft()
+    if (!tabId || announcedStyles.get(tabId) === styles) return
+    announcedStyles.set(tabId, styles)
+    if (!panelOpen.value) options.onStylesChanged()
+  }, { immediate: true })
+
   // The page carries the comments' numbers while they are read here.
   const stopMarksWatcher = watch(() => panelOpen.value ? options.activeTab.value?.id ?? null : null, (tabId) => {
     void options.browser.showCommentMarks(tabId).catch(options.reportFailure)
@@ -116,14 +138,16 @@ export function useElementComments(options: ElementCommentsOptions) {
     }
     knownAnswers = current
     for (const tabId of drafts.keys()) if (!options.tabs.value.some(tab => tab.id === tabId)) drafts.delete(tabId)
+    for (const tabId of announcedStyles.keys()) if (!options.tabs.value.some(tab => tab.id === tabId)) announcedStyles.delete(tabId)
   })
 
   return {
     panelOpen, picking: options.picking, draft, replyingTo, replyDraft, busy, target, comments, openCount,
     waitsForAgent: commentWaitsForAgent,
-    open, toggle, togglePicker: options.togglePicker, send, discard, startReply, sendReply, remove,
+    open, toggle, togglePicker: options.togglePicker, commentOnRequest, send, discard, startReply, sendReply, remove,
     dispose: () => {
       stopTabWatcher()
+      stopStylesWatcher()
       stopMarksWatcher()
       stopAnswerWatcher()
     }

@@ -20,6 +20,8 @@ export interface ConsoleCapture extends BrowserConsoleMessage {
 export interface BrowserConsoleMessageRecord extends ConsoleCapture {
   captureSources: Set<BrowserConsoleCaptureSource>
   observationGeneration: number
+  /** The place of the message, or of its latest repeat, among all the tab logged. */
+  sequence: number
 }
 
 /**
@@ -31,6 +33,8 @@ export interface ConsoleMessagesTab {
   observationGeneration: number
   consoleMessages: BrowserConsoleMessageRecord[]
   pendingRuntimeConsoleMessages: ConsoleCapture[]
+  /** The sequence of the message logged last. It never starts over, so an agent's cursor stays valid. */
+  consoleSequence: number
 }
 
 /**
@@ -39,18 +43,24 @@ export interface ConsoleMessagesTab {
  * retained and pending runtime messages are dropped after they are read.
  */
 export function consoleMessages(browser: Browser, tabId?: string, clear = false): BrowserConsoleMessage[] {
+  return sequencedConsoleMessages(browser, tabId, clear).map(({ sequence: _sequence, ...message }) => message)
+}
+
+/** The same messages with their sequence, by which a reader tells the ones it has not read: a repeat takes a new one. */
+export function sequencedConsoleMessages(browser: Browser, tabId?: string, clear = false): Array<BrowserConsoleMessage & { sequence: number }> {
   const tab = getTab(browser, tabId)
   const messages = tab.consoleMessages
     .filter(message => message.observationGeneration === tab.observationGeneration)
     .map((message) => {
-      const { captureSources: _captureSources, presentation, matchTexts: _matchTexts, ...publicMessage } = message
+      const { captureSources: _captureSources, presentation, matchTexts: _matchTexts, sequence, ...publicMessage } = message
       return {
         ...sanitizeConsoleMessage({
           ...publicMessage,
           ...(presentation !== undefined ? { message: presentation } : {}),
           ...(publicMessage.stack ? { stack: publicMessage.stack.map((frame) => ({ ...frame })) } : {})
         }),
-        observationGeneration: message.observationGeneration
+        observationGeneration: message.observationGeneration,
+        sequence
       }
     })
   if (clear) {
@@ -119,7 +129,7 @@ function coalesceConsoleMessageWithPrevious(tab: ConsoleMessagesTab, message: Br
   if (previous?.observationGeneration !== message.observationGeneration) return
   const grouped = repeatedConsoleMessage(previous, message)
   if (!previous || !grouped) return
-  Object.assign(previous, grouped)
+  Object.assign(previous, grouped, { sequence: message.sequence })
   for (const source of message.captureSources) previous.captureSources.add(source)
   tab.consoleMessages.splice(index, 1)
 }
@@ -227,7 +237,7 @@ export function appendConsoleMessage(
     ? repeatedConsoleMessage(previous, message)
     : undefined
   if (grouped && previous) {
-    Object.assign(previous, grouped)
+    Object.assign(previous, grouped, { sequence: ++tab.consoleSequence })
     previous.captureSources.add(source)
     return
   }
@@ -235,6 +245,7 @@ export function appendConsoleMessage(
   tab.consoleMessages.push({
     ...message,
     observationGeneration: tab.observationGeneration,
+    sequence: ++tab.consoleSequence,
     captureSources: new Set([source])
   })
   if (tab.consoleMessages.length > MAX_CONSOLE_MESSAGES) tab.consoleMessages.splice(0, tab.consoleMessages.length - MAX_CONSOLE_MESSAGES)

@@ -19,6 +19,13 @@ describe('comments for the agent across a restart', () => {
     expect(savedElementComments(JSON.parse(JSON.stringify(saved.elementComments)))).toEqual([comment])
   })
 
+  it('reads back comments on a request and on style changes', () => {
+    const { element: _element, ...thread } = comment
+    const request = { ...thread, request: { id: 'r1', method: 'GET', url: 'https://shop.example/api', resourceType: 'xhr', status: 404 } }
+    const styles = { ...thread, id: '018f0b20-1234-4000-8000-000000000002', styles: [{ selector: '.pay', property: 'color', before: 'red', after: 'green', line: 2 }] }
+    expect(savedElementComments([request, styles, { ...styles, id: '018f0b20-1234-4000-8000-000000000003', styles: [] }])).toEqual([request, styles])
+  })
+
   it('leaves out a comment it cannot read, and a repeated one, without losing the others', () => {
     expect(savedElementComments([{ ...comment, messages: [] }, comment, { ...comment }, null])).toEqual([comment])
     expect(savedElementComments('no list')).toEqual([])

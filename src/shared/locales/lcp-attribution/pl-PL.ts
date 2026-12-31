@@ -14,5 +14,7 @@ export const plPLLcpAttribution = {
   'missing-resource': 'Brak czasu zasobu; nie zakłada się natychmiastowego ładowania.',
   'restricted-timing': 'Dokładność pomiaru czasu jest ograniczona.',
   'inconsistent-timing': 'Dane czasowe nie dotyczą tego samego kandydata.',
-  'unsupported-navigation': 'Przypisanie faz jest niedostępne dla tego kontekstu nawigacji.'
+  'unsupported-navigation': 'Przypisanie faz jest niedostępne dla tego kontekstu nawigacji.',
+  'preload-lowers-priority': 'Obraz ma fetchpriority="high", ale wczytujący go preload nie, więc obraz ładuje się z niskim priorytetem. Dodaj fetchpriority="high" do preloadu.',
+  lazy: 'Obraz ma loading="lazy", więc zaczyna się ładować późno. Usuń ten atrybut z obrazu.'
 }

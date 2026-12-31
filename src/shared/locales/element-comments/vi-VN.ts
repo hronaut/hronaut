@@ -27,5 +27,9 @@ export const viVNElementComments = {
   cancel: 'Hủy',
   remove: 'Xóa nhận xét',
   listAria: 'Nhận xét trên thẻ này',
-  failed: 'Chưa lưu được nhận xét'
+  failed: 'Chưa lưu được nhận xét',
+  styleChanges: 'Thay đổi kiểu: {count}',
+  stylesFound: 'Bạn đã thay đổi kiểu trong Công cụ cho nhà phát triển',
+  stylesFoundDescription: 'Gửi các thay đổi cho tác nhân để đưa vào mã.',
+  stylesDraft: 'Hãy áp dụng các thay đổi kiểu này vào mã.'
 }

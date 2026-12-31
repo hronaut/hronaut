@@ -14,5 +14,7 @@ export const frFRLcpAttribution = {
   'missing-resource': 'Temps de ressource absent ; un chargement instantané n’est pas supposé.',
   'restricted-timing': 'La précision temporelle est limitée.',
   'inconsistent-timing': 'Les temps ne correspondent pas au même candidat.',
-  'unsupported-navigation': 'L’attribution des phases est indisponible pour ce contexte de navigation.'
+  'unsupported-navigation': 'L’attribution des phases est indisponible pour ce contexte de navigation.',
+  'preload-lowers-priority': 'L’image a fetchpriority="high", mais pas le préchargement qui la charge : elle est donc chargée en priorité basse. Ajoutez fetchpriority="high" au préchargement.',
+  lazy: 'L’image a loading="lazy", son chargement commence donc tard. Retirez l’attribut de cette image.'
 }

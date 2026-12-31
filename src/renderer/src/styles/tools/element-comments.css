@@ -2,9 +2,9 @@
 .element-comments-panel > footer .debug-report-actions { @apply flex-none; }
 .element-comments-panel > footer button { @apply whitespace-nowrap; }
 .element-comments-panel > footer button svg { @apply flex-none [width:16px] [height:16px]; }
-.element-comments-list { @apply grid min-h-0 content-start overflow-y-auto [gap:10px] [padding:12px]; }
+.element-comments-list { @apply grid grid-cols-[minmax(0,1fr)] min-h-0 content-start overflow-y-auto [gap:10px] [padding:12px]; }
 .element-comments-list > article,
-.element-comment-new { @apply grid [gap:8px] [padding:10px_12px] [border:1px_solid_var(--border-soft)] [border-radius:var(--corner-2)] bg-surface; }
+.element-comment-new { @apply grid grid-cols-[minmax(0,1fr)] [gap:8px] [padding:10px_12px] [border:1px_solid_var(--border-soft)] [border-radius:var(--corner-2)] bg-surface; }
 .element-comment-new { @apply [border-color:var(--accent)]; }
 .element-comments-list > article > header { @apply flex items-center [gap:8px]; }
 .element-comments-list strong { @apply min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-copy [font-size:var(--type-body-size)]; }
@@ -30,3 +30,7 @@
 .element-comments-list button svg { @apply [width:16px] [height:16px]; }
 .element-comments-list > article > header button { @apply flex-none [width:32px] [padding:0] text-muted bg-transparent [border-color:transparent]; }
 .element-comments-list button.primary { @apply border-accent text-button-copy bg-accent; }
+.element-comment-styles { @apply grid overflow-y-auto list-none [margin:0] [padding:0] [gap:6px] [max-height:180px]; }
+.element-comment-styles li { @apply grid [gap:1px] text-copy [font-size:var(--type-small-size)] [overflow-wrap:anywhere]; }
+.element-comment-styles code:first-child { @apply text-muted; }
+.element-comment-styles ins { @apply no-underline text-accent-copy; }

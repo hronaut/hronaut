@@ -5,10 +5,11 @@ import type { PostWriteRequest, PreWriteReconciliationRequest } from '../../tool
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { type ClickSettlement, clickSettlement } from './click-settlement.js'
 import { browserClickInputShape } from './input-shape.js'
+import { requestsFromNowOn } from '../../../browser/network-inspection/requests-after-action.js'
 import { click } from '../../../browser/agent-page-actions/click.js'
 
-export function browserClickPageInput<T extends object>(input: T & { postcondition?: unknown; reconciliation?: unknown }): Omit<T, 'postcondition' | 'reconciliation'> {
-  const { postcondition: _postcondition, reconciliation: _reconciliation, ...pageInput } = input
+export function browserClickPageInput<T extends object>(input: T & { postcondition?: unknown; reconciliation?: unknown; waitForRequestsMs?: unknown }): Omit<T, 'postcondition' | 'reconciliation' | 'waitForRequestsMs'> {
+  const { postcondition: _postcondition, reconciliation: _reconciliation, waitForRequestsMs: _waitForRequestsMs, ...pageInput } = input
   return pageInput
 }
 
@@ -32,6 +33,7 @@ export function registerBrowserClick(context: McpToolContext): void {
       modifiers?: Array<'Shift' | 'Control' | 'Meta' | 'ControlOrMeta'>
       dialogAction?: 'accept' | 'dismiss'
       promptText?: string
+      waitForRequestsMs?: number
       postcondition?: PostWriteRequest
       reconciliation?: PreWriteReconciliationRequest
     }, call: WorkspaceToolCall<ClickSettlement>) => {
@@ -51,7 +53,14 @@ export function registerBrowserClick(context: McpToolContext): void {
           throw error
         }
       }
-      return textResult(await click(manager, browserClickPageInput(input), validateNativeInput, call.settlement.recordProgress, call.settlement.retainAuthority, agentCursorIdentity(client.name)))
+      const requestsSettled = input.waitForRequestsMs && call.tabId ? await requestsFromNowOn(manager, call.tabId) : undefined
+      const result = await click(manager, browserClickPageInput(input), validateNativeInput,
+        call.settlement.recordProgress, call.settlement.retainAuthority, agentCursorIdentity(client.name))
+      if (!requestsSettled || !result || typeof result !== 'object') return textResult(result)
+      const requestsAfterClick = await requestsSettled(input.waitForRequestsMs!, call.signal)
+      // The responses may have set cookies or opened another page, which the click itself led to.
+      call.acceptOwnEffects('page')
+      return textResult({ ...result, requestsAfterClick })
     }),
     {
       settlement: input => clickSettlement(manager, input.button === 'right'),

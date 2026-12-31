@@ -27,5 +27,9 @@ export const ruRUElementComments = {
   cancel: 'Отмена',
   remove: 'Удалить комментарий',
   listAria: 'Комментарии на этой вкладке',
-  failed: 'Комментарий не сохранён'
+  failed: 'Комментарий не сохранён',
+  styleChanges: 'Изменения стилей: {count}',
+  stylesFound: 'Вы изменили стили в инструментах разработчика',
+  stylesFoundDescription: 'Отправьте изменения агенту, чтобы он внёс их в код.',
+  stylesDraft: 'Внеси эти изменения стилей в код.'
 }

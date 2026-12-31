@@ -1,11 +1,16 @@
 import { redactDiagnosticText } from './debug-report.js'
+import { type CascadeDeclaration, cascadeVerdicts } from './css-cascade.js'
 import type { BrowserCssProvenance } from './types.js'
 
 export const CSS_INSPECTION_PROPERTIES = [
   'display', 'visibility', 'opacity', 'position', 'z-index', 'width', 'height',
   'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
   'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
-  'font-size', 'font-weight', 'line-height', 'color', 'background-color'
+  'font-size', 'font-weight', 'line-height', 'color', 'background-color',
+  'top', 'right', 'bottom', 'left', 'min-width', 'max-width', 'min-height', 'max-height', 'overflow-x', 'overflow-y',
+  'flex-direction', 'flex-grow', 'flex-shrink', 'flex-basis', 'justify-content', 'align-items', 'row-gap', 'column-gap',
+  'text-align', 'letter-spacing', 'pointer-events', 'cursor', 'transform', 'box-shadow',
+  'border-top-width', 'border-top-style', 'border-top-color', 'border-top-left-radius'
 ] as const
 export type CssInspectionProperty = typeof CSS_INSPECTION_PROPERTIES[number]
 export const CSS_PROVENANCE_LIMITS = { properties: 8, candidates: 80, scannedRules: 1_000, ancestors: 10, headers: 200, outputBytes: 32_768 } as const
@@ -77,7 +82,8 @@ export function cssSourceHeader(value: unknown): CssSourceHeader {
 }
 
 const caveats = [
-  'Candidate declarations only: order does not establish a winner or an overridden rule. Inheritance, layers, importance, media, animations and the complete cascade are not resolved.',
+  'outcome says what the cascade makes of each declaration and lostBy why it lost. It is unresolved when a logical property, all, a value such as '
+    + 'revert, a CSS animation or a cut report leaves the winner open. Running transitions and script animations are not seen: compare computed.',
   'Top-level document only; selectors do not pierce frames or shadow roots. Ancestor declarations may not inherit for the requested property.',
   'Locations refer to generated stylesheet text, use one-based lines/columns, and are omitted when the stylesheet origin is unknown, unsupported, or too long. No source maps or stylesheet bodies are retrieved.',
   'Only requested properties are included. A value that uses var() lists each custom property as it computes on the inspected element, which can differ from the ancestor an inherited declaration belongs to. URL-bearing, quoted, attribute-dependent, invalid and overly long values are omitted. Selectors and permitted CSS are page-authored data and may still contain private information.'
@@ -85,6 +91,63 @@ const caveats = [
 
 export function unavailableCssProvenance(properties: CssInspectionProperty[], reason: string): BrowserCssProvenance {
   return { status: 'unavailable', reason, properties, computed: [], candidates: [], truncated: false, caveats }
+}
+
+const SHORTHANDS_OF: ReadonlyArray<readonly [RegExp, RegExp]> = [
+  [/^(?:top|right|bottom|left)$/u, /^inset$/u], [/^(?:font-|line-height$)/u, /^font$/u], [/^overflow-/u, /^overflow$/u],
+  [/^flex-(?:grow|shrink|basis)$/u, /^flex$/u], [/^flex-direction$/u, /^flex-flow$/u], [/^(?:row|column)-gap$/u, /^gap$/u],
+  [/^justify-content$/u, /^place-content$/u], [/^align-items$/u, /^place-items$/u], [/^margin-/u, /^margin$/u], [/^padding-/u, /^padding$/u],
+  [/^background-color$/u, /^background$/u], [/^border-top-left-radius$/u, /^border-radius$/u],
+  [/^border-top-(?:width|style|color)$/u, /^border(?:-top|-width|-style|-color)?$/u]
+]
+
+/**
+ * Whether a declaration Chromium lists without a position repeats an authored one of the same property, which it may
+ * write differently, as `.5` and `0.5`. One that a later shorthand of the same rule sets is a declaration of its own.
+ */
+function mirrorsAuthored(mirror: Record<string, unknown>, authored: Record<string, unknown>[]): boolean {
+  const name = String(mirror.name)
+  const sets = (property: Record<string, unknown>): boolean => property.name === name
+  const important = authored.map(property => sets(property) && property.important === true).lastIndexOf(true)
+  const own = important >= 0 ? important : authored.map(sets).lastIndexOf(true)
+  if (own < 0) return false
+  // A shorthand sets the property instead when it is important and the property is not, or comes later and is no weaker.
+  return !authored.some((property, index) => (important < 0 && property.important === true || index > own && (important < 0 || property.important === true))
+    && (property.name === 'all' || SHORTHANDS_OF.some(([longhand, shorthand]) => longhand.test(name) && shorthand.test(String(property.name)))))
+}
+
+/** The highest specificity among the selectors of the rule that match, which is the one the cascade counts. */
+function ruleSpecificity(rule: Record<string, unknown>, matching: unknown): [number, number, number] | undefined {
+  const selectors = array(record(rule.selectorList).selectors)
+  return array(matching).map(index => record(record(selectors[Number(index)]).specificity))
+    .filter(({ a, b, c }) => [a, b, c].every(Number.isInteger))
+    .map(({ a, b, c }): [number, number, number] => [a as number, b as number, c as number])
+    .sort((one, other) => other[0] - one[0] || other[1] - one[1] || other[2] - one[2])[0]
+}
+
+/** The requested properties a logical property or `all` may set, though the declaration does not name them. */
+function indirectlySetProperties(name: unknown, requested: readonly CssInspectionProperty[]): CssInspectionProperty[] {
+  if (name === 'all') return [...requested]
+  const logical = typeof name === 'string'
+    ? /^(margin|padding|inset|border)-(?:block|inline|start|end)|^(min-|max-|)(?:block|inline)-size$|^overflow-(?:block|inline)$/u.exec(name) : null
+  if (!logical) return []
+  if (logical[1] === 'inset') return requested.filter(property => /^(?:top|right|bottom|left)$/u.test(property))
+  if (logical[1]) return requested.filter(property => property.startsWith(`${logical[1]}-`))
+  if (logical[2] === undefined) return requested.filter(property => property.startsWith('overflow-'))
+  return requested.filter(property => property === `${logical[2]}width` || property === `${logical[2]}height`)
+}
+
+/** The properties the keyframes of the element's CSS animations set, which win over normal declarations while they run. */
+function animatedProperties(matched: Record<string, unknown>, computed: Record<string, unknown>[]): Set<string> {
+  const names = String(computed.find(item => item.name === 'animation-name')?.value ?? 'none')
+  const animated = new Set<string>()
+  if (names === 'none') return animated
+  for (const keyframes of array(matched.cssKeyframesRules).map(record)) {
+    for (const frame of array(keyframes.keyframes).map(record)) {
+      for (const property of array(record(frame.style).cssProperties).map(record)) animated.add(String(property.name))
+    }
+  }
+  return animated
 }
 
 export function normalizeCssProvenance(input: {
@@ -105,9 +168,18 @@ export function normalizeCssProvenance(input: {
     candidates: [], truncated: input.headersTruncated === true || [...input.headers.values()].some(header => header.truncated === true), caveats
   }
   let scanned = 0
+  let full = false
+  let cut = input.headersTruncated === true
+  const declared: CascadeDeclaration[] = []
+  const reported = new Map<number, BrowserCssProvenance['candidates'][number]>()
   const addStyle = (styleValue: unknown, ruleValue: unknown, kind: 'rule' | 'inline' | 'attributes', inheritanceDepth: number, matchingSelectors?: unknown): void => {
-    if (++scanned > CSS_PROVENANCE_LIMITS.scannedRules) { result.truncated = true; return }
+    if (++scanned > CSS_PROVENANCE_LIMITS.scannedRules) { result.truncated = cut = true; return }
     const style = record(styleValue), rule = record(ruleValue)
+    const weight = {
+      kind, origin: text(rule.origin, 40), depth: inheritanceDepth,
+      layers: array(rule.layers).map(layer => String(record(layer).text ?? '')).flatMap(name => name.split('.')),
+      specificity: ruleSpecificity(rule, matchingSelectors)
+    }
     const header = input.headers.get(String(style.styleSheetId ?? rule.styleSheetId ?? ''))
     const selectors = array(record(rule.selectorList).selectors)
     const indices = array(matchingSelectors)
@@ -129,15 +201,26 @@ export function normalizeCssProvenance(input: {
     ])
     const authored = new Set(declarations.slice(0, 1_000).map(record)
       .filter(property => requested.has(property.name as CssInspectionProperty) && property.range).map(signature))
-    if (declarations.length > 1_000) result.truncated = true
+    const authoredInOrder = declarations.slice(0, 1_000).map(record)
+      .filter(property => property.range && property.disabled !== true && property.parsedOk !== false)
+    if (declarations.length > 1_000) result.truncated = cut = true
     for (const item of declarations.slice(0, 1_000)) {
       const property = record(item)
+      const weigh = (name: string, indirect: boolean): void => {
+        declared.push({
+          ...weight, property: name, indirect, value: typeof property.value === 'string' ? property.value.slice(0, 40) : '',
+          important: property.important === true, inactive: property.disabled === true || property.parsedOk === false
+        })
+      }
+      for (const name of indirectlySetProperties(property.name, input.properties)) weigh(name, true)
       if (!requested.has(property.name as CssInspectionProperty)) continue
       const key = signature(property)
       // CDP repeats parsed declarations as generated longhands. Keep authored
       // positions, but do not duplicate their locationless mirrors.
-      if (!property.range && (authored.has(key) || seen.has(key))) continue
+      if (!property.range && (authored.has(key) || seen.has(key) || mirrorsAuthored(property, authoredInOrder))) continue
       seen.add(key)
+      weigh(property.name as string, false)
+      if (result.candidates.length >= CSS_PROVENANCE_LIMITS.candidates || full) { result.truncated = true; continue }
       const range = record(property.range ?? style.range)
       const line = coordinate(range.startLine), column = coordinate(range.startColumn)
       const resolved = property.parsedOk === false ? null : cssVariableValue(property.value, customProperties)
@@ -148,6 +231,8 @@ export function normalizeCssProvenance(input: {
         ...(resolved ? { variables: resolved.variables } : {}),
         kind, inheritanceDepth, important: property.important === true,
         disabled: property.disabled === true,
+        // Weighed once every declaration is known; until then as long as the longest outcome, for the size limit.
+        outcome: 'overridden', lostBy: 'nearer-element',
         ...(selector ? { selector } : {}),
         origin: text(rule.origin, 40) || (kind === 'rule' ? 'unknown' : kind),
         conditions,
@@ -160,11 +245,12 @@ export function normalizeCssProvenance(input: {
           } : {})
         } } : {})
       }
-      if (result.candidates.length >= CSS_PROVENANCE_LIMITS.candidates) { result.truncated = true; return }
       result.candidates.push(candidate)
       if (new TextEncoder().encode(JSON.stringify(result)).byteLength > CSS_PROVENANCE_LIMITS.outputBytes - 100) {
-        result.candidates.pop(); result.truncated = true; return
+        result.candidates.pop(); result.truncated = full = true
+        continue
       }
+      reported.set(declared.length - 1, candidate)
     }
   }
   const matched = record(input.matched)
@@ -172,9 +258,8 @@ export function normalizeCssProvenance(input: {
     if (entry.inlineStyle) addStyle(entry.inlineStyle, {}, 'inline', depth)
     if (entry.attributesStyle) addStyle(entry.attributesStyle, {}, 'attributes', depth)
     const rules = array(entry.matchedCSSRules)
-    if (rules.length > CSS_PROVENANCE_LIMITS.scannedRules) result.truncated = true
+    if (rules.length > CSS_PROVENANCE_LIMITS.scannedRules) result.truncated = cut = true
     for (const match of rules.slice(0, CSS_PROVENANCE_LIMITS.scannedRules)) {
-      if (result.candidates.length >= CSS_PROVENANCE_LIMITS.candidates) { result.truncated = true; break }
       const rule = record(record(match).rule)
       addStyle(rule.style, rule, 'rule', depth, record(match).matchingSelectors)
     }
@@ -183,5 +268,12 @@ export function normalizeCssProvenance(input: {
   const inherited = array(matched.inherited)
   if (inherited.length > CSS_PROVENANCE_LIMITS.ancestors) result.truncated = true
   inherited.slice(0, CSS_PROVENANCE_LIMITS.ancestors).forEach((entry, index) => visit(record(entry), index + 1))
+  const verdicts = cascadeVerdicts(declared, cut ? new Set(input.properties) : animatedProperties(matched, computedStyle))
+  for (const [index, candidate] of reported) {
+    const verdict = verdicts[index]
+    candidate.outcome = verdict?.outcome ?? 'unresolved'
+    if (verdict?.lostBy) candidate.lostBy = verdict.lostBy
+    else delete candidate.lostBy
+  }
   return result
 }

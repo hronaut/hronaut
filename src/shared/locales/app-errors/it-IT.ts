@@ -295,6 +295,7 @@ export const itITAppErrors: AppErrorMessages = {
     pageNotAnswering: 'La pagina non ha risposto per {seconds} s, quindi Hronaut ha reimpostato la connessione con essa. Riprova; se la pagina resta bloccata, ricaricala.',
     pickOnHome: 'Apri una scheda di sito web prima di selezionare un elemento',
     commentTargetGone: 'Scegli di nuovo l’elemento: nel frattempo la pagina è cambiata',
+    commentRequestGone: 'La pagina non ha più questa richiesta. Scegline un’altra',
     tooManyComments: 'Questa scheda ha già {count} commenti aperti. Eliminane prima uno.',
     areaOnHome: 'Apri una scheda di sito web prima di acquisire un’area',
     areaIncomplete: 'L’area dello screenshot selezionata era incompleta; prova a selezionarla di nuovo',

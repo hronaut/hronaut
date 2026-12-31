@@ -295,6 +295,7 @@ export const trTRAppErrors: AppErrorMessages = {
     pageNotAnswering: 'Sayfa {seconds} sn boyunca yanıt vermedi, bu yüzden Hronaut sayfayla bağlantısını sıfırladı. Tekrar deneyin; sayfa takılı kalırsa yeniden yükleyin.',
     pickOnHome: 'Öğe seçmeden önce bir web sitesi sekmesi açın',
     commentTargetGone: 'Öğeyi yeniden seçin: sayfa bu arada değişti',
+    commentRequestGone: 'Sayfada bu istek artık yok. Başka birini seçin',
     tooManyComments: 'Bu sekmede zaten {count} açık yorum var. Önce birini silin.',
     areaOnHome: 'Alan yakalamadan önce bir web sitesi sekmesi açın',
     areaIncomplete: 'Seçilen ekran görüntüsü alanı eksikti; alanı tekrar seçmeyi deneyin',

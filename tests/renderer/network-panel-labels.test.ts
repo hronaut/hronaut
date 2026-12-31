@@ -84,7 +84,7 @@ function panelProps(locale: SupportedLocale, open: boolean) {
   return {
     open, dock: 'right' as const, activeTab, locale, copyText: vi.fn(async () => true),
     syncState: vi.fn(async (operation: Promise<unknown>) => { await operation }),
-    preservationBusy: false, updatePreservation: vi.fn(), keepsSeparatePanelOpen: () => false
+    preservationBusy: false, updatePreservation: vi.fn(), keepsSeparatePanelOpen: () => false, commentOnRequest: vi.fn()
   }
 }
 

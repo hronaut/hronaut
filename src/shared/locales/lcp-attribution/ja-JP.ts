@@ -14,5 +14,7 @@ export const jaJPLcpAttribution = {
   'missing-resource': 'リソースのタイミングがありません。読み込み時間を 0 とはみなしません。',
   'restricted-timing': 'タイミングの精度が制限されています。',
   'inconsistent-timing': 'タイミングの証拠が同じ候補と一致しません。',
-  'unsupported-navigation': 'このナビゲーションのコンテキストでは、フェーズの帰属を利用できません。'
+  'unsupported-navigation': 'このナビゲーションのコンテキストでは、フェーズの帰属を利用できません。',
+  'preload-lowers-priority': '画像には fetchpriority="high" がありますが、画像を読み込む preload にはないため、低い優先度で読み込まれます。preload に fetchpriority="high" を追加してください。',
+  lazy: '画像に loading="lazy" があるため、読み込みの開始が遅れます。この画像から属性を削除してください。'
 }

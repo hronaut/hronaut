@@ -85,8 +85,9 @@ const BROWSER_TOOL_BASE_CATALOG: Array<Omit<AdvertisedBrowserToolDefinition, 'ti
       + 'restart) and a closed target are reported separately. A resolution never approves another action. A resolved request with a tab also returns its '
       + 'page: address, title, hand-back note and a snapshot.'
   },
-  { name: 'browser_element_comments', category: 'Session', description: 'Read, wait for, answer and resolve the comments a person leaves on page '
-    + 'elements for you: each has the element\'s selector and its page\'s address. '
+  { name: 'browser_element_comments', category: 'Session', description: 'Read, wait for, answer and resolve the comments a person leaves for you '
+    + 'on a page element (its selector), a network request (its id for browser_network_request) or styles they changed in Developer Tools (before and '
+    + 'after, to put into the code). '
     + 'Do what an open comment asks, then resolve it with a short answer; reply when you need to ask or explain. The person may write again, which opens it.' },
   { name: 'browser_tabs', category: 'Session', description: 'List tabs and navigation state in the selected agent workspace. Optional search returns bounded compact title/address matches for live HTTP(S) tabs; omitted search preserves full state.' },
   { name: 'browser_new_tab', category: 'Session', description: 'Open a tab in your workspace without taking the view; browser_show with its tabId makes it visible. It answers while its url may still be loading (loadProblem says when it failed at once), so several tabs can open at once: call browser_wait with the tabId before you click, press keys or read the page, since a load that commits during an action rejects it.' },
@@ -168,7 +169,8 @@ const BROWSER_TOOL_BASE_CATALOG: Array<Omit<AdvertisedBrowserToolDefinition, 'ti
     category: 'Inspection',
     description: 'Inspect one element by snapshot ref or CSS selector: computed box model, layout, typography, contrast, accessibility properties and :focus state, '
       + 'never form values. Top-level selectors do not pierce frames or shadow roots. Optional parts, most of them only for one unique rendered element '
-      + 'picked by selector in an active tab: cssProperties lists CSS declaration candidates with source locations for 1–8 properties, not which one wins. '
+      + 'picked by selector in an active tab: cssProperties lists the CSS declarations of 1–8 properties with source locations, which one '
+      + 'wins and why the others lose. '
       + 'includeFonts lists up to 20 rendered fonts of a leaf element. includeScroll adds the element\'s scroll offsets and sizes. includeValidity gives a '
       + 'native field\'s validity booleans. includePasswordOccupancy tells whether a password input is empty, never its value or length. expectedValue '
       + '(≤4,096 UTF-16 code units) compares a text input or textarea with that exact string and returns only match, mismatch or unavailable. '
@@ -194,7 +196,7 @@ const BROWSER_TOOL_BASE_CATALOG: Array<Omit<AdvertisedBrowserToolDefinition, 'ti
       + 'not diagnose blocked autoplay.'
   },
   { name: 'browser_generate_locator', category: 'Inspection', description: 'Generate a unique Playwright locator for one snapshot ref or CSS selector, preferring semantic and explicit test contracts without returning page source or form values.' },
-  { name: 'browser_click', category: 'Interaction', description: 'Click or double-click an element by snapshot ref or CSS selector, or click viewport coordinates on a canvas or another visual-only surface. The default is an exact-element click; set native=true only when a control needs trusted pointer events. Native clicks are rejected on covered targets. After a partial failure read the page; do not repeat the click blindly. With an active audit run, postcondition reads the result back without clicking again. tabsOpenedDuringClick lists tabs that opened while the click ran, not later popups.' },
+  { name: 'browser_click', category: 'Interaction', description: 'Click or double-click an element by snapshot ref or CSS selector, or click viewport coordinates on a canvas or another visual-only surface. The default is an exact-element click; set native=true only when a control needs trusted pointer events. Native clicks are rejected on covered targets. After a partial failure read the page; do not repeat the click blindly. With an active audit run, postcondition reads the result back without clicking again. tabsOpenedDuringClick lists tabs that opened while the click ran, not later popups. waitForRequestsMs waits for the requests that start after the click and returns them.' },
   {
     name: 'browser_dialog',
     category: 'Interaction',
@@ -362,8 +364,9 @@ const BROWSER_TOOL_BASE_CATALOG: Array<Omit<AdvertisedBrowserToolDefinition, 'ti
   {
     name: 'browser_performance',
     category: 'Inspection',
-    description: 'Measure local Core Web Vitals plus navigation, resources, long tasks, Long Animation Frame scripts, and the custom tracks the page adds with '
-      + 'performance.measure. Waits until the page is quiet, at most 0.8 s; settleMs sets another wait. set-baseline saves a per-tab baseline that later '
+    description: 'Measure local Core Web Vitals plus navigation, resources, long tasks, Long Animation Frame scripts, '
+      + 'an LCP image\'s load priority problem, and the custom tracks the page adds with performance.measure. Waits until the page is '
+      + 'quiet, at most 0.8 s; settleMs sets another wait. set-baseline saves a per-tab baseline that later '
       + 'measurements are compared with, noting a different URL or environment.'
   },
   { name: 'browser_design_overview', category: 'Inspection', description: 'Summarize bounded computed colors, typography, media queries, and likely text-contrast issues without returning page text or CSS source.' },
@@ -481,12 +484,12 @@ const BROWSER_TOOL_BASE_CATALOG: Array<Omit<AdvertisedBrowserToolDefinition, 'ti
       + 'must match, except the height of a whole page, whose change is reported.'
   },
   { name: 'browser_issues', category: 'Inspection', description: 'List or clear bounded Chromium Issues such as CORS, CSP, mixed-content, cookie, deprecation, quirks-mode, and stylesheet problems, plus observed HTTP Basic authentication challenges (origin and request kind only; when Hronaut asks the person to sign in, they answer in its own dialog, and agents never see what they type and cannot answer it).' },
-  { name: 'browser_console', category: 'Inspection', description: 'Read or clear bounded sanitized console entries with repeat counts, distinct uncaught exceptions, and structured call stacks from a tab.' },
+  { name: 'browser_console', category: 'Inspection', description: 'Read or clear bounded sanitized console entries with repeat counts, distinct uncaught exceptions, and structured call stacks from a tab. Pass the highest sequence you have read as since to get only what was logged after it.' },
   { name: 'browser_diagnostic_logs', category: 'Inspection', description: 'Inspect, preserve across navigation, or clear the bounded Console and Network evidence for one workspace tab.' },
   { name: 'browser_network', category: 'Inspection', description: 'Read, search, property-filter, sort, limit, or clear bounded network request metadata, including duration, TTFB, and the exact browser, prefetch, disk-cache, or service-worker response source, from a tab.' },
   { name: 'browser_network_wait', category: 'Inspection', description: 'Wait without polling for a retained or future network request matching a URL pattern and optional method, resource type, status, or lifecycle phase; use a prior request ID cursor when an endpoint may repeat.' },
   { name: 'browser_network_search', category: 'Inspection', description: 'Search bounded sanitized URLs, headers, payloads, responses, retained WebSocket text, and server-sent events across recent requests; returns request IDs and short matching snippets for follow-up inspection.' },
-  { name: 'browser_network_request', category: 'Inspection', description: 'Inspect one HTTP, WebSocket, or EventSource request with bounded bodies or messages, redacted secrets, response source, service-worker and Cache Storage provenance, initiator frames, redirect and Chromium-reported request relationships, browser timing, and parsed Server-Timing metrics; for HTTP(S), optionally return a sanitized cURL, PowerShell or fetch reproduction that must be reviewed before sharing or running.' },
+  { name: 'browser_network_request', category: 'Inspection', description: 'Inspect one HTTP, WebSocket, or EventSource request with bounded bodies or messages, redacted secrets, response source, service-worker and Cache Storage provenance, initiator frames, redirect and Chromium-reported request relationships, browser timing, and parsed Server-Timing metrics; for HTTP(S), optionally return a sanitized cURL, PowerShell or fetch reproduction that must be reviewed before sharing or running. Headers every browser sends, such as sec-ch-ua and user-agent, are left out and named in omittedHeaders unless includeAllHeaders is true.' },
   { name: 'browser_network_replay', category: 'Interaction', description: 'Replay one retained XMLHttpRequest inside its original tab and session without exposing its original credentials, headers, or body. GET and HEAD replay directly; every other method requires confirmSideEffects: true because it can repeat writes or other side effects.' },
   { name: 'browser_network_har', category: 'Inspection', description: 'Return or save a property-filtered, bounded, sanitized HAR 1.2 network log with bodies omitted by default; saved files use collision-safe names in Downloads.' },
   {

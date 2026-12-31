@@ -295,6 +295,7 @@ export const frFRAppErrors: AppErrorMessages = {
     pageNotAnswering: 'La page n’a pas répondu pendant {seconds} s, Hronaut a donc réinitialisé sa connexion avec elle. Réessayez ; si la page reste bloquée, rechargez-la.',
     pickOnHome: 'Ouvrez un onglet de site web avant de sélectionner un élément.',
     commentTargetGone: 'Sélectionnez de nouveau l’élément : la page a changé entre-temps',
+    commentRequestGone: 'La page n’a plus cette requête. Choisissez-en une autre',
     tooManyComments: 'Cet onglet a déjà {count} commentaires ouverts. Supprimez-en un d’abord.',
     areaOnHome: 'Ouvrez un onglet de site web avant de capturer une zone.',
     areaIncomplete: 'La zone de capture sélectionnée était incomplète ; sélectionnez-la de nouveau.',
