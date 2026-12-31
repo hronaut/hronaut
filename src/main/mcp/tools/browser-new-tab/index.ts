@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { DEFAULT_FONT_SIZE_LIMITS } from '../../../../shared/default-font-size.js'
 import type { BrowserPageProblem } from '../../../../shared/types.js'
 import { MAX_TAB_LABEL_INPUT_LENGTH, normalizeTabLabel } from '../../../../shared/tab-label.js'
-import { classifyMcpActivityResult, mcpWorkspaceState, textResult, toolDescription, urlDetailOmitted } from '../../tool-results.js'
+import { classifyMcpActivityResult, mcpWorkspaceState, textResult, urlDetailOmitted } from '../../tool-results.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { type LabeledCreationSettlement, labeledCreationSettlement } from './labeled-creation-settlement.js'
 import { getMcpGroupState, tabBelongsToMcpGroup } from '../../../browser/workspace-scope/workspace-scope.js'
@@ -30,10 +30,7 @@ export function registerBrowserNewTab(context: McpToolContext): void {
   const { manager, onTabActivity, registerWorkspaceTool, tool, workspaceAuthorizationError } = context
   registerWorkspaceTool(
     'browser_new_tab',
-    {
-      description: toolDescription('browser_new_tab'),
-      inputSchema
-    },
+    { inputSchema },
     tool(async ({ workspaceId, url, active, label, zoomIsolated, defaultFontSize }: { workspaceId?: string; url?: string; active?: boolean; label?: string; zoomIsolated?: boolean; defaultFontSize?: number }, call: WorkspaceToolCall<LabeledCreationSettlement | undefined>) => {
       const construction = { ...(zoomIsolated ? { zoomIsolated: true } : {}), ...(defaultFontSize === undefined ? {} : { defaultFontSize }) }
       // An address that cannot be opened, such as a server that is not running, is told now rather than on the next call.

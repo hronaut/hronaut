@@ -1,6 +1,6 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
-import { savedWorkspaceWithoutUrlDetail, textResult, toolDescription, urlDetailOmitted } from '../../tool-results.js'
+import { savedWorkspaceWithoutUrlDetail, textResult, urlDetailOmitted } from '../../tool-results.js'
 import { workspaceIdSchema, workspaceResumeKeySchema } from '../../tool-schemas.js'
 import { WorkspaceWriteLeaseError } from '../../workspace-write-leases.js'
 import type { McpToolContext } from '../tool-context.js'
@@ -34,10 +34,7 @@ export function registerBrowserSavedWorkspaces(context: McpToolContext): void {
   } = context
   registerTool(
     'browser_saved_workspaces',
-    {
-      description: toolDescription('browser_saved_workspaces'),
-      inputSchema
-    },
+    { inputSchema },
     tool(async ({ action, workspaceId, savedWorkspaceId, resumeKey }: {
       action: 'list' | 'save' | 'resume' | 'open' | 'delete'
       workspaceId?: string

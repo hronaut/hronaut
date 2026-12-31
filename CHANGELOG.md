@@ -16,6 +16,10 @@ All notable changes to Hronaut are documented in this file.
 
 - `browser_network_request` leaves out headers nearly every request has, such as `sec-ch-ua` and `user-agent`, and names them. `includeAllHeaders` returns them.
 
+### Fixed
+
+- An agent's call that only reads, such as listing the console, requests or stored values, is no longer recorded as a change when its tool can also change things. If the workspace changes while it runs, the agent is told that its reading is out of date, not that it may have had side effects.
+
 ## [3.14.56] - 2026-12-31
 
 ### Security

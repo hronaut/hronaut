@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { MAX_BROWSER_KEY_PRESS_LENGTH, parseBrowserKeyPress } from '../../../../shared/keyboard-input.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { requireOneWaitCondition, waitForCondition } from '../wait-condition.js'
@@ -87,10 +87,7 @@ export function registerBrowserSteps(context: McpToolContext): void {
   const { client, manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_steps',
-    {
-      description: toolDescription('browser_steps'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_steps', async ({ steps }: { tabId?: string; steps: Step[] }, call: WorkspaceToolCall) => {
       const tabId = call.tabId
       const results: Array<{ step: number; action: Step['action']; result: unknown }> = []

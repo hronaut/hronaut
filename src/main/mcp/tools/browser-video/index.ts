@@ -2,7 +2,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { videoInspectionSchema } from '../../../../shared/video-inspection.js'
 import { type BrowserVideoOptions, videoOptionsShape } from '../../../../shared/video.js'
 import type { PendingVideoInspection, VideoSourceBinding } from '../../../browser/video-recorder.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { inspectVideo, videoRecording } from '../../../browser/video-recording/video-recording.js'
 import { tabBelongsToMcpGroup } from '../../../browser/workspace-scope/workspace-scope.js'
@@ -31,7 +31,7 @@ export function registerBrowserVideo(context: McpToolContext): void {
   const { client, manager, registerWorkspaceTool, requireActiveCapabilityDispatch, requireAgentWorkspace, tabTool, workspaceAuthorizationError, workspaceLeases } = context
   registerWorkspaceTool(
     'browser_video',
-    { description: toolDescription('browser_video'), inputSchema: videoOptionsShape },
+    { inputSchema: videoOptionsShape },
     tabTool('browser_video', async (input: BrowserVideoOptions, call: WorkspaceToolCall<ReturnType<typeof videoInspectionSettlement>>) => {
       const validateInspection = (source: VideoSourceBinding): void => {
         if (call.signal?.aborted) throw new Error('Video inspection cancelled')
@@ -57,7 +57,7 @@ export function registerBrowserVideo(context: McpToolContext): void {
     }, 'never'),
     {
       settlement: videoInspectionSettlement,
-      readOnly: input => input.action === 'inspect'
+      neverFollowed: true
     }
   )
 }

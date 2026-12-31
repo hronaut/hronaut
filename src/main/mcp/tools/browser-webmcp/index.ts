@@ -1,7 +1,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import { urlWithoutDetail } from '../../../../shared/url-detail.js'
-import { toolDescription, urlDetailOmitted } from '../../tool-results.js'
+import { urlDetailOmitted } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { callWebMcpTool, listWebMcpTools, webMcpStatus } from '../../../browser/webmcp/webmcp.js'
@@ -30,10 +30,7 @@ export function registerBrowserWebmcp(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_webmcp',
-    {
-      description: toolDescription('browser_webmcp'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_webmcp', async ({ workspaceId, action, tabId, expectedOrigin, navigationGeneration, descriptorDigest, toolName, frame, arguments: toolArguments }: {
       workspaceId: string
       action: 'status' | 'list' | 'call'

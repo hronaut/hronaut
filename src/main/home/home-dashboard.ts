@@ -66,7 +66,7 @@ export function createHomeDashboard(host: HomeDashboardHost): {
 
   function homeDashboardState(): HomeDashboard {
     const serverState = host.mcpRuntime.server?.getDashboardState()
-    const tools = mcpToolCatalogForSet(host.settings().mcpToolSet)
+    const tools = mcpToolCatalogForSet(host.settings().mcpToolSet).map(({ name, category, description }) => ({ name, category, description }))
     const status = host.currentMcpControlState().status
     const state = {
       ...(serverState ?? {

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { uploadFiles } from '../../../browser/file-upload/file-upload.js'
@@ -15,10 +15,7 @@ export function registerBrowserFileUpload(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_file_upload',
-    {
-      description: toolDescription('browser_file_upload'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_file_upload', async ({ paths, ...target }: {
       tabId?: string; ref?: string; selector?: string; paths: string[]
     }, call) => {

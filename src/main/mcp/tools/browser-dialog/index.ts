@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext, ToolActivityClassification, WorkspaceToolCall } from '../tool-context.js'
 import { handleDialog, WebsiteDialogChangedError } from '../../../browser/website-dialogs/website-dialogs.js'
@@ -26,10 +26,7 @@ export function registerBrowserDialog(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_dialog',
-    {
-      description: toolDescription('browser_dialog'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_dialog', async ({ action, tabId, dialogId }: {
       action: 'accept' | 'dismiss'
       tabId?: string

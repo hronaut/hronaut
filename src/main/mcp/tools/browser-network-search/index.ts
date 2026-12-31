@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { networkSearch } from '../../../browser/network-inspection/network-inspection.js'
@@ -17,10 +17,7 @@ export function registerBrowserNetworkSearch(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_network_search',
-    {
-      description: toolDescription('browser_network_search'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_network_search', async (options: {
       tabId?: string
       query: string

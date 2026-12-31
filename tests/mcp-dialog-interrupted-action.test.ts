@@ -26,6 +26,10 @@ vi.mock('../src/main/browser/page-snapshots/page-snapshots.js', async (importOri
   ...await importOriginal<typeof import('../src/main/browser/page-snapshots/page-snapshots.js')>(),
   findSnapshot: (browser: { findSnapshot: (...args: unknown[]) => unknown }, ...args: unknown[]) => browser.findSnapshot(...args)
 }))
+vi.mock('../src/main/browser/console-messages/console-messages.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../src/main/browser/console-messages/console-messages.js')>(),
+  sequencedConsoleMessages: (browser: { consoleMessages: (...args: unknown[]) => unknown }, ...args: unknown[]) => browser.consoleMessages(...args)
+}))
 vi.mock('../src/main/browser/live-region-recorder/browser-live-region-recorder.js', async (importOriginal) => ({
   ...await importOriginal<typeof import('../src/main/browser/live-region-recorder/browser-live-region-recorder.js')>(),
   liveRegion: (browser: { liveRegion: (...args: unknown[]) => unknown }, ...args: unknown[]) => browser.liveRegion(...args)
@@ -62,6 +66,7 @@ const TOOL_CALLS = {
   browser_click: { selector: '#delete' },
   browser_find: { query: 'Delete' },
   browser_live_region: { action: 'get' },
+  browser_console: {},
   browser_dialog: { action: 'accept', dialogId: '5f0c8a1e-2b3d-4e6f-8a9b-0c1d2e3f4a5b' }
 }
 
@@ -69,7 +74,8 @@ const TOOL_CALLS = {
  * Calls a tool whose page call fails with this error, on a tab that shows this website dialog; with loseAccess, the
  * person turns off agent access to the workspace while the call runs.
  */
-async function callStoppedBy(error: Error, tool: keyof typeof TOOL_CALLS, dialog?: { id?: string; type: string; message: string }, loseAccess = false) {
+async function callStoppedBy(error: Error, tool: keyof typeof TOOL_CALLS, dialog?: { id?: string; type: string; message: string }, loseAccess = false,
+  args: Record<string, unknown> = {}) {
   const workspace = { id: workspaceId, name: 'Dialogs', agentAccess: true, contextClass: 'standard' }
   const manager = {
     suspendWorkspaceContinuity: vi.fn(() => false), requireWorkspaceContinuityDispatch: vi.fn(),
@@ -86,6 +92,11 @@ async function callStoppedBy(error: Error, tool: keyof typeof TOOL_CALLS, dialog
     findSnapshot: vi.fn(async () => { throw error }),
     liveRegion: vi.fn(async () => { throw error }),
     handleDialog: vi.fn(async () => { throw error }),
+    tabs: new Map([[tabId, {}]]),
+    consoleMessages: vi.fn((_tabId: string, clear?: boolean) => {
+      if (loseAccess) manager.isWorkspaceAgentAccessible.mockReturnValue(false)
+      return clear ? [] : [{ level: 'info', message: 'Ready', sequence: 1 }]
+    }),
     getMcpGroupState: vi.fn(() => ({
       activeTabId: tabId,
       tabs: [{ id: tabId, url: 'https://example.test/', navigationGeneration: 1, observationGeneration: 1, humanInteractionGeneration: 0,
@@ -117,10 +128,10 @@ async function callStoppedBy(error: Error, tool: keyof typeof TOOL_CALLS, dialog
     await client.connect(new StreamableHTTPClientTransport(new URL(await server.start())))
     const call = async (name: string, args: Record<string, unknown>) => await client.callTool({ name, arguments: args }) as CallToolResult
     expect((await call('browser_workspaces', { action: 'create', name: 'Dialogs' })).isError).not.toBe(true)
-    const result = await call(tool, { workspaceId, tabId, ...TOOL_CALLS[tool] })
+    const result = await call(tool, { workspaceId, tabId, ...TOOL_CALLS[tool], ...args })
     const activities = activityEvents.mock.calls.map(([activity]) => activity).filter(activity => activity.toolName === tool && activity.phase !== 'started')
     const text = result.content.filter(item => item.type === 'text').map(item => item.text).join('\n')
-    return { result, text, activity: activities[0]?.result, auditStatuses }
+    return { result, text, activity: activities[0]?.result, auditStatuses, continuityReadOnly: manager.beginWorkspaceContinuityAction.mock.calls.map(call => (call as unknown[])[1]) }
   } finally {
     await client.close()
     await server.stop()
@@ -170,6 +181,18 @@ describe('an agent\'s action that a page\'s dialog stops after it reached the pa
     expect(result.isError).toBe(true)
     expect(result.structuredContent?.status).not.toBe('OUTCOME_UNKNOWN')
     expect(text).toContain('The page opened a website dialog during this action')
+  })
+
+  // Reading the console used to count as a change, because browser_console can also clear it.
+  it('reports an interrupted read of a tool that can also change things as out of date, and its change as unknown', async () => {
+    const unused = new Error('unused')
+    const read = await callStoppedBy(unused, 'browser_console', undefined, true)
+    expect(read.result.structuredContent).toMatchObject({ status: 'STALE_OBSERVATION' })
+    expect(read.continuityReadOnly).toEqual([true])
+
+    const cleared = await callStoppedBy(unused, 'browser_console', undefined, true, { clear: true })
+    expect(cleared.result.structuredContent).toMatchObject({ status: 'OUTCOME_UNKNOWN' })
+    expect(cleared.continuityReadOnly).toEqual([false])
   })
 
   // The dialog's message is page content, which an agent that lost the workspace during its call must not receive.

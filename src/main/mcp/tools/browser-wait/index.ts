@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { closedTabWaitResult, errorResult, textResult, toolDescription } from '../../tool-results.js'
+import { closedTabWaitResult, errorResult, textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { waitForCondition, type WaitCondition } from '../wait-condition.js'
@@ -28,10 +28,7 @@ export function registerBrowserWait(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_wait',
-    {
-      description: toolDescription('browser_wait'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_wait', async ({ tabId, timeoutMs, ...condition }: WaitCondition & { tabId?: string; timeoutMs?: number }) => {
       try {
         const { met, detail } = await waitForCondition(manager, condition, tabId, timeoutMs)

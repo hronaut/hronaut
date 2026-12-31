@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { type ScreenshotExportSettlement, screenshotExportSettlement } from './screenshot-save-settlement.js'
@@ -17,10 +17,7 @@ export function registerBrowserScreenshotSave(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_screenshot_save',
-    {
-      description: toolDescription('browser_screenshot_save'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_screenshot_save', async (options: {
       tabId?: string
       filename?: string

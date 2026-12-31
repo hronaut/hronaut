@@ -2,7 +2,8 @@ import { z } from 'zod'
 import { humanDecisionAttentionReason } from '../../../../shared/human-waiting.js'
 import { mcpCapabilityOperationClass } from '../../capability-classification.js'
 import { humanWaitingArtifactHash } from '../../human-waiting-store.js'
-import { textResult, toolDefinition, toolDescription } from '../../tool-results.js'
+import { toolDefinition } from '../../tool-catalog.js'
+import { textResult } from '../../tool-results.js'
 import { type ConsequentialReviewStepRequest, consequentialReviewSchema, uuidArgumentSchema, workspaceIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { requireWorkspaceContinuityReview } from '../../../browser/workspace-continuity/workspace-continuity.js'
@@ -40,10 +41,7 @@ export function registerBrowserHumanWaiting(context: McpToolContext): void {
   } = context
   registerTool(
     'browser_human_waiting',
-    {
-      description: toolDescription('browser_human_waiting'),
-      inputSchema
-    },
+    { inputSchema },
     tool(async (input: {
       workspaceId: string
       action: 'request' | 'list' | 'cancel'

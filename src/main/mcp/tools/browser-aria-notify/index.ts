@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { ARIA_NOTIFY_ACTIONS, ARIA_NOTIFY_LIMITS, type AriaNotifyAction } from '../../../../shared/aria-notify.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { ariaNotify } from '../../../browser/aria-notify/browser-aria-notify.js'
@@ -16,10 +16,7 @@ export function registerBrowserAriaNotify(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_aria_notify',
-    {
-      description: toolDescription('browser_aria_notify'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_aria_notify', async ({ tabId, action, durationMs }: { tabId: string; action: AriaNotifyAction; durationMs?: number }, call) => {
       const origin = (() => {
         try {

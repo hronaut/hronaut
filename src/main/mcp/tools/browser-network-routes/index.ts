@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { BrowserNetworkAbortReason } from '../../../../shared/types.js'
 import { HoldUnavailableError, heldResponseSummaries, cancelHeldResponse, releaseHeldResponse } from '../../../browser/network-conditions/held-responses.js'
 import { isNetworkRouteRefusal, networkRouteInputSchema, networkRouteRefusal } from '../../../browser/network-route-input.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import { type RequestConditionsSettlement, requestConditionsSettlement } from '../request-conditions-settlement.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
@@ -34,10 +34,7 @@ export function registerBrowserNetworkRoutes(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_network_routes',
-    {
-      description: toolDescription('browser_network_routes'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_network_routes', async ({
       action = 'list',
       tabId,

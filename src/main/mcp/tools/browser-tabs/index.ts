@@ -1,7 +1,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import { TAB_DISCOVERY_LIMITS, type TabDiscoverySearch, compactTabDiscovery } from '../../tab-discovery.js'
-import { mcpWorkspaceTab, textResult, toolDescription, urlDetailOmitted } from '../../tool-results.js'
+import { mcpWorkspaceTab, textResult, urlDetailOmitted } from '../../tool-results.js'
 import type { McpToolContext, ToolCallSettlement } from '../tool-context.js'
 import { getMcpDiscoveryTabs, getMcpGroupState } from '../../../browser/workspace-scope/workspace-scope.js'
 
@@ -35,7 +35,7 @@ export function registerBrowserTabs(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tool } = context
   registerWorkspaceTool(
     'browser_tabs',
-    { description: toolDescription('browser_tabs'), inputSchema },
+    { inputSchema },
     tool(async ({ workspaceId, search }: { workspaceId?: string; search?: TabDiscoverySearch }) => {
       const omitUrlDetail = urlDetailOmitted(manager)
       return textResult(search === undefined
@@ -46,7 +46,8 @@ export function registerBrowserTabs(context: McpToolContext): void {
       settlement: input => input.search !== undefined ? tabDiscoverySettlement() : undefined,
       tabTarget: 'none',
       continuityInspection: () => true,
-      pageOrigins: 'all-tabs'
+      pageOrigins: 'all-tabs',
+      whilePaused: () => 'needs-running-tab'
     }
   )
 }

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  applyClientVisibleToolEvidence,
   buildMcpReadinessDiagnostic,
   type McpReadinessInput
 } from '../src/main/mcp/readiness.js'
@@ -70,25 +69,6 @@ describe('MCP readiness diagnostics', () => {
     expect(report.checks.probe.state).toBe('unknown')
   })
 
-  it('detects partial manually observed tool inventories and verifies only complete matches', () => {
-    const base = buildMcpReadinessDiagnostic(ready)
-    const partial = applyClientVisibleToolEvidence(base, ready.advertisedToolNames, [
-      'browser_status', 'browser_snapshot', 'other_server_tool'
-    ])
-    expect(partial.checks.clientVisibility).toMatchObject({
-      state: 'partial_tool_inventory',
-      evidence: { observedToolCount: 2, missingToolCount: 1, missingTools: ['browser_navigate'] }
-    })
-
-    const complete = applyClientVisibleToolEvidence(base, ready.advertisedToolNames, [
-      'browser_navigate', 'browser_snapshot', 'browser_status'
-    ])
-    expect(complete.checks.clientVisibility).toMatchObject({
-      state: 'client_tools_verified',
-      evidence: { observedToolCount: 3, missingToolCount: 0 }
-    })
-  })
-
   it('separates failed and successful benign probes for the most recent initialized session', () => {
     const client = {
       id: 'session-1', name: 'agent', lastSeenAt: '2026-09-17T09:59:59.000Z',
@@ -108,18 +88,14 @@ describe('MCP readiness diagnostics', () => {
     expect(verified.checks.probe).toMatchObject({ state: 'probe_verified', evidence: { toolName: 'browser_snapshot' } })
   })
 
-  it('bounds missing-tool evidence and never copies raw server errors', () => {
-    const advertisedToolNames = Array.from({ length: 30 }, (_, index) => `browser_fixture_${index}`)
-    const report = applyClientVisibleToolEvidence(buildMcpReadinessDiagnostic({
+  it('never copies raw server errors', () => {
+    const report = buildMcpReadinessDiagnostic({
       ...ready,
       serverStatus: 'error',
-      serverError: 'Bearer secret-token failed at /private/account',
-      advertisedToolNames
-    }), advertisedToolNames, [])
+      serverError: 'Bearer secret-token failed at /private/account'
+    })
 
     expect(report.checks.app.state).toBe('blocked')
-    expect(report.checks.clientVisibility.evidence?.missingTools).toHaveLength(12)
-    expect(report.checks.clientVisibility.evidence?.missingToolCount).toBe(30)
     const copied = JSON.stringify(report)
     expect(copied).not.toContain('secret-token')
     expect(copied).not.toContain('/private/account')

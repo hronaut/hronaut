@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { StorageComparisonHooks } from '../../../browser/storage-comparison-operation.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { type StorageComparisonSettlement, storageComparisonSettlement } from './storage-comparison-settlement.js'
@@ -18,10 +18,7 @@ export function registerBrowserStorageChanges(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_storage_changes',
-    {
-      description: toolDescription('browser_storage_changes'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_storage_changes', async ({ tabId, action, includeValues }: {
       tabId?: string
       action: 'get' | 'baseline' | 'compare' | 'clear'

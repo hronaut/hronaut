@@ -13,8 +13,7 @@ import { mcpCapabilityProfileInputFromPreset } from '../src/main/mcp/capability-
 import {
   assertMcpToolRegistrationContract,
   MCP_FAILED_AUTH_LIMIT,
-  McpHttpServer,
-  mcpRequestAuthorized
+  McpHttpServer
 } from '../src/main/mcp/server.js'
 
 // The fake browser below stubs the functions its tool calls go through; these reach its stubs.
@@ -71,18 +70,31 @@ const WORKSPACE_ID = '01912345-6789-7abc-8def-0123456789ab'
 const OTHER_WORKSPACE_ID = '01912345-678a-7abc-8def-0123456789ab'
 
 describe('MCP HTTP authentication', () => {
-  it('requires the configured bearer token', () => {
-    expect(mcpRequestAuthorized(TOKEN, undefined)).toBe(false)
-    expect(mcpRequestAuthorized(TOKEN, 'Bearer wrong')).toBe(false)
-    expect(mcpRequestAuthorized(TOKEN, `Bearer ${TOKEN}`)).toBe(true)
-    expect(mcpRequestAuthorized(TOKEN, `bearer ${TOKEN}`)).toBe(true)
-    expect(mcpRequestAuthorized(TOKEN, `BEARER  ${TOKEN}`)).toBe(true)
-    expect(mcpRequestAuthorized(TOKEN, `bearer ${TOKEN}extra`)).toBe(false)
-    expect(mcpRequestAuthorized(TOKEN, `Bearer\t${TOKEN}`)).toBe(false)
+  const healthStatus = async (token: string | undefined, authorization?: string): Promise<number> => {
+    const server = new McpHttpServer({} as never, {
+      host: '127.0.0.1', port: 0, version: 'test', token,
+      bookmarks: {} as never, history: {} as never, siteData: {} as never,
+      showWindowInactive: () => undefined, getUserAttentions: () => [], requestUserAttention: vi.fn()
+    })
+    try {
+      const endpoint = await server.start()
+      return (await fetch(endpoint.replace('/mcp', '/healthz'), authorization ? { headers: { authorization } } : {})).status
+    } finally {
+      await server.stop()
+    }
+  }
+
+  it('requires the configured bearer token', async () => {
+    for (const refused of [undefined, 'Bearer wrong', `bearer ${TOKEN}extra`, `Bearer\t${TOKEN}`, TOKEN]) {
+      expect(await healthStatus(TOKEN, refused), refused).toBe(401)
+    }
+    for (const accepted of [`Bearer ${TOKEN}`, `bearer ${TOKEN}`, `BEARER  ${TOKEN}`]) {
+      expect(await healthStatus(TOKEN, accepted), accepted).toBe(200)
+    }
   })
 
-  it('allows requests when authentication is explicitly disabled', () => {
-    expect(mcpRequestAuthorized(undefined, undefined)).toBe(true)
+  it('allows requests when authentication is explicitly disabled', async () => {
+    expect(await healthStatus(undefined)).toBe(200)
   })
 })
 

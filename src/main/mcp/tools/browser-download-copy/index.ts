@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { type DownloadCopySettlement, downloadCopySettlement } from './download-copy-settlement.js'
 import { copyDownload } from '../../../browser/download-copy/download-copy.js'
@@ -17,10 +17,7 @@ export function registerBrowserDownloadCopy(context: McpToolContext): void {
   const { capability, manager, registerWorkspaceTool, tool } = context
   registerWorkspaceTool(
     'browser_download_copy',
-    {
-      description: toolDescription('browser_download_copy'),
-      inputSchema
-    },
+    { inputSchema },
     tool(async ({ workspaceId, downloadId, directory, filename }: {
       workspaceId?: string; downloadId: string; directory: string; filename: string
     }, call: WorkspaceToolCall<DownloadCopySettlement>) => {

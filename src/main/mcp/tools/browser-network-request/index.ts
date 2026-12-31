@@ -1,7 +1,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import { type BrowserNetworkRequestCopyFormat, formatNetworkRequestCopy } from '../../../../shared/network-request-copy.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { withoutRoutineHeaders } from './routine-headers.js'
@@ -34,10 +34,7 @@ export function registerBrowserNetworkRequest(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_network_request',
-    {
-      description: toolDescription('browser_network_request'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_network_request', async ({ requestId, tabId, maxChars, copyAs, includeAllHeaders }: {
       requestId: string
       tabId?: string

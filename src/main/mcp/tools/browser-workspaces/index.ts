@@ -2,7 +2,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import { BROWSER_TAB_GROUP_COLORS, type BrowserTabGroupColor } from '../../../../shared/tab-groups.js'
 import { RetainedBrowserWorkspaceError } from '../../../browser/workspace-errors.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { workspaceIdSchema, workspaceResumeKeySchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { beginWorkspaceContinuityAction, requireWorkspaceContinuityDispatch, requireWorkspaceContinuityReview, inspectWorkspaceContinuity, suspendWorkspaceContinuity } from '../../../browser/workspace-continuity/workspace-continuity.js'
@@ -56,10 +56,7 @@ export function registerBrowserWorkspaces(context: McpToolContext): void {
   } = context
   registerTool(
     'browser_workspaces',
-    {
-      description: toolDescription('browser_workspaces'),
-      inputSchema
-    },
+    { inputSchema },
     tool(async ({ action, workspaceId, resumeKey, name, description, color, storage, origins, sourceWorkspaceId, contextClass, observerOrigin }: {
       action: 'list' | 'list-fork-sources' | 'create' | 'resume' | 'update' | 'rename' | 'close' | 'list-origins' | 'ownership-status' | 'claim-ownership' | 'release-ownership'
       workspaceId?: string
@@ -210,6 +207,10 @@ export function registerBrowserWorkspaces(context: McpToolContext): void {
     }),
     {
       leaseExempt: input => ['create', 'resume', 'ownership-status', 'claim-ownership', 'release-ownership'].includes(String(input.action)),
+      // Discovery and re-establishing existing ownership are necessary after a reconnect. These actions do not grant
+      // page access; the resume key and lease checks remain.
+      whilePaused: input => ['list', 'resume', 'ownership-status', 'claim-ownership', 'release-ownership'].includes(String(input.action ?? 'list'))
+        ? 'allowed' : undefined,
       pageOrigins: 'none'
     }
   )

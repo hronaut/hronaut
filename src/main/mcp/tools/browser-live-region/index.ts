@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { LIVE_REGION_LIMITS } from '../../../../shared/live-region.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { liveRegion } from '../../../browser/live-region-recorder/browser-live-region-recorder.js'
@@ -16,10 +16,7 @@ export function registerBrowserLiveRegion(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_live_region',
-    {
-      description: toolDescription('browser_live_region'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_live_region', async ({
       tabId,
       action,

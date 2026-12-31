@@ -5,7 +5,8 @@
 
 import type { UserAttentionLifecycle } from '../attention/user-attention-lifecycle.js'
 import { mcpLocalHost } from '../../shared/mcp-network.js'
-import { mcpToolCatalogForSet, type BrowserToolDefinition } from './tool-catalog.js'
+import { mcpToolCatalogForSet } from './tool-catalog.js'
+import type { ToolDefinition } from './tools/tool-definition.js'
 import { createServer, type Server } from 'node:http'
 import { createHash, randomUUID } from 'node:crypto'
 import type { AddressInfo } from 'node:net'
@@ -113,7 +114,7 @@ export interface McpDashboardState {
   recentActivity: McpToolActivity[]
   toolMetrics: McpToolMetric[]
   outcomeTotals?: Partial<Record<import('../../shared/types.js').McpActivityOutcome, number>>
-  tools: BrowserToolDefinition[]
+  tools: Pick<ToolDefinition, 'name' | 'category' | 'description'>[]
   readiness: McpReadinessDiagnostic
 }
 
@@ -211,7 +212,7 @@ export class McpHttpServer {
   }
 
   getDashboardState(): McpDashboardState {
-    const tools = mcpToolCatalogForSet(this.toolSet)
+    const tools = mcpToolCatalogForSet(this.toolSet).map(({ name, category, description }) => ({ name, category, description }))
     const clients = [...this.clients.values()]
       .sort((left, right) => right.lastSeenAt.localeCompare(left.lastSeenAt))
       .slice(0, 12)

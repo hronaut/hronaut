@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { filterNetworkRequests, normalizeNetworkHarOptions } from '../../../../shared/network-har.js'
 import { sortNetworkRequests } from '../../../../shared/network-request-sort.js'
 import type { BrowserNetworkRequestSortBy, BrowserNetworkRequestSortDirection } from '../../../../shared/types.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { NETWORK_FILTER_QUERY_DESCRIPTION, tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { networkRequests } from '../../../browser/network-inspection/network-inspection.js'
@@ -21,10 +21,7 @@ export function registerBrowserNetwork(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_network',
-    {
-      description: toolDescription('browser_network'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_network', async ({
       tabId,
       query,

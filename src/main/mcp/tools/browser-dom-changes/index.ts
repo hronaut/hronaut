@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { domChanges } from '../../../browser/dom-recorder/browser-dom-recorder.js'
@@ -13,10 +13,7 @@ export function registerBrowserDomChanges(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_dom_changes',
-    {
-      description: toolDescription('browser_dom_changes'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_dom_changes', async ({
       tabId,
       action

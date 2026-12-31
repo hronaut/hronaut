@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { FRAME_OBSERVATION_LIMITS } from '../../../../shared/frame-observation.js'
 import { frameObservationResult } from '../../frame-observation-result.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema, uuidArgumentSchema } from '../../tool-schemas.js'
 import { pageObservationSettlement, type PageObservationSettlement } from '../page-observation-settlement.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
@@ -39,10 +39,7 @@ export function registerBrowserSnapshot(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_snapshot',
-    {
-      description: toolDescription('browser_snapshot'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_snapshot', async ({ action, tabId, maxChars, baselineId, maxOutputChars, advanceBaseline, expectedOrigin, expectedText, expectedSelector, rootSelector, frameSelector, shadowHostSelector }: {
       action: 'capture' | 'set-baseline' | 'delta' | 'clear-baseline' | 'assess-quality'
       tabId?: string

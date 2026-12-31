@@ -65,9 +65,9 @@ export class McpActivityFollowController {
   constructor(private readonly options: McpActivityFollowControllerOptions) {}
 
   accept(activity: McpTabActivity, agent?: FollowAgent): void {
-    // Recording and explicit React inspection never wake a page or take the
-    // human away from another tab. Ordinary activity state is still published.
-    if (activity.suppressFollow || activity.toolName === 'browser_video' || activity.toolName === 'browser_react') return
+    // Some calls, such as recording a tab, never wake a page or take the human away from another tab. Ordinary activity
+    // state is still published.
+    if (activity.suppressFollow) return
     // The agent being followed keeps the view while it keeps working.
     if (agent && agent.id === this.holder && this.holding()) this.hold(agent.id, this.now() + AGENT_FOLLOW_HOLD_MS)
     if (activity.phase === 'started') {

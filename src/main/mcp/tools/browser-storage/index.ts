@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { CookieWriteHooks } from '../../../browser/cookie-write-operation.js'
 import type { WebStorageHooks } from '../../../browser/web-storage-operation.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { type CookieWriteSettlement, cookieWriteSettlement } from './cookie-write-settlement.js'
@@ -25,10 +25,7 @@ export function registerBrowserStorage(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_storage',
-    {
-      description: toolDescription('browser_storage'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_storage', async ({ tabId, kind, action, key, value, includeValues, cookieDomain, cookiePath }: {
       tabId?: string
       kind: 'local-storage' | 'session-storage' | 'cookies'

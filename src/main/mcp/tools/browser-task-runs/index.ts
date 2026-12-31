@@ -2,8 +2,8 @@ import { createHash, createHmac } from 'node:crypto'
 import { z } from 'zod'
 import { taskReviewMetrics } from '../../task-review-metrics.js'
 import type { SavedTaskDefinition, TaskRunCheckDefinition } from '../../task-run-store.js'
-import { BROWSER_TOOL_METADATA } from '../../tool-annotations.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { BROWSER_TOOL_CATALOG } from '../../tool-catalog.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema, uuidArgumentSchema, workspaceIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { requireTabInMcpGroup, getMcpGroupState } from '../../../browser/workspace-scope/workspace-scope.js'
@@ -72,10 +72,7 @@ export function registerBrowserTaskRuns(context: McpToolContext): void {
   } = context
   registerTool(
     'browser_task_runs',
-    {
-      description: toolDescription('browser_task_runs'),
-      inputSchema
-    },
+    { inputSchema },
     tool(async ({
       workspaceId, action, taskRunId, taskDefinitionId, taskDefinitionRevision, revision,
       deadlineMs, heartbeatTimeoutMs, checks, taskName, intent, taskInputs, steps,
@@ -211,7 +208,7 @@ export function registerBrowserTaskRuns(context: McpToolContext): void {
           throw new TypeError('taskName, intent, steps, and expectedEvidence are required to save a task')
         }
         for (const step of steps) {
-          if (!(step.capability in BROWSER_TOOL_METADATA)) throw new TypeError(`Unknown saved-task capability: ${step.capability}`)
+          if (!BROWSER_TOOL_CATALOG.some(tool => tool.name === step.capability)) throw new TypeError(`Unknown saved-task capability: ${step.capability}`)
         }
         return textResult(await taskRuns.saveTask({
           workspaceId,

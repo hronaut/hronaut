@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { BrowserState } from '../../shared/types.js'
+import type { McpCapabilityOperationClass } from './capability-profile-contracts.js'
 
 export const BROWSER_ACTION_OPERATION_CLASSES = [
   'navigation', 'page-interaction', 'browser-state', 'site-data', 'network', 'external-request'
@@ -135,17 +136,11 @@ export function browserActionPayloadFingerprint(input: Record<string, unknown>):
   return digest(input)
 }
 
-export function browserActionOperationClass(toolName: string): BrowserActionOperationClass {
-  if (toolName === 'browser_navigate' || toolName === 'browser_history') return 'navigation'
-  if (toolName === 'browser_storage' || toolName === 'browser_site_data') return 'site-data'
-  if (toolName.startsWith('browser_network')) return 'network'
-  if (toolName === 'browser_downloads' || toolName === 'browser_download_copy' || toolName === 'browser_file_upload' || toolName === 'browser_file_drop' || toolName === 'browser_fill_from_file') return 'external-request'
-  if (['browser_click', 'browser_dialog', 'browser_type', 'browser_select', 'browser_fill_form',
-    'browser_hover', 'browser_drag', 'browser_wheel', 'browser_touch', 'browser_scroll', 'browser_press', 'browser_steps', 'browser_insert_text', 'browser_hold_key', 'browser_key_sequence', 'browser_evaluate', 'browser_evaluate_file', 'browser_workers', 'browser_logpoint', 'browser_webmcp',
-    'browser_developer_tools'].includes(toolName)) {
-    return 'page-interaction'
-  }
-  return 'browser-state'
+/** How an action's authority and its audit receipt name the kind of change its tool makes. */
+export function browserActionOperationClass(access: McpCapabilityOperationClass): BrowserActionOperationClass {
+  if (access === 'navigate') return 'navigation'
+  if (access === 'interact') return 'page-interaction'
+  return access === 'read' || access === 'wallet' ? 'browser-state' : access
 }
 
 export function browserActionTarget(input: Record<string, unknown>): BrowserActionTarget {

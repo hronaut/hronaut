@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { uuidArgumentSchema, workspaceIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { resolvedRequestPage } from './resolved-request-page.js'
@@ -16,10 +16,7 @@ export function registerBrowserUserAttention(context: McpToolContext): void {
   // A request the person resolved comes with the page of its tab, so the agent goes on from what it shows now.
   registerTool(
     'browser_user_attention',
-    {
-      description: toolDescription('browser_user_attention'),
-      inputSchema
-    },
+    { inputSchema },
     tool(async (input: { workspaceId: string; requestId: string; action: 'status' | 'wait'; timeoutMs: number }, extra) => {
       const authorize = (): void => {
         requireAgentWorkspace(input.workspaceId)
@@ -35,6 +32,8 @@ export function registerBrowserUserAttention(context: McpToolContext): void {
       if (request.state !== 'resolved' || !request.tabId) return result
       return { ...result, content: [...result.content, ...await resolvedRequestPage(context, input.workspaceId, request.tabId, authorize)] }
     }),
-    { pageOrigins: 'none' }
+    // Waiting for the person to finish what the agent asked of them reads no page, and goes on while they have a tab of
+    // it; the page that comes with their answer is checked on its own.
+    { pageOrigins: 'none', whilePaused: () => 'allowed-unless-all-paused' }
   )
 }

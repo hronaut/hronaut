@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { uuidArgumentSchema, workspaceIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { armWorkspaceContinuity, inspectWorkspaceContinuity, reconcileWorkspaceContinuity } from '../../../browser/workspace-continuity/workspace-continuity.js'
@@ -16,10 +16,7 @@ export function registerBrowserContinuity(context: McpToolContext): void {
   const { manager, registerTool, requireAgentWorkspace, tool } = context
   registerTool(
     'browser_continuity',
-    {
-      description: toolDescription('browser_continuity'),
-      inputSchema
-    },
+    { inputSchema },
     tool(async ({ workspaceId, action, reviewId, acknowledgeUnknownOutcome, markerSelector }: { workspaceId: string; action: 'checkpoint' | 'status' | 'reconcile'; reviewId?: string; acknowledgeUnknownOutcome?: boolean; markerSelector?: string }) => {
       requireAgentWorkspace(workspaceId)
       if (markerSelector !== undefined && action !== 'checkpoint') throw new TypeError('markerSelector is only accepted when creating a checkpoint')

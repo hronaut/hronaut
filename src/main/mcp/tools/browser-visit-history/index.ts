@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { BrowserHistoryEntry } from '../../../../shared/types.js'
 import { McpCapabilityAuthorizationError, type McpCapabilityProfile } from '../../capability-profile-store.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import type { McpToolContext } from '../tool-context.js'
 import { newAgentTab } from '../../../browser/new-tabs/open-new-tab.js'
 
@@ -24,10 +24,7 @@ export function registerBrowserVisitHistory(context: McpToolContext): void {
   } = context
   registerWorkspaceTool(
     'browser_visit_history',
-    {
-      description: toolDescription('browser_visit_history'),
-      inputSchema
-    },
+    { inputSchema },
     tool(async ({ workspaceId, action, id, query, limit, active }: {
       workspaceId?: string
       action: 'list' | 'remove' | 'clear' | 'open'

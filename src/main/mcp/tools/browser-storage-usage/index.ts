@@ -1,5 +1,5 @@
 import type { StorageInspectionHooks } from '../../../browser/storage-inspection-operation.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import { type StorageInspectionSettlement, storageInspectionSettlement } from '../storage-inspection-settlement.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
@@ -13,10 +13,7 @@ export function registerBrowserStorageUsage(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_storage_usage',
-    {
-      description: toolDescription('browser_storage_usage'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_storage_usage', async ({ tabId }: { tabId?: string }, call: WorkspaceToolCall<StorageInspectionSettlement>) => {
       const storageInspectionHooks = {
         validate: () => {

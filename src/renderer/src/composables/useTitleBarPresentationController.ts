@@ -3,16 +3,6 @@ import { normalizeTitleBarArea, type WindowControlsOverlayRect } from '../../../
 import type { WindowChromeState } from '../../../shared/types.js'
 import { disposeAll, registerDisposers } from './dispose-all.js'
 
-export type TitleBarDragSurface = 'tabs' | 'toolbar' | 'home'
-
-export function titleBarDragSurface(
-  orientation: 'horizontal' | 'vertical',
-  home: boolean
-): TitleBarDragSurface {
-  if (orientation === 'horizontal') return 'tabs'
-  return home ? 'home' : 'toolbar'
-}
-
 interface WindowControlsOverlayLike extends EventTarget {
   visible: boolean
   getTitlebarAreaRect(): WindowControlsOverlayRect

@@ -1,7 +1,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import type { PendingPdfExport } from '../../../browser/pdf-export-publication.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { savePdf } from '../../../browser/pdf-export/pdf-export.js'
@@ -36,10 +36,7 @@ export function registerBrowserPdfSave(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_pdf_save',
-    {
-      description: toolDescription('browser_pdf_save'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_pdf_save', async (options: {
       tabId?: string
       filename?: string

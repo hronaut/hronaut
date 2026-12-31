@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { sequencedConsoleMessages } from '../../../browser/console-messages/console-messages.js'
@@ -17,10 +17,7 @@ export function registerBrowserConsole(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_console',
-    {
-      description: toolDescription('browser_console'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_console', async ({ tabId, level, since = 0, limit = 500, clear }: {
       tabId?: string; level?: string; since?: number; limit?: number; clear?: boolean
     }) => {

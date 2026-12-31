@@ -1,5 +1,5 @@
 import { agentCursorIdentity } from '../../agent-presence.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import type { McpToolContext } from '../tool-context.js'
 import { browserDragInputShape, browserDragSchema } from './input.js'
 import { drag } from '../../../browser/agent-page-actions/hover-and-drag.js'
@@ -8,10 +8,7 @@ export function registerBrowserDrag(context: McpToolContext): void {
   const { client, manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_drag',
-    {
-      description: toolDescription('browser_drag'),
-      inputSchema: browserDragInputShape
-    },
+    { inputSchema: browserDragInputShape },
     tabTool('browser_drag', async (input: {
       tabId?: string
       sourceRef?: string

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { fillForm } from '../../../browser/agent-page-actions/form-input-and-scroll.js'
@@ -17,10 +17,7 @@ export function registerBrowserFillForm(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_fill_form',
-    {
-      description: toolDescription('browser_fill_form'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_fill_form', async ({ tabId, fields }: {
       tabId?: string
       fields: Array<{ ref?: string; selector?: string; value: string | boolean }>

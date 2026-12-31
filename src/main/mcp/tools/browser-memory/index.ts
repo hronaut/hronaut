@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { HEAP_SNAPSHOT_LIMITS } from '../../../../shared/heap-snapshot.js'
 import { heapSnapshots } from '../../../browser/heap-snapshot/browser-heap-snapshots.js'
 import type { HeapSnapshotAction } from '../../../browser/heap-snapshot/heap-snapshots.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 
@@ -40,10 +40,7 @@ export function registerBrowserMemory(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_memory',
-    {
-      description: toolDescription('browser_memory'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_memory', async ({ tabId, action, collectGarbage, label, baseSnapshotId, targetSnapshotId, limit }: {
       tabId?: string
       action: MeasurementAction | HeapSnapshotAction

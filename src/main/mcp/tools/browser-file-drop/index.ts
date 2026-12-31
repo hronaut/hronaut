@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { agentCursorIdentity } from '../../agent-presence.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { dropFiles } from '../../../browser/file-drop/file-drop.js'
@@ -16,10 +16,7 @@ export function registerBrowserFileDrop(context: McpToolContext): void {
   const { client, manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_file_drop',
-    {
-      description: toolDescription('browser_file_drop'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_file_drop', async ({ paths, ...target }: {
       tabId?: string; ref?: string; selector?: string; paths: string[]
     }, call) => {

@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  createTitleBarPresentationController,
-  titleBarDragSurface
+  createTitleBarPresentationController
 } from '../../src/renderer/src/composables/useTitleBarPresentationController.js'
 import type { WindowChromeState } from '../../src/shared/types.js'
 
@@ -29,13 +28,6 @@ afterEach(() => {
 })
 
 describe('title bar presentation controller', () => {
-  it('maps horizontal, vertical website, and vertical Home layouts to focused drag surfaces', () => {
-    expect(titleBarDragSurface('horizontal', false)).toBe('tabs')
-    expect(titleBarDragSurface('horizontal', true)).toBe('tabs')
-    expect(titleBarDragSurface('vertical', false)).toBe('toolbar')
-    expect(titleBarDragSurface('vertical', true)).toBe('home')
-  })
-
   it('publishes left- and right-side native-control safe areas and follows geometry changes', () => {
     const overlay = new FakeWindowControlsOverlay()
     const resizeTarget = new EventTarget()

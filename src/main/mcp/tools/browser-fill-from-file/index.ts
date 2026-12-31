@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { TextFileFillProgress } from '../../../browser/text-file-fill/text-file-fill.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { type FillSettlement, fillSettlement } from './fill-settlement.js'
@@ -22,10 +22,7 @@ export function registerBrowserFillFromFile(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_fill_from_file',
-    {
-      description: toolDescription('browser_fill_from_file'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_fill_from_file', async ({ path, expectedOrigin, sha256, ...target }: {
       tabId?: string; ref?: string; selector?: string; path: string; expectedOrigin: string; sha256?: string
     }, call: WorkspaceToolCall<FillSettlement>) => {

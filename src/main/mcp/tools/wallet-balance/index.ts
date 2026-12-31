@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema, walletIdSchema, walletSessionIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 
@@ -17,10 +17,7 @@ export function registerWalletBalance(context: McpToolContext): void {
   const { registerWorkspaceTool, requireWallets, tabTool, walletTarget } = context
   registerWorkspaceTool(
     'wallet_balance',
-    {
-      description: toolDescription('wallet_balance'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('wallet_balance', async ({ workspaceId, tabId, walletSessionId, walletId, token, spender }: {
       workspaceId: string; tabId: string; walletSessionId: string; walletId: string; token?: string; spender?: string
     }) => textResult(await requireWallets().balance(walletTarget(walletSessionId, workspaceId, tabId), walletId, token, spender))),

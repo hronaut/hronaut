@@ -23,10 +23,11 @@ import {
 import type { BrowserState } from '../../shared/types.js'
 import { type PublicBrowserReconciliation, classifyMcpActivityResult, closedTabWaitResult, errorResult, isTimeoutError,
   nativeClickFailureResult, nativeInputCleanupResult, nativeKeyHoldUnknownResult, nativeWheelUnknownResult, publicBrowserReconciliation,
-  textResult, toolDefinition, urlDetailOmitted } from './tool-results.js'
+  textResult, urlDetailOmitted } from './tool-results.js'
 import { scopeBrowserStateResult, withPostWriteVerification, withPreWriteReconciliation, withReconciliationOutcome,
   withReviewContinuation } from './workspace-tool-results.js'
 import { mcpCapabilityOperationClass } from './capability-classification.js'
+import { toolDefinition } from './tool-catalog.js'
 import { workspaceToolSchema } from './workspace-tool-schema.js'
 import { pageDialogInterrupted, pageDialogInterruptedResult, withWebsiteDialogNote } from './website-dialog-calls.js'
 import type { McpToolContext, ToolActivityClassification, ToolCallSettlement, ToolOptions, WorkspaceToolCall, WorkspaceToolHandler, WorkspaceToolOptions } from './tools/tool-context.js'
@@ -102,7 +103,6 @@ export function createWorkspaceToolRegistrar(scope: WorkspaceToolScope): McpTool
     workspaceToolInputSchemas
   } = scope
   const registerWorkspaceTool = <T extends object, S extends ToolCallSettlement | undefined = undefined>(name: string, config: {
-    description?: string
     inputSchema?: Record<string, z.ZodType>
   }, handler: WorkspaceToolHandler<T, S>, options: WorkspaceToolOptions<S> = {}): void => {
     if (options.tabTarget !== 'none') singleTabControlTools.add(name)
@@ -133,7 +133,7 @@ export function createWorkspaceToolRegistrar(scope: WorkspaceToolScope): McpTool
         const hasReviewedBinding = typeof input.reviewId === 'string'
         if (hasReviewedBinding && !humanWaiting) throw new Error('Human waiting storage is unavailable')
         const actionInput = reviewedActionArguments(input, name)
-        const readOnly = toolDefinition(name).annotations.readOnlyHint || options.readOnly?.(actionInput) === true
+        const readOnly = mcpCapabilityOperationClass(name, actionInput) === 'read'
         const continuityInspection = options.continuityInspection?.(actionInput) === true
         requireActiveCapabilityDispatch(name, actionInput)
         const workspace = requireAgentWorkspace(workspaceId)
@@ -188,7 +188,7 @@ export function createWorkspaceToolRegistrar(scope: WorkspaceToolScope): McpTool
         let actionAuthority = definition.annotations.destructiveHint && resolvedTabId
           ? captureBrowserActionAuthority({
               state: getMcpGroupState(manager, workspaceId), workspaceId, tabId: resolvedTabId,
-              operationClass: browserActionOperationClass(name), target: actionTarget, targetId: randomUUID(),
+              operationClass: browserActionOperationClass(definition.access), target: actionTarget, targetId: randomUUID(),
               authorizationFingerprint: capabilityAuthorizationFingerprint,
               payloadFingerprint: actionPayloadFingerprint
             })
@@ -404,7 +404,7 @@ export function createWorkspaceToolRegistrar(scope: WorkspaceToolScope): McpTool
               tabId: resolvedTabId,
               toolName: activityToolName,
               phase: 'started',
-              ...(preservePresentation ? { suppressFollow: true } : {}),
+              ...(preservePresentation || options.neverFollowed ? { suppressFollow: true } : {}),
               occurredAt: Date.now()
             }, workspaceId)
             // A call whose end never comes, such as a page step that never settles, stops showing as running on its
@@ -485,10 +485,9 @@ export function createWorkspaceToolRegistrar(scope: WorkspaceToolScope): McpTool
             // A page's dialog that holds the page stopped a call that had reached it, as a click that opens a confirm. A
             // change then has unknown effects.
             if (pageDialogInterrupted(error)) {
-              const observation = readOnly || mcpCapabilityOperationClass(name, actionInput) === 'read'
-              if (!observation) invalidatedOutcome = 'outcome-unknown'
+              if (!readOnly) invalidatedOutcome = 'outcome-unknown'
               const reviewFinalizationFailed = await finishReviewedAttempt('unknown').then(() => false, () => true)
-              const stopped = observation ? errorResult(error) : pageDialogInterruptedResult(error, reviewFinalizationFailed)
+              const stopped = readOnly ? errorResult(error) : pageDialogInterruptedResult(error, reviewFinalizationFailed)
               // The dialog's message is page content, for an agent that still holds the workspace and its tab.
               try {
                 requireCurrentAfterDispatch()
@@ -552,7 +551,7 @@ export function createWorkspaceToolRegistrar(scope: WorkspaceToolScope): McpTool
             tabId: resolvedTabId,
             toolName: activityToolName,
             phase: activityResult.outcome === 'succeeded' ? 'finished' : 'failed',
-            ...(preservePresentation ? { suppressFollow: true } : {}),
+            ...(preservePresentation || options.neverFollowed ? { suppressFollow: true } : {}),
             occurredAt: Date.now(),
             result: activityResult
           }, workspaceId)

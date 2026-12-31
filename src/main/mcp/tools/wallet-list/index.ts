@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { WalletAgentDescriptorSchema } from '../../../../shared/wallet.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 
@@ -13,10 +13,7 @@ export function registerWalletList(context: McpToolContext): void {
   const { client, registerWorkspaceTool, requireWalletSessions, requireWallets, tabTool } = context
   registerWorkspaceTool(
     'wallet_list',
-    {
-      description: toolDescription('wallet_list'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('wallet_list', async ({ workspaceId, tabId, agentName }: {
       workspaceId: string; tabId: string; agentName?: string
     }) => {

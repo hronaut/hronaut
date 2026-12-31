@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { LOGPOINT_ACTIONS, LOGPOINT_LIMITS, type LogpointAction, type LogpointRequest } from '../../../../shared/logpoint.js'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { logpoint } from '../../../browser/logpoints/browser-logpoints.js'
@@ -31,10 +31,7 @@ export function registerBrowserLogpoint(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_logpoint',
-    {
-      description: toolDescription('browser_logpoint'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_logpoint', async ({ tabId, action, probes, maxHits, durationMs }: {
       tabId: string
       action: LogpointAction
@@ -49,7 +46,6 @@ export function registerBrowserLogpoint(context: McpToolContext): void {
       // Checked at every hit and while armed, without renewing the agent's write ownership.
       const authority = { assertCurrent: (origin: string) => call.validateLifecycle(origin) }
       return textResult(await logpoint(manager, tabId, action, { probes, maxHits, durationMs, authority }))
-    }),
-    { readOnly: input => input.action === 'scripts' }
+    })
   )
 }

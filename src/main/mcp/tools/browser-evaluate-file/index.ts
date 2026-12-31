@@ -1,5 +1,5 @@
 import { type FileEvaluationSource, fileEvaluationFailure, fileEvaluationSourceSchema } from '../../../../shared/file-evaluation.js'
-import { safeValue, textResult, toolDescription } from '../../tool-results.js'
+import { safeValue, textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext, WorkspaceToolCall } from '../tool-context.js'
 import { type FileEvaluationSettlement, fileEvaluationSettlement } from './file-evaluation-settlement.js'
@@ -11,7 +11,7 @@ export function registerBrowserEvaluateFile(context: McpToolContext): void {
   const { capability, manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_evaluate_file',
-    { description: toolDescription('browser_evaluate_file'), inputSchema },
+    { inputSchema },
     tabTool('browser_evaluate_file', async (input: {
       workspaceId: string; tabId: string; source: FileEvaluationSource
     }, call: WorkspaceToolCall<FileEvaluationSettlement>) => {

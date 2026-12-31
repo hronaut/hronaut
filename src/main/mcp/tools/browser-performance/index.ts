@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { textResult, toolDescription } from '../../tool-results.js'
+import { textResult } from '../../tool-results.js'
 import { tabIdSchema } from '../../tool-schemas.js'
 import type { McpToolContext } from '../tool-context.js'
 import { performanceReport } from '../../../browser/page-audits/performance-report.js'
@@ -14,10 +14,7 @@ export function registerBrowserPerformance(context: McpToolContext): void {
   const { manager, registerWorkspaceTool, tabTool } = context
   registerWorkspaceTool(
     'browser_performance',
-    {
-      description: toolDescription('browser_performance'),
-      inputSchema
-    },
+    { inputSchema },
     tabTool('browser_performance', async ({
       tabId,
       settleMs,
